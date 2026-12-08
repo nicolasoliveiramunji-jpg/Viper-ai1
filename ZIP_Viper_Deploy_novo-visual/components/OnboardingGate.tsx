@@ -38,6 +38,8 @@ export default function OnboardingGate() {
   }, []);
 
   async function decide() {
+    // Telas de retorno do pagamento (Cakto / Mercado Pago): não cobrir com a tela de planos.
+    if (pathname.startsWith("/pagamento")) { setPhase("done"); return; }
     if (hasChosenPlan()) {
       const sb = getSupabase();
       if (!sb) { setPhase("done"); return; } // sem Supabase: não força login

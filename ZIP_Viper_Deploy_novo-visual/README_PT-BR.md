@@ -52,20 +52,99 @@ A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto �
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
    - `SUPABASE_SERVICE_ROLE_KEY`
-3. Clique em **Deploy** e espere terminar.
-4. O link aparece no topo, tipo `https://viper-ai.vercel.app` — **esse é o link para todo mundo acessar, sem domínio próprio e sem pagar.** Abra no celular e no notebook e teste.
+3. **Pagamento (Sunize — gateway ATIVO):** adicione também as variáveis da Sunize (veja a seção "Pagamento real — Sunize" abaixo):
+   - `SUNIZE_CHECKOUT_MENSAL`, `SUNIZE_CHECKOUT_TRIMESTRAL`, `SUNIZE_CHECKOUT_ANUAL`, `SUNIZE_CHECKOUT_VITALICIO` (links `https://pay.sunize.com.br/{slug}` dos 4 produtos, criados pela titular no painel da Sunize)
+   - `SUNIZE_API_KEY`, `SUNIZE_API_SECRET` (credencial da API v2: Integrações > SunizeAPI > Nova credencial)
+   - `SUNIZE_WEBHOOK_SECRET` (segredo do webhook, `whsec_…`, gerado na credencial)
+   - `NEXT_PUBLIC_SITE_URL` (ex.: `https://viperai-tau.vercel.app`)
+   - Opcional: `SUNIZE_PRODUCT_*` com os ids dos produtos.
+   - A Cakto e o Mercado Pago continuam no código como alternativas, mas NÃO são o gateway ativo.
+4. Clique em **Deploy** e espere terminar.
+5. O link aparece no topo, tipo `https://viper-ai.vercel.app` — **esse é o link para todo mundo acessar, sem domínio próprio e sem pagar.** Abra no celular e no notebook e teste.
 
 ## Passo 5 — Teste
 
 1. Abra o link, clique em **Entrar**, crie uma conta com e-mail e senha.
 2. Teste: Hunter (buscar empresas), salvar um lead, avançar no CRM, registrar uma venda na **Central de Vendas**, criar uma meta em **Metas**.
 3. Se der erro de login ou de banco, confira as 3 variáveis na Vercel (Settings > Environment Variables) e faça **Redeploy** (Deployments > três pontinhos > Redeploy).
+4. Teste o pagamento com um **comprador de teste** (nunca com a sua própria conta de vendedora como compradora): escolha um plano na primeira visita, pague no checkout da Sunize e confira se o plano só ativa depois da confirmação. Sem os links de checkout da Sunize, a tela de planos deve mostrar o erro de "não configurado" — e não cobrar nada.
+
+## Pagamento real — Sunize (gateway ATIVO)
+
+**Quem vende:** a conta Sunize é de um adulto titular (18+), conforme os termos da própria Sunize ("Quem tem 18 anos completos, CPF ou CNPJ válido no Brasil e conta bancária, corrente ou poupança, no mesmo CPF ou CNPJ"). **Nenhuma conta de pagamento é criada em nome do Nicolas (12 anos)** — plataformas de pagamento exigem 18 anos. A titular é quem cria os produtos, recebe os repasses (na conta bancária no nome dela, mesmo CPF) e gerencia cancelamentos no painel da Sunize.
+
+**Como funciona de verdade (nada simulado — docs.sunize.com.br, API v2, consultada em 2026-12-08):**
+- **Vitalício R$ 297 (único):** produto de venda única na Sunize. A tela de planos redireciona para o checkout `https://pay.sunize.com.br/{slug}`. O plano só é ativado quando a Sunize confirma a transação com `status = AUTHORIZED` (webhook verificado + tela de retorno confere em `/api/sunize/status`).
+- **Mensal R$ 97 e Anual R$ 997 (recorrentes):** produtos de assinatura na Sunize, com recorrência mensal (`MENSAL`) e anual (`ANUAL`) — os dois únicos períodos recorrentes que a API v2 da Sunize oferece no Pix Automático (semanal/mensal/anual; no cartão recorrente, também bimestral e semestral). A tela de planos redireciona para o checkout do plano; a assinatura só fica ativa quando chega `SUBSCRIPTION_AUTHORIZED` ou `SUBSCRIPTION_RENEWED` com `status = ACTIVE`.
+- **Trimestral R$ 147 (recorrente):** **ressalva** — a API v2 da Sunize NÃO tem período trimestral (só SEMANAL/MENSAL/BIMESTRAL/SEMESTRAL/ANUAL). O plano Trimestral só existe como produto/link de checkout criado no painel da Sunize. Confirme no painel se o produto pode ser criado com ciclo de 3 meses; se não puder, venda o Trimestral como acesso de 3 meses por pagamento único ou ajuste o plano com o dono. O código NÃO inventa uma recorrência trimestral via API.
+- **Como o site sabe qual plano foi pago:** o link do checkout leva `?callback=viper-sunize:<plano>:...` — a Sunize devolve essa referência como `external_id` no webhook e no redirect pós-pagamento. Sem ela, o plano é identificado pelo produto ou, em último caso, pelo valor único do plano.
+- **Webhook:** `POST /api/sunize/webhook` — valida a origem pela assinatura HMAC (`X-Webhook-Signature: t=...,v1=...`, HMAC-SHA256 de `t + "." + corpo cru` com `SUNIZE_WEBHOOK_SECRET`, `whsec_…`, recusando `t` com mais de 5 minutos) e **só grava na tabela `payments`** quando a origem é verificada. Transação com `status = AUTHORIZED` (`SALE_APPROVED`) e assinatura `SUBSCRIPTION_AUTHORIZED` / `SUBSCRIPTION_RENEWED` / `SUBSCRIPTION_RECOVERED` com `status = ACTIVE` contam como pago; `SUBSCRIPTION_CANCELED`, `SALE_REFUND` e `SALE_CHARGEBACK` gravam cancelamento/reembolso e não ativam nada. O webhook de transação da Sunize não traz campo `event` (o evento é inferido do `status` + do id `tr_...`/`sub_...`); o de assinatura traz `event`.
+- **API v2 (conferência):** base `https://api.sunize.com.br/v2`, autenticação com os dois cabeçalhos `x-api-key` e `x-api-secret` em toda requisição. A tela de retorno confere a transação em `GET /v2/transactions/:id` (pago quando `AUTHORIZED`) e a assinatura em `GET /v2/subscriptions/:id` (ativa quando `ACTIVE`). O cancelamento via API é `POST /v2/subscriptions/:id/cancel` (rota `/api/sunize/cancel`). A criação de cobrança pela API v2 (`POST /v2/transactions` / `POST /v2/subscriptions`) NÃO é usada no checkout porque ela exige dados do comprador que o site não coleta (nome, telefone e CPF/CNPJ); esses dados são coletados no checkout hospedado da Sunize.
+- **Voltas do checkout:** `/pagamento/sucesso`, `/pagamento/falha` e `/pagamento/pendente` — conferem a confirmação no servidor e só então ativam o plano neste navegador. A volta, sozinha, não ativa nada.
+- **Gerenciar:** em Configurações > Assinatura e Planos dá para concluir um pagamento pendente, verificar o status e cancelar uma assinatura ativa (pela API, quando o id `sub_...` existe; senão, pela titular no painel da Sunize, em Vendas > Gestão de assinaturas — o webhook atualiza o status no site).
+- **Taxas e saque:** a Sunize desconta a taxa dela antes de o dinheiro cair na conta da titular (Pix 3,99% + R$ 1,49 por transação aprovada, cartão 4,99% — valores do site da Sunize em 2026-12-08, confira no painel porque mudam), de onde ela saca para o banco no nome dela (mesmo CPF).
+
+**Para ligar (titular, no painel da Sunize):**
+1. Em sunize.com.br, crie os 4 produtos: Mensal (assinatura, R$ 97), Trimestral (assinatura, R$ 147 — ver ressalva acima), Anual (assinatura, R$ 997) e Vitalício (venda única, R$ 297). Criar o produto já cria o checkout — copie o link `https://pay.sunize.com.br/{slug}` de cada um.
+2. Em cada produto, cadastre o redirect pós-pagamento para `https://SEU-SITE.vercel.app/pagamento/sucesso` (falha: `/pagamento/falha`, pendente: `/pagamento/pendente`).
+3. Em Integrações > SunizeAPI, crie uma credencial (API v2): copie a `x-api-key` e a `x-api-secret`, e em **Configurar API** informe a Webhook URL `https://SEU-SITE.vercel.app/api/sunize/webhook`. O segredo do webhook (`whsec_…`) é o `SUNIZE_WEBHOOK_SECRET`.
+4. Na Vercel, adicione `SUNIZE_CHECKOUT_MENSAL`, `SUNIZE_CHECKOUT_TRIMESTRAL`, `SUNIZE_CHECKOUT_ANUAL`, `SUNIZE_CHECKOUT_VITALICIO`, `SUNIZE_API_KEY`, `SUNIZE_API_SECRET`, `SUNIZE_WEBHOOK_SECRET` e `NEXT_PUBLIC_SITE_URL`, e faça Redeploy. Opcional: `SUNIZE_PRODUCT_*` (ids dos produtos).
+5. Rode o `supabase/schema.sql` de novo para criar/atualizar a tabela `payments` (o SQL usa `if not exists` / `add column if not exists`, não quebra o que já existe).
+
+**Sem os links de checkout, nada é cobrado:** a tela de planos mostra "Pagamento ainda não configurado pela dona da Viper AI" e o usuário fica nela. Nenhum pagamento é inventado ou simulado em lugar nenhum. Sem `SUNIZE_WEBHOOK_SECRET`, o webhook não consegue verificar a origem e não registra nada como pago.
+
+**Teste:** com um comprador de teste (nunca com a própria conta da titular como compradora), escolha um plano na primeira visita, pague no checkout da Sunize e confira se o plano só ativa depois da confirmação — e se o webhook aparece como entregue (2xx) na Sunize (Integrações > SunizeAPI > eventos, ou `GET /v2/events`).
+
+## Pagamento real — Cakto — MANTIDO, NÃO ATIVO
+
+**Quem vende:** a conta Cakto é da mãe do Nicolas, adulta e titular da conta. **Nenhuma conta de pagamento é criada em nome do Nicolas (12 anos)** — plataformas de pagamento exigem 18 anos, e a Cakto proíbe conta de menor e o uso de documento de terceiro para o menor operar. A titular é quem cria os produtos, recebe os repasses (na conta bancária no nome dela, mesmo CPF) e gerencia cancelamentos no painel da Cakto.
+
+**Como funciona de verdade (nada simulado):**
+- **Vitalício R$ 297 (único):** produto de venda única na Cakto. A tela de planos redireciona para o checkout `https://pay.cakto.com.br/{id_da_oferta}`. O plano só é ativado quando a Cakto confirma `purchase_approved` com `status = paid` (webhook verificado + tela de retorno confere em `/api/cakto/status`).
+- **Mensal R$ 97, Trimestral R$ 147, Anual R$ 997 (recorrentes):** produtos de assinatura na Cakto, com recorrência de 1, 3 e 12 meses definida no produto, no painel. A tela de planos redireciona para o checkout do plano; a assinatura só fica ativa quando chega `purchase_approved` (primeiro ciclo) ou `subscription_renewed` com `status = paid`.
+- **Como o site sabe qual plano foi pago:** o link do checkout leva `?callback=viper-cakto:<plano>:...` — a Cakto devolve essa referência no webhook (`data.callback`) e no redirect pós-pagamento. Sem ela, o plano é identificado pelo produto/oferta ou, em último caso, pelo valor único do plano.
+- **Webhook:** `POST /api/cakto/webhook` — valida a origem pela assinatura HMAC (`X-Cakto-Signature`, com `CAKTO_WEBHOOK_SECRET`) e/ou pelo campo `secret` do corpo, e **só grava na tabela `payments`** quando a origem é verificada. `purchase_approved` / `subscription_renewed` com `status = paid` contam como pago; `subscription_canceled`, `refund` e `chargeback` gravam cancelamento/reembolso e não ativam nada. Se a API da Cakto estiver configurada, o pedido ainda é conferido na API (best-effort).
+- **Voltas do checkout:** `/pagamento/sucesso`, `/pagamento/falha` e `/pagamento/pendente` — conferem a confirmação no servidor e só então ativam o plano neste navegador. A volta, sozinha, não ativa nada.
+- **Gerenciar:** em Configurações > Assinatura e Planos dá para concluir um pagamento pendente e verificar o status. Cancelar uma assinatura é feito pela titular no painel da Cakto (Assinaturas); o webhook atualiza o status no site.
+- **Taxas e saque:** a Cakto desconta a taxa dela antes de o dinheiro cair na conta da titular, de onde ela saca para o banco no nome dela (mesmo CPF). Confira os valores no painel da Cakto, porque mudam.
+
+**Para ligar (titular, no painel da Cakto):**
+1. Em app.cakto.com.br, crie os 4 produtos: Mensal (assinatura, 1 mês, R$ 97), Trimestral (assinatura, 3 meses, R$ 147), Anual (assinatura, 12 meses, R$ 997) e Vitalício (venda única, R$ 297). Criar o produto já cria o checkout — copie o link `https://pay.cakto.com.br/{id_da_oferta}` de cada um.
+2. Em cada produto, cadastre o redirect pós-pagamento para `https://SEU-SITE.vercel.app/pagamento/sucesso` (falha: `/pagamento/falha`, pendente: `/pagamento/pendente`).
+3. Em Integrações > Webhooks, crie o webhook para `https://SEU-SITE.vercel.app/api/cakto/webhook` com os eventos `purchase_approved`, `subscription_renewed`, `subscription_canceled`, `refund` e `chargeback`, e copie o secret gerado.
+4. Na Vercel, adicione `CAKTO_CHECKOUT_MENSAL`, `CAKTO_CHECKOUT_TRIMESTRAL`, `CAKTO_CHECKOUT_ANUAL`, `CAKTO_CHECKOUT_VITALICIO`, `CAKTO_WEBHOOK_SECRET` e `NEXT_PUBLIC_SITE_URL`, e faça Redeploy. Opcional: `CAKTO_PRODUCT_*` (ids dos produtos) e `CAKTO_CLIENT_ID` + `CAKTO_CLIENT_SECRET` (Integrações > Cakto API, escopos read/write products, offers, orders, subscriptions, webhooks) para conferir pedidos na API.
+5. Rode o `supabase/schema.sql` de novo para criar/atualizar a tabela `payments` (o SQL usa `if not exists` / `add column if not exists`, não quebra o que já existe).
+
+**Sem os links de checkout, nada é cobrado:** a tela de planos mostra "Pagamento ainda não configurado pela dona da Viper AI" e o usuário fica nela. Nenhum pagamento é inventado ou simulado em lugar nenhum. Sem `CAKTO_WEBHOOK_SECRET`, o webhook não consegue verificar a origem e não registra nada como pago.
+
+**Teste:** com um comprador de teste (nunca com a própria conta da titular como compradora), escolha um plano na primeira visita, pague no checkout da Cakto e confira se o plano só ativa depois da confirmação — e se o webhook aparece no painel da Cakto como entregue (2xx).
+
+## Pagamento real — Mercado Pago (Pix, cartão e boleto) — MANTIDO, NÃO ATIVO
+
+> O Mercado Pago continua no código (`lib/mercadopago.ts`, rotas `/api/mercadopago/*`), mas **não é mais o gateway ativo** — o ativo é a Sunize (seção acima). A conta Mercado Pago tentada em nome do Nicolas (12 anos) foi abandonada: menor de idade não pode ter conta de pagamento.
+
+**Como funciona de verdade (nada simulado):**
+- **Vitalício R$ 297 (único):** a tela de planos cria uma preferência do Checkout Pro (`POST /checkout/preferences`) e redireciona o cliente para pagar no Mercado Pago. O plano só é ativado quando o Mercado Pago confirma `status = approved` (tela de retorno confere na API + webhook grava na tabela `payments`).
+- **Mensal R$ 97, Trimestral R$ 147, Anual R$ 997 (recorrentes):** a tela de planos cria uma assinatura (`POST /preapproval`, com modelo `preapproval_plan` quando os IDs estão configurados) e redireciona o cliente para autorizar no Mercado Pago. A assinatura só fica ativa quando o status é `authorized`. Frequências: 1 mês, 3 meses e 12 meses.
+- **Pix na assinatura, honestidade:** o cartão é cobrado automaticamente a cada ciclo. **No Pix, cada renovação precisa da autorização do pagador** — o Pix não debita sozinho. Isso está escrito na tela de planos.
+- **Webhook:** `POST /api/mercadopago/webhook` — verifica a assinatura HMAC (`x-signature`, com `MERCADO_PAGO_WEBHOOK_SECRET`) quando configurada e **sempre** busca o pagamento/assinatura na API com o token antes de gravar. O corpo da notificação, sozinho, nunca marca nada como pago. Configure essa URL no painel do Mercado Pago > Webhooks.
+- **Voltas do checkout:** `/pagamento/sucesso`, `/pagamento/falha` e `/pagamento/pendente` — conferem o status na API do servidor e só então ativam o plano neste navegador.
+- **Gerenciar:** em Configurações > Assinatura e Planos dá para concluir um pagamento pendente, verificar o status e cancelar uma assinatura ativa.
+- **Taxas:** o Mercado Pago desconta a taxa dele antes de o dinheiro cair na conta do dono (Pix, cartão e boleto têm taxas diferentes e mudam — confira no painel do Mercado Pago). O dinheiro cai na conta Mercado Pago do dono, de onde ele saca para o banco.
+
+**Para ligar (dono):**
+1. Crie a conta no Mercado Pago e, no Painel do desenvolvedor > Suas integrações, crie uma aplicação e copie o **Access Token de produção** (não o de teste — Pix só funciona em produção).
+2. Na Vercel, adicione `MERCADO_PAGO_ACCESS_TOKEN` (secreto), `MERCADO_PAGO_WEBHOOK_SECRET` (crie o webhook apontando para `https://SEU-SITE.vercel.app/api/mercadopago/webhook`) e `NEXT_PUBLIC_SITE_URL`, e faça Redeploy.
+3. (Opcional, recomendado) Ligue `MERCADO_PAGO_SETUP_ENABLED=true`, faça redeploy, chame `POST https://SEU-SITE.vercel.app/api/mercadopago/setup-plans` uma vez, copie os 3 IDs devolvidos para `MERCADO_PAGO_PLAN_MENSAL` / `_TRIMESTRAL` / `_ANUAL`, desligue a variável (`false`) e faça redeploy. Sem os IDs, a assinatura é criada com a recorrência inline — funciona igual para o pagador.
+4. Rode o `supabase/schema.sql` de novo para criar a tabela `payments` (o SQL usa `if not exists`, não quebra o que já existe).
+
+**Sem o token, nada é cobrado:** a tela de planos mostra "Pagamento ainda não configurado pelo dono" e o usuário fica nela. Nenhum pagamento é inventado ou simulado em lugar nenhum.
 
 ## O que ainda NÃO está ligado de verdade (honestidade)
 
 - **Busca real de empresas:** o Hunter deste projeto mostra empresas de **demonstração local** (nomes gerados a partir do nicho/cidade, com score determinístico). Para empresas reais, precisa de uma chave da **Google Places API** (Google Cloud, tem cota gratuita) e ligar a busca no código em `app/hunter/page.tsx`. Nenhum dado real foi inventado aqui.
 - **Login com Google:** só funciona depois de ativar o provedor Google em Supabase > Authentication > Providers > Google (precisa criar credenciais no Google Cloud — grátis). O login com e-mail/senha já funciona.
-- **Pagamento real:** **não conectado.** Os planos são Mensal R$ 97/mês, Trimestral R$ 147/trimestre, Anual R$ 997/ano e Vitalício R$ 297 pagamento único (valores definidos pelo dono em 2026-12-08). Escolher um plano na tela de primeiro acesso só regista a escolha — nenhum pagamento é processado no site. Para cobrar de verdade, crie conta no **Stripe** (só cobra comissão quando vender) e ligue o checkout — não invente pagamento nem simule cobrança.
+- **Pagamento real:** **ligado via Sunize** (veja a seção acima), conta de um adulto titular. Sem os links de checkout `SUNIZE_CHECKOUT_*` na Vercel, a tela de planos mostra erro e nenhum pagamento é processado — nada é simulado. A Cakto e o Mercado Pago continuam no código como alternativas, mas não são o gateway ativo. As taxas da Sunize são descontadas por ela antes de o dinheiro cair na conta da titular; confira os valores no painel da Sunize, porque mudam.
 - **Publicação de sites dos clientes:** o Studio cria a prévia do site, mas publicar num domínio real depende da hospedagem configurada. Não é automático neste projeto.
 
 ## Se der erro

@@ -1,17 +1,63 @@
+// Tela de planos da Viper AI — aparece só na primeira visita, depois do
+// carregamento (splash) e antes do login.
+// Pagamento REAL via Sunize (gateway ativo; conta vendedora de um adulto
+// titular): ao escolher um plano, o site devolve o link do checkout
+// Sunize daquele plano (https://pay.sunize.com.br/...) e redireciona
+// para pagar lá (Pix, cartão etc.). O plano só é ativado quando a
+// Sunize confirma (tela de retorno confere no webhook/API).
+// Sem o checkout Sunize configurado, nada é simulado: mostra o erro e o
+// usuário fica na tela de planos. O código da Cakto e do Mercado Pago
+// continua existindo, mas não são mais o gateway ativo.
 "use client";
-import { PLANS, choosePlan, type PlanId } from "../lib/plans";
+import { useState } from "react";
+import { PLANS, savePendingPayment, type PlanId } from "../lib/plans";
 
-/**
- * Tela de planos da Viper AI — aparece só na primeira visita, depois do
- * carregamento (splash) e antes do login. Não simula pagamento nem checkout:
- * escolher um plano apenas regista a escolha neste navegador; o pagamento é
- * configurado pelo dono (ver README).
- */
 export default function PlansGate({ onChosen }: { onChosen?: () => void }) {
-  function select(id: PlanId) {
-    choosePlan(id);
-    if (onChosen) onChosen();
+  const [email, setEmail] = useState("");
+  const [busy, setBusy] = useState<PlanId | null>(null);
+  const [error, setError] = useState("");
+
+  async function select(id: PlanId) {
+    setError("");
+    const mail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail)) {
+      setError("Informe seu e-mail antes de escolher o plano — é ele que identifica a sua cobrança na Sunize.");
+      return;
+    }
+    setBusy(id);
+    try {
+      const res = await fetch("/api/sunize/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ planId: id, email: mail }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setError(data?.error ?? "Não foi possível iniciar o pagamento. Tente de novo.");
+        setBusy(null);
+        return;
+      }
+      if (!data.init_point) {
+        setError("A Sunize não devolveu o link do checkout. Tente de novo.");
+        setBusy(null);
+        return;
+      }
+      savePendingPayment({
+        planId: id,
+        kind: data.kind === "one_time" ? "one_time" : "subscription",
+        mpId: data.external_reference ?? "",
+        externalReference: data.external_reference ?? "",
+        email: mail,
+        createdAt: new Date().toISOString(),
+        gateway: "sunize",
+      });
+      window.location.href = data.init_point as string;
+    } catch {
+      setError("Falha de rede ao falar com o servidor. Verifique a conexão e tente de novo.");
+      setBusy(null);
+    }
   }
+
   return (
     <div role="dialog" aria-modal="true" aria-label="Escolha seu plano Viper AI" className="plans-overlay">
       <div className="plans-inner">
@@ -20,8 +66,20 @@ export default function PlansGate({ onChosen }: { onChosen?: () => void }) {
         <h1 className="plans-title">Escolha seu plano</h1>
         <p className="plans-sub">
           Encontre empresas sem site, crie sites com IA e venda. Escolha um plano para
-          continuar — depois é só entrar ou criar sua conta.
+          continuar — você vai pagar na Sunize e depois é só entrar ou criar sua conta.
         </p>
+
+        <label className="plans-email-label">
+          Seu e-mail (o mesmo da cobrança na Sunize)
+          <input
+            type="email"
+            className="plans-email"
+            placeholder="voce@email.com"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            autoComplete="email"
+          />
+        </label>
 
         <div className="plans-grid">
           {PLANS.map((p, i) => (
@@ -40,16 +98,21 @@ export default function PlansGate({ onChosen }: { onChosen?: () => void }) {
                 <li>VIPER Studio — criação de sites</li>
                 <li>Central de Vendas e Metas</li>
               </ul>
-              <button className="btn plans-cta" onClick={() => select(p.id)}>
-                Escolher {p.name}
+              <button className="btn plans-cta" onClick={() => select(p.id)} disabled={busy !== null}>
+                {busy === p.id ? "Abrindo a Sunize…" : `Escolher ${p.name}`}
               </button>
             </article>
           ))}
         </div>
 
+        {error && <p className="plans-error" role="alert">{error}</p>}
+
         <p className="plans-note">
-          O pagamento é configurado pelo dono da Viper AI. Nenhum pagamento é processado
-          aqui — ao escolher, você segue para o login e usa a plataforma.
+          Pagamento seguro pela Sunize — Pix, cartão e outros meios do checkout.
+          O plano só é ativado depois que a Sunize confirma o pagamento.
+          Nas assinaturas, a renovação segue o meio escolhido no checkout da
+          Sunize (cartão é cobrado automaticamente; no Pix Automático, a
+          renovação é automática depois da autorização única no app do banco).
         </p>
       </div>
     </div>

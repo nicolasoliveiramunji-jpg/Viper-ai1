@@ -17,7 +17,7 @@ export default function Admin() {
         ))}
       </div>
       <button className="btn" onClick={() => { localStorage.setItem("viper_prices", JSON.stringify(prices)); alert("Preços salvos (neste navegador). No Supabase, salve na tabela plan_offers."); }}>Salvar Preços</button>
-      <p className="text-sm text-zinc-400">Usuários, assinaturas e pagamentos aparecem aqui quando o Supabase e o Stripe estiverem configurados.</p>
+      <p className="text-sm text-zinc-400">Usuários, assinaturas e pagamentos aparecem aqui quando o Supabase estiver configurado e a Sunize estiver ligada (pagamentos na tabela <code>payments</code>, gateway <code>sunize</code>). A Cakto e o Mercado Pago continuam no código como alternativas, mas não são o gateway ativo.</p>
     </div>
   );
 }

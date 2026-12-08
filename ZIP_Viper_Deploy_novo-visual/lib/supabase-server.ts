@@ -1,0 +1,107 @@
+// Cliente Supabase com service_role — SÓ no servidor (rotas de API / webhook).
+// Nunca importar em componente cliente. Sem as variáveis, devolve null e o
+// registro de pagamentos fica só no log do servidor (nada é inventado).
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+
+export function getServiceSupabase(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key || url.includes("SEU-PROJETO")) return null;
+  return createClient(url, key);
+}
+
+export interface MpPaymentRecord {
+  plan: string;
+  kind: "subscription" | "one_time";
+  status: string;
+  mpPaymentId?: string | null;
+  mpPreapprovalId?: string | null;
+  mpPreferenceId?: string | null;
+  externalReference?: string | null;
+  amountCents?: number | null;
+  paymentMethod?: string | null;
+  payerEmail?: string | null;
+  raw?: unknown;
+  gateway?: string | null;
+  caktoOrderId?: string | null;
+  caktoProductId?: string | null;
+  sunizeTransactionId?: string | null;
+  sunizeSubscriptionId?: string | null;
+  sunizeProductId?: string | null;
+}
+
+/** Grava o evento do Mercado Pago na tabela `payments` (se existir). */
+export async function recordMpPayment(rec: MpPaymentRecord): Promise<{ saved: boolean; error?: string }> {
+  const sb = getServiceSupabase();
+  if (!sb) return { saved: false, error: "Supabase não configurado" };
+  const { error } = await sb.from("payments").insert({
+    plan: rec.plan,
+    kind: rec.kind,
+    status: rec.status,
+    mp_payment_id: rec.mpPaymentId ?? null,
+    mp_preapproval_id: rec.mpPreapprovalId ?? null,
+    mp_preference_id: rec.mpPreferenceId ?? null,
+    external_reference: rec.externalReference ?? null,
+    amount_cents: rec.amountCents ?? null,
+    payment_method: rec.paymentMethod ?? null,
+    payer_email: rec.payerEmail ?? null,
+    raw: rec.raw ?? null,
+    gateway: rec.gateway ?? "mercadopago",
+    cakto_order_id: rec.caktoOrderId ?? null,
+    cakto_product_id: rec.caktoProductId ?? null,
+    sunize_transaction_id: rec.sunizeTransactionId ?? null,
+    sunize_subscription_id: rec.sunizeSubscriptionId ?? null,
+    sunize_product_id: rec.sunizeProductId ?? null,
+  });
+  if (error) return { saved: false, error: error.message };
+  return { saved: true };
+}
+
+/** Grava o evento da Cakto na tabela `payments` (se existir).
+ *  Só deve ser chamado com um evento cuja origem foi verificada
+ *  (assinatura HMAC e/ou secret do webhook). */
+export async function recordCaktoPayment(rec: MpPaymentRecord): Promise<{ saved: boolean; error?: string }> {
+  return recordMpPayment({ ...rec, gateway: "cakto" });
+}
+
+/** Grava o evento da Sunize na tabela `payments` (se existir).
+ *  Só deve ser chamado com um evento cuja origem foi verificada
+ *  (X-Webhook-Signature, HMAC-SHA256 com SUNIZE_WEBHOOK_SECRET). */
+export async function recordSunizePayment(rec: MpPaymentRecord): Promise<{ saved: boolean; error?: string }> {
+  return recordMpPayment({ ...rec, gateway: "sunize" });
+}
+
+/** Busca um pagamento Sunize já confirmado na tabela `payments` pela
+ *  referência externa (?callback=) ou pelo id da transação/assinatura.
+ *  Só conta como pago um registro com status "paid" (ou "approved"). */
+export async function findConfirmedSunizePayment(opts: { externalReference?: string | null; transactionId?: string | null; subscriptionId?: string | null; plan?: string | null }): Promise<{ found: boolean; status?: string; plan?: string; transactionId?: string | null; subscriptionId?: string | null }> {
+  const sb = getServiceSupabase();
+  if (!sb) return { found: false };
+  let q = sb.from("payments").select("plan,status,sunize_transaction_id,sunize_subscription_id,external_reference").eq("gateway", "sunize").in("status", ["paid", "approved"]).order("created_at", { ascending: false }).limit(1);
+  if (opts.externalReference) q = q.eq("external_reference", opts.externalReference);
+  else if (opts.transactionId) q = q.eq("sunize_transaction_id", opts.transactionId);
+  else if (opts.subscriptionId) q = q.eq("sunize_subscription_id", opts.subscriptionId);
+  else return { found: false };
+  if (opts.plan) q = q.eq("plan", opts.plan);
+  const { data, error } = await q;
+  if (error || !data || data.length === 0) return { found: false };
+  const row = data[0] as any;
+  return { found: true, status: String(row.status), plan: String(row.plan), transactionId: row.sunize_transaction_id ?? null, subscriptionId: row.sunize_subscription_id ?? null };
+}
+
+/** Busca um pagamento Cakto já confirmado na tabela `payments` pela
+ *  referência externa (?callback=) ou pelo id do pedido. Só conta como
+ *  pago um registro com status "paid" (ou "approved"). */
+export async function findConfirmedCaktoPayment(opts: { externalReference?: string | null; orderId?: string | null; plan?: string | null }): Promise<{ found: boolean; status?: string; plan?: string; orderId?: string | null }> {
+  const sb = getServiceSupabase();
+  if (!sb) return { found: false };
+  let q = sb.from("payments").select("plan,status,cakto_order_id,external_reference").eq("gateway", "cakto").in("status", ["paid", "approved"]).order("created_at", { ascending: false }).limit(1);
+  if (opts.externalReference) q = q.eq("external_reference", opts.externalReference);
+  else if (opts.orderId) q = q.eq("cakto_order_id", opts.orderId);
+  else return { found: false };
+  if (opts.plan) q = q.eq("plan", opts.plan);
+  const { data, error } = await q;
+  if (error || !data || data.length === 0) return { found: false };
+  const row = data[0] as any;
+  return { found: true, status: String(row.status), plan: String(row.plan), orderId: row.cakto_order_id ?? null };
+}

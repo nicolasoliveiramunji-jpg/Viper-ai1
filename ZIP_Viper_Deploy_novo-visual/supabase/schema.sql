@@ -47,8 +47,55 @@ create table if not exists plan_offers (
 insert into plan_offers (plan, price_cents) values
   ('mensal', null), ('trimestral', null), ('anual', null), ('vitalicio', null)
   on conflict (plan) do nothing;
+-- Preços definidos pelo dono em 2026-12-08 (nunca inventados):
+-- Mensal R$ 97, Trimestral R$ 147, Anual R$ 997, Vitalício R$ 297 (único).
+update plan_offers set price_cents = 9700 where plan = 'mensal';
+update plan_offers set price_cents = 14700 where plan = 'trimestral';
+update plan_offers set price_cents = 99700 where plan = 'anual';
+update plan_offers set price_cents = 29700 where plan = 'vitalicio';
+-- Pagamentos (Mercado Pago, Cakto e Sunize — fonte de verdade do webhook).
+-- Só um status "approved" (pagamento único, Mercado Pago) / "paid"
+-- (Cakto e Sunize, normalizado no webhook) ou "authorized" (assinatura,
+-- Mercado Pago), conferido no gateway, conta como pago.
+create table if not exists payments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references auth.users(id) on delete cascade,
+  plan text not null check (plan in ('mensal','trimestral','anual','vitalicio')),
+  kind text not null check (kind in ('subscription','one_time')),
+  status text not null,
+  mp_payment_id text,
+  mp_preapproval_id text,
+  mp_preference_id text,
+  external_reference text,
+  amount_cents int,
+  payment_method text,
+  payer_email text,
+  raw jsonb,
+  created_at timestamptz default now(),
+  updated_at timestamptz default now(),
+  gateway text default 'mercadopago',
+  cakto_order_id text,
+  cakto_product_id text,
+  sunize_transaction_id text,
+  sunize_subscription_id text,
+  sunize_product_id text
+);
+-- Colunas da Cakto para bancos criados antes desta versão:
+alter table payments add column if not exists gateway text default 'mercadopago';
+alter table payments add column if not exists cakto_order_id text;
+alter table payments add column if not exists cakto_product_id text;
+-- Colunas da Sunize para bancos criados antes desta versão:
+alter table payments add column if not exists sunize_transaction_id text;
+alter table payments add column if not exists sunize_subscription_id text;
+alter table payments add column if not exists sunize_product_id text;
+create index if not exists payments_external_reference_idx on payments (external_reference);
+create index if not exists payments_mp_preapproval_idx on payments (mp_preapproval_id);
+create index if not exists payments_cakto_order_idx on payments (cakto_order_id);
+create index if not exists payments_sunize_transaction_idx on payments (sunize_transaction_id);
+create index if not exists payments_sunize_subscription_idx on payments (sunize_subscription_id);
 -- Seguranca basica: cada usuario so ve os proprios dados
 alter table profiles enable row level security;
+alter table payments enable row level security;
 alter table leads enable row level security;
 alter table sales enable row level security;
 alter table goals enable row level security;
@@ -59,4 +106,5 @@ create policy "proprios leads" on leads for all using (auth.uid() = user_id);
 create policy "proprias vendas" on sales for all using (auth.uid() = user_id);
 create policy "proprias metas" on goals for all using (auth.uid() = user_id);
 create policy "proprios sites" on sites for all using (auth.uid() = user_id);
+create policy "proprios pagamentos" on payments for all using (auth.uid() = user_id);
 create policy "proprias buscas" on searches for all using (auth.uid() = user_id);

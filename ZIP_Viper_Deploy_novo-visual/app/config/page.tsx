@@ -1,11 +1,112 @@
 "use client";
 import { useEffect, useState } from "react";
-import { PLANS, getChosenPlan, formatPlanPrice, type Plan } from "../../lib/plans";
+import { PLANS, getChosenPlan, formatPlanPrice, type Plan, getPlanPaymentStatus, getPendingPayment, getPlanMpId, setPlanPaymentStatus, activatePlan, type PendingPayment, type PlanPaymentStatus, getPendingGateway, getPendingOrderId, type PaymentGateway } from "../../lib/plans";
 const TABS = ["Perfil", "Aparência", "Notificações", "Segurança", "Dispositivos", "Assinatura e Planos", "Preferências"];
 export default function Config() {
   const [tab, setTab] = useState("Perfil"); const [name, setName] = useState("Nicolas");
   const [chosen, setChosen] = useState<Plan | null>(null);
-  useEffect(() => { setChosen(getChosenPlan()); }, []);
+  const [payStatus, setPayStatus] = useState<PlanPaymentStatus>("none");
+  const [pending, setPending] = useState<PendingPayment | null>(null);
+  const [mpId, setMpId] = useState<string | null>(null);
+  const [gateway, setGateway] = useState<PaymentGateway>("sunize");
+  const [payMsg, setPayMsg] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { refreshPaymentState(); }, []);
+  function refreshPaymentState() {
+    setChosen(getChosenPlan());
+    setPayStatus(getPlanPaymentStatus());
+    setPending(getPendingPayment());
+    setGateway(getPendingGateway());
+    setMpId(getPlanMpId() ?? getPendingPayment()?.mpId ?? null);
+  }
+  async function completePayment() {
+    const p = getPendingPayment();
+    if (!p) { setPayMsg("Nenhum pagamento pendente."); return; }
+    setBusy(true); setPayMsg("");
+    try {
+      const gw = getPendingGateway();
+      const url = gw === "sunize" ? "/api/sunize/checkout" : gw === "cakto" ? "/api/cakto/checkout" : "/api/mercadopago/checkout";
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId: p.planId, email: p.email }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.init_point) { setPayMsg(data?.error ?? "Não foi possível abrir o checkout."); setBusy(false); return; }
+      window.location.href = data.init_point as string;
+    } catch { setPayMsg("Falha de rede."); setBusy(false); }
+  }
+  async function verifyPayment() {
+    const p = getPendingPayment();
+    const id = getPlanMpId() ?? p?.mpId ?? "";
+    if (!id || !p) { setPayMsg("Nenhum pagamento para verificar."); return; }
+    setBusy(true); setPayMsg("Conferindo na Sunize…");
+    try {
+      const gw = getPendingGateway();
+      if (gw === "sunize") {
+        const params = new URLSearchParams({ plan: p.planId });
+        const orderId = getPendingOrderId() ?? "";
+        if (orderId) params.set("order_id", orderId);
+        else if (p.externalReference) params.set("callback", p.externalReference);
+        const res = await fetch(`/api/sunize/status?${params.toString()}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.verified) { setPayMsg(data?.error ?? "Não foi possível conferir agora."); }
+        else if (data.approved || data.active) {
+          activatePlan(p.planId, orderId || p.externalReference); setPayMsg("Pagamento confirmado na Sunize! Plano ativo."); refreshPaymentState();
+        } else setPayMsg(`Ainda não confirmado na Sunize (status: ${data.status}).`);
+        setBusy(false);
+        return;
+      }
+      if (gw === "cakto") {
+        const params = new URLSearchParams({ plan: p.planId });
+        const orderId = getPendingOrderId() ?? "";
+        if (orderId) params.set("order_id", orderId);
+        else if (p.externalReference) params.set("callback", p.externalReference);
+        const res = await fetch(`/api/cakto/status?${params.toString()}`);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.verified) { setPayMsg(data?.error ?? "Não foi possível conferir agora."); }
+        else if (data.approved || data.active) {
+          activatePlan(p.planId, orderId || p.externalReference); setPayMsg("Pagamento confirmado na Cakto! Plano ativo."); refreshPaymentState();
+        } else setPayMsg(`Ainda não confirmado na Cakto (status: ${data.status}).`);
+        setBusy(false);
+        return;
+      }
+      setPayMsg("Conferindo no Mercado Pago…");
+      const params = new URLSearchParams({ plan: p.planId });
+      if (p.kind === "subscription") params.set("preapproval_id", id); else params.set("payment_id", id);
+      const res = await fetch(`/api/mercadopago/status?${params.toString()}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.verified) { setPayMsg(data?.error ?? "Não foi possível conferir agora."); }
+      else if ((data.kind === "subscription" && data.active) || (data.kind === "one_time" && data.approved)) {
+        activatePlan(p.planId, id); setPayMsg("Pagamento confirmado! Plano ativo."); refreshPaymentState();
+      } else setPayMsg(`Ainda não confirmado no Mercado Pago (status: ${data.status}).`);
+    } catch { setPayMsg("Falha de rede ao conferir."); }
+    setBusy(false);
+  }
+  async function cancelSubscription() {
+    const id = getPlanMpId() ?? getPendingPayment()?.mpId ?? "";
+    if (!id) return;
+    setBusy(true);
+    try {
+      const gw = getPendingGateway();
+      if (gw === "sunize") {
+        // O id da assinatura Sunize (sub_...) só existe depois da
+        // confirmação; sem ele, o cancelamento é no painel da Sunize.
+        if (!id.startsWith("sub_")) {
+          setPayMsg("Para cancelar uma assinatura Sunize, a titular cancela no painel da Sunize (Vendas > Gestão de assinaturas); o webhook atualiza o status aqui automaticamente.");
+          setBusy(false);
+          return;
+        }
+        const res = await fetch("/api/sunize/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ subscription_id: id }) });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) setPayMsg(data?.error ?? "Não foi possível cancelar.");
+        else { setPlanPaymentStatus("cancelled"); setPayMsg("Assinatura cancelada na Sunize."); refreshPaymentState(); }
+        setBusy(false);
+        return;
+      }
+      const res = await fetch("/api/mercadopago/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preapproval_id: id }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) setPayMsg(data?.error ?? "Não foi possível cancelar.");
+      else { setPlanPaymentStatus("cancelled"); setPayMsg("Assinatura cancelada no Mercado Pago."); refreshPaymentState(); }
+    } catch { setPayMsg("Falha de rede."); }
+    setBusy(false);
+  }
   return (
     <div className="space-y-4"><h1 className="text-3xl font-black">Configurações</h1>
       <div className="flex flex-wrap gap-2">{TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`px-3 py-2 rounded-lg text-sm ${tab === t ? "bg-emerald-500 text-black font-bold" : "border border-zinc-700"}`}>{t}</button>)}</div>
@@ -17,8 +118,18 @@ export default function Config() {
         {tab === "Dispositivos" && <p>Dispositivo atual: navegador (user agent do seu aparelho). Sessões ativas aparecem aqui quando o Supabase Auth estiver ligado.</p>}
         {tab === "Assinatura e Planos" && <div className="space-y-2">
           <p>Seu plano atual: <b>{chosen ? `${chosen.name} — ${formatPlanPrice(chosen)}` : "nenhum plano escolhido neste navegador"}</b>.</p>
+          <p className="text-sm">Gateway de pagamento: <b>Sunize</b> (conta de um adulto titular). Status do pagamento: <b>{payStatus === "active" ? "ativo (confirmado pela Sunize)" : payStatus === "pending_payment" ? "pagamento pendente de confirmação" : payStatus === "cancelled" ? "assinatura cancelada" : "sem pagamento registrado"}</b>.</p>
+          {pending && <p className="text-sm text-zinc-300">Pagamento em andamento: {pending.planId} — {pending.kind === "one_time" ? "pagamento único" : "assinatura"} ({pending.email}) — gateway: {pending.gateway ?? gateway}.</p>}
+          <div className="flex gap-2 flex-wrap">
+            {pending && <button className="btn" onClick={completePayment} disabled={busy}>{busy ? "Abrindo…" : "Concluir pagamento na Sunize"}</button>}
+            {mpId && payStatus !== "cancelled" && <button className="px-4 py-2 border border-zinc-700 rounded-xl" onClick={verifyPayment} disabled={busy}>Verificar pagamento</button>}
+            {gateway === "mercadopago" && pending?.kind === "subscription" && mpId && payStatus === "active" && <button className="px-4 py-2 border border-red-800 text-red-300 rounded-xl" onClick={cancelSubscription} disabled={busy}>Cancelar assinatura</button>}
+            {gateway === "sunize" && pending?.kind === "subscription" && mpId && payStatus === "active" && <button className="px-4 py-2 border border-red-800 text-red-300 rounded-xl" onClick={cancelSubscription} disabled={busy}>Cancelar assinatura</button>}
+            {gateway === "cakto" && payStatus === "active" && <p className="text-sm text-zinc-400">Para cancelar uma assinatura Cakto, a titular cancela no painel da Cakto (app.cakto.com.br &gt; Assinaturas); o webhook atualiza o status aqui automaticamente.</p>}
+          </div>
+          {payMsg && <p className="text-sm">{payMsg}</p>}
           <ul className="text-sm text-zinc-300 space-y-1">{PLANS.map((p) => <li key={p.id}>• <b>{p.name}</b>: {formatPlanPrice(p)}{p.bestValue ? " — Melhor valor (paga uma vez, usa para sempre)" : ""}</li>)}</ul>
-          <p className="text-sm text-zinc-400">Valores definidos pelo dono. Pagamento real: <b>não conectado</b> — o pagamento é configurado pelo dono (veja o README). Nenhum pagamento é processado aqui.</p>
+          <p className="text-sm text-zinc-400">Valores definidos pelo dono. Pagamento pela Sunize (Pix, cartão e outros meios do checkout). O plano só fica ativo quando a Sunize confirma o pagamento (webhook verificado). Nas assinaturas, a renovação segue o meio escolhido no checkout da Sunize (Pix Automático ou cartão recorrente).</p>
         </div>}
         {tab === "Preferências" && <p>Moeda (BRL/USD/EUR), idioma e metas do dia/semana/mês.</p>}
       </div>

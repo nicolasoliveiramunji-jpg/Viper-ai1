@@ -165,4 +165,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .plans-features li::before { content: "✓ "; color: #2bf09a; font-weight: 800; }
 .plans-cta { margin-top: auto; width: 100%; text-align: center; }
 .plans-note { margin-top: 1.4rem; font-size: .78rem; color: #8a9a91; max-width: 36rem; line-height: 1.5; }
+.plans-email-label { display: block; width: 100%; max-width: 26rem; margin-top: 1.2rem; font-size: .8rem; font-weight: 700; color: #b8c6be; text-align: left; }
+.plans-email { margin-top: .4rem; width: 100%; }
+.plans-error { margin-top: 1rem; font-size: .85rem; color: #ffb4b4; background: rgba(255,80,80,.08); border: 1px solid rgba(255,80,80,.35); border-radius: 10px; padding: .6rem .8rem; max-width: 36rem; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
