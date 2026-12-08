@@ -1,0 +1,31 @@
+name: Extrair ZIP Viper
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  extrair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair ZIP e substituir pasta antiga
+        run: |
+          ls -la
+          test -f viper-ai-deploy-novo-visual-planos.zip || (echo "ZIP nao encontrado" && exit 1)
+          rm -rf /tmp/viper-novo
+          mkdir -p /tmp/viper-novo
+          unzip -o viper-ai-deploy-novo-visual-planos.zip -d /tmp/viper-novo
+          ls -R /tmp/viper-novo | head -n 120
+          test -d /tmp/viper-novo/viper-ai-deploy-novo-visual || (echo "pasta interna nao encontrada" && exit 1)
+          rm -rf ZIP_Viper_Deploy_novo-visual
+          mv /tmp/viper-novo/viper-ai-deploy-novo-visual ZIP_Viper_Deploy_novo-visual
+          rm -f viper-ai-deploy-novo-visual-planos.zip
+          ls -R ZIP_Viper_Deploy_novo-visual | head -n 120
+      - name: Commit das mudancas
+        run: |
+          git config user.name "viper-deploy"
+          git config user.email "viper-deploy@users.noreply.github.com"
+          git add -A
+          git status --short
+          git commit -m "Substituir codigo antigo pelo novo visual com planos" || echo "nada para commitar"
+          git push
