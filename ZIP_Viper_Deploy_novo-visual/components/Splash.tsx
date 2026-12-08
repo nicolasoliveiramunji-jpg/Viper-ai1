@@ -1,0 +1,87 @@
+"use client";
+import { useEffect, useState } from "react";
+
+const KEY = "viper-splash-seen";
+
+/** Splash / loading screen shown once per browser session on first entry. */
+export default function Splash() {
+  const [visible, setVisible] = useState(true);
+  const [fading, setFading] = useState(false);
+  const [progress, setProgress] = useState(0);
+
+  useEffect(() => {
+    let timers: ReturnType<typeof setTimeout>[] = [];
+    try {
+      if (window.sessionStorage.getItem(KEY)) {
+        setVisible(false);
+        return;
+      }
+    } catch {
+      // sessionStorage unavailable (e.g. private mode): show splash once, don't crash.
+    }
+    const reduced =
+      typeof window.matchMedia === "function" &&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) {
+      try {
+        window.sessionStorage.setItem(KEY, "1");
+      } catch {}
+      setVisible(false);
+      return;
+    }
+    document.body.style.overflow = "hidden";
+    const started = Date.now();
+    const DURATION = 1800;
+    const tick = () => {
+      const p = Math.min(100, Math.round(((Date.now() - started) / DURATION) * 100));
+      setProgress(p);
+      if (p >= 100) {
+        setFading(true);
+        timers.push(
+          setTimeout(() => {
+            try {
+              window.sessionStorage.setItem(KEY, "1");
+            } catch {}
+            document.body.style.overflow = "";
+            setVisible(false);
+          }, 400)
+        );
+      } else {
+        timers.push(setTimeout(tick, 30));
+      }
+    };
+    timers.push(setTimeout(tick, 30));
+    return () => {
+      timers.forEach(clearTimeout);
+      document.body.style.overflow = "";
+    };
+  }, []);
+
+  if (!visible) return null;
+
+  return (
+    <div
+      role="status"
+      aria-label="Carregando Viper AI"
+      className="splash"
+      style={{ opacity: fading ? 0 : 1 }}
+    >
+      <div className="splash-inner">
+        <div className="splash-mark" aria-hidden="true">
+          V
+        </div>
+        <div className="splash-word">
+          VIPER<span className="splash-word-ai">.ai</span>
+        </div>
+        <p className="splash-slogan">Encontre. Pontue. Venda. Publique.</p>
+        <div className="splash-bar" aria-hidden="true">
+          <div className="splash-bar-fill" style={{ width: `${progress}%` }} />
+        </div>
+        <div className="splash-meta">
+          <span>Carregando central Viper</span>
+          <span className="mono">{progress}%</span>
+        </div>
+      </div>
+    </div>
+  );
+}

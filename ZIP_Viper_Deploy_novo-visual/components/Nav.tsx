@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { getChosenPlan, formatPlanPrice } from "../lib/plans";
 const groups: { title: string; items: [string, string][] }[] = [
   { title: "Prospecção", items: [["Central de comando", "/"], ["Hunter", "/hunter"], ["Leads", "/leads"], ["CRM", "/crm"]] },
   { title: "Criação", items: [["Studio", "/studio"]] },
@@ -15,6 +17,16 @@ const Logo = () => (
 );
 export default function Nav() {
   const path = usePathname();
+  const [planLabel, setPlanLabel] = useState("a definir pelo dono");
+  useEffect(() => {
+    const update = () => {
+      const p = getChosenPlan();
+      setPlanLabel(p ? `${p.name} — ${formatPlanPrice(p)}` : "a definir pelo dono");
+    };
+    update();
+    window.addEventListener("viper-plan-changed", update);
+    return () => window.removeEventListener("viper-plan-changed", update);
+  }, []);
   return (
     <aside className="w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-white/5 min-h-screen sticky top-0 self-start h-screen overflow-y-auto bg-black/30 backdrop-blur">
       <Link href="/"><Logo /></Link>
@@ -26,7 +38,7 @@ export default function Nav() {
               className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition ${on ? "bg-emerald-500/12 text-emerald-300 shadow-[inset_2px_0_0_#2bf09a]" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}>{label}</Link>); })}
         </div>
       ))}
-      <div className="mt-auto text-xs text-zinc-500 leading-relaxed">Plano: a definir pelo dono<br />Login: Supabase Auth</div>
+      <div className="mt-auto text-xs text-zinc-500 leading-relaxed">Plano: {planLabel}<br />Login: Supabase Auth</div>
     </aside>
   );
 }

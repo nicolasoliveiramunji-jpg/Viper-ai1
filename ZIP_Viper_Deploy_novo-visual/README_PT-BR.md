@@ -9,7 +9,8 @@ A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto �
 ## O que tem neste projeto
 
 - Next.js 14, App Router, TypeScript, Tailwind — preto profundo + verde esmeralda/neon, sem copiar Snake IA.
-- Central de Comando (Início), VIPER Hunter (78 nichos em 9 grupos, país/estado/cidade/bairro com "Não sei", raio, Lead Score 0–100 determinístico), VIPER Leads, VIPER CRM Kanban de 7 etapas, VIPER Studio (4 etapas + gerador de proposta/mensagem), VIPER Sales só consulta, Central de Vendas como ÚNICO lugar de Registrar Venda, Metas (Dia/Semana/Mês + ADICIONAR META dentro do próprio painel), Configurações em abas, Painel do Dono, planos Mensal/Trimestral/Anual/Vitalício sem preço inventado.
+- Central de Comando (Início), VIPER Hunter (78 nichos em 9 grupos, país/estado/cidade/bairro com "Não sei", raio, Lead Score 0–100 determinístico), VIPER Leads, VIPER CRM Kanban de 7 etapas, VIPER Studio (4 etapas + gerador de proposta/mensagem), VIPER Sales só consulta, Central de Vendas como ÚNICO lugar de Registrar Venda, Metas (Dia/Semana/Mês + ADICIONAR META dentro do próprio painel), Configurações em abas, Painel do Dono, tela de carregamento, menu de notificações, música ambiente (Web Audio, sem arquivo) e fluxo de primeiro acesso: Carregamento → Planos → Login → plataforma.
+- Planos (valores definidos pelo dono em 2026-12-08): Mensal R$ 97/mês, Trimestral R$ 147/trimestre, Anual R$ 997/ano, Vitalício R$ 297 pagamento único. O Vitalício é o melhor valor: custa menos que 1 ano do Anual e nunca é cobrado de novo. Na segunda visita, com plano escolhido e login feito, aparece só o carregamento e a plataforma abre direto.
 - Supabase Auth (login/cadastro com e-mail e senha) + tabelas em `supabase/schema.sql`.
 
 ## Passo 1 — Crie as contas gratuitas (5 minutos)
@@ -64,7 +65,7 @@ A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto �
 
 - **Busca real de empresas:** o Hunter deste projeto mostra empresas de **demonstração local** (nomes gerados a partir do nicho/cidade, com score determinístico). Para empresas reais, precisa de uma chave da **Google Places API** (Google Cloud, tem cota gratuita) e ligar a busca no código em `app/hunter/page.tsx`. Nenhum dado real foi inventado aqui.
 - **Login com Google:** só funciona depois de ativar o provedor Google em Supabase > Authentication > Providers > Google (precisa criar credenciais no Google Cloud — grátis). O login com e-mail/senha já funciona.
-- **Pagamento real:** **não conectado.** Os planos são Mensal/Trimestral/Anual/Vitalício com preço **a definir pelo dono** no Painel do Dono. Para cobrar de verdade, crie conta no **Stripe** (só cobra comissão quando vender) e ligue o checkout — não invente pagamento nem simule cobrança.
+- **Pagamento real:** **não conectado.** Os planos são Mensal R$ 97/mês, Trimestral R$ 147/trimestre, Anual R$ 997/ano e Vitalício R$ 297 pagamento único (valores definidos pelo dono em 2026-12-08). Escolher um plano na tela de primeiro acesso só regista a escolha — nenhum pagamento é processado no site. Para cobrar de verdade, crie conta no **Stripe** (só cobra comissão quando vender) e ligue o checkout — não invente pagamento nem simule cobrança.
 - **Publicação de sites dos clientes:** o Studio cria a prévia do site, mas publicar num domínio real depende da hospedagem configurada. Não é automático neste projeto.
 
 ## Se der erro

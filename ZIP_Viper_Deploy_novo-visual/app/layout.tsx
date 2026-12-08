@@ -1,6 +1,8 @@
 import "./globals.css";
 import Nav, { MobileNav } from "../components/Nav";
 import TopBar from "../components/TopBar";
+import Splash from "../components/Splash";
+import OnboardingGate from "../components/OnboardingGate";
 import type { Metadata } from "next";
 import { Unbounded, Manrope, JetBrains_Mono } from "next/font/google";
 const display = Unbounded({ subsets: ["latin"], variable: "--font-display" });
@@ -10,11 +12,13 @@ export const metadata: Metadata = { title: "Viper AI — Encontre. Pontue. Venda
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={`${display.variable} ${body.variable} ${mono.variable}`}><body className="min-h-screen">
+      <Splash />
+      <OnboardingGate />
       <div className="flex">
         <Nav />
         <main className="flex-1 min-w-0">
           <TopBar />
-          <div className="p-4 md:p-8 pb-28 md:pb-8 max-w-6xl mx-auto">{children}</div>
+          <div className="page-enter p-4 md:p-8 pb-28 md:pb-8 max-w-6xl mx-auto">{children}</div>
           <MobileNav />
         </main>
       </div>

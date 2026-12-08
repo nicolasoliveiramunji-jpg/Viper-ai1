@@ -1,14 +1,24 @@
 "use client";
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { getSupabase } from "../../lib/supabase";
+import { ONBOARDED_KEY } from "../../lib/plans";
 export default function Login() {
   const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [msg, setMsg] = useState("");
+  const router = useRouter();
   async function submit(mode: "login" | "signup") {
     const sb = getSupabase();
     if (!sb) { setMsg("Supabase ainda não configurado. Siga o README_PT-BR.md e preencha o .env.local."); return; }
     const fn = mode === "login" ? sb.auth.signInWithPassword({ email, password }) : sb.auth.signUp({ email, password });
     const { error } = await fn;
-    setMsg(error ? "Erro: " + error.message : mode === "login" ? "Login feito!" : "Conta criada! Confirme o e-mail se o Supabase pedir.");
+    if (error) { setMsg("Erro: " + error.message); return; }
+    if (mode === "login") {
+      setMsg("Login feito! Entrando na plataforma...");
+      try { localStorage.setItem(ONBOARDED_KEY, "1"); } catch {}
+      setTimeout(() => router.push("/"), 600);
+    } else {
+      setMsg("Conta criada! Confirme o e-mail se o Supabase pedir.");
+    }
   }
   return (
     <div className="card p-6 max-w-md mx-auto space-y-3">
