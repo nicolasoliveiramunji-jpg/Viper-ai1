@@ -1,0 +1,32 @@
+name: Extrair ZIP do Viper
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'viper-ai-deploy-novo-visual-planos.zip'
+
+permissions:
+  contents: write
+
+jobs:
+  extrair:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair o ZIP para a pasta do deploy
+        run: |
+          rm -rf /tmp/viper-novo
+          mkdir -p /tmp/viper-novo
+          unzip -o viper-ai-deploy-novo-visual-planos.zip -d /tmp/viper-novo
+          ls /tmp/viper-novo
+          rm -rf ZIP_Viper_Deploy_novo-visual
+          mv /tmp/viper-novo/viper-ai-deploy-novo-visual ZIP_Viper_Deploy_novo-visual
+          ls ZIP_Viper_Deploy_novo-visual
+      - name: Commit das alteracoes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet && echo "Sem alteracoes" || git commit -m "Atualizar Viper com novo visual e planos (extraido do ZIP)"
+          git push
