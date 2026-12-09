@@ -4,54 +4,152 @@ import { useRouter } from "next/navigation";
 import { getSupabase } from "../../lib/supabase";
 import { ONBOARDED_KEY } from "../../lib/plans";
 
+// Painel de autenticação da Viper AI — um painel só para login/criar conta.
 // Login com Google: a ESTRUTURA está ligada (signInWithOAuth do Supabase).
 // O provedor Google NÃO está conectado por padrão: para funcionar, o dono
 // precisa ativar o provedor Google no Supabase (Authentication > Providers
 // > Google) com as credenciais OAuth do Google Cloud — veja o README,
 // seção "Login com Google (OAuth)". Sem isso, o Supabase devolve o erro
 // "provider is not enabled" e a tela mostra o motivo, sem inventar nada.
+//
+// Auto-login após criar a conta:
+//   1. signUp devolveu sessão? Entra direto na plataforma.
+//   2. Senão, tenta signInWithPassword logo em seguida (cobre o caso em
+//      que o Supabase cria a conta já confirmada).
+//   3. Senão (Confirm email ligado), mostra a tela bonita "Conta criada!
+//      Confirme o e-mail", com o e-mail usado e o botão "Já confirmei,
+//      entrar", que tenta o login de novo. O usuário nunca fica preso
+//      sem saber o que fazer.
+// Conta nova continua nascendo como "aguardando aprovação" (status
+// pending no Supabase) — o aviso aparece como informação, não como erro.
+
+type Mode = "login" | "signup";
+type Stage = "form" | "confirm-email" | "success";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 export default function Login() {
-  const [email, setEmail] = useState(""); const [password, setPassword] = useState(""); const [msg, setMsg] = useState("");
+  const [mode, setMode] = useState<Mode>("login");
+  const [stage, setStage] = useState<Stage>("form");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [msgKind, setMsgKind] = useState<"error" | "info">("error");
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
   const router = useRouter();
+
+  function say(text: string, kind: "error" | "info" = "error") {
+    setMsg(text);
+    setMsgKind(kind);
+  }
 
   function validate(): string | null {
     const mail = email.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) return "Informe um e-mail válido.";
+    if (!EMAIL_RE.test(mail)) return "Informe um e-mail válido.";
     if (password.length < 6) return "A senha precisa ter pelo menos 6 caracteres.";
     return null;
   }
 
-  async function submit(mode: "login" | "signup") {
+  function markOnboarded() {
+    try { localStorage.setItem(ONBOARDED_KEY, "1"); } catch { /* sem storage: segue mesmo assim */ }
+  }
+
+  /** Entra na plataforma: mostra o sucesso e redireciona para a Central. */
+  function enterPlatform() {
+    markOnboarded();
+    setStage("success");
+    setTimeout(() => router.push("/"), 900);
+  }
+
+  /** Tenta obter uma sessão após o cadastro: sessão do signUp ou login direto. */
+  async function tryAutoLogin(sb: ReturnType<typeof getSupabase>, mail: string, pass: string): Promise<boolean> {
+    try {
+      const { data } = await sb!.auth.getSession();
+      if (data.session) return true;
+    } catch { /* sem sessão legível: tenta o login direto */ }
+    const { data, error } = await sb!.auth.signInWithPassword({ email: mail, password: pass });
+    if (error) return false;
+    return !!data.session;
+  }
+
+  async function submit(submitMode: Mode) {
     const problem = validate();
-    if (problem) { setMsg(problem); return; }
+    if (problem) { say(problem); return; }
     const sb = getSupabase();
-    if (!sb) { setMsg("Supabase ainda não configurado. Siga o README_PT-BR.md e preencha o .env.local."); return; }
+    if (!sb) { say("Supabase ainda não configurado. Siga o README_PT-BR.md e preencha o .env.local."); return; }
+    const mail = email.trim().toLowerCase();
     setBusy(true); setMsg("");
-    const fn = mode === "login" ? sb.auth.signInWithPassword({ email: email.trim(), password }) : sb.auth.signUp({ email: email.trim(), password });
-    const { error } = await fn;
-    setBusy(false);
-    if (error) { setMsg("Erro: " + error.message); return; }
-    if (mode === "login") {
-      setMsg("Login feito! Entrando na plataforma...");
-      try { localStorage.setItem(ONBOARDED_KEY, "1"); } catch {}
-      setTimeout(() => router.push("/"), 600);
-    } else {
-      setMsg("Conta criada! Confirme o e-mail se o Supabase pedir.");
+
+    if (submitMode === "login") {
+      const { error } = await sb.auth.signInWithPassword({ email: mail, password });
+      setBusy(false);
+      if (error) {
+        say(error.message.includes("Email not confirmed")
+          ? "E-mail ainda não confirmado. Abra o e-mail que o Supabase enviou e clique em confirmar — depois volte aqui e tente de novo."
+          : error.message.includes("Invalid login credentials")
+            ? "E-mail ou senha incorretos. Confira e tente de novo — ou crie uma conta na aba “Criar conta”."
+            : "Erro: " + error.message);
+        return;
+      }
+      enterPlatform();
+      return;
     }
+
+    // Criar conta + auto-login
+    const { error } = await sb.auth.signUp({ email: mail, password });
+    if (error) {
+      setBusy(false);
+      if (error.message.includes("already registered") || error.message.includes("already exists")) {
+        say("Já existe uma conta com esse e-mail. Use a aba “Entrar” com a sua senha.");
+      } else {
+        say("Erro: " + error.message);
+      }
+      return;
+    }
+    const loggedIn = await tryAutoLogin(sb, mail, password);
+    setBusy(false);
+    if (loggedIn) {
+      enterPlatform();
+    } else {
+      // Supabase pede confirmação de e-mail: tela bonita com o próximo passo.
+      setStage("confirm-email");
+    }
+  }
+
+  /** Botão "Já confirmei, entrar": tenta o login com o e-mail/senha informados. */
+  async function confirmAndEnter() {
+    const problem = validate();
+    if (problem) { say(problem); return; }
+    const sb = getSupabase();
+    if (!sb) { say("Supabase ainda não configurado."); return; }
+    const mail = email.trim().toLowerCase();
+    setBusy(true); setMsg("");
+    const { data, error } = await sb.auth.signInWithPassword({ email: mail, password });
+    setBusy(false);
+    if (error) {
+      say(error.message.includes("Email not confirmed")
+        ? "O e-mail ainda não foi confirmado. Confira a caixa de entrada (e o spam) de " + mail + " e clique no link de confirmação."
+        : error.message.includes("Invalid login credentials")
+          ? "E-mail ou senha incorretos. Confira e tente de novo."
+          : "Erro: " + error.message);
+      return;
+    }
+    if (data.session) enterPlatform();
   }
 
   async function loginWithGoogle() {
     const sb = getSupabase();
-    if (!sb) { setMsg("Supabase ainda não configurado. Siga o README_PT-BR.md e preencha o .env.local."); return; }
-    setBusy(true); setMsg("");
+    if (!sb) { say("Supabase ainda não configurado. Siga o README_PT-BR.md e preencha o .env.local."); return; }
+    setGoogleBusy(true); setMsg("");
     const { error } = await sb.auth.signInWithOAuth({
       provider: "google",
       options: { redirectTo: `${window.location.origin}/` },
     });
-    setBusy(false);
+    setGoogleBusy(false);
     if (error) {
-      setMsg(
+      say(
         error.message.includes("provider is not enabled")
           ? "Login com Google ainda não habilitado: ative o provedor Google no Supabase (Authentication > Providers > Google) — veja o README."
           : "Erro: " + error.message
@@ -59,19 +157,194 @@ export default function Login() {
     }
   }
 
+  function switchMode(next: Mode) {
+    setMode(next);
+    setMsg("");
+    setStage("form");
+  }
+
+  // ---- Tela de sucesso (entrando na plataforma) ----
+  if (stage === "success") {
+    return (
+      <AuthShell>
+        <div className="text-center py-6 fade-up">
+          <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl font-black text-[#02140b]" style={{ background: "linear-gradient(135deg,#2bf09a,#12c47a)", boxShadow: "0 0 40px -6px rgba(43,240,154,.7)" }}>✓</div>
+          <h2 className="mt-4 text-xl font-bold text-white">Bem-vindo à Viper AI</h2>
+          <p className="mt-2 text-sm text-zinc-400 leading-relaxed">Login feito! Abrindo a sua Central de comando…</p>
+          <div className="mx-auto mt-5 h-1.5 w-40 rounded-full bg-white/10 overflow-hidden"><div className="h-full w-full rounded-full bg-[#2bf09a] splash-bar-fill" style={{ animation: "splash-pulse 1.2s ease-in-out infinite" }} /></div>
+          <p className="mt-5 text-xs text-zinc-500 leading-relaxed">Conta nova entra como “aguardando aprovação” e libera o uso completo depois que o dono aprova no Painel do Dono.</p>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  // ---- Tela "Conta criada! Confirme o e-mail" ----
+  if (stage === "confirm-email") {
+    return (
+      <AuthShell>
+        <div className="text-center py-2 fade-up">
+          <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl" style={{ background: "rgba(43,240,154,.12)", border: "1px solid rgba(43,240,154,.4)", color: "#8dffcc" }}>✉</div>
+          <h2 className="mt-4 text-xl font-bold text-white">Conta criada!</h2>
+          <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
+            Enviamos um e-mail de confirmação para<br />
+            <span className="font-bold text-white break-all">{email.trim().toLowerCase()}</span>
+          </p>
+          <ol className="mt-4 text-left text-sm text-zinc-300 space-y-2">
+            <li><span className="text-[#2bf09a] font-black">1.</span> Abra a caixa de entrada (confira também o spam).</li>
+            <li><span className="text-[#2bf09a] font-black">2.</span> Clique no link de confirmação do e-mail.</li>
+            <li><span className="text-[#2bf09a] font-black">3.</span> Volte aqui e toque em “Já confirmei, entrar”.</li>
+          </ol>
+          {msg && <p className={`mt-4 text-sm rounded-xl px-3 py-2.5 ${msgKind === "error" ? "text-[#ffb4b4] bg-red-500/10 border border-red-500/30" : "text-[#8dffcc] bg-[#2bf09a]/10 border border-[#2bf09a]/30"}`} role="alert">{msg}</p>}
+          <button className="btn w-full mt-5" onClick={confirmAndEnter} disabled={busy}>
+            {busy ? "Entrando…" : "Já confirmei, entrar"}
+          </button>
+          <button className="btn-ghost w-full mt-2" onClick={() => { setStage("form"); setMsg(""); }} disabled={busy}>
+            Voltar e corrigir o e-mail
+          </button>
+          <p className="mt-4 text-xs text-zinc-500 leading-relaxed">Conta nova entra como “aguardando aprovação” e libera o uso completo depois que o dono aprova no Painel do Dono.</p>
+        </div>
+      </AuthShell>
+    );
+  }
+
+  // ---- Formulário principal: Entrar / Criar conta ----
   return (
-    <div className="card p-6 max-w-md mx-auto space-y-3">
-      <h1 className="text-2xl font-black">Entrar na Viper AI</h1>
-      <p className="text-sm text-zinc-400">Login com e-mail e senha (Supabase Auth) ou com Google, quando o provedor estiver configurado no Supabase.</p>
-      <button className="btn-ghost w-full" onClick={loginWithGoogle} disabled={busy}>
-        {busy ? "Abrindo o Google…" : "Continuar com Google"}
-      </button>
-      <div className="flex items-center gap-3 text-xs text-zinc-500"><span className="flex-1 border-t border-white/10" />ou com e-mail e senha<span className="flex-1 border-t border-white/10" /></div>
-      <input type="email" placeholder="E-mail" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
-      <input type="password" placeholder="Senha (mín. 6 caracteres)" value={password} onChange={e => setPassword(e.target.value)} autoComplete="current-password" />
-      <div className="flex gap-2"><button className="btn" onClick={() => submit("login")} disabled={busy}>Entrar</button><button className="px-4 py-2 border border-zinc-700 rounded-xl" onClick={() => submit("signup")} disabled={busy}>Criar conta</button></div>
-      {msg && <p className="text-sm" role="alert">{msg}</p>}
-      <p className="text-xs text-zinc-500">Conta nova entra como “aguardando aprovação” e só usa a plataforma depois que o dono aprova no Painel do Dono.</p>
+    <AuthShell>
+      <div className="fade-up">
+        <h1 className="text-center text-[1.35rem] font-black text-white">
+          {mode === "login" ? "Entrar na Viper AI" : "Criar sua conta Viper"}
+        </h1>
+        <p className="mt-1.5 text-center text-sm text-zinc-400 leading-relaxed">
+          {mode === "login"
+            ? "Acesse sua Central de comando, Hunter, CRM e Studio."
+            : "Crie sua conta e entre direto na plataforma — sem fazer login de novo."}
+        </p>
+      </div>
+
+      <div className="mt-5 fade-up-1">
+        <button
+          type="button"
+          className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-white px-4 py-3 text-[.95rem] font-bold text-zinc-900 transition hover:bg-zinc-100 active:scale-[.98] disabled:opacity-60"
+          onClick={loginWithGoogle}
+          disabled={googleBusy || busy}
+        >
+          <GoogleG />
+          {googleBusy ? "Abrindo o Google…" : "Continuar com Google"}
+        </button>
+      </div>
+
+      <div className="mt-5 flex items-center gap-3 text-xs text-zinc-500 fade-up-1">
+        <span className="flex-1 border-t border-white/10" />
+        ou com e-mail e senha
+        <span className="flex-1 border-t border-white/10" />
+      </div>
+
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/40 p-1 fade-up-2" role="tablist" aria-label="Entrar ou criar conta">
+        <button
+          type="button" role="tab" aria-selected={mode === "login"}
+          onClick={() => switchMode("login")}
+          className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === "login" ? "bg-[#2bf09a] text-[#02140b] shadow-[0_0_20px_-4px_rgba(43,240,154,.6)]" : "text-zinc-400 hover:text-white"}`}
+        >
+          Entrar
+        </button>
+        <button
+          type="button" role="tab" aria-selected={mode === "signup"}
+          onClick={() => switchMode("signup")}
+          className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === "signup" ? "bg-[#2bf09a] text-[#02140b] shadow-[0_0_20px_-4px_rgba(43,240,154,.6)]" : "text-zinc-400 hover:text-white"}`}
+        >
+          Criar conta
+        </button>
+      </div>
+
+      <form
+        className="mt-4 space-y-3.5 fade-up-2"
+        onSubmit={e => { e.preventDefault(); void submit(mode); }}
+      >
+        <div>
+          <label htmlFor="auth-email">E-mail</label>
+          <input
+            id="auth-email" type="email" placeholder="voce@exemplo.com"
+            value={email} onChange={e => setEmail(e.target.value)}
+            autoComplete="email" inputMode="email" disabled={busy}
+          />
+        </div>
+        <div>
+          <label htmlFor="auth-password">Senha</label>
+          <div className="relative">
+            <input
+              id="auth-password" type={showPassword ? "text" : "password"}
+              placeholder={mode === "signup" ? "Crie uma senha (mín. 6 caracteres)" : "Sua senha"}
+              value={password} onChange={e => setPassword(e.target.value)}
+              autoComplete={mode === "signup" ? "new-password" : "current-password"}
+              disabled={busy} className="!pr-12"
+            />
+            <button
+              type="button" tabIndex={-1} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              onClick={() => setShowPassword(v => !v)}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-lg leading-none text-zinc-400 hover:text-white px-1"
+            >
+              {showPassword ? "🙈" : "👁"}
+            </button>
+          </div>
+          {mode === "signup" && (
+            <p className="mt-1.5 text-xs text-zinc-500">Mínimo de 6 caracteres. Use uma senha que só você saiba.</p>
+          )}
+        </div>
+
+        {msg && (
+          <p className={`text-sm rounded-xl px-3 py-2.5 leading-relaxed ${msgKind === "error" ? "text-[#ffb4b4] bg-red-500/10 border border-red-500/30" : "text-[#8dffcc] bg-[#2bf09a]/10 border border-[#2bf09a]/30"}`} role="alert">
+            {msg}
+          </p>
+        )}
+
+        <button type="submit" className="btn w-full !py-3 text-[1rem]" disabled={busy || googleBusy}>
+          {busy
+            ? (mode === "login" ? "Entrando…" : "Criando sua conta…")
+            : (mode === "login" ? "Entrar na plataforma" : "Criar conta e entrar")}
+        </button>
+      </form>
+
+      <p className="mt-4 text-center text-xs text-zinc-500 leading-relaxed fade-up-3">
+        Conta nova entra como “aguardando aprovação” e só usa a plataforma depois que o dono aprova no Painel do Dono.
+      </p>
+    </AuthShell>
+  );
+}
+
+/** Moldura do painel de autenticação: marca VIPER, card com brilho, destaques. */
+function AuthShell({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="page-enter mx-auto w-full max-w-md px-1 py-4 sm:py-8">
+      <div className="flex flex-col items-center text-center">
+        <div className="splash-mark" aria-hidden="true" style={{ width: "3.75rem", height: "3.75rem", fontSize: "1.9rem" }}>V</div>
+        <div className="mt-3 font-black text-white text-[1.6rem] leading-none tracking-tight" style={{ fontFamily: "var(--font-display), sans-serif" }}>
+          VIPER<span style={{ color: "#2bf09a" }}>.ai</span>
+        </div>
+        <p className="mt-1.5 text-xs font-bold tracking-[.22em] text-zinc-500">ENCONTRE. PONTUE. VENDA. PUBLIQUE.</p>
+      </div>
+
+      <div className="card glow mt-6 p-5 sm:p-7">
+        {children}
+      </div>
+
+      <div className="mt-5 grid grid-cols-3 gap-2 text-center">
+        {["Prospecção mundial", "Sites com IA", "CRM completo"].map(t => (
+          <div key={t} className="rounded-xl border border-white/10 bg-white/[.02] px-2 py-2.5 text-[.72rem] font-bold text-zinc-400 leading-tight">{t}</div>
+        ))}
+      </div>
+      <p className="mt-4 text-center text-[.7rem] text-zinc-600">Login seguro com Supabase Auth · Seus dados ficam na sua conta Viper AI</p>
     </div>
+  );
+}
+
+/** Letra G colorida do Google (SVG inline, sem depender de imagem externa). */
+function GoogleG() {
+  return (
+    <svg width="19" height="19" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303C33.654 32.657 29.223 36 24 36c-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" />
+      <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" />
+      <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" />
+      <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571.001-.001.002-.001.003-.002l6.19 5.238C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" />
+    </svg>
   );
 }
