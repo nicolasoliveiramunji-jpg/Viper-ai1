@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { getSupabase } from "../lib/supabase";
+import { ensureOwnProfile } from "../lib/profile";
 
 const SPLASH_KEY = "viper-splash-seen";
 
@@ -46,6 +47,9 @@ export default function OnboardingGate() {
     try {
       const { data } = await sb.auth.getSession();
       if (data.session) {
+        // Cobre o retorno do Google OAuth (não passa pelo /login):
+        // garante a linha `profiles` do usuário logado.
+        void ensureOwnProfile().catch(() => {});
         if (pathname === "/login") router.replace("/");
       } else if (pathname !== "/login") {
         router.replace("/login");
