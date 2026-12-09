@@ -9,6 +9,7 @@ on:
       - 'viper-ai-deploy-novo-visual-sunize.zip'
       - 'viper-ai-deploy-novo-visual-planos.zip'
       - 'viper-ai-deploy-novo-visual-mobile.zip'
+      - 'viper-ai-deploy-novo-visual-dono.zip'
 
 permissions:
   contents: write
@@ -22,7 +23,7 @@ jobs:
         run: |
           rm -rf /tmp/viper-novo
           mkdir -p /tmp/viper-novo
-          if [ -f viper-ai-deploy-novo-visual-login.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-login.zip; elif [ -f viper-ai-deploy-novo-visual-mobile.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-mobile.zip; elif [ -f viper-ai-deploy-novo-visual-profissional.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-profissional.zip; elif [ -f viper-ai-deploy-novo-visual-sunize.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-sunize.zip; else ZIP_FILE=viper-ai-deploy-novo-visual-planos.zip; fi
+          if [ -f viper-ai-deploy-novo-visual-dono.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-dono.zip; elif [ -f viper-ai-deploy-novo-visual-login.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-login.zip; elif [ -f viper-ai-deploy-novo-visual-mobile.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-mobile.zip; elif [ -f viper-ai-deploy-novo-visual-profissional.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-profissional.zip; elif [ -f viper-ai-deploy-novo-visual-sunize.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-sunize.zip; else ZIP_FILE=viper-ai-deploy-novo-visual-planos.zip; fi
           echo "Usando $ZIP_FILE"
           echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_ENV"
           unzip -o "$ZIP_FILE" -d /tmp/viper-novo
