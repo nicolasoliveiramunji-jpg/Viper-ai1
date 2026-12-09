@@ -26,13 +26,14 @@ export default function NotificationsBell() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [read, setRead] = useState<string[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
+  const [muted, setMuted] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
   function build(): Note[] {
     const list: Note[] = [{
       id: "welcome",
       title: "Bem-vindo à Viper AI",
-      body: "Escolha seu plano, crie sua conta e comece a prospectar.",
+      body: "Comece buscando empresas no Hunter e salve os melhores leads.",
       time: "Agora",
     }];
     const plan = getChosenPlan();
@@ -47,6 +48,8 @@ export default function NotificationsBell() {
   }
 
   useEffect(() => {
+    const syncMute = () => setMuted(localStorage.getItem("viper_pref_notif") === "off");
+    syncMute(); window.addEventListener("viper-prefs-changed", syncMute);
     setRead(readIds(READ_KEY));
     setHidden(readIds(HIDDEN_KEY));
     setNotes(build());
@@ -67,7 +70,7 @@ export default function NotificationsBell() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  const visible = notes.filter((n) => !hidden.includes(n.id));
+  const visible = muted ? [] : notes.filter((n) => !hidden.includes(n.id));
   const unread = visible.filter((n) => !read.includes(n.id));
 
   function markAllRead() {
@@ -106,7 +109,7 @@ export default function NotificationsBell() {
             <span className="text-xs text-zinc-400">{unread.length > 0 ? `${unread.length} não lida${unread.length > 1 ? "s" : ""}` : "Tudo lido"}</span>
           </div>
           {visible.length === 0 ? (
-            <p className="notif-empty">Nenhuma notificação. Novas atividades da sua conta aparecem aqui.</p>
+            <p className="notif-empty">{muted ? "Notificações desativadas em Configurações." : "Nenhuma notificação. Novas atividades da sua conta aparecem aqui."}</p>
           ) : (
             <ul className="notif-list">
               {visible.map((n) => (

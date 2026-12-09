@@ -1,7 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import PlanCheckout from "../../components/PlanCheckout";
+import { PerfilPanel, AparenciaPanel, NotificacoesPanel, SegurancaPanel, DispositivosPanel, PreferenciasPanel, Section } from "../../components/settings/Panels";
 import { PLANS, getChosenPlan, formatPlanPrice, type Plan, type PlanId, getPlanPaymentStatus, getPendingPayment, getPlanMpId, setPlanPaymentStatus, activatePlan, type PendingPayment, type PlanPaymentStatus, getPendingGateway, getPendingOrderId, type PaymentGateway } from "../../lib/plans";
+import { ensureOwnProfile, loadOwnProfile } from "../../lib/profile";
+import { getSupabase } from "../../lib/supabase";
 // Links diretos de checkout da Kiwify (produtos criados em 2026-12-08,
 // afiliados a 30%). A confirmação de pagamento da Kiwify ainda NÃO
 // atualiza o plano automaticamente na Viper — o webhook da Kiwify não
@@ -14,7 +17,9 @@ const KIWIFY_CHECKOUTS: { id: PlanId; url: string }[] = [
 ];
 const TABS = ["Perfil", "Aparência", "Notificações", "Segurança", "Dispositivos", "Assinatura e Planos", "Preferências"];
 export default function Config() {
-  const [tab, setTab] = useState("Perfil"); const [name, setName] = useState("Nicolas");
+  const [tab, setTab] = useState("Perfil"); const [name, setName] = useState("");
+  const [nameMsg, setNameMsg] = useState("");
+  const [nameBusy, setNameBusy] = useState(false);
   const [chosen, setChosen] = useState<Plan | null>(null);
   const [payStatus, setPayStatus] = useState<PlanPaymentStatus>("none");
   const [pending, setPending] = useState<PendingPayment | null>(null);
@@ -23,6 +28,31 @@ export default function Config() {
   const [payMsg, setPayMsg] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { refreshPaymentState(); }, []);
+  // Nome do perfil: antes era um valor fixo "Nicolas" no código — nunca
+  // lido do banco. Agora carrega da própria linha `profiles` do usuário.
+  useEffect(() => {
+    let alive = true;
+    void ensureOwnProfile().then(async () => {
+      const p = await loadOwnProfile();
+      if (alive && p?.name) setName(p.name);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  async function saveName() {
+    const sb = getSupabase();
+    if (!sb) { setNameMsg("Supabase não configurado."); return; }
+    const value = name.trim();
+    if (!value) { setNameMsg("Informe um nome."); return; }
+    setNameBusy(true); setNameMsg("");
+    try {
+      const { data } = await sb.auth.getSession();
+      const user = data.session?.user;
+      if (!user) { setNameMsg("Faça login para salvar o nome."); setNameBusy(false); return; }
+      const { error } = await sb.from("profiles").update({ name: value }).eq("id", user.id);
+      setNameMsg(error ? "Não foi possível salvar o nome." : "Nome salvo no seu perfil.");
+    } catch { setNameMsg("Não foi possível salvar o nome."); }
+    setNameBusy(false);
+  }
   function refreshPaymentState() {
     setChosen(getChosenPlan());
     setPayStatus(getPlanPaymentStatus());
@@ -119,15 +149,19 @@ export default function Config() {
     setBusy(false);
   }
   return (
-    <div className="space-y-4"><h1 className="text-3xl font-black">Configurações</h1>
-      <div className="flex gap-2 overflow-x-auto flex-nowrap pb-1 -mx-1 px-1">{TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-sm ${tab === t ? "bg-emerald-500 text-black font-bold" : "border border-zinc-700"}`}>{t}</button>)}</div>
-      <div className="card p-4">
-        {tab === "Perfil" && <><label>Nome<input value={name} onChange={e => setName(e.target.value)} /></label><p className="text-sm text-zinc-400 mt-2">Foto, plano e função aparecem aqui. Salvo no perfil (Supabase) quando configurado.</p></>}
-        {tab === "Aparência" && <p>Tema: preto profundo + verde esmeralda. Claro/escuro e densidade podem ser ajustados aqui.</p>}
-        {tab === "Notificações" && <p>Ative ou desative avisos de novos leads, vendas e metas.</p>}
-        {tab === "Segurança" && <p>Senha e sessões. Login com Google/telefone: <b>não conectado</b> — configure o provedor no Supabase (veja o README).</p>}
-        {tab === "Dispositivos" && <p>Dispositivo atual: navegador (user agent do seu aparelho). Sessões ativas aparecem aqui quando o Supabase Auth estiver ligado.</p>}
-        {tab === "Assinatura e Planos" && <div className="space-y-2">
+    <div className="space-y-5">
+      <div><h1>Configurações</h1><p className="text-sm text-zinc-400 mt-2">Perfil, segurança, preferências e assinatura da sua conta.</p></div>
+      <div className="grid md:grid-cols-[14.5rem_1fr] gap-4 items-start">
+        <nav aria-label="Seções das configurações" className="flex md:flex-col gap-1 overflow-x-auto md:overflow-visible -mx-4 px-4 md:mx-0 md:px-0 pb-1 md:card md:p-2">
+          {TABS.map(t => <button key={t} type="button" onClick={() => setTab(t)} aria-current={tab === t} className="settings-tab md:w-full shrink-0 md:shrink">{t}</button>)}
+        </nav>
+        <div className="card p-5 md:p-6 min-w-0">
+        {tab === "Perfil" && <PerfilPanel name={name} setName={setName} save={saveName} busy={nameBusy} msg={nameMsg} />}
+        {tab === "Aparência" && <AparenciaPanel />}
+        {tab === "Notificações" && <NotificacoesPanel />}
+        {tab === "Segurança" && <SegurancaPanel />}
+        {tab === "Dispositivos" && <DispositivosPanel />}
+        {tab === "Assinatura e Planos" && <Section title="Assinatura e planos" description="Plano atual, pagamento e links de compra."><div className="space-y-2">
           <p>Seu plano atual: <b>{chosen ? `${chosen.name} — ${formatPlanPrice(chosen)}` : "nenhum plano escolhido neste navegador"}</b>.</p>
           <p className="text-sm">Gateway de pagamento: <b>Sunize</b> (conta de um adulto titular). Status do pagamento: <b>{payStatus === "active" ? "ativo (confirmado pela Sunize)" : payStatus === "pending_payment" ? "pagamento pendente de confirmação" : payStatus === "cancelled" ? "assinatura cancelada" : "sem pagamento registrado"}</b>.</p>
           {pending && <p className="text-sm text-zinc-300">Pagamento em andamento: {pending.planId} — {pending.kind === "one_time" ? "pagamento único" : "assinatura"} ({pending.email}) — gateway: {pending.gateway ?? gateway}.</p>}
@@ -155,8 +189,9 @@ export default function Config() {
               ); })}
             </ul>
           </div>
-        </div>}
-        {tab === "Preferências" && <p>Moeda (BRL/USD/EUR), idioma e metas do dia/semana/mês.</p>}
+        </div></Section>}
+        {tab === "Preferências" && <PreferenciasPanel />}
+        </div>
       </div>
     </div>
   );

@@ -6,6 +6,15 @@ A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto �
 
 **Você NÃO precisa pagar:** GitHub, Vercel (plano Hobby) e Supabase (plano Free) são grátis para começar. Só paga depois, se bombar muito e estourar o limite grátis, ou se um dia quiser domínio próprio (não precisa agora).
 
+## Novidades desta versão (visual + dados reais)
+
+- **Dados na sua conta:** leads, vendas, metas e buscas agora são salvos nas tabelas do Supabase (`leads`, `sales`, `goals`, `searches`), com acesso só do dono dos dados. Sem login/Supabase, continua funcionando em modo demonstração no navegador. Dados que já estavam salvos no navegador sobem para a conta automaticamente, uma única vez.
+- **Hunter:** cards com anel de Lead Score, WhatsApp e telefone em destaque, filtros, ordenação e 78 nichos em 9 grupos. Os resultados continuam sendo **demonstração** (não são empresas reais).
+- **Central de Comando:** gráfico de faturamento (14 dias) e atividade recente com os dados reais da conta.
+- **Metas:** anéis do dia, da semana e do mês; o formulário de nova meta abre dentro da própria tela.
+- **CRM:** funil de 7 etapas com arrastar e soltar (mouse e toque) e seletor de etapa como alternativa.
+- **Configurações em abas** (perfil, aparência, notificações, segurança, dispositivos, assinatura e preferências) e **Studio** com etapas, prévia no computador/celular e download do site em HTML.
+
 ## O que tem neste projeto
 
 - Next.js 14, App Router, TypeScript, Tailwind — preto profundo + verde esmeralda/neon, sem copiar Snake IA.
@@ -183,3 +192,9 @@ O código está pronto (botão na tela de login). Para ligar, sem inventar crede
 - `supabase/schema.sql` — tabelas do banco
 - `.env.example` — modelo das variáveis (copie para `.env.local` para rodar no notebook com `npm install` + `npm run dev`)
 - `package.json` — scripts: `npm run dev`, `npm run build`, `npm run start`
+
+### 5. Aprovação de cadastro — se não funcionar
+- **Painel do Dono abre, mas a lista fica vazia ou aparece o aviso de "chave de serviço inválida":** a lista e as aprovações dependem da `SUPABASE_SERVICE_ROLE_KEY` no Vercel. Copie a chave atual em Supabase → Settings → API Keys → `service_role` (secret) → Vercel → projeto viperai → Settings → Environment Variables → `SUPABASE_SERVICE_ROLE_KEY` → Save → Deployments → Redeploy. Depois abra o /admin e clique em "Recarregar lista".
+- **Usuário novo não aparece para aprovar:** a linha em `profiles` é criada no login (`ensureOwnProfile`, `lib/profile.ts`). Se o cadastro foi feito antes dessa correção, basta o usuário entrar de novo na plataforma que a linha é criada como `pending` e aparece no painel.
+- **Conta fica em "aguardando aprovação":** o dono aprova em /admin (botão Aprovar). O usuário não precisa fazer mais nada: na tela "CONTA EM ANÁLISE", o botão "VERIFICAR STATUS DO ACESSO" relê o status e, aprovado, entra direto na plataforma. Não há comprovante de pagamento — a aprovação é do dono, não por comprovante.
+- **O dono nunca fica preso na análise:** a trava de status (`components/OnboardingGate.tsx`) sempre deixa entrar quem tem role `owner`, qualquer que seja o status gravado.
