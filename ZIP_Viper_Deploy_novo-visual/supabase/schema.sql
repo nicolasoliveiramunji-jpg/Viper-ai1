@@ -135,31 +135,3 @@ create policy "proprias metas" on goals for all using (auth.uid() = user_id);
 create policy "proprios sites" on sites for all using (auth.uid() = user_id);
 create policy "proprios pagamentos" on payments for all using (auth.uid() = user_id);
 create policy "proprias buscas" on searches for all using (auth.uid() = user_id);
--- Endurecimento (2026-12-08): a política "proprio perfil" deixa o usuário
--- ler/alterar a PRÓPRIA linha — inclusive a coluna `role`. Sem esta
--- trava, qualquer usuário logado poderia se promover a dono com uma
--- chamada direta à API (chave anon). O trigger abaixo impede isso:
--- quando a requisição vem com JWT de usuário comum (role
--- 'authenticated'), role e status NÃO podem ser alterados (na inserção
--- viram 'user'/'pending'; na atualização mantêm o valor anterior).
--- Chamadas com service_role e o SQL Editor direto (sem JWT) passam
--- livres — é assim que o dono define role='owner' e aprova contas.
-create or replace function public.protect_profile_role() returns trigger as $$
-declare
-  jwt_role text := coalesce((current_setting('request.jwt.claims', true)::jsonb ->> 'role'), '');
-begin
-  if jwt_role = 'authenticated' then
-    if TG_OP = 'INSERT' then
-      NEW.role := 'user';
-      NEW.status := 'pending';
-    else
-      NEW.role := OLD.role;
-      NEW.status := OLD.status;
-    end if;
-  end if;
-  return NEW;
-end;
-$$ language plpgsql security definer;
-drop trigger if exists protect_profile_role on profiles;
-create trigger protect_profile_role before insert or update on profiles
-  for each row execute function public.protect_profile_role();
