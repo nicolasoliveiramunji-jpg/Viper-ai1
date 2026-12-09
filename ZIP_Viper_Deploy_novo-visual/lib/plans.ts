@@ -60,7 +60,13 @@ export function setPlanPaymentStatus(s: PlanPaymentStatus) {
 export function savePendingPayment(p: PendingPayment) {
   try {
     window.localStorage.setItem(PLAN_PENDING_KEY, JSON.stringify(p));
-    window.localStorage.setItem(PLAN_KEY, p.planId);
+    // CORRIGIDO (2026-12-09, bug do "Vitalício sem comprar"): antes, esta
+    // função também gravava PLAN_KEY (viper_plan) com o plano clicado —
+    // ou seja, SÓ CLICAR em "Escolher Vitalício" já marcava Vitalício
+    // como plano atual no menu e no perfil, antes de qualquer pagamento.
+    // Agora o plano clicado fica SÓ como pagamento pendente (chave
+    // viper_plan_pending); o plano atual é lido do perfil no Supabase
+    // (lib/profile.ts), nunca daqui.
     if (p.gateway) window.localStorage.setItem(PLAN_GATEWAY_KEY, p.gateway);
     if (p.orderId) window.localStorage.setItem(PLAN_ORDER_ID_KEY, p.orderId);
     setPlanPaymentStatus("pending_payment");
@@ -117,3 +123,64 @@ export function hasChosenPlan(): boolean {
   try { return window.localStorage.getItem(PLAN_CHOSEN_KEY) === "1" || !!window.localStorage.getItem(PLAN_KEY); } catch { return false; }
 }
 export function formatPlanPrice(p: Plan): string { return `${p.priceLabel} ${p.period}`; }
+
+/**
+ * Remove o plano gravado no navegador quando ele diverge do plano real
+ * do banco — sobra do bug antigo, em que clicar num plano já gravava
+ * `viper_plan` (ex.: Vitalício sem pagar). NÃO apaga quando há um
+ * pagamento em andamento para esse plano nem quando o pagamento já foi
+ * confirmado neste navegador (status "active": a confirmação ainda pode
+ * estar a caminho do servidor via webhook). A exibição do plano não
+ * depende disto — menu e perfil leem o Supabase (lib/profile.ts).
+ */
+export function clearStaleLocalPlan(dbPlan: PlanId | null) {
+  if (typeof window === "undefined") return;
+  try {
+    const local = window.localStorage.getItem(PLAN_KEY) as PlanId | null;
+    if (!local || local === dbPlan) return;
+    const pending = getPendingPayment();
+    if (pending && pending.planId === local) return; // pagamento em andamento: mantém
+    if (getPlanPaymentStatus() === "active") return; // confirmado aqui, webhook a caminho: mantém
+    window.localStorage.removeItem(PLAN_KEY);
+    window.localStorage.removeItem(PLAN_CHOSEN_KEY);
+    window.dispatchEvent(new Event("viper-plan-changed"));
+  } catch {}
+}
+
+/**
+ * Sincroniza o plano confirmado no gateway com o banco (perfil do
+ * usuário logado), chamando POST /api/plan/activate. O servidor
+ * re-confere o pagamento no gateway/tabela `payments` e só então grava
+ * o plano via activatePlanForPayer() — o mesmo caminho do webhook.
+ * Best-effort: o webhook continua sendo o caminho principal; se isto
+ * falhar, o plano é ativado quando o webhook chegar. Nunca joga erro.
+ */
+export async function syncPlanToServer(opts: {
+  plan: PlanId;
+  gateway: PaymentGateway;
+  transactionId?: string;
+  subscriptionId?: string;
+  orderId?: string;
+  callback?: string;
+  preapprovalId?: string;
+  paymentId?: string;
+}): Promise<boolean> {
+  try {
+    const { getSupabase } = await import("./supabase");
+    const { withTimeout, SLOW_NETWORK_MSG } = await import("./timeout");
+    const sb = getSupabase();
+    if (!sb) return false;
+    const { data } = await withTimeout(sb.auth.getSession(), 5000, SLOW_NETWORK_MSG);
+    const token = data.session?.access_token;
+    if (!token) return false; // sem login: o webhook ativa pelo e-mail do pagador
+    const res = await withTimeout(fetch("/api/plan/activate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(opts),
+    }), 10000, SLOW_NETWORK_MSG);
+    const out = await res.json().catch(() => ({}));
+    return res.ok && out?.ok === true;
+  } catch {
+    return false;
+  }
+}
