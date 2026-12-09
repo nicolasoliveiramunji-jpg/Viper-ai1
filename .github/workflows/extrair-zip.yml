@@ -1,5 +1,6 @@
 name: Extrair ZIP do Viper
 
+
 on:
   workflow_dispatch:
   push:
@@ -7,6 +8,7 @@ on:
       - 'viper-ai-deploy-novo-visual-profissional.zip'
       - 'viper-ai-deploy-novo-visual-sunize.zip'
       - 'viper-ai-deploy-novo-visual-planos.zip'
+      - 'viper-ai-deploy-novo-visual-mobile.zip'
 
 permissions:
   contents: write
@@ -20,8 +22,9 @@ jobs:
         run: |
           rm -rf /tmp/viper-novo
           mkdir -p /tmp/viper-novo
-          if [ -f viper-ai-deploy-novo-visual-profissional.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-profissional.zip; elif [ -f viper-ai-deploy-novo-visual-sunize.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-sunize.zip; else ZIP_FILE=viper-ai-deploy-novo-visual-planos.zip; fi
+          if [ -f viper-ai-deploy-novo-visual-mobile.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-mobile.zip; elif [ -f viper-ai-deploy-novo-visual-profissional.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-profissional.zip; elif [ -f viper-ai-deploy-novo-visual-sunize.zip ]; then ZIP_FILE=viper-ai-deploy-novo-visual-sunize.zip; else ZIP_FILE=viper-ai-deploy-novo-visual-planos.zip; fi
           echo "Usando $ZIP_FILE"
+          echo "ZIP_FILE=$ZIP_FILE" >> "$GITHUB_ENV"
           unzip -o "$ZIP_FILE" -d /tmp/viper-novo
           ls /tmp/viper-novo
           rm -rf ZIP_Viper_Deploy_novo-visual
@@ -32,5 +35,5 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add -A
-          git diff --cached --quiet && echo "Sem alteracoes" || git commit -m "Atualizar Viper para versao PROFISSIONAL novo visual (extraido do ZIP)"
+          git diff --cached --quiet && echo "Sem alteracoes" || git commit -m "Atualizar Viper novo visual (extraido de $ZIP_FILE)"
           git push
