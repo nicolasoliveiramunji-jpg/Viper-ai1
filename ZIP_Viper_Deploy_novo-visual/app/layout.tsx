@@ -1,6 +1,7 @@
 import "./globals.css";
 import Nav, { MobileNav } from "../components/Nav";
 import TopBar from "../components/TopBar";
+import PrefsApplier from "../components/PrefsApplier";
 import Splash from "../components/Splash";
 import OnboardingGate from "../components/OnboardingGate";
 import type { Metadata, Viewport } from "next";
@@ -15,6 +16,7 @@ export const viewport: Viewport = { width: "device-width", initialScale: 1, view
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="pt-BR" className={`${display.variable} ${body.variable} ${mono.variable}`}><body className="min-h-screen">
+      <PrefsApplier />
       <Splash />
       <OnboardingGate />
       <div className="flex">

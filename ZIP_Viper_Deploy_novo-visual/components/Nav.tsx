@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { getChosenPlan, formatPlanPrice } from "../lib/plans";
+import { PLANS, formatPlanPrice } from "../lib/plans";
+import { useOwnProfile } from "../lib/profile";
 import { getSupabase } from "../lib/supabase";
 
 export const MENU_OPEN_EVENT = "viper-open-menu";
@@ -17,6 +18,45 @@ const groups: { title: string; items: [string, string][] }[] = [
   { title: "Conta", items: [["Configurações", "/config"], ["Painel do Dono", "/admin"]] },
 ];
 
+/**
+ * Visibilidade do Painel do Dono: SÓ para o dono.
+ * A role é lida da tabela `profiles` no Supabase (mesma fonte que o
+ * /admin usa no servidor), com a sessão autenticada e a chave anon:
+ * a RLS "proprio perfil" (auth.uid() = id) deixa cada usuário ler a
+ * PRÓPRIA linha — nada vem de localStorage e nada é confiado do
+ * navegador. Padrão seguro: escondido até provar que é dono (sem
+ * sessão, sem perfil ou role != "owner" → item invisível).
+ * Isso é só VISIBILIDADE do menu: a trava real continua no servidor
+ * (lib/admin-server.ts / rotas /api/admin/*) e não foi tocada.
+ */
+export function useIsOwner() {
+  const [isOwner, setIsOwner] = useState(false);
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb) return;
+    let alive = true;
+    const check = async (userId: string | null) => {
+      if (!userId) { if (alive) setIsOwner(false); return; }
+      try {
+        const { data } = await sb.from("profiles").select("role").eq("id", userId).single();
+        if (alive) setIsOwner((data as any)?.role === "owner");
+      } catch { if (alive) setIsOwner(false); }
+    };
+    sb.auth.getSession().then(({ data }) => check(data.session?.user?.id ?? null)).catch(() => {});
+    const { data: sub } = sb.auth.onAuthStateChange((_e, session) => check(session?.user?.id ?? null));
+    return () => { alive = false; sub.subscription.unsubscribe(); };
+  }, []);
+  return isOwner;
+}
+
+/** Grupos do menu já sem o Painel do Dono quando não é o dono. */
+function visibleGroups(isOwner: boolean) {
+  if (isOwner) return groups;
+  return groups
+    .map(g => ({ ...g, items: g.items.filter(([label]) => label !== "Painel do Dono") }))
+    .filter(g => g.items.length > 0);
+}
+
 const Logo = () => (
   <div className="flex items-center gap-2.5">
     <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden><path d="M4 6l12 20L28 6l-6 0-6 10.5L10 6z" fill="#2bf09a" /><circle cx="16" cy="6.5" r="1.6" fill="#030504" /></svg>
@@ -24,18 +64,24 @@ const Logo = () => (
   </div>
 );
 
+/**
+ * Rótulo do plano no menu — SEMPRE do perfil no Supabase (fonte única).
+ * CORRIGIDO (2026-12-09, bug do "Vitalício sem comprar"): antes lia o
+ * localStorage (getChosenPlan/viper_plan), que era gravado só de CLICAR
+ * num plano — o dono via "Vitalício" sem nunca ter pago. Agora:
+ *   - sem login / carregando → "a definir pelo dono";
+ *   - perfil sem plano → "nenhum plano ativo" (nunca inventa plano);
+ *   - perfil com plano → nome + preço do banco.
+ * Um plano local divergente (sobra do bug) é limpo pelo hook.
+ */
 function usePlanLabel() {
-  const [planLabel, setPlanLabel] = useState("a definir pelo dono");
-  useEffect(() => {
-    const update = () => {
-      const p = getChosenPlan();
-      setPlanLabel(p ? `${p.name} — ${formatPlanPrice(p)}` : "a definir pelo dono");
-    };
-    update();
-    window.addEventListener("viper-plan-changed", update);
-    return () => window.removeEventListener("viper-plan-changed", update);
-  }, []);
-  return planLabel;
+  const { profile, loading } = useOwnProfile();
+  if (loading || !profile) return "a definir pelo dono";
+  const planId = (profile.plan ?? null) as string | null;
+  if (!planId) return "nenhum plano ativo";
+  const plan = PLANS.find((p) => p.id === planId);
+  if (!plan) return planId;
+  return `${plan.name} — ${formatPlanPrice(plan)}`;
 }
 
 /** Drawer mobile: o menu COMPLETO (Metas, Configurações, Perfil e Painel do
@@ -47,6 +93,8 @@ export function MobileDrawer() {
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
   const planLabel = usePlanLabel();
+  const isOwner = useIsOwner();
+  const menuGroups = visibleGroups(isOwner);
 
   useEffect(() => {
     const onOpen = () => setOpen(true);
@@ -110,7 +158,7 @@ export function MobileDrawer() {
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-5">
-          {groups.map(g => (
+          {menuGroups.map(g => (
             <div key={g.title}>
               <div className="text-xs text-zinc-500 mb-1.5 px-3">{g.title}</div>
               {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
@@ -128,11 +176,13 @@ export function MobileDrawer() {
 export default function Nav() {
   const path = usePathname();
   const planLabel = usePlanLabel();
+  const isOwner = useIsOwner();
+  const menuGroups = visibleGroups(isOwner);
   return (
     <>
       <aside className="w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-white/5 min-h-screen sticky top-0 self-start h-screen overflow-y-auto bg-black/30 backdrop-blur">
         <Link href="/"><Logo /></Link>
-        {groups.map(g => (
+        {menuGroups.map(g => (
           <div key={g.title}>
             <div className="text-xs text-zinc-500 mb-1.5 px-3">{g.title}</div>
             {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
