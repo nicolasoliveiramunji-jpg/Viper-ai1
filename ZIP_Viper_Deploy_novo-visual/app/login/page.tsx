@@ -2,8 +2,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "../../lib/supabase";
-import { ensureOwnProfile } from "../../lib/profile";
-import ViperMark from "../../components/ViperMark";
 import { ONBOARDED_KEY } from "../../lib/plans";
 
 // Painel de autenticação da Viper AI — um painel só para login/criar conta.
@@ -61,9 +59,6 @@ export default function Login() {
   /** Entra na plataforma: mostra o sucesso e redireciona para a Central. */
   function enterPlatform() {
     markOnboarded();
-    // Garante a linha `profiles` do usuário (sem ela o Painel do Dono
-    // nem o lista para aprovação). Não trava a entrada se falhar.
-    void ensureOwnProfile().catch(() => {});
     setStage("success");
     setTimeout(() => router.push("/"), 900);
   }
@@ -173,7 +168,7 @@ export default function Login() {
     return (
       <AuthShell>
         <div className="text-center py-6 fade-up">
-          <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl font-black text-[#02140b] anim-pop" style={{ background: "linear-gradient(135deg,#2bf09a,#12c47a)", boxShadow: "0 0 40px -6px rgba(43,240,154,.7)" }}>✓</div>
+          <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl font-black text-[#02140b]" style={{ background: "linear-gradient(135deg,#2bf09a,#12c47a)", boxShadow: "0 0 40px -6px rgba(43,240,154,.7)" }}>✓</div>
           <h2 className="mt-4 text-xl font-bold text-white">Bem-vindo à Viper AI</h2>
           <p className="mt-2 text-sm text-zinc-400 leading-relaxed">Login feito! Abrindo a sua Central de comando…</p>
           <div className="mx-auto mt-5 h-1.5 w-40 rounded-full bg-white/10 overflow-hidden"><div className="h-full w-full rounded-full bg-[#2bf09a] splash-bar-fill" style={{ animation: "splash-pulse 1.2s ease-in-out infinite" }} /></div>
@@ -188,7 +183,7 @@ export default function Login() {
     return (
       <AuthShell>
         <div className="text-center py-2 fade-up">
-          <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl anim-pop" style={{ background: "rgba(43,240,154,.12)", border: "1px solid rgba(43,240,154,.4)", color: "#8dffcc" }}>✉</div>
+          <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl" style={{ background: "rgba(43,240,154,.12)", border: "1px solid rgba(43,240,154,.4)", color: "#8dffcc" }}>✉</div>
           <h2 className="mt-4 text-xl font-bold text-white">Conta criada!</h2>
           <p className="mt-2 text-sm text-zinc-400 leading-relaxed">
             Enviamos um e-mail de confirmação para<br />
@@ -229,7 +224,7 @@ export default function Login() {
       <div className="mt-5 fade-up-1">
         <button
           type="button"
-          className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-white px-4 py-3 text-[.95rem] font-bold text-zinc-900 transition hover:bg-zinc-100 hover-lift active:scale-[.98] disabled:opacity-60"
+          className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-white px-4 py-3 text-[.95rem] font-bold text-zinc-900 transition hover:bg-zinc-100 active:scale-[.98] disabled:opacity-60"
           onClick={loginWithGoogle}
           disabled={googleBusy || busy}
         >
@@ -262,8 +257,7 @@ export default function Login() {
       </div>
 
       <form
-        key={mode}
-        className="mt-4 space-y-3.5 fade-up"
+        className="mt-4 space-y-3.5 fade-up-2"
         onSubmit={e => { e.preventDefault(); void submit(mode); }}
       >
         <div>
@@ -303,7 +297,7 @@ export default function Login() {
           </p>
         )}
 
-        <button type="submit" className="btn btn-shine hover-lift w-full !py-3 text-[1rem]" disabled={busy || googleBusy}>
+        <button type="submit" className="btn w-full !py-3 text-[1rem]" disabled={busy || googleBusy}>
           {busy
             ? (mode === "login" ? "Entrando…" : "Criando sua conta…")
             : (mode === "login" ? "Entrar na plataforma" : "Criar conta e entrar")}
@@ -320,27 +314,22 @@ export default function Login() {
 /** Moldura do painel de autenticação: marca VIPER, card com brilho, destaques. */
 function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="login-shell page-enter mx-auto w-full max-w-md px-1 py-4 sm:py-8">
+    <div className="page-enter mx-auto w-full max-w-md px-1 py-4 sm:py-8">
       <div className="flex flex-col items-center text-center">
-        <div className="relative grid place-items-center" aria-hidden="true">
-          <span className="splash-ring" style={{ width: "4.6rem", height: "4.6rem" }} />
-          <div className="splash-mark" style={{ width: "3.75rem", height: "3.75rem" }}>
-            <ViperMark size={34} />
-          </div>
-        </div>
+        <div className="splash-mark" aria-hidden="true" style={{ width: "3.75rem", height: "3.75rem", fontSize: "1.9rem" }}>V</div>
         <div className="mt-3 font-black text-white text-[1.6rem] leading-none tracking-tight" style={{ fontFamily: "var(--font-display), sans-serif" }}>
           VIPER<span style={{ color: "#2bf09a" }}>.ai</span>
         </div>
         <p className="mt-1.5 text-xs font-bold tracking-[.22em] text-zinc-500">ENCONTRE. PONTUE. VENDA. PUBLIQUE.</p>
       </div>
 
-      <div className="card card-premium glow mt-6 p-5 sm:p-7">
+      <div className="card glow mt-6 p-5 sm:p-7">
         {children}
       </div>
 
-      <div className="mt-5 grid grid-cols-3 gap-2 text-center fade-up-3">
+      <div className="mt-5 grid grid-cols-3 gap-2 text-center">
         {["Prospecção mundial", "Sites com IA", "CRM completo"].map(t => (
-          <div key={t} className="rounded-xl border border-white/10 bg-white/[.02] px-2 py-2.5 text-[.72rem] font-bold text-zinc-400 leading-tight hover-lift">{t}</div>
+          <div key={t} className="rounded-xl border border-white/10 bg-white/[.02] px-2 py-2.5 text-[.72rem] font-bold text-zinc-400 leading-tight">{t}</div>
         ))}
       </div>
       <p className="mt-4 text-center text-[.7rem] text-zinc-600">Login seguro com Supabase Auth · Seus dados ficam na sua conta Viper AI</p>
