@@ -53,6 +53,33 @@ update plan_offers set price_cents = 9700 where plan = 'mensal';
 update plan_offers set price_cents = 14700 where plan = 'trimestral';
 update plan_offers set price_cents = 99700 where plan = 'anual';
 update plan_offers set price_cents = 29700 where plan = 'vitalicio';
+-- Evolução profissional (2026-12-08): status de aprovação do usuário,
+-- datas do plano (calculadas no servidor) e histórico de auditoria.
+-- status: 'pending' (aguardando aprovação do dono — padrão de todo
+-- cadastro novo), 'active' (aprovado), 'blocked' (recusado/bloqueado).
+-- plan_started_at / plan_expires_at: o vencimento é calculado no
+-- servidor (Mensal +1 mês, Trimestral +3, Anual +12, Vitalício nunca
+-- vence). O status do plano é sempre derivado dessas datas na leitura.
+alter table profiles add column if not exists status text default 'pending' check (status in ('pending','active','blocked'));
+alter table profiles add column if not exists plan_started_at timestamptz;
+alter table profiles add column if not exists plan_expires_at timestamptz;
+-- Contas que já eram donas continuam ativas (não ficam pendentes).
+update profiles set status = 'active' where role = 'owner';
+-- Histórico de auditoria das ações do Painel do Dono (aprovação, recusa,
+-- bloqueio, desbloqueio, alteração de plano, conferência de expiração).
+-- Só o service_role escreve/lê (rotas /api/admin/*); RLS ligado sem
+-- política permissiva para usuários comuns.
+create table if not exists admin_audit_log (
+  id uuid primary key default gen_random_uuid(),
+  actor_id uuid references auth.users(id) on delete set null,
+  target_user_id uuid references auth.users(id) on delete set null,
+  action text not null,
+  details jsonb default '{}'::jsonb,
+  created_at timestamptz default now()
+);
+alter table admin_audit_log enable row level security;
+create index if not exists admin_audit_log_created_idx on admin_audit_log (created_at desc);
+create index if not exists admin_audit_log_target_idx on admin_audit_log (target_user_id);
 -- Pagamentos (Mercado Pago, Cakto e Sunize — fonte de verdade do webhook).
 -- Só um status "approved" (pagamento único, Mercado Pago) / "paid"
 -- (Cakto e Sunize, normalizado no webhook) ou "authorized" (assinatura,

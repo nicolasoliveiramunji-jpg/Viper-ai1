@@ -28,6 +28,8 @@ import {
   planFromExternalReference, planFromSunizeData, verifySunizeWebhookSignature,
 } from "../../../../lib/sunize";
 import { recordSunizePayment } from "../../../../lib/supabase-server";
+import { activatePlanForPayer } from "../../../../lib/admin-server";
+import type { PlanId } from "../../../../lib/plans";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -104,7 +106,17 @@ export async function POST(req: Request) {
     sunizeSubscriptionId: isSubscription ? id : null,
     sunizeProductId: body?.Product?.id ? String(body.Product.id) : body?.product?.id ? String(body.product.id) : null,
   });
-  console.log("[sunize webhook]", { event, id, plan, status: finalStatus, paid: isPaid, signatureOk, saved: saved.saved });
+  // Pagamento confirmado no webhook verificado → ativa o plano do usuário
+  // (resolve o usuário pelo e-mail do pagador; início/vencimento
+  // calculados no servidor). Best-effort: não quebra o webhook.
+  let planActivated: { ok: boolean; reason?: string } | null = null;
+  if (isPaid && plan) {
+    planActivated = await activatePlanForPayer(
+      body?.customer?.email ? String(body.customer.email) : null,
+      plan as PlanId
+    );
+  }
+  console.log("[sunize webhook]", { event, id, plan, status: finalStatus, paid: isPaid, signatureOk, saved: saved.saved, planActivated });
   return NextResponse.json({
     received: true, verified: true, signatureOk,
     event, kind: plan === "vitalicio" ? "one_time" : "subscription",

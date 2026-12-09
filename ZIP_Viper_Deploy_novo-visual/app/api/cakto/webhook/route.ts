@@ -17,6 +17,8 @@
 import { NextResponse } from "next/server";
 import { getCaktoOrder, hasCaktoApiCredentials, planFromCaktoData, planFromExternalReference, verifyCaktoWebhookSignature } from "../../../../lib/cakto";
 import { recordCaktoPayment } from "../../../../lib/supabase-server";
+import { activatePlanForPayer } from "../../../../lib/admin-server";
+import type { PlanId } from "../../../../lib/plans";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -78,7 +80,16 @@ export async function POST(req: Request) {
     caktoOrderId: orderId,
     caktoProductId: data?.product?.id ? String(data.product.id) : null,
   });
-  console.log("[cakto webhook]", { event, orderId, plan, status: finalStatus, paid: isPaid, signatureOk, secretOk, saved: saved.saved });
+  // Pagamento confirmado no webhook verificado → ativa o plano do usuário
+  // (best-effort, não quebra o webhook).
+  let planActivated: { ok: boolean; reason?: string } | null = null;
+  if (isPaid && plan) {
+    planActivated = await activatePlanForPayer(
+      data?.customer?.email ? String(data.customer.email) : null,
+      plan as PlanId
+    );
+  }
+  console.log("[cakto webhook]", { event, orderId, plan, status: finalStatus, paid: isPaid, signatureOk, secretOk, saved: saved.saved, planActivated });
   return NextResponse.json({
     received: true, verified: true, signatureOk, secretOk,
     event, kind: plan === "vitalicio" ? "one_time" : "subscription",

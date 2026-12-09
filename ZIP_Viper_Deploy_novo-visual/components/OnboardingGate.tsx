@@ -1,21 +1,22 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { getSupabase } from "../lib/supabase";
-import { hasChosenPlan } from "../lib/plans";
-import PlansGate from "./PlansGate";
 
 const SPLASH_KEY = "viper-splash-seen";
 
 /**
- * Controla o fluxo de primeiro acesso, depois do splash:
- *  1ª visita: Splash -> Planos -> /login -> plataforma completa.
- *  2ª visita (plano escolhido + sessão ativa): Splash -> plataforma direto.
- *  Plano escolhido mas sem login: Splash -> /login, sem mostrar os planos de novo.
+ * Portão de entrada da Viper AI (fluxo novo, sem tela de planos):
+ *   1ª visita: Splash -> /login -> plataforma completa.
+ *   2ª visita (sessão ativa): Splash -> plataforma direto.
+ * A tela de planos foi REMOVIDA da entrada: ela roubava a comissão dos
+ * afiliados (quem comprava pelo site pagava pelo link do site, não pelo
+ * link do afiliado). Os planos continuam existindo — a venda acontece
+ * pelos links de checkout (Sunize e Kiwify) em Configurações >
+ * Assinatura e Planos, ou pelos links de afiliado.
  * Sem Supabase configurado, não força login (modo local anterior é preservado).
  */
 export default function OnboardingGate() {
-  const [phase, setPhase] = useState<"wait" | "plans" | "done">("wait");
   const decided = useRef(false);
   const router = useRouter();
   const pathname = usePathname();
@@ -38,33 +39,21 @@ export default function OnboardingGate() {
   }, []);
 
   async function decide() {
-    // Telas de retorno do pagamento (Cakto / Mercado Pago): não cobrir com a tela de planos.
-    if (pathname.startsWith("/pagamento")) { setPhase("done"); return; }
-    if (hasChosenPlan()) {
-      const sb = getSupabase();
-      if (!sb) { setPhase("done"); return; } // sem Supabase: não força login
-      try {
-        const { data } = await sb.auth.getSession();
-        if (data.session) {
-          if (pathname === "/login") router.replace("/");
-          setPhase("done");
-        } else {
-          if (pathname !== "/login") router.replace("/login");
-          setPhase("done");
-        }
-      } catch {
-        setPhase("done");
+    // Telas de retorno do pagamento: não redirecionar.
+    if (pathname.startsWith("/pagamento")) return;
+    const sb = getSupabase();
+    if (!sb) return; // sem Supabase: não força login
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data.session) {
+        if (pathname === "/login") router.replace("/");
+      } else if (pathname !== "/login") {
+        router.replace("/login");
       }
-      return;
+    } catch {
+      // Sem sessão legível: não trava a navegação.
     }
-    setPhase("plans");
   }
 
-  function onPlanChosen() {
-    setPhase("done");
-    router.push("/login");
-  }
-
-  if (phase !== "plans") return null;
-  return <PlansGate onChosen={onPlanChosen} />;
+  return null;
 }

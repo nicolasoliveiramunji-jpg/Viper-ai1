@@ -12,6 +12,8 @@
 import { NextResponse } from "next/server";
 import { getPayment, getPreapproval, isMercadoPagoConfigured, verifyWebhookSignature } from "../../../../lib/mercadopago";
 import { recordMpPayment } from "../../../../lib/supabase-server";
+import { activatePlanForPayer } from "../../../../lib/admin-server";
+import type { PlanId } from "../../../../lib/plans";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -70,6 +72,15 @@ export async function POST(req: Request) {
         payerEmail: data?.payer?.email ? String(data.payer.email) : null,
         raw: data,
       });
+      // Pagamento aprovado (conferido na API) → ativa o plano (best-effort).
+      if (String(data?.status) === "approved" && plan) {
+        const activated = await activatePlanForPayer(
+          data?.payer?.email ? String(data.payer.email) : null,
+          plan as PlanId
+        );
+        console.log("[mercadopago webhook] payment", { id: dataId, status: data?.status, signatureOk, saved: saved.saved, planActivated: activated });
+        return NextResponse.json({ received: true, verified: true, signatureOk, kind: "payment", status: data?.status, saved: saved.saved, planActivated: activated.ok });
+      }
       console.log("[mercadopago webhook] payment", { id: dataId, status: data?.status, signatureOk, saved: saved.saved });
       return NextResponse.json({ received: true, verified: true, signatureOk, kind: "payment", status: data?.status, saved: saved.saved });
     }
@@ -86,6 +97,15 @@ export async function POST(req: Request) {
         payerEmail: data?.payer_email ? String(data.payer_email) : null,
         raw: data,
       });
+      // Assinatura autorizada (conferida na API) → ativa o plano (best-effort).
+      if (String(data?.status) === "authorized" && plan) {
+        const activated = await activatePlanForPayer(
+          data?.payer_email ? String(data.payer_email) : null,
+          plan as PlanId
+        );
+        console.log("[mercadopago webhook] preapproval", { id: dataId, status: data?.status, signatureOk, saved: saved.saved, planActivated: activated });
+        return NextResponse.json({ received: true, verified: true, signatureOk, kind: "subscription", status: data?.status, saved: saved.saved, planActivated: activated.ok });
+      }
       console.log("[mercadopago webhook] preapproval", { id: dataId, status: data?.status, signatureOk, saved: saved.saved });
       return NextResponse.json({ received: true, verified: true, signatureOk, kind: "subscription", status: data?.status, saved: saved.saved });
     }

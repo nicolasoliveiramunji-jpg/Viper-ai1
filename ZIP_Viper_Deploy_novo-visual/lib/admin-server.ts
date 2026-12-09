@@ -1,0 +1,237 @@
+// Servidor — área administrativa (Painel do Dono).
+// PONTO DE SEGURANÇA: a permissão de dono é verificada AQUI, no servidor,
+// lendo `profiles.role` com o service_role. NADA do que vem do navegador
+// (localStorage, botão "Sou o dono", etc.) é confiado. Todas as rotas
+// /api/admin/* chamam requireOwner() antes de qualquer ação.
+// Nunca importar este arquivo em componente cliente (usa service_role).
+import { getSupabase } from "./supabase";
+import { getServiceSupabase } from "./supabase-server";
+import { computePlanExpiry, planStatus, type PlanStatus } from "./plan-expiry";
+import type { PlanId } from "./plans";
+import { cleanSearch } from "./validation";
+
+export interface AdminProfile {
+  id: string;
+  name: string | null;
+  role: string;
+  status: string;
+  plan: PlanId | null;
+  plan_started_at: string | null;
+  plan_expires_at: string | null;
+  created_at: string | null;
+}
+
+export interface AdminUserRow {
+  id: string;
+  email: string | null;
+  name: string | null;
+  role: string;
+  status: string;
+  plan: PlanId | null;
+  planStatus: PlanStatus;
+  planStartedAt: string | null;
+  planExpiresAt: string | null;
+  createdAt: string | null;
+  lastSignInAt: string | null;
+}
+
+export interface AdminStats {
+  total: number;
+  pending: number;
+  active: number;
+  blocked: number;
+  plansActive: number;
+  plansExpired: number;
+}
+
+export class AdminError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+/**
+ * Verifica quem está chamando e se é dono.
+ * O token vem do header `Authorization: Bearer <access_token>` (o token
+ * da sessão Supabase do navegador). O token é validado no Supabase
+ * (auth.getUser) e a função (role) é lida de `profiles` com service_role.
+ * Sem token, token inválido, sem perfil ou role diferente de "owner" →
+ * erro 401/403. Nunca aceita role vinda do corpo da requisição.
+ */
+export async function requireOwner(req: Request): Promise<{ userId: string; email: string | null }> {
+  const sb = getServiceSupabase();
+  if (!sb) throw new AdminError(503, "Supabase não configurado no servidor (SUPABASE_SERVICE_ROLE_KEY).");
+  const authHeader = req.headers.get("authorization") ?? "";
+  const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
+  if (!token) throw new AdminError(401, "Faça login para acessar o Painel do Dono.");
+
+  const anon = getSupabase();
+  if (!anon) throw new AdminError(503, "Supabase não configurado no servidor.");
+  const { data, error } = await anon.auth.getUser(token);
+  if (error || !data?.user) throw new AdminError(401, "Sessão inválida ou expirada. Faça login de novo.");
+
+  const { data: profile, error: profileError } = await sb
+    .from("profiles")
+    .select("id, role")
+    .eq("id", data.user.id)
+    .single();
+  if (profileError || !profile) throw new AdminError(403, "Sem perfil no sistema. Acesso restrito ao dono.");
+  if (profile.role !== "owner") throw new AdminError(403, "Acesso restrito: só o dono (role owner) pode usar o Painel do Dono.");
+  return { userId: data.user.id, email: data.user.email ?? null };
+}
+
+/** Registra uma ação administrativa no histórico de auditoria. Nunca quebra a ação principal. */
+export async function auditLog(entry: {
+  actorId: string;
+  targetUserId?: string | null;
+  action: string;
+  details?: Record<string, unknown>;
+}): Promise<void> {
+  try {
+    const sb = getServiceSupabase();
+    if (!sb) return;
+    await sb.from("admin_audit_log").insert({
+      actor_id: entry.actorId,
+      target_user_id: entry.targetUserId ?? null,
+      action: entry.action,
+      details: entry.details ?? {},
+    });
+  } catch (e) {
+    console.error("[admin audit] falha ao registrar", e);
+  }
+}
+
+export interface AdminUserFilters {
+  search?: string;
+  status?: string;
+  plan?: string;
+}
+
+/**
+ * Lista usuários para o Painel do Dono (servidor).
+ * Junta `profiles` (papel, status, plano, vencimento) com
+ * `auth.users` (e-mail, último login) via service_role.
+ * Filtros aplicados no servidor. O status do plano é calculado aqui,
+ * com a hora do servidor, a partir de `plan_expires_at`.
+ */
+export async function listAdminUsers(filters: AdminUserFilters): Promise<{
+  users: AdminUserRow[];
+  stats: AdminStats;
+  emailsUnavailable: boolean;
+}> {
+  const sb = getServiceSupabase();
+  if (!sb) throw new AdminError(503, "Supabase não configurado no servidor (SUPABASE_SERVICE_ROLE_KEY).");
+
+  const { data: profiles, error } = await sb
+    .from("profiles")
+    .select("id, name, role, status, plan, plan_started_at, plan_expires_at, created_at")
+    .order("created_at", { ascending: false })
+    .limit(500);
+  if (error) throw new AdminError(500, "Não foi possível listar os usuários: " + error.message);
+
+  // E-mails e último login vivem no Auth (não há coluna de e-mail em profiles).
+  let emailById = new Map<string, { email: string | null; lastSignInAt: string | null }>();
+  let emailsUnavailable = false;
+  try {
+    const { data: authUsers, error: authError } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    if (authError) throw authError;
+    for (const u of authUsers.users) {
+      emailById.set(u.id, { email: u.email ?? null, lastSignInAt: u.last_sign_in_at ?? null });
+    }
+  } catch (e) {
+    console.error("[admin] listUsers falhou — e-mails indisponíveis", e);
+    emailsUnavailable = true;
+  }
+
+  const now = new Date();
+  const all: AdminUserRow[] = (profiles ?? []).map((p: any) => {
+    const plan = (typeof p.plan === "string" ? p.plan : null) as PlanId | null;
+    const auth = emailById.get(p.id);
+    return {
+      id: p.id,
+      email: auth?.email ?? null,
+      name: p.name ?? null,
+      role: p.role ?? "user",
+      status: p.status ?? "pending",
+      plan,
+      planStatus: planStatus(plan, p.plan_expires_at, now),
+      planStartedAt: p.plan_started_at ?? null,
+      planExpiresAt: p.plan_expires_at ?? null,
+      createdAt: p.created_at ?? null,
+      lastSignInAt: auth?.lastSignInAt ?? null,
+    };
+  });
+
+  const stats: AdminStats = {
+    total: all.length,
+    pending: all.filter((u) => u.status === "pending").length,
+    active: all.filter((u) => u.status === "active").length,
+    blocked: all.filter((u) => u.status === "blocked").length,
+    plansActive: all.filter((u) => u.planStatus === "active").length,
+    plansExpired: all.filter((u) => u.planStatus === "expired").length,
+  };
+
+  const search = cleanSearch(filters.search).toLowerCase();
+  const status = filters.status && filters.status !== "all" ? filters.status : "";
+  const plan = filters.plan && filters.plan !== "all" ? filters.plan : "";
+  const users = all.filter((u) => {
+    if (status && u.status !== status) return false;
+    if (plan && u.plan !== plan) return false;
+    if (search) {
+      const hay = `${u.name ?? ""} ${u.email ?? ""}`.toLowerCase();
+      if (!hay.includes(search)) return false;
+    }
+    return true;
+  });
+
+  return { users, stats, emailsUnavailable };
+}
+
+/** Busca um perfil por id (service_role). Usado pelas ações do admin. */
+export async function getAdminProfile(userId: string): Promise<AdminProfile | null> {
+  const sb = getServiceSupabase();
+  if (!sb) return null;
+  const { data, error } = await sb
+    .from("profiles")
+    .select("id, name, role, status, plan, plan_started_at, plan_expires_at, created_at")
+    .eq("id", userId)
+    .single();
+  if (error || !data) return null;
+  return data as AdminProfile;
+}
+
+/**
+ * Ativa o plano de um usuário a partir de um pagamento confirmado no
+ * gateway (webhook verificado). Resolve o usuário pelo e-mail do
+ * pagador, grava plano + início + vencimento calculados no servidor.
+ * Best-effort: nunca quebra o webhook.
+ */
+export async function activatePlanForPayer(email: string | null, plan: PlanId): Promise<{ ok: boolean; reason?: string }> {
+  try {
+    if (!email) return { ok: false, reason: "sem e-mail do pagador" };
+    const sb = getServiceSupabase();
+    if (!sb) return { ok: false, reason: "Supabase não configurado" };
+    const { data: authUsers, error } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 });
+    if (error) return { ok: false, reason: "listUsers falhou: " + error.message };
+    const found = authUsers.users.find((u) => (u.email ?? "").toLowerCase() === email.toLowerCase());
+    if (!found) return { ok: false, reason: "nenhum usuário com esse e-mail" };
+    const startedAt = new Date();
+    const expiresAt = computePlanExpiry(plan, startedAt);
+    const { error: upsertError } = await sb.from("profiles").upsert(
+      {
+        id: found.id,
+        plan,
+        status: "active",
+        plan_started_at: startedAt.toISOString(),
+        plan_expires_at: expiresAt ? expiresAt.toISOString() : null,
+      },
+      { onConflict: "id" }
+    );
+    if (upsertError) return { ok: false, reason: upsertError.message };
+    return { ok: true };
+  } catch (e: any) {
+    return { ok: false, reason: String(e?.message ?? e) };
+  }
+}

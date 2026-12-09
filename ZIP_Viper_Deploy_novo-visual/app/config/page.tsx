@@ -1,6 +1,17 @@
 "use client";
 import { useEffect, useState } from "react";
-import { PLANS, getChosenPlan, formatPlanPrice, type Plan, getPlanPaymentStatus, getPendingPayment, getPlanMpId, setPlanPaymentStatus, activatePlan, type PendingPayment, type PlanPaymentStatus, getPendingGateway, getPendingOrderId, type PaymentGateway } from "../../lib/plans";
+import PlanCheckout from "../../components/PlanCheckout";
+import { PLANS, getChosenPlan, formatPlanPrice, type Plan, type PlanId, getPlanPaymentStatus, getPendingPayment, getPlanMpId, setPlanPaymentStatus, activatePlan, type PendingPayment, type PlanPaymentStatus, getPendingGateway, getPendingOrderId, type PaymentGateway } from "../../lib/plans";
+// Links diretos de checkout da Kiwify (produtos criados em 2026-12-08,
+// afiliados a 30%). A confirmação de pagamento da Kiwify ainda NÃO
+// atualiza o plano automaticamente na Viper — o webhook da Kiwify não
+// está integrado; a ativação é conferida no painel da Kiwify.
+const KIWIFY_CHECKOUTS: { id: PlanId; url: string }[] = [
+  { id: "mensal", url: "https://pay.kiwify.com.br/6ZoeAca" },
+  { id: "trimestral", url: "https://pay.kiwify.com.br/DgZjY9q" },
+  { id: "anual", url: "https://pay.kiwify.com.br/C7YveZT" },
+  { id: "vitalicio", url: "https://pay.kiwify.com.br/eotIo0T" },
+];
 const TABS = ["Perfil", "Aparência", "Notificações", "Segurança", "Dispositivos", "Assinatura e Planos", "Preferências"];
 export default function Config() {
   const [tab, setTab] = useState("Perfil"); const [name, setName] = useState("Nicolas");
@@ -130,6 +141,20 @@ export default function Config() {
           {payMsg && <p className="text-sm">{payMsg}</p>}
           <ul className="text-sm text-zinc-300 space-y-1">{PLANS.map((p) => <li key={p.id}>• <b>{p.name}</b>: {formatPlanPrice(p)}{p.bestValue ? " — Melhor valor (paga uma vez, usa para sempre)" : ""}</li>)}</ul>
           <p className="text-sm text-zinc-400">Valores definidos pelo dono. Pagamento pela Sunize (Pix, cartão e outros meios do checkout). O plano só fica ativo quando a Sunize confirma o pagamento (webhook verificado). Nas assinaturas, a renovação segue o meio escolhido no checkout da Sunize (Pix Automático ou cartão recorrente).</p>
+          <div className="border-t border-white/10 pt-3 space-y-3">
+            <h3 className="font-bold">Assinar ou trocar de plano — Sunize</h3>
+            <p className="text-sm text-zinc-400">A tela de planos na entrada do site foi removida: a venda agora é pelos links de checkout (para não roubar a comissão do afiliado). Assine por aqui ou pelo link do seu afiliado.</p>
+            <PlanCheckout />
+          </div>
+          <div className="border-t border-white/10 pt-3 space-y-2">
+            <h3 className="font-bold">Pagar pela Kiwify (link direto)</h3>
+            <p className="text-sm text-zinc-400">Os mesmos 4 planos também existem na Kiwify (Pix Automático, cartão e boleto; afiliados a 30%). A confirmação da Kiwify ainda não ativa o plano automaticamente na Viper — depois de pagar, confira o acesso com o dono.</p>
+            <ul className="text-sm space-y-1">
+              {KIWIFY_CHECKOUTS.map(({ id, url }) => { const p = PLANS.find((x) => x.id === id)!; return (
+                <li key={id}>• <b>{p.name}</b> — {formatPlanPrice(p)}: <a className="text-emerald-300 underline break-all" href={url} target="_blank" rel="noreferrer">{url}</a></li>
+              ); })}
+            </ul>
+          </div>
         </div>}
         {tab === "Preferências" && <p>Moeda (BRL/USD/EUR), idioma e metas do dia/semana/mês.</p>}
       </div>
