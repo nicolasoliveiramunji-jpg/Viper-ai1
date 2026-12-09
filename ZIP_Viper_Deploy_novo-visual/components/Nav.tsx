@@ -2,13 +2,29 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { getChosenPlan, formatPlanPrice } from "../lib/plans";
+import { PLANS, formatPlanPrice } from "../lib/plans";
+import { useOwnProfile } from "../lib/profile";
 import { getSupabase } from "../lib/supabase";
+import ViperMark from "./ViperMark";
 
 export const MENU_OPEN_EVENT = "viper-open-menu";
 export function openMobileMenu() {
   window.dispatchEvent(new Event(MENU_OPEN_EVENT));
 }
+
+/** Ícones SVG (traço, 16px) de cada módulo — sem emoji, sem imagem externa. */
+const ICONS: Record<string, React.ReactNode> = {
+  "/": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>,
+  "/hunter": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>,
+  "/leads": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
+  "/crm": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="10" rx="1.5"/></svg>,
+  "/studio": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 19l7-7 3 3-7 7-3-3z"/><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/><path d="M2 2l7.6 7.6"/><circle cx="11" cy="11" r="2"/></svg>,
+  "/sales": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>,
+  "/central": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15.5 9.5c0-1.5-1.5-2.5-3.5-2.5s-3.5 1-3.5 2.5 1.4 2.2 3.5 2.5 3.5 1 3.5 2.5-1.5 2.5-3.5 2.5-3.5-1-3.5-2.5"/></svg>,
+  "/metas": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>,
+  "/config": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>,
+  "/admin": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg>,
+};
 
 const groups: { title: string; items: [string, string][] }[] = [
   { title: "Prospecção", items: [["Central de comando", "/"], ["Hunter", "/hunter"], ["Leads", "/leads"], ["CRM", "/crm"]] },
@@ -17,25 +33,81 @@ const groups: { title: string; items: [string, string][] }[] = [
   { title: "Conta", items: [["Configurações", "/config"], ["Painel do Dono", "/admin"]] },
 ];
 
+/**
+ * Visibilidade do Painel do Dono: SÓ para o dono.
+ * A role é lida da tabela `profiles` no Supabase (mesma fonte que o
+ * /admin usa no servidor), com a sessão autenticada e a chave anon:
+ * a RLS "proprio perfil" (auth.uid() = id) deixa cada usuário ler a
+ * PRÓPRIA linha — nada vem de localStorage e nada é confiado do
+ * navegador. Padrão seguro: escondido até provar que é dono (sem
+ * sessão, sem perfil ou role != "owner" → item invisível).
+ * Isso é só VISIBILIDADE do menu: a trava real continua no servidor
+ * (lib/admin-server.ts / rotas /api/admin/*) e não foi tocada.
+ */
+export function useIsOwner() {
+  const [isOwner, setIsOwner] = useState(false);
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb) return;
+    let alive = true;
+    const check = async (userId: string | null) => {
+      if (!userId) { if (alive) setIsOwner(false); return; }
+      try {
+        const { data } = await sb.from("profiles").select("role").eq("id", userId).single();
+        if (alive) setIsOwner((data as any)?.role === "owner");
+      } catch { if (alive) setIsOwner(false); }
+    };
+    sb.auth.getSession().then(({ data }) => check(data.session?.user?.id ?? null)).catch(() => {});
+    // CORRIGIDO (2026-12-09): antes, qualquer evento de auth — inclusive
+    // TOKEN_REFRESHED — refazia a leitura da role no banco. Agora só
+    // reage a troca real de conta (login/logout).
+    const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" || event === "SIGNED_OUT") check(session?.user?.id ?? null);
+    });
+    return () => { alive = false; sub.subscription.unsubscribe(); };
+  }, []);
+  return isOwner;
+}
+
+/** Grupos do menu já sem o Painel do Dono quando não é o dono. */
+function visibleGroups(isOwner: boolean) {
+  if (isOwner) return groups;
+  return groups
+    .map(g => ({ ...g, items: g.items.filter(([label]) => label !== "Painel do Dono") }))
+    .filter(g => g.items.length > 0);
+}
+
 const Logo = () => (
   <div className="flex items-center gap-2.5">
-    <svg width="30" height="30" viewBox="0 0 32 32" aria-hidden><path d="M4 6l12 20L28 6l-6 0-6 10.5L10 6z" fill="#2bf09a" /><circle cx="16" cy="6.5" r="1.6" fill="#030504" /></svg>
+    <ViperMark size={30} glow />
     <span className="font-display text-lg font-bold tracking-tight">VIPER<span className="text-emerald-400">.ai</span></span>
   </div>
 );
 
+/**
+ * Rótulo do plano no menu — SEMPRE do perfil no Supabase (fonte única).
+ * CORRIGIDO (2026-12-09, bug do "Vitalício sem comprar"): antes lia o
+ * localStorage (getChosenPlan/viper_plan), que era gravado só de CLICAR
+ * num plano — o dono via "Vitalício" sem nunca ter pago. Agora:
+ *   - sem login / carregando → "a definir pelo dono";
+ *   - perfil sem plano → "nenhum plano ativo" (nunca inventa plano);
+ *   - perfil com plano → nome + preço do banco.
+ * Um plano local divergente (sobra do bug) é limpo pelo hook.
+ */
 function usePlanLabel() {
-  const [planLabel, setPlanLabel] = useState("a definir pelo dono");
-  useEffect(() => {
-    const update = () => {
-      const p = getChosenPlan();
-      setPlanLabel(p ? `${p.name} — ${formatPlanPrice(p)}` : "a definir pelo dono");
-    };
-    update();
-    window.addEventListener("viper-plan-changed", update);
-    return () => window.removeEventListener("viper-plan-changed", update);
-  }, []);
-  return planLabel;
+  const { profile, loading } = useOwnProfile();
+  if (loading || !profile) return { label: "a definir pelo dono", expiry: null as string | null };
+  const planId = (profile.plan ?? null) as string | null;
+  if (!planId) return { label: "nenhum plano ativo", expiry: null };
+  const plan = PLANS.find((p) => p.id === planId);
+  if (!plan) return { label: planId, expiry: null };
+  let expiry: string | null = null;
+  if (planId === "vitalicio") expiry = "sem vencimento";
+  else if (profile.plan_expires_at) {
+    const days = Math.ceil((new Date(profile.plan_expires_at).getTime() - Date.now()) / 86400000);
+    expiry = days < 0 ? "vencido" : days === 0 ? "vence hoje" : days === 1 ? "vence amanhã" : `vence em ${days} dias`;
+  }
+  return { label: `${plan.name} — ${formatPlanPrice(plan)}`, expiry };
 }
 
 /** Drawer mobile: o menu COMPLETO (Metas, Configurações, Perfil e Painel do
@@ -46,7 +118,9 @@ export function MobileDrawer() {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
-  const planLabel = usePlanLabel();
+  const { label: planLabel, expiry: planExpiry } = usePlanLabel();
+  const isOwner = useIsOwner();
+  const menuGroups = visibleGroups(isOwner);
 
   useEffect(() => {
     const onOpen = () => setOpen(true);
@@ -97,6 +171,7 @@ export function MobileDrawer() {
             <div className="min-w-0">
               <div className="font-bold truncate">{email ?? "Visitante"}</div>
               <div className="text-xs text-zinc-400 truncate">Plano: {planLabel}</div>
+              {planExpiry && <div className="text-[11px] text-emerald-300/80 truncate">{planExpiry}</div>}
             </div>
           </div>
           <div className="flex gap-2 mt-3">
@@ -110,12 +185,12 @@ export function MobileDrawer() {
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-5">
-          {groups.map(g => (
+          {menuGroups.map(g => (
             <div key={g.title}>
               <div className="text-xs text-zinc-500 mb-1.5 px-3">{g.title}</div>
               {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
                 <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined}
-                  className={`flex items-center gap-2 px-3 py-2.5 rounded-xl text-[15px] transition ${on ? "bg-emerald-500/12 text-emerald-300 shadow-[inset_2px_0_0_#2bf09a]" : "text-zinc-300 hover:text-zinc-100 hover:bg-white/5"}`}>{label}</Link>); })}
+                  className={`nav-item flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[15px] transition ${on ? "bg-emerald-500/12 text-emerald-300" : "text-zinc-300 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip !w-7 !h-7" aria-hidden="true">{ICONS[href]}</span>{label}</Link>); })}
             </div>
           ))}
         </nav>
@@ -127,20 +202,30 @@ export function MobileDrawer() {
 
 export default function Nav() {
   const path = usePathname();
-  const planLabel = usePlanLabel();
+  const { label: planLabel, expiry: planExpiry } = usePlanLabel();
+  const isOwner = useIsOwner();
+  const menuGroups = visibleGroups(isOwner);
   return (
     <>
       <aside className="w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-white/5 min-h-screen sticky top-0 self-start h-screen overflow-y-auto bg-black/30 backdrop-blur">
         <Link href="/"><Logo /></Link>
-        {groups.map(g => (
+        {menuGroups.map(g => (
           <div key={g.title}>
-            <div className="text-xs text-zinc-500 mb-1.5 px-3">{g.title}</div>
+            <div className="text-[11px] font-bold uppercase tracking-[.14em] text-zinc-500 mb-1.5 px-3">{g.title}</div>
             {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`flex items-center gap-2 px-3 py-2 rounded-xl text-sm transition ${on ? "bg-emerald-500/12 text-emerald-300 shadow-[inset_2px_0_0_#2bf09a]" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}>{label}</Link>); })}
+                className={`nav-item flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition ${on ? "bg-emerald-500/12 text-emerald-300 font-semibold" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip" aria-hidden="true">{ICONS[href]}</span>{label}</Link>); })}
           </div>
         ))}
-        <div className="mt-auto text-xs text-zinc-500 leading-relaxed">Plano: {planLabel}<br />Login: Supabase Auth</div>
+        <div className="mt-auto space-y-2">
+          <div className="plan-card">
+            <div className="text-[11px] font-bold uppercase tracking-[.14em] text-emerald-300/80">Seu plano</div>
+            <div className="text-sm font-bold text-white mt-1 leading-snug">{planLabel}</div>
+            {planExpiry && <div className="text-xs text-zinc-400 mt-0.5">{planExpiry}</div>}
+            <Link href="/config" className="text-xs font-bold text-emerald-300 hover:text-emerald-200 mt-2 inline-block">Ver assinatura →</Link>
+          </div>
+          <div className="text-xs text-zinc-500 leading-relaxed px-1">Login: Supabase Auth</div>
+        </div>
       </aside>
       <MobileDrawer />
     </>

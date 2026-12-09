@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import ViperMark from "./ViperMark";
 
 const KEY = "viper-splash-seen";
 
@@ -67,8 +68,12 @@ export default function Splash() {
       style={{ opacity: fading ? 0 : 1 }}
     >
       <div className="splash-inner">
-        <div className="splash-mark" aria-hidden="true">
-          V
+        <div className="relative grid place-items-center" aria-hidden="true">
+          <span className="splash-ring" style={{ width: "5.4rem", height: "5.4rem" }} />
+          <span className="splash-ring" style={{ width: "5.4rem", height: "5.4rem", animationDelay: ".8s" }} />
+          <div className="splash-mark">
+            <ViperMark size={40} />
+          </div>
         </div>
         <div className="splash-word">
           VIPER<span className="splash-word-ai">.ai</span>
