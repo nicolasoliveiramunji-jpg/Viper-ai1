@@ -2,7 +2,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "../../lib/supabase";
-import { ensureOwnProfile } from "../../lib/profile";
 import { ONBOARDED_KEY } from "../../lib/plans";
 
 // Painel de autenticação da Viper AI — um painel só para login/criar conta.
@@ -60,9 +59,6 @@ export default function Login() {
   /** Entra na plataforma: mostra o sucesso e redireciona para a Central. */
   function enterPlatform() {
     markOnboarded();
-    // Garante a linha `profiles` do usuário (sem ela o Painel do Dono
-    // nem o lista para aprovação). Não trava a entrada se falhar.
-    void ensureOwnProfile().catch(() => {});
     setStage("success");
     setTimeout(() => router.push("/"), 900);
   }
