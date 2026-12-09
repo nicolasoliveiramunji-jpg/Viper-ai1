@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   activatePlan, clearPendingPayment, getPendingGateway, getPendingOrderId,
-  getPendingPayment, syncPlanToServer, type PlanId,
+  getPendingPayment, type PlanId,
 } from "../lib/plans";
 
 type Outcome = "success" | "failure" | "pending";
@@ -77,10 +77,6 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
         }
         if (data.approved === true || data.active === true) {
           activatePlan(plan, transactionId || subscriptionId || orderId || callback || undefined);
-          // Grava o plano também no perfil do usuário no banco (se ele
-          // estiver logado): o servidor re-confere o pagamento. O
-          // webhook faz o mesmo pelo e-mail do pagador.
-          void syncPlanToServer({ plan, gateway: "sunize", transactionId: transactionId || undefined, subscriptionId: subscriptionId || undefined, orderId: orderId || undefined, callback: callback || undefined });
           setDetail(`Pagamento confirmado na Sunize (status: ${data.status}).`);
           setState("confirmed");
         } else {
@@ -104,7 +100,6 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
         }
         if (data.approved === true || data.active === true) {
           activatePlan(plan, orderId || callback || undefined);
-          void syncPlanToServer({ plan, gateway: "cakto", orderId: orderId || undefined, callback: callback || undefined });
           setDetail(`Pagamento confirmado na Cakto (status: ${data.status}).`);
           setState("confirmed");
         } else {
@@ -126,7 +121,6 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
       const confirmed = data.kind === "subscription" ? data.active === true : data.approved === true;
       if (confirmed) {
         activatePlan(plan, preapprovalId || paymentId || undefined);
-        void syncPlanToServer({ plan, gateway: "mercadopago", preapprovalId: preapprovalId || undefined, paymentId: paymentId || undefined });
         setDetail(data.kind === "subscription" ? `Assinatura ativa (status: ${data.status}).` : `Pagamento aprovado (status: ${data.status}).`);
         setState("confirmed");
       } else {
@@ -164,7 +158,7 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
       {state === "confirmed" && (
         <>
           <p className="text-sm text-zinc-300">Pagamento confirmado! {detail}</p>
-          <p className="text-sm text-zinc-300">Seu plano <b>{planId}</b> foi confirmado. Ele passa a valer no seu perfil — se você entrar com a conta que pagou, ele já aparece em Configurações &gt; Assinatura e Planos.</p>
+          <p className="text-sm text-zinc-300">Seu plano <b>{planId}</b> está ativo neste navegador. Agora é só entrar ou criar sua conta.</p>
           <div className="flex gap-2"><Link className="btn" href="/login">Entrar / criar conta</Link><Link className="btn-ghost" href="/">Ir para a plataforma</Link></div>
         </>
       )}
