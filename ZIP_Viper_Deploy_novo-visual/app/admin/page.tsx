@@ -11,7 +11,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "../../lib/supabase";
-import { ensureOwnProfile } from "../../lib/profile";
 import Toast, { type ToastData } from "../../components/Toast";
 import { PLANS, type PlanId } from "../../lib/plans";
 
@@ -119,16 +118,6 @@ export default function Admin() {
   }, []);
 
   const authedFetch = useCallback(async (input: string, init?: RequestInit) => {
-    // Token sempre fresco: getSession renova a sessão se o token expirou.
-    // Antes o token era capturado uma vez na montagem e podia estar
-    // vencido/trocado na hora da chamada, derrubando o /admin.
-    try {
-      const sb = getSupabase();
-      if (sb) {
-        const { data } = await sb.auth.getSession();
-        if (data.session?.access_token) tokenRef.current = data.session.access_token;
-      }
-    } catch { /* mantém o token já capturado */ }
     const headers: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
     if (tokenRef.current) headers.Authorization = `Bearer ${tokenRef.current}`;
     if (init?.body) headers["Content-Type"] = "application/json";
@@ -186,9 +175,6 @@ export default function Admin() {
     sb.auth.getSession().then(({ data }) => {
       if (!data.session) { setPhase("no-session"); return; }
       tokenRef.current = data.session.access_token;
-      // Garante a linha `profiles` de quem está logado: sem ela o
-      // servidor responde "Sem perfil" mesmo para o dono.
-      void ensureOwnProfile().catch(() => {});
       setPhase("ready");
     }).catch(() => setPhase("no-session"));
   }, []);

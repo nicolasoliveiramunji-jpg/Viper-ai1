@@ -2,8 +2,6 @@
 import { useEffect, useState } from "react";
 import PlanCheckout from "../../components/PlanCheckout";
 import { PLANS, getChosenPlan, formatPlanPrice, type Plan, type PlanId, getPlanPaymentStatus, getPendingPayment, getPlanMpId, setPlanPaymentStatus, activatePlan, type PendingPayment, type PlanPaymentStatus, getPendingGateway, getPendingOrderId, type PaymentGateway } from "../../lib/plans";
-import { ensureOwnProfile, loadOwnProfile } from "../../lib/profile";
-import { getSupabase } from "../../lib/supabase";
 // Links diretos de checkout da Kiwify (produtos criados em 2026-12-08,
 // afiliados a 30%). A confirmação de pagamento da Kiwify ainda NÃO
 // atualiza o plano automaticamente na Viper — o webhook da Kiwify não
@@ -16,9 +14,7 @@ const KIWIFY_CHECKOUTS: { id: PlanId; url: string }[] = [
 ];
 const TABS = ["Perfil", "Aparência", "Notificações", "Segurança", "Dispositivos", "Assinatura e Planos", "Preferências"];
 export default function Config() {
-  const [tab, setTab] = useState("Perfil"); const [name, setName] = useState("");
-  const [nameMsg, setNameMsg] = useState("");
-  const [nameBusy, setNameBusy] = useState(false);
+  const [tab, setTab] = useState("Perfil"); const [name, setName] = useState("Nicolas");
   const [chosen, setChosen] = useState<Plan | null>(null);
   const [payStatus, setPayStatus] = useState<PlanPaymentStatus>("none");
   const [pending, setPending] = useState<PendingPayment | null>(null);
@@ -27,31 +23,6 @@ export default function Config() {
   const [payMsg, setPayMsg] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { refreshPaymentState(); }, []);
-  // Nome do perfil: antes era um valor fixo "Nicolas" no código — nunca
-  // lido do banco. Agora carrega da própria linha `profiles` do usuário.
-  useEffect(() => {
-    let alive = true;
-    void ensureOwnProfile().then(async () => {
-      const p = await loadOwnProfile();
-      if (alive && p?.name) setName(p.name);
-    }).catch(() => {});
-    return () => { alive = false; };
-  }, []);
-  async function saveName() {
-    const sb = getSupabase();
-    if (!sb) { setNameMsg("Supabase não configurado."); return; }
-    const value = name.trim();
-    if (!value) { setNameMsg("Informe um nome."); return; }
-    setNameBusy(true); setNameMsg("");
-    try {
-      const { data } = await sb.auth.getSession();
-      const user = data.session?.user;
-      if (!user) { setNameMsg("Faça login para salvar o nome."); setNameBusy(false); return; }
-      const { error } = await sb.from("profiles").update({ name: value }).eq("id", user.id);
-      setNameMsg(error ? "Não foi possível salvar o nome." : "Nome salvo no seu perfil.");
-    } catch { setNameMsg("Não foi possível salvar o nome."); }
-    setNameBusy(false);
-  }
   function refreshPaymentState() {
     setChosen(getChosenPlan());
     setPayStatus(getPlanPaymentStatus());
@@ -151,10 +122,10 @@ export default function Config() {
     <div className="space-y-4"><h1 className="text-3xl font-black">Configurações</h1>
       <div className="flex gap-2 overflow-x-auto flex-nowrap pb-1 -mx-1 px-1">{TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-sm ${tab === t ? "bg-emerald-500 text-black font-bold" : "border border-zinc-700"}`}>{t}</button>)}</div>
       <div className="card p-4">
-        {tab === "Perfil" && <><label>Nome<input value={name} onChange={e => setName(e.target.value)} placeholder="Seu nome" /></label><div className="flex items-center gap-3 mt-2"><button className="btn !py-2 !px-4 text-sm" onClick={saveName} disabled={nameBusy}>{nameBusy ? "Salvando…" : "Salvar nome"}</button>{nameMsg && <span className="text-sm text-zinc-400">{nameMsg}</span>}</div><p className="text-sm text-zinc-400 mt-2">Nome salvo no seu perfil (Supabase).</p></>}
+        {tab === "Perfil" && <><label>Nome<input value={name} onChange={e => setName(e.target.value)} /></label><p className="text-sm text-zinc-400 mt-2">Foto, plano e função aparecem aqui. Salvo no perfil (Supabase) quando configurado.</p></>}
         {tab === "Aparência" && <p>Tema: preto profundo + verde esmeralda. Claro/escuro e densidade podem ser ajustados aqui.</p>}
         {tab === "Notificações" && <p>Ative ou desative avisos de novos leads, vendas e metas.</p>}
-        {tab === "Segurança" && <p>Senha e sessões. Login com Google: <b>conectado</b> — provedor Google habilitado no Supabase.</p>}
+        {tab === "Segurança" && <p>Senha e sessões. Login com Google/telefone: <b>não conectado</b> — configure o provedor no Supabase (veja o README).</p>}
         {tab === "Dispositivos" && <p>Dispositivo atual: navegador (user agent do seu aparelho). Sessões ativas aparecem aqui quando o Supabase Auth estiver ligado.</p>}
         {tab === "Assinatura e Planos" && <div className="space-y-2">
           <p>Seu plano atual: <b>{chosen ? `${chosen.name} — ${formatPlanPrice(chosen)}` : "nenhum plano escolhido neste navegador"}</b>.</p>
