@@ -1,115 +1,33 @@
 "use client";
-import { useMemo, useState } from "react";
-import PageHeader from "../../components/ui/PageHeader";
-import { NICHE_GROUPS } from "../../lib/niches";
-import { waDigits } from "../../lib/score";
-
-const STEPS = [["Empresa", "Dados do negócio"], ["Modelo", "Cores e estilo"], ["Texto", "O que o site diz"], ["Publicar", "Revisar e baixar"]] as const;
-const THEMES: Record<string, { bg: string; fg: string; ac: string; card: string }> = {
-  "Escuro verde": { bg: "#060907", fg: "#e8f1ec", ac: "#2bf09a", card: "rgba(255,255,255,.05)" },
-  "Claro limpo": { bg: "#f6f7f5", fg: "#14201a", ac: "#0e9f62", card: "rgba(0,0,0,.05)" },
-  "Escuro dourado": { bg: "#0b0906", fg: "#f3ead9", ac: "#d8a94b", card: "rgba(255,255,255,.05)" },
+import { useState } from "react";
+const STEPS = ["Empresa", "Modelo", "Texto", "Publicar"];
+const THEMES: Record<string, { bg: string; fg: string; ac: string }> = {
+  "Escuro verde": { bg: "#060907", fg: "#e8f1ec", ac: "#2bf09a" },
+  "Claro limpo": { bg: "#f6f7f5", fg: "#14201a", ac: "#0e9f62" },
+  "Escuro dourado": { bg: "#0b0906", fg: "#f3ead9", ac: "#d8a94b" },
 };
-const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
-
 export default function Studio() {
-  const [step, setStep] = useState(1);
-  const [name, setName] = useState(""); const [niche, setNiche] = useState("Barbearia"); const [city, setCity] = useState(""); const [whats, setWhats] = useState("");
-  const [theme, setTheme] = useState("Escuro verde");
-  const [headline, setHeadline] = useState(""); const [about, setAbout] = useState(""); const [services, setServices] = useState("");
-  const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
-  const [copied, setCopied] = useState(false);
+  const [step, setStep] = useState(1); const [name, setName] = useState(""); const [niche, setNiche] = useState("Barbearia");
+  const [theme, setTheme] = useState("Escuro verde"); const [copy, setCopy] = useState(""); const [copied, setCopied] = useState(false);
   const th = THEMES[theme];
-  const biz = name.trim() || "Sua empresa";
-  const wa = waDigits(whats);
-  const list = useMemo(() => services.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 6), [services]);
-  const title = headline.trim() || `${niche} com atendimento profissional`;
-  const desc = about.trim() || `Conheça a ${biz}${city.trim() ? `, em ${city.trim()}` : ""}. Qualidade, atenção e resultado em cada atendimento.`;
-  const proposal = `Olá! Sou da Viper AI. Vi que ${name.trim() || "a sua empresa"} ainda não tem um site profissional. Posso criar um site completo para vocês. Quer ver uma prévia gratuita?`;
-  const ready = !!name.trim();
-
-  function suggest() {
-    setHeadline(`${niche} de confiança${city.trim() ? ` em ${city.trim()}` : ""}`);
-    setAbout(`A ${biz} cuida de cada cliente com atenção e qualidade. Chame no WhatsApp e agende o seu atendimento.`);
-    if (!services.trim()) setServices("Atendimento personalizado\nAgendamento pelo WhatsApp\nResultado garantido pela equipe");
-  }
-  /** Textos modelo prontos por foco — preenchem título, sobre e serviços de uma vez. */
-  function applyPreset(kind: "acolhimento" | "promocao" | "premium") {
-    const where = city.trim() ? ` em ${city.trim()}` : "";
-    if (kind === "acolhimento") {
-      setHeadline(`${niche} que recebe você de braços abertos${where}`);
-      setAbout(`Na ${biz}, cada cliente é recebido com atenção e carinho. Venha conhecer nosso espaço${where} e sinta a diferença no primeiro atendimento.`);
-      setServices("Atendimento acolhedor\nAmbiente confortável\nAgendamento pelo WhatsApp");
-    } else if (kind === "promocao") {
-      setHeadline(`Oferta especial na ${biz}${where}`);
-      setAbout(`Aproveite as condições especiais da ${biz}${where}. Agende pelo WhatsApp e garanta o seu horário — vagas limitadas.`);
-      setServices("Condição especial para novos clientes\nAgendamento rápido pelo WhatsApp\nAtendimento no mesmo dia");
-    } else {
-      setHeadline(`${niche} premium${where} — qualidade em cada detalhe`);
-      setAbout(`A ${biz} une técnica, cuidado e os melhores produtos para entregar uma experiência premium${where}. Agende uma visita e descubra.`);
-      setServices("Atendimento premium personalizado\nEquipe especializada\nExperiência completa do início ao fim");
-    }
-  }
-  function html(): string {
-    const items = (list.length ? list : ["Atendimento personalizado"]).map(s => `<li>${esc(s)}</li>`).join("");
-    return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(biz)}</title><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:${th.bg};color:${th.fg}}header,section,footer{max-width:960px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center}a.btn{display:inline-block;background:${th.ac};color:${th.bg};padding:12px 22px;border-radius:12px;font-weight:700;text-decoration:none}h1{font-size:clamp(1.8rem,5vw,3rem);margin:.2em 0}ul{padding-left:1.1em;line-height:1.9}small{opacity:.6}</style></head><body><header><b>${esc(biz)}</b><span style="color:${th.ac}">${esc(niche)}</span></header><section><small>${esc(niche)}${city.trim() ? " · " + esc(city.trim()) : ""}</small><h1>${esc(title)}</h1><p style="max-width:560px;opacity:.85;line-height:1.6">${esc(desc)}</p>${wa ? `<a class="btn" href="https://wa.me/${wa}">Chamar no WhatsApp</a>` : ""}</section><section><h2>Serviços</h2><ul>${items}</ul></section><footer><small>© ${new Date().getFullYear()} ${esc(biz)}</small></footer></body></html>`;
-  }
-  function download() {
-    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([html()], { type: "text/html" }));
-    a.download = (biz.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site") + ".html"; a.click(); URL.revokeObjectURL(a.href);
-  }
-
-  const checks: [string, boolean][] = [["Nome da empresa", !!name.trim()], ["WhatsApp para contato", !!wa], ["Título do site", !!headline.trim()], ["Pelo menos um serviço", list.length > 0]];
-  const mobile = device === "mobile";
+  const proposal = `Olá! Sou da Viper AI. Vi que ${name || "[empresa]"} ainda não tem um site profissional. Posso criar um site completo para vocês. Quer ver uma prévia gratuita?`;
   return (
-    <div className="space-y-5">
-      <PageHeader eyebrow="VIPER Studio · Criação com IA" title="Studio" description="Monte o site da empresa em 4 etapas, veja a prévia ao vivo e baixe o arquivo pronto." />
-      <nav aria-label="Etapas" className="card p-4 fade-up"><div className="stepper">{STEPS.map(([s, d], i) => (
-        <div key={s} className="contents">
-          <button type="button" className="step-dot" data-state={step === i + 1 ? "active" : step > i + 1 ? "done" : "todo"} aria-current={step === i + 1 ? "step" : undefined} onClick={() => setStep(i + 1)} aria-label={`Etapa ${i + 1}: ${s}`}>{step > i + 1 ? "✓" : i + 1}</button>
-          <span className={`text-sm hidden sm:block ${step === i + 1 ? "font-bold text-emerald-300" : "text-zinc-500"}`}>{s}</span>
-          {i < STEPS.length - 1 && <span className="step-line" data-done={step > i + 1} />}
-        </div>))}</div>
-        <p className="hint mt-3">Etapa {step} de 4 — {STEPS[step - 1][1]}</p>
-        <div className="funnel-track mt-2" aria-hidden="true"><div className="funnel-seg" style={{ width: `${(step / 4) * 100}%`, background: "linear-gradient(90deg,#2bf09a,#12c47a)" }} /></div></nav>
-      <div className="grid lg:grid-cols-[minmax(0,26rem)_1fr] gap-4 items-start">
-        <section key={step} className="card p-5 space-y-3 fade-up" aria-label={STEPS[step - 1][0]}>
-          {step === 1 && <><label>Nome da empresa<input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Barbearia Corte Fino" /></label>
-            <label>Nicho<select value={niche} onChange={e => setNiche(e.target.value)}>{NICHE_GROUPS.map(g => <optgroup key={g.group} label={g.group}>{g.niches.map(n => <option key={n}>{n}</option>)}</optgroup>)}</select></label>
-            <label>Cidade<input value={city} onChange={e => setCity(e.target.value)} placeholder="Ex.: Fortaleza" /></label>
-            <label>WhatsApp<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} placeholder="(85) 99999-9999" /></label></>}
-          {step === 2 && <div className="space-y-2">{Object.keys(THEMES).map(k => <button key={k} type="button" onClick={() => setTheme(k)} className={`w-full text-left rounded-xl border px-4 py-3 flex items-center gap-3 transition hover-lift ${theme === k ? "border-emerald-400 bg-emerald-500/10" : "border-white/10 hover:border-white/25"}`}><span className="w-8 h-8 rounded-lg border border-white/15 grid place-items-center" style={{ background: THEMES[k].bg }}><span className="w-3.5 h-3.5 rounded-full" style={{ background: THEMES[k].ac }} /></span><span className="font-semibold">{k}</span>{theme === k && <span className="ml-auto text-emerald-300 text-sm">Selecionado</span>}</button>)}</div>}
-          {step === 3 && <><div className="flex flex-wrap gap-1.5">
-            <button type="button" className="chip" onClick={() => applyPreset("acolhimento")}>Modelo: Acolhimento</button>
-            <button type="button" className="chip" onClick={() => applyPreset("promocao")}>Modelo: Promoção</button>
-            <button type="button" className="chip" onClick={() => applyPreset("premium")}>Modelo: Premium</button>
-          </div>
-            <label>Título principal<input value={headline} onChange={e => setHeadline(e.target.value)} placeholder={`${niche} com atendimento profissional`} /></label>
-            <label>Sobre a empresa<textarea rows={4} value={about} onChange={e => setAbout(e.target.value)} placeholder="Conte em poucas linhas o que a empresa faz." /></label>
-            <label>Serviços (um por linha)<textarea rows={4} value={services} onChange={e => setServices(e.target.value)} placeholder={"Corte masculino\nBarba\nPlataforma de agendamento"} /></label>
-            <button type="button" className="btn-ghost w-full" onClick={suggest}>Preencher com texto modelo</button><p className="hint">Texto modelo pronto (não é gerado por IA); edite como quiser.</p></>}
-          {step === 4 && <div className="space-y-3"><h2 className="section-title">Revisão</h2><ul className="space-y-1.5">{checks.map(([l, ok]) => <li key={l} className="flex items-center gap-2 text-sm"><span className={`grid place-items-center w-5 h-5 rounded-full text-[11px] ${ok ? "bg-emerald-400 text-black" : "border border-zinc-600 text-zinc-600"}`}>{ok ? "✓" : ""}</span><span className={ok ? "" : "text-zinc-500"}>{l}</span></li>)}</ul>
-            <button type="button" className="btn btn-shine anim-glow w-full" onClick={download} disabled={!ready}>Baixar site (HTML)</button>
-            <p className="hint">O arquivo HTML funciona em qualquer hospedagem. A publicação online depende da hospedagem que você escolher (veja o README) — nada é publicado sem você confirmar.</p></div>}
-          <div className="flex gap-2 pt-2"><button type="button" className="btn-ghost" onClick={() => setStep(Math.max(1, step - 1))} disabled={step === 1}>Voltar</button><button type="button" className="btn flex-1" onClick={() => setStep(Math.min(4, step + 1))} disabled={step === 4}>{step === 3 ? "Revisar" : "Avançar"}</button></div>
-        </section>
-        <section className="min-w-0 fade-up-1" aria-label="Prévia do site">
-          <div className="flex items-center justify-between mb-2 gap-2"><h2 className="section-title">Prévia ao vivo</h2>
-            <div className="flex gap-1.5" role="group" aria-label="Tamanho da prévia"><button type="button" className="chip" aria-pressed={!mobile} onClick={() => setDevice("desktop")}>Computador</button><button type="button" className="chip" aria-pressed={mobile} onClick={() => setDevice("mobile")}>Celular</button></div></div>
-          <div className="browser-frame mx-auto transition-all duration-300" style={{ maxWidth: mobile ? 340 : "100%" }}>
-            <div className="browser-bar"><span className="browser-dot" /><span className="browser-dot" /><span className="browser-dot" /><span className="browser-url">{(name.trim() ? name.trim().toLowerCase().replace(/[^a-z0-9]+/g, "") : "suaempresa") + ".com.br"}</span></div>
-            <div style={{ background: th.bg, color: th.fg }}>
-              <div className="flex justify-between items-center px-5 py-3 text-sm border-b" style={{ borderColor: th.fg + "22" }}><b className="truncate">{biz}</b><span style={{ color: th.ac }}>Contato</span></div>
-              <div className="px-5 sm:px-8 py-9"><div className="text-xs opacity-60">{niche}{city.trim() ? ` · ${city.trim()}` : ""}</div><h3 className="text-2xl font-bold mt-1 leading-tight">{title}</h3><p className="text-sm opacity-80 mt-3 max-w-sm leading-relaxed">{desc}</p>
-                <span className="inline-block mt-5 rounded-lg px-4 py-2 text-sm font-bold" style={{ background: th.ac, color: th.bg }}>Chamar no WhatsApp</span></div>
-              <div className="px-5 sm:px-8 pb-8"><div className="text-xs uppercase tracking-wider opacity-60 mb-3">Serviços</div>
-                <div className={`grid gap-2 ${mobile ? "" : "sm:grid-cols-2"}`}>{(list.length ? list : ["Seu primeiro serviço", "Seu segundo serviço"]).map((s, i) => <div key={i} className="rounded-lg px-3 py-2.5 text-sm" style={{ background: th.card, opacity: list.length ? 1 : .5 }}>{s}</div>)}</div></div>
-              <div className="px-5 py-3 text-xs opacity-50 border-t" style={{ borderColor: th.fg + "22" }}>© {new Date().getFullYear()} {biz}</div>
-            </div>
-          </div>
-        </section>
+    <div className="space-y-5"><div><h1>Studio</h1><p className="text-sm text-zinc-400 mt-2">Crie o site da empresa em 4 etapas e veja a prévia ao vivo.</p></div>
+      <ol className="flex gap-2 flex-wrap">{STEPS.map((s, i) => <li key={s}><button onClick={() => setStep(i + 1)} aria-current={step === i + 1} className={`chip ${step === i + 1 ? "!bg-emerald-500/15 !border-emerald-400 !text-emerald-300" : ""}`}>{i + 1}. {s}</button></li>)}</ol>
+      <div className="grid lg:grid-cols-2 gap-4">
+        <div className="card p-5 space-y-3">
+          {step === 1 && <><label>Nome da empresa<input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Barbearia Corte Fino" /></label><label>Nicho<input value={niche} onChange={e => setNiche(e.target.value)} /></label></>}
+          {step === 2 && <div className="space-y-2">{Object.keys(THEMES).map(k => <button key={k} onClick={() => setTheme(k)} className={`w-full text-left rounded-xl border px-4 py-3 flex items-center gap-3 ${theme === k ? "border-emerald-400 bg-emerald-500/10" : "border-white/10"}`}><span className="w-5 h-5 rounded-full" style={{ background: THEMES[k].ac }} />{k}</button>)}</div>}
+          {step === 3 && <label>Texto principal<textarea rows={5} value={copy} onChange={e => setCopy(e.target.value)} placeholder="Escreva o texto do site..." /></label>}
+          {step === 4 && <p className="leading-relaxed">Site pronto para publicar (demonstração). A publicação real depende da hospedagem configurada (veja o README). Nada é publicado sem você confirmar.</p>}
+          <div className="flex gap-2 pt-2"><button className="btn-ghost" onClick={() => setStep(Math.max(1, step - 1))}>Voltar</button><button className="btn" onClick={() => setStep(Math.min(4, step + 1))}>{step === 4 ? "Concluir" : "Avançar"}</button></div>
+        </div>
+        <div className="card p-3"><div className="rounded-xl overflow-hidden border border-white/10" style={{ background: th.bg, color: th.fg }}>
+          <div className="flex justify-between items-center px-5 py-3 text-sm border-b" style={{ borderColor: th.fg + "22" }}><b>{name || "Sua empresa"}</b><span style={{ color: th.ac }}>Contato</span></div>
+          <div className="px-6 py-10"><div className="text-xs opacity-60">{niche}</div><h2 className="text-2xl font-bold mt-1 leading-tight">{name || "Sua empresa"}</h2><p className="text-sm opacity-80 mt-3 max-w-xs">{copy || "Seu site profissional, criado com IA."}</p><span className="inline-block mt-5 rounded-lg px-4 py-2 text-sm font-bold" style={{ background: th.ac, color: th.bg }}>Chamar no WhatsApp</span></div>
+        </div></div>
       </div>
-      <section className="card p-5 space-y-3 fade-up-2"><h2 className="section-title">Mensagem de proposta</h2><p className="text-sm rounded-xl bg-black/40 border border-white/5 p-3 leading-relaxed">{proposal}</p><button className="btn hover-lift" onClick={() => { navigator.clipboard?.writeText(proposal); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{copied ? "Copiado" : "Copiar texto"}</button></section>
+      <div className="card p-5 space-y-3"><h2 className="font-bold">Mensagem de proposta</h2><p className="text-sm rounded-xl bg-black/40 border border-white/5 p-3 leading-relaxed">{proposal}</p><button className="btn" onClick={() => { navigator.clipboard?.writeText(proposal); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{copied ? "Copiado" : "Copiar texto"}</button></div>
     </div>
   );
 }
