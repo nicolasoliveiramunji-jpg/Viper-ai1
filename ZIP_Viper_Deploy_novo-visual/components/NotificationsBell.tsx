@@ -1,8 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { getSupabase } from "../lib/supabase";
-import { PLANS, formatPlanPrice, type Plan } from "../lib/plans";
-import { loadOwnProfile } from "../lib/profile";
+import { getChosenPlan, formatPlanPrice } from "../lib/plans";
 import { load } from "../lib/store";
 
 const READ_KEY = "viper_notifications_read";
@@ -27,20 +26,17 @@ export default function NotificationsBell() {
   const [notes, setNotes] = useState<Note[]>([]);
   const [read, setRead] = useState<string[]>([]);
   const [hidden, setHidden] = useState<string[]>([]);
-  const [muted, setMuted] = useState(false);
-  const [dbPlan, setDbPlan] = useState<Plan | null>(null);
   const ref = useRef<HTMLDivElement>(null);
 
   function build(): Note[] {
     const list: Note[] = [{
       id: "welcome",
       title: "Bem-vindo à Viper AI",
-      body: "Comece buscando empresas no Hunter e salve os melhores leads.",
+      body: "Escolha seu plano, crie sua conta e comece a prospectar.",
       time: "Agora",
     }];
-    // Plano atual: lido do perfil no Supabase (estado `dbPlan`), nunca
-    // do localStorage — clicar num plano não vira "plano selecionado".
-    if (dbPlan) list.push({ id: "plan", title: `Plano ${dbPlan.name} ativo`, body: `${formatPlanPrice(dbPlan)} — registrado no seu perfil.`, time: "Plano" });
+    const plan = getChosenPlan();
+    if (plan) list.push({ id: "plan", title: `Plano ${plan.name} selecionado`, body: `${formatPlanPrice(plan)} — pagamento configurado pelo dono.`, time: "Plano" });
     const found = load<number>("viper_found", 0);
     if (found > 0) list.push({ id: "hunter", title: `${found} empresas encontradas`, body: "Resultados do Hunter salvos neste navegador.", time: "Hunter" });
     const leads = load<any[]>("viper_leads", []);
@@ -51,16 +47,9 @@ export default function NotificationsBell() {
   }
 
   useEffect(() => {
-    const syncMute = () => setMuted(localStorage.getItem("viper_pref_notif") === "off");
-    syncMute(); window.addEventListener("viper-prefs-changed", syncMute);
     setRead(readIds(READ_KEY));
     setHidden(readIds(HIDDEN_KEY));
     setNotes(build());
-    // Plano do perfil no banco (nunca do localStorage).
-    void loadOwnProfile().then((p) => {
-      const found = p?.plan ? PLANS.find((x) => x.id === p.plan) ?? null : null;
-      if (found) setDbPlan(found);
-    }).catch(() => {});
     const sb = getSupabase();
     if (sb) {
       sb.auth.getSession().then(({ data }) => {
@@ -78,13 +67,7 @@ export default function NotificationsBell() {
     return () => document.removeEventListener("mousedown", onDocClick);
   }, []);
 
-  // Quando o plano do banco carrega, inclui a nota do plano.
-  useEffect(() => {
-    if (dbPlan) setNotes(build());
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dbPlan]);
-
-  const visible = muted ? [] : notes.filter((n) => !hidden.includes(n.id));
+  const visible = notes.filter((n) => !hidden.includes(n.id));
   const unread = visible.filter((n) => !read.includes(n.id));
 
   function markAllRead() {
@@ -108,7 +91,7 @@ export default function NotificationsBell() {
         onClick={openMenu}
         aria-label={`Notificações${unread.length > 0 ? `, ${unread.length} não lidas` : ""}`}
         aria-expanded={open}
-        className={`topbar-icon-btn${open ? " topbar-icon-btn-on" : ""}`}
+        className="topbar-icon-btn"
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -117,13 +100,13 @@ export default function NotificationsBell() {
         {unread.length > 0 && <span className="notif-badge" aria-hidden="true">{unread.length}</span>}
       </button>
       {open && (
-        <div className="notif-panel anim-pop" role="menu" aria-label="Notificações">
+        <div className="notif-panel animate-rise" role="menu" aria-label="Notificações">
           <div className="notif-head">
             <b>Notificações</b>
             <span className="text-xs text-zinc-400">{unread.length > 0 ? `${unread.length} não lida${unread.length > 1 ? "s" : ""}` : "Tudo lido"}</span>
           </div>
           {visible.length === 0 ? (
-            <p className="notif-empty">{muted ? "Notificações desativadas em Configurações." : "Nenhuma notificação. Novas atividades da sua conta aparecem aqui."}</p>
+            <p className="notif-empty">Nenhuma notificação. Novas atividades da sua conta aparecem aqui.</p>
           ) : (
             <ul className="notif-list">
               {visible.map((n) => (
