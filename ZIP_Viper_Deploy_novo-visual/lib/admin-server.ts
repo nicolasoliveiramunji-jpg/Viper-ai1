@@ -59,23 +59,10 @@ export class AdminError extends Error {
  * (auth.getUser) e a função (role) é lida de `profiles` com service_role.
  * Sem token, token inválido, sem perfil ou role diferente de "owner" →
  * erro 401/403. Nunca aceita role vinda do corpo da requisição.
- *
- * BUG CORRIGIDO (2026-12-08): o /admin devolvia "Sem perfil no sistema"
- * mesmo com a linha owner/active existindo no banco. A causa: a consulta
- * era feita SÓ com a chave de serviço — se a SUPABASE_SERVICE_ROLE_KEY
- * no Vercel estiver errada/rotacionada (o segredo já foi exposto e a
- * rotação nunca foi confirmada), TODA consulta com service_role falha e
- * o código tratava "erro de consulta" e "perfil inexistente" como a
- * mesma coisa. O menu (chave anon + RLS "proprio perfil") enxergava o
- * dono; o servidor, não.
- * Correção: se a consulta com service_role FALHAR (erro, não apenas
- * "sem linhas"), tenta de novo com a chave anon autenticada com o
- * próprio token do usuário — a RLS deixa cada usuário ler a PRÓPRIA
- * linha, então a role continua vindo do banco, nunca do navegador.
- * E os dois casos agora têm mensagens diferentes (e o erro real vai
- * para o log do servidor), em vez de tudo virar "Sem perfil".
  */
 export async function requireOwner(req: Request): Promise<{ userId: string; email: string | null }> {
+  const sb = getServiceSupabase();
+  if (!sb) throw new AdminError(503, "Supabase não configurado no servidor (SUPABASE_SERVICE_ROLE_KEY).");
   const authHeader = req.headers.get("authorization") ?? "";
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) throw new AdminError(401, "Faça login para acessar o Painel do Dono.");
@@ -85,82 +72,14 @@ export async function requireOwner(req: Request): Promise<{ userId: string; emai
   const { data, error } = await anon.auth.getUser(token);
   if (error || !data?.user) throw new AdminError(401, "Sessão inválida ou expirada. Faça login de novo.");
 
-  let serviceLookupFailed = false;
-
-  // 1) Caminho principal: service_role (enxerga todas as linhas).
-  // Se a chave de serviço não existe, pula direto para o fallback.
-  const sb = getServiceSupabase();
-  if (sb) {
-    const { data: profile, error: profileError } = await sb
-      .from("profiles")
-      .select("id, role")
-      .eq("id", data.user.id)
-      .single();
-    if (!profileError && profile) {
-      if (profile.role !== "owner") throw new AdminError(403, "Acesso restrito: só o dono (role owner) pode usar o Painel do Dono.");
-      return { userId: data.user.id, email: data.user.email ?? null };
-    }
-    // Erro de consulta (ex.: chave de serviço inválida) não é "sem perfil":
-    // registra o motivo real no log do servidor para diagnóstico.
-    if (profileError && (profileError as any).code !== "PGRST116") {
-      serviceLookupFailed = true;
-      console.error("[admin] requireOwner: consulta com service_role falhou", {
-        code: (profileError as any).code,
-        message: (profileError as any).message,
-      });
-    }
-  } else {
-    serviceLookupFailed = true;
-    console.error("[admin] requireOwner: SUPABASE_SERVICE_ROLE_KEY ausente no servidor — usando fallback anon+JWT.");
-  }
-
-  // 2) Fallback: chave anon + token do próprio usuário. A RLS
-  // "proprio perfil" (auth.uid() = id) deixa o usuário ler SÓ a
-  // própria linha — a role continua vindo do banco, nunca do cliente.
-  // Isso cobre chave de serviço errada/ausente no Vercel.
-  try {
-    const url = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-    const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-    if (url && anonKey) {
-      const { createClient } = await import("@supabase/supabase-js");
-      const authed = createClient(url, anonKey, {
-        global: { headers: { Authorization: `Bearer ${token}` } },
-      });
-      const { data: ownProfile, error: ownError } = await authed
-        .from("profiles")
-        .select("id, role")
-        .eq("id", data.user.id)
-        .single();
-      if (!ownError && ownProfile) {
-        if (ownProfile.role !== "owner") throw new AdminError(403, "Acesso restrito: só o dono (role owner) pode usar o Painel do Dono.");
-        return { userId: data.user.id, email: data.user.email ?? null };
-      }
-      if (ownError && (ownError as any).code !== "PGRST116") {
-        console.error("[admin] requireOwner: consulta com anon+JWT falhou", {
-          code: (ownError as any).code,
-          message: (ownError as any).message,
-        });
-        throw new AdminError(
-          503,
-          "Não foi possível verificar seu perfil no servidor (falha ao ler o banco). Verifique a chave de serviço (SUPABASE_SERVICE_ROLE_KEY) do projeto no Vercel."
-        );
-      }
-    }
-  } catch (e) {
-    if (e instanceof AdminError) throw e;
-    console.error("[admin] requireOwner: fallback falhou", e);
-  }
-
-  // Chegou aqui: nenhuma das duas leituras encontrou a linha.
-  // Se a consulta com service_role FALHOU (erro, ou chave ausente), o
-  // problema é de configuração, não de perfil inexistente.
-  if (serviceLookupFailed) {
-    throw new AdminError(
-      503,
-      "Não foi possível verificar seu perfil no servidor (falha ao ler o banco). Verifique a chave de serviço (SUPABASE_SERVICE_ROLE_KEY) do projeto no Vercel."
-    );
-  }
-  throw new AdminError(403, "Sem perfil no sistema. Acesso restrito ao dono.");
+  const { data: profile, error: profileError } = await sb
+    .from("profiles")
+    .select("id, role")
+    .eq("id", data.user.id)
+    .single();
+  if (profileError || !profile) throw new AdminError(403, "Sem perfil no sistema. Acesso restrito ao dono.");
+  if (profile.role !== "owner") throw new AdminError(403, "Acesso restrito: só o dono (role owner) pode usar o Painel do Dono.");
+  return { userId: data.user.id, email: data.user.email ?? null };
 }
 
 /** Registra uma ação administrativa no histórico de auditoria. Nunca quebra a ação principal. */
