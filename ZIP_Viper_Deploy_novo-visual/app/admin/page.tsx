@@ -11,6 +11,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "../../lib/supabase";
+import { ensureOwnProfile } from "../../lib/profile";
+import { withTimeout, SLOW_NETWORK_MSG } from "../../lib/timeout";
 import Toast, { type ToastData } from "../../components/Toast";
 import { PLANS, type PlanId } from "../../lib/plans";
 
@@ -76,21 +78,13 @@ function fmtDate(value: string | null): string {
 }
 
 function statusPill(status: UserStatus) {
-  const colors: Record<UserStatus, React.CSSProperties> = {
-    active: { background: "rgba(43,240,154,.12)", color: "#8dffcc", border: "1px solid rgba(43,240,154,.4)" },
-    pending: { background: "rgba(255,200,60,.1)", color: "#ffd479", border: "1px solid rgba(255,200,60,.4)" },
-    blocked: { background: "rgba(255,80,80,.1)", color: "#ffb4b4", border: "1px solid rgba(255,80,80,.4)" },
+  const cls: Record<UserStatus, string> = {
+    active: "badge badge-green",
+    pending: "badge badge-amber",
+    blocked: "badge border-red-500/40 bg-red-500/10 text-red-300",
   };
-  return <span style={{ ...pillStyle, ...colors[status] }}>{STATUS_LABEL[status]}</span>;
+  return <span className={cls[status]}>{STATUS_LABEL[status]}</span>;
 }
-const pillStyle: React.CSSProperties = {
-  display: "inline-block",
-  fontSize: ".72rem",
-  fontWeight: 700,
-  padding: ".2rem .6rem",
-  borderRadius: 999,
-  whiteSpace: "nowrap",
-};
 
 export default function Admin() {
   const [phase, setPhase] = useState<"checking" | "no-supabase" | "no-session" | "ready" | "denied">("checking");
@@ -101,6 +95,12 @@ export default function Admin() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [auditWarning, setAuditWarning] = useState("");
+  const [serviceKeyInvalid, setServiceKeyInvalid] = useState(false);
+  const [serviceWarning, setServiceWarning] = useState("");
+  const [health, setHealth] = useState<{ ok: boolean; message: string } | null>(null);
+  const [healthBusy, setHealthBusy] = useState(false);
+  const [rawUsers, setRawUsers] = useState<any>(null);
+  const [myEmail, setMyEmail] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [planFilter, setPlanFilter] = useState("all");
@@ -118,10 +118,24 @@ export default function Admin() {
   }, []);
 
   const authedFetch = useCallback(async (input: string, init?: RequestInit) => {
+    // Token sempre fresco: getSession renova a sessão se o token expirou.
+    // Antes o token era capturado uma vez na montagem e podia estar
+    // vencido/trocado na hora da chamada, derrubando o /admin.
+    // CORRIGIDO (2026-12-09): getSession com prazo de 5 s — sem ele, uma
+    // rede travada deixava a lista do dono carregando para sempre.
+    try {
+      const sb = getSupabase();
+      if (sb) {
+        const { data } = await withTimeout(sb.auth.getSession(), 5000, "Sessão demorou demais.");
+        if (data.session?.access_token) tokenRef.current = data.session.access_token;
+      }
+    } catch { /* mantém o token já capturado */ }
     const headers: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
     if (tokenRef.current) headers.Authorization = `Bearer ${tokenRef.current}`;
     if (init?.body) headers["Content-Type"] = "application/json";
-    return fetch(input, { ...init, headers });
+    // CORRIGIDO (2026-12-09): fetch com prazo de 10 s — sem ele, uma
+    // rede travada deixava a lista do dono carregando para sempre.
+    return withTimeout(fetch(input, { ...init, headers }), 10000, SLOW_NETWORK_MSG);
   }, []);
 
   const loadUsers = useCallback(async () => {
@@ -141,11 +155,20 @@ export default function Admin() {
         } else {
           setError(data?.error ?? "Não foi possível carregar os usuários.");
         }
+        setServiceKeyInvalid(false);
+        setServiceWarning("");
         setLoading(false);
         return;
       }
       setUsers(data.users ?? []);
       setStats(data.stats ?? null);
+      setRawUsers(data);
+      // Chave de serviço inválida: a API devolve só a própria linha do
+      // dono + o aviso com o conserto (a lista completa é impossível
+      // sem service_role). Mostra o aviso em destaque, em vez de stats
+      // 0 e "nenhum usuário" — que pareciam "não há cadastros".
+      setServiceKeyInvalid(!!data.serviceKeyInvalid);
+      setServiceWarning(typeof data.warning === "string" ? data.warning : "");
       if (data.emailsUnavailable) {
         setError("Aviso: não foi possível ler os e-mails no Auth — a busca por e-mail pode não funcionar. Verifique a chave de serviço no servidor.");
       }
@@ -175,9 +198,33 @@ export default function Admin() {
     sb.auth.getSession().then(({ data }) => {
       if (!data.session) { setPhase("no-session"); return; }
       tokenRef.current = data.session.access_token;
+      setMyEmail(data.session.user.email ?? null);
+      // Garante a linha `profiles` de quem está logado: sem ela o
+      // servidor responde "Sem perfil" mesmo para o dono.
+      void ensureOwnProfile().catch(() => {});
       setPhase("ready");
     }).catch(() => setPhase("no-session"));
   }, []);
+
+  // Testa a chave de serviço no servidor: diz em segundos se ela está
+  // válida. Sem ela válida, não há lista nem aprovação — o dono precisa
+  // saber disso na hora, não depois de procurar usuário que não existe.
+  async function testHealth() {
+    setHealthBusy(true);
+    setHealth(null);
+    try {
+      const res = await authedFetch("/api/admin/health");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setHealth({ ok: false, message: data?.error ?? "Não foi possível testar a conexão." });
+      } else {
+        setHealth({ ok: !!data.ok, message: data.message ?? "" });
+      }
+    } catch {
+      setHealth({ ok: false, message: "Falha de rede ao testar a conexão." });
+    }
+    setHealthBusy(false);
+  }
 
   // 2) Lista (com debounce na busca).
   useEffect(() => {
@@ -243,7 +290,7 @@ export default function Admin() {
 
   if (phase === "checking") {
     return (
-      <div className="space-y-5" aria-label="Carregando painel do dono">
+      <div className="space-y-5 page-enter" aria-label="Carregando painel do dono">
         <div className="card p-6 space-y-3"><div className="skeleton h-8 w-64 max-w-full" /><div className="skeleton h-4 w-full max-w-md" /></div>
         <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="card p-4 space-y-2"><div className="skeleton h-3 w-20" /><div className="skeleton h-7 w-12" /></div>)}</div>
         <div className="card p-5 space-y-2"><div className="skeleton h-9 w-full" /><div className="skeleton h-9 w-full" /><div className="skeleton h-9 w-full" /></div>
@@ -253,7 +300,8 @@ export default function Admin() {
 
   if (phase === "no-supabase") {
     return (
-      <div className="card p-6 max-w-lg mx-auto space-y-3">
+      <div className="card card-premium p-6 max-w-lg mx-auto space-y-3 page-enter fade-up">
+        <div className="state-icon" aria-hidden="true">!</div>
         <h1 className="text-2xl font-black">Painel do Dono</h1>
         <p className="text-sm text-zinc-300">O Supabase não está configurado neste ambiente, então o painel administrativo não pode verificar quem é dono. Configure NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY (veja o README) e recarregue.</p>
       </div>
@@ -262,17 +310,19 @@ export default function Admin() {
 
   if (phase === "no-session") {
     return (
-      <div className="card p-6 max-w-lg mx-auto space-y-3">
+      <div className="card card-premium p-6 max-w-lg mx-auto space-y-3 page-enter fade-up">
+        <div className="state-icon" aria-hidden="true">→</div>
         <h1 className="text-2xl font-black">Painel do Dono</h1>
         <p className="text-sm text-zinc-300">Área só para o dono. Faça login para continuar — o acesso é verificado no servidor pela função (role) do seu usuário no Supabase.</p>
-        <Link href="/login" className="btn inline-block">Ir para o login</Link>
+        <Link href="/login" className="btn btn-shine inline-block">Ir para o login</Link>
       </div>
     );
   }
 
   if (phase === "denied") {
     return (
-      <div className="card p-6 max-w-lg mx-auto space-y-3">
+      <div className="card card-premium p-6 max-w-lg mx-auto space-y-3 page-enter fade-up">
+        <div className="state-icon" aria-hidden="true">✕</div>
         <h1 className="text-2xl font-black">Acesso restrito</h1>
         <p className="text-sm text-zinc-300">{denyMsg} Esta área é só para o dono (role <code>owner</code> na tabela <code>profiles</code> do Supabase). Se você é o dono, verifique a role do seu usuário no Supabase.</p>
         <Link href="/" className="btn-ghost inline-block">Voltar para a Central</Link>
@@ -280,35 +330,102 @@ export default function Admin() {
     );
   }
 
-  const statCards: [string, number, string][] = [
-    ["Total de usuários", stats?.total ?? 0, "Todos os cadastros no sistema."],
-    ["Aguardando aprovação", stats?.pending ?? 0, "Precisam da sua decisão."],
-    ["Usuários ativos", stats?.active ?? 0, "Aprovados e com acesso."],
-    ["Usuários bloqueados", stats?.blocked ?? 0, "Sem acesso até desbloquear."],
-    ["Planos ativos", stats?.plansActive ?? 0, "Dentro do vencimento."],
-    ["Planos expirados", stats?.plansExpired ?? 0, "Venceram — renovar ou trocar."],
+  const statCards: [string, number | string, string][] = [
+    ["Total de usuários", stats ? stats.total : "—", "Todos os cadastros no sistema."],
+    ["Aguardando aprovação", stats ? stats.pending : "—", "Precisam da sua decisão."],
+    ["Usuários ativos", stats ? stats.active : "—", "Aprovados e com acesso."],
+    ["Usuários bloqueados", stats ? stats.blocked : "—", "Sem acesso até desbloquear."],
+    ["Planos ativos", stats ? stats.plansActive : "—", "Dentro do vencimento."],
+    ["Planos expirados", stats ? stats.plansExpired : "—", "Venceram — renovar ou trocar."],
   ];
 
+  // Ações de cada usuário (usadas na tabela do computador e nos cartões do celular).
+  const renderActions = (u: AdminUser) => {
+    const busy = busyUser === u.id;
+    const pick = planPick[u.id] ?? u.plan ?? "mensal";
+    return (
+      <>
+                        {u.role === "owner" ? (
+                          <span className="text-xs text-zinc-500">Conta do dono</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5 items-center">
+                            {u.status === "pending" && (
+                              <>
+                                <button className="btn btn-shine !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "approve")}>Aprovar</button>
+                                <button className="px-3 py-1.5 text-xs rounded-xl border border-red-800 text-red-300 transition hover:bg-red-500/10 disabled:opacity-40" disabled={busy} onClick={() => doAction(u, "reject")}>Recusar</button>
+                              </>
+                            )}
+                            {u.status === "active" && (
+                              <button className="px-3 py-1.5 text-xs rounded-xl border border-red-800 text-red-300 transition hover:bg-red-500/10 disabled:opacity-40" disabled={busy} onClick={() => doAction(u, "block")}>Bloquear</button>
+                            )}
+                            {u.status === "blocked" && (
+                              <button className="btn btn-shine !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "unblock")}>Desbloquear</button>
+                            )}
+                            <select
+                              aria-label={`Trocar plano de ${u.email ?? u.name ?? "usuário"}`}
+                              value={pick}
+                              disabled={busy}
+                              onChange={(e) => setPlanPick({ ...planPick, [u.id]: e.target.value as PlanId })}
+                              style={{ width: "auto", marginTop: 0, padding: ".4rem .5rem", fontSize: ".8rem" }}
+                            >
+                              {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </select>
+                            <button className="px-3 py-1.5 text-xs rounded-xl border border-zinc-700 transition hover:bg-white/5 hover:text-white disabled:opacity-40" disabled={busy || pick === u.plan} onClick={() => doAction(u, "set_plan", pick)}>Aplicar plano</button>
+                          </div>
+                        )}
+      </>
+    );
+  };
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 page-enter">
+      {serviceKeyInvalid && (
+        <div
+          className="p-5 space-y-3 rounded-2xl fade-up"
+          role="alert"
+          style={{ border: "2px solid rgba(255,90,90,.7)", background: "rgba(255,60,60,.10)", boxShadow: "0 0 32px -8px rgba(255,60,60,.45)" }}
+        >
+          <p className="font-black text-lg text-red-300">⛔ APROVAÇÃO IMPOSSÍVEL NO MOMENTO — CHAVE DE SERVIÇO INVÁLIDA</p>
+          <p className="text-sm text-zinc-100 leading-relaxed">
+            Você entrou no painel, mas a chave de serviço do Supabase no servidor está inválida ou ausente. Sem ela, o painel <b>não consegue listar os usuários nem aprovar ninguém</b> — abaixo aparece só a sua própria conta. Não é falta de cadastro: é a chave.
+          </p>
+          <p className="text-sm text-zinc-200 leading-relaxed">{serviceWarning || "A chave de serviço do Supabase no servidor está inválida. Sem ela o painel não consegue listar os usuários nem aprovar ninguém."}</p>
+          <p className="text-sm text-zinc-300 leading-relaxed">
+            Para corrigir: Supabase → Settings → API Keys → copie a chave <b>service_role</b> (secret) → Vercel → projeto viperai → Settings → Environment Variables → <b>SUPABASE_SERVICE_ROLE_KEY</b> → cole e salve → Deployments → Redeploy. Depois volte aqui e clique em “Recarregar lista”.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn !py-2" onClick={testHealth} disabled={healthBusy}>{healthBusy ? "Testando…" : "Testar conexão com o banco"}</button>
+            <button className="btn-ghost !py-2" onClick={() => { void loadUsers(); void loadAudit(); }} disabled={loading}>{loading ? "Carregando…" : "Recarregar lista"}</button>
+          </div>
+        </div>
+      )}
+
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black">Painel do Dono</h1>
           <p className="text-sm text-zinc-400 mt-1">Gerencie clientes, planos e aprovações. Toda ação é verificada no servidor e registrada no histórico de auditoria.</p>
+          {myEmail && <p className="text-xs text-zinc-500 mt-1">Logado como <b className="text-zinc-300 break-all">{myEmail}</b> (dono) — as aprovações valem para os outros usuários, nunca para a sua própria conta.</p>}
         </div>
         <div className="flex flex-wrap gap-2">
+          <button className="btn-ghost" onClick={testHealth} disabled={healthBusy}>{healthBusy ? "Testando…" : "Testar conexão"}</button>
+          <button className="btn-ghost" onClick={() => { void loadUsers(); void loadAudit(); }} disabled={loading}>{loading ? "Carregando…" : "Recarregar lista"}</button>
           <Link href="/config" className="btn-ghost">Gerenciar planos</Link>
           <Link href="/central" className="btn-ghost">Central de Vendas</Link>
           <button className="btn-ghost" onClick={checkExpiry} disabled={checkingExpiry}>{checkingExpiry ? "Conferindo…" : "Verificar expirações"}</button>
         </div>
       </header>
 
-      {expiryMsg && <p className="text-sm text-emerald-300 card p-3" role="status">{expiryMsg}</p>}
-      {error && <p className="text-sm text-red-300 card p-3" role="alert">{error}</p>}
+      {expiryMsg && <p className="text-sm text-emerald-300 card !border-emerald-500/40 p-3 fade-up" role="status">{expiryMsg}</p>}
+      {error && <p className="text-sm text-red-300 card !border-red-500/40 p-3 fade-up" role="alert">{error}</p>}
+      {health && (
+        <p className="text-sm card p-3 fade-up" role="status" style={{ color: health.ok ? "#8dffcc" : "#ffb4b4", borderColor: health.ok ? "rgba(43,240,154,.4)" : "rgba(255,80,80,.4)" }}>
+          {health.ok ? "✅ " : "❌ "}{health.message}
+        </p>
+      )}
 
-      <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3" aria-label="Estatísticas">
-        {statCards.map(([label, value, desc]) => (
-          <div key={label} className="card p-4">
+      <section className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3 fade-up-1" aria-label="Estatísticas">
+        {statCards.map(([label, value, desc], i) => (
+          <div key={label} className="card stat-card p-4 animate-rise" style={{ animationDelay: `${i * 50}ms` }}>
             <div className="text-xs text-zinc-400">{label}</div>
             <div className="mono text-3xl font-bold text-emerald-400 mt-1">{value}</div>
             <div className="text-[11px] text-zinc-500 mt-1 leading-snug">{desc}</div>
@@ -316,7 +433,20 @@ export default function Admin() {
         ))}
       </section>
 
-      <section className="card p-4 space-y-3">
+      {rawUsers && (
+        <section className="card card-premium p-4 space-y-2 fade-up-2" aria-label="Diagnóstico da API">
+          <p className="font-bold flex items-center gap-2"><span className="icon-chip" aria-hidden="true">◉</span>Diagnóstico da API</p>
+          <p className="text-sm text-zinc-300">
+            A API devolveu {Array.isArray(rawUsers.users) ? rawUsers.users.length : 0} usuário(s) · total {stats?.total ?? "—"} · pendentes {stats?.pending ?? "—"} · ativos {stats?.active ?? "—"} · bloqueados {stats?.blocked ?? "—"} · chave de serviço inválida: {serviceKeyInvalid ? "sim" : "não"} · papel da chave: {rawUsers.serviceKeyRole ?? "—"} · e-mails indisponíveis: {rawUsers.emailsUnavailable ? "sim" : "não"}
+          </p>
+          <details>
+            <summary className="text-sm text-emerald-300">Ver resposta bruta da API</summary>
+            <pre className="text-xs whitespace-pre-wrap break-all mt-2">{JSON.stringify(rawUsers, null, 2)}</pre>
+          </details>
+        </section>
+      )}
+
+      <section className="card p-4 space-y-3 fade-up-2">
         <div className="flex flex-wrap gap-3 items-end">
           <label className="flex-1 min-w-[12rem]">
             Pesquisar por nome ou e-mail
@@ -348,11 +478,12 @@ export default function Admin() {
         ) : users.length === 0 ? (
           <div className="text-center py-8 space-y-2">
             <p className="font-bold">Nenhum usuário encontrado</p>
-            <p className="text-sm text-zinc-400">Ajuste a busca ou os filtros — ou aguarde o primeiro cadastro.</p>
+            <p className="text-sm text-zinc-400">{serviceKeyInvalid ? "Corrija a chave de serviço no aviso acima e clique em “Recarregar lista”." : "Ajuste a busca ou os filtros — ou aguarde o primeiro cadastro."}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto -mx-4 px-4">
-            <table className="w-full text-sm min-w-[46rem]">
+          <>
+          <div className="hidden md:block overflow-x-auto -mx-4 px-4">
+            <table className="w-full text-sm min-w-[46rem] border-collapse">
               <thead>
                 <tr className="text-left text-xs text-zinc-500 border-b border-white/10">
                   <th className="py-2 pr-3 font-semibold">Usuário</th>
@@ -368,7 +499,7 @@ export default function Admin() {
                   const busy = busyUser === u.id;
                   const pick = planPick[u.id] ?? u.plan ?? "mensal";
                   return (
-                    <tr key={u.id} className="border-b border-white/5 align-top">
+                    <tr key={u.id} className="border-b border-white/5 align-top transition-colors hover:bg-white/[0.02]">
                       <td className="py-3 pr-3">
                         <div className="font-bold text-white break-all">{u.name ?? "Sem nome"}</div>
                         <div className="text-xs text-zinc-400 break-all">{u.email ?? "e-mail indisponível"}</div>
@@ -376,7 +507,7 @@ export default function Admin() {
                       </td>
                       <td className="py-3 pr-3">{u.plan ? PLANS.find((p) => p.id === u.plan)?.name ?? u.plan : "—"}</td>
                       <td className="py-3 pr-3">
-                        <span style={pillStyle} className={u.planStatus === "active" ? "text-emerald-300" : u.planStatus === "expired" ? "text-red-300" : "text-zinc-400"}>
+                        <span className={`badge ${u.planStatus === "active" ? "badge-green" : u.planStatus === "expired" ? "border-red-500/40 bg-red-500/10 text-red-300" : "badge-gray"}`}>
                           {PLAN_STATUS_LABEL[u.planStatus]}
                         </span>
                         {u.planExpiresAt && u.planStatus !== "none" && (
@@ -385,48 +516,30 @@ export default function Admin() {
                       </td>
                       <td className="py-3 pr-3">{statusPill(u.status)}</td>
                       <td className="py-3 pr-3 text-zinc-400">{fmtDate(u.createdAt)}</td>
-                      <td className="py-3">
-                        {u.role === "owner" ? (
-                          <span className="text-xs text-zinc-500">Conta do dono</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1.5 items-center">
-                            {u.status === "pending" && (
-                              <>
-                                <button className="btn !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "approve")}>Aprovar</button>
-                                <button className="px-3 py-1.5 text-xs rounded-xl border border-red-800 text-red-300" disabled={busy} onClick={() => doAction(u, "reject")}>Recusar</button>
-                              </>
-                            )}
-                            {u.status === "active" && (
-                              <button className="px-3 py-1.5 text-xs rounded-xl border border-red-800 text-red-300" disabled={busy} onClick={() => doAction(u, "block")}>Bloquear</button>
-                            )}
-                            {u.status === "blocked" && (
-                              <button className="btn !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "unblock")}>Desbloquear</button>
-                            )}
-                            <select
-                              aria-label={`Trocar plano de ${u.email ?? u.name ?? "usuário"}`}
-                              value={pick}
-                              disabled={busy}
-                              onChange={(e) => setPlanPick({ ...planPick, [u.id]: e.target.value as PlanId })}
-                              style={{ width: "auto", marginTop: 0, padding: ".4rem .5rem", fontSize: ".8rem" }}
-                            >
-                              {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </select>
-                            <button className="px-3 py-1.5 text-xs rounded-xl border border-zinc-700" disabled={busy || pick === u.plan} onClick={() => doAction(u, "set_plan", pick)}>Aplicar plano</button>
-                          </div>
-                        )}
-                      </td>
+                      <td className="py-3">{renderActions(u)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+          <ul className="md:hidden grid gap-3" aria-label="Usuários">
+            {users.map((u, i) => (
+              <li key={u.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-3 animate-rise" style={{ animationDelay: `${i * 50}ms` }}>
+                <div><div className="font-bold break-words">{u.name ?? "Sem nome"} {u.role === "owner" && <span className="text-[11px] text-emerald-300 font-bold">DONO</span>}</div><div className="text-xs text-zinc-400 break-all">{u.email ?? "e-mail indisponível"}</div></div>
+                <div className="flex flex-wrap gap-2 items-center text-sm">{statusPill(u.status)}<span className="text-zinc-300">{u.plan ? PLANS.find((p) => p.id === u.plan)?.name ?? u.plan : "Sem plano"}</span><span className={`badge ${u.planStatus === "active" ? "badge-green" : u.planStatus === "expired" ? "border-red-500/40 bg-red-500/10 text-red-300" : "badge-gray"}`}>{PLAN_STATUS_LABEL[u.planStatus]}</span></div>
+                <div className="text-xs text-zinc-500">Criado em {fmtDate(u.createdAt)}{u.planExpiresAt && u.planStatus !== "none" ? ` · vence ${fmtDate(u.planExpiresAt)}` : ""}</div>
+                {renderActions(u)}
+              </li>
+            ))}
+          </ul>
+          </>
         )}
         <p className="text-xs text-zinc-500">Você não pode alterar o próprio status ou plano, nem o de outro dono. Aprovações, recusas, bloqueios e trocas de plano ficam no histórico abaixo.</p>
       </section>
 
-      <section className="card p-4 space-y-3">
-        <h2 className="font-bold text-lg">Histórico de auditoria</h2>
+      <section className="card p-4 space-y-3 fade-up-3">
+        <h2 className="font-bold text-lg flex items-center gap-2"><span className="icon-chip" aria-hidden="true">≡</span>Histórico de auditoria</h2>
         {auditWarning && <p className="text-sm text-amber-300">{auditWarning}</p>}
         {audit.length === 0 ? (
           <p className="text-sm text-zinc-400">Nenhuma ação administrativa registrada ainda.</p>
