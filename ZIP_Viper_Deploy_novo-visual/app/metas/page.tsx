@@ -1,115 +1,32 @@
 "use client";
-import { useRef, useState } from "react";
-import PageHeader from "../../components/ui/PageHeader";
-import ProgressRing from "../../components/ui/ProgressRing";
-import EmptyState, { ErrorBox, SkeletonList } from "../../components/ui/EmptyState";
-import Toast from "../../components/Toast";
-import { useToastState } from "../../components/ui/useToastState";
-import { useLoad } from "../../lib/use-load";
-import { addGoal, listGoals, listSales, removeGoal, type Goal, type Period } from "../../lib/data";
-import { brl, fmtDateBr, totals, type Sale } from "../../lib/stats";
-
-const RINGS: [Period, string][] = [["Dia", "Meta do Dia"], ["Semana", "Meta Semanal"], ["Mês", "Meta Mensal"]];
-
+import { useEffect, useState } from "react";
+import { load, save } from "../../lib/store";
+import { brl, totals, Sale } from "../../lib/stats";
+type Goal = { name: string; value: number; period: string; deadline?: string };
 export default function Metas() {
-  const { data, loading, error, reload } = useLoad<{ goals: Goal[]; sales: Sale[] }>(async () => ({ goals: await listGoals(), sales: await listSales() }), { goals: [], sales: [] });
+  const [goals, setGoals] = useState<Goal[]>([]); const [sales, setSales] = useState<Sale[]>([]);
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState(""); const [value, setValue] = useState(""); const [period, setPeriod] = useState<Period>("Dia"); const [deadline, setDeadline] = useState("");
-  const [busy, setBusy] = useState(false); const [formErr, setFormErr] = useState("");
-  const form = useRef<HTMLDivElement>(null);
-  const t = useToastState();
-  const tot = totals(data.sales);
-  const done = (p: Period) => p === "Dia" ? tot.hoje : p === "Semana" ? tot.semana : tot.mes;
-  const ringGoal = (p: Period) => [...data.goals].reverse().find(g => g.period === p);
-  const ringIds = new Set(RINGS.map(([p]) => ringGoal(p)?.id).filter(Boolean));
-  const others = data.goals.filter(g => !ringIds.has(g.id));
-
-  function openForm(p?: Period, label?: string) {
-    if (p) { setPeriod(p); setName(label ?? ""); }
-    setFormErr(""); setOpen(true);
-    setTimeout(() => form.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); // rola DENTRO do painel, sem trocar de página
-  }
-  async function add() {
-    const v = parseFloat(value.replace(",", "."));
-    if (!name.trim()) return setFormErr("Dê um nome para a meta.");
-    if (!(v > 0)) return setFormErr("Informe um valor maior que zero.");
-    setBusy(true); setFormErr("");
-    try { await addGoal({ name: name.trim(), value: v, period, deadline: deadline || undefined }); t.show("Meta salva."); setOpen(false); setName(""); setValue(""); setDeadline(""); await reload(); }
-    catch { setFormErr("Não foi possível salvar a meta. Tente de novo."); }
-    finally { setBusy(false); }
-  }
-  async function remove(g: Goal) {
-    if (!g.id) return;
-    try { await removeGoal(g.id); t.show("Meta removida.", "info"); await reload(); } catch { t.show("Não foi possível remover a meta.", "error"); }
-  }
-
+  const [name, setName] = useState(""); const [value, setValue] = useState(""); const [period, setPeriod] = useState("Dia"); const [deadline, setDeadline] = useState("");
+  useEffect(() => { setSales(load<Sale[]>("viper_sales", [])); setGoals(load<Goal[]>("viper_goals", [
+    { name: "Meta do Dia", value: 500, period: "Dia" }, { name: "Meta Semanal", value: 3000, period: "Semana" }, { name: "Meta Mensal", value: 12000, period: "Mês" },
+  ])); }, []);
+  const t = totals(sales); const done = (p: string) => p === "Dia" ? t.hoje : p === "Semana" ? t.semana : t.mes;
+  function add() { const v = parseFloat(value); if (!name || !(v > 0)) return; const next = [...goals, { name, value: v, period, deadline }]; setGoals(next); save("viper_goals", next); setOpen(false); setName(""); setValue(""); }
   return (
-    <div className="space-y-5 page-enter">
-      <PageHeader eyebrow="Receita · Objetivos" title="Metas" description="O progresso sai das vendas registradas na Central de Vendas. Defina quanto você quer faturar por dia, semana e mês."
-        actions={<button className="btn btn-shine" aria-expanded={open} onClick={() => open ? setOpen(false) : openForm()}>{open ? "Fechar" : "+ Adicionar meta"}</button>} />
-
+    <div className="space-y-5"><div className="flex flex-wrap items-end justify-between gap-3"><div><h1>Metas</h1><p className="text-sm text-zinc-400 mt-2">O progresso sai das vendas registradas na Central de Vendas.</p></div><button className="btn" onClick={() => setOpen(!open)}>{open ? "Fechar" : "+ Adicionar meta"}</button></div>
       {open && (
-        <div ref={form} className="card card-premium glow p-5 sm:p-6 grid sm:grid-cols-2 gap-x-4 gap-y-4 animate-rise" id="painel-adicionar-meta">
-          <div className="sm:col-span-2 flex flex-wrap items-start justify-between gap-2">
-            <h2 className="section-title flex items-center gap-2"><span className="icon-chip" aria-hidden="true">◎</span>Nova meta</h2>
-            <span className="hint">O progresso é calculado das vendas registradas.</span>
-          </div>
-          <label className="font-medium">Nome<input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Vender 5 sites" /></label>
-          <label className="font-medium">Valor (R$)<input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} placeholder="5000" /></label>
-          <label className="font-medium">Período<select value={period} onChange={e => setPeriod(e.target.value as Period)}><option value="Dia">Dia</option><option value="Semana">Semana</option><option value="Mês">Mês</option></select></label>
-          <label className="font-medium">Prazo (opcional)<input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
-          {formErr && <p role="alert" className="text-sm text-red-300 sm:col-span-2 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2 flex items-start gap-2"><span aria-hidden="true" className="font-bold shrink-0">!</span><span>{formErr}</span></p>}
-          <div className="divider border-t border-white/10 sm:col-span-2" aria-hidden="true" />
-          <div className="sm:col-span-2 flex flex-wrap items-center gap-2"><button className="btn btn-shine" onClick={add} disabled={busy}>{busy ? "Salvando…" : "Salvar meta"}</button><button className="btn-ghost" onClick={() => setOpen(false)}>Cancelar</button></div>
+        <div className="card glow p-5 grid sm:grid-cols-2 gap-3 animate-rise" id="painel-adicionar-meta">
+          <label>Nome<input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Vender 5 sites" /></label>
+          <label>Valor (R$)<input type="number" min="0" value={value} onChange={e => setValue(e.target.value)} placeholder="5000" /></label>
+          <label>Período<select value={period} onChange={e => setPeriod(e.target.value)}><option>Dia</option><option>Semana</option><option>Mês</option></select></label>
+          <label>Prazo (opcional)<input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
+          <button className="btn sm:col-span-2" onClick={add}>Salvar meta</button>
         </div>)}
-
-      {loading && !data.goals.length && !data.sales.length ? <SkeletonList rows={2} /> : error ? <ErrorBox message={error} onRetry={reload} /> : (<>
-        <section className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 fade-up" aria-label="Metas do dia, da semana e do mês">
-          {RINGS.map(([p, title], i) => { const g = ringGoal(p); return <div key={p} className="animate-rise min-w-0" style={{ animationDelay: `${i * 70}ms` }}><ProgressRing title={g?.name ?? title} period={p === "Dia" ? "Hoje" : p === "Semana" ? "Últimos 7 dias" : "Este mês"} target={g?.value} done={done(p)} onSetGoal={() => openForm(p, title)} onRemove={g ? () => remove(g) : undefined} /></div>; })}
-        </section>
-        {(() => {
-          const defined = RINGS.map(([p]) => ringGoal(p)).filter((g): g is Goal => !!g && g.value > 0);
-          if (!defined.length) return null;
-          const avg = Math.round(defined.reduce((a, g) => a + Math.min(100, (done(g.period) / g.value) * 100), 0) / defined.length);
-          return (
-            <section className="card card-premium glow p-5 sm:p-6 fade-up-1" aria-label="Progresso geral das metas">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <span className="eyebrow">Resumo</span>
-                  <h2 className="section-title mt-1">Progresso geral</h2>
-                  <p className="hint mt-0.5">Média das metas definidas</p>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  {avg >= 100 && <span className="badge badge-green">Todas as metas batidas!</span>}
-                  <b className="mono text-3xl text-emerald-400">{avg}%</b>
-                </div>
-              </div>
-              <div className="funnel-track !h-2.5 mt-4" role="img" aria-label={`Progresso geral: ${avg}%`}><span className="funnel-seg" style={{ width: `${avg}%`, background: "linear-gradient(90deg,#059669,#34d399,#2bf09a)" }} /></div>
-              <div className="divider border-t border-white/10 my-4" aria-hidden="true" />
-              <dl className="grid grid-cols-3 gap-3 text-center">
-                <div className="min-w-0"><dt className="hint">Hoje</dt><dd className="mono text-sm sm:text-base text-zinc-100 mt-0.5 truncate">{brl(tot.hoje)}</dd></div>
-                <div className="min-w-0"><dt className="hint">Semana</dt><dd className="mono text-sm sm:text-base text-zinc-100 mt-0.5 truncate">{brl(tot.semana)}</dd></div>
-                <div className="min-w-0"><dt className="hint">Mês</dt><dd className="mono text-sm sm:text-base text-zinc-100 mt-0.5 truncate">{brl(tot.mes)}</dd></div>
-              </dl>
-            </section>
-          );
-        })()}
-        <section aria-label="Outras metas">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <h2 className="section-title">Outras metas</h2>
-            {others.length > 0 && <span className="badge badge-gray">{others.length} {others.length === 1 ? "meta" : "metas"}</span>}
-          </div>
-          {others.length === 0 ? <EmptyState title="Nenhuma outra meta" description="Crie metas extras com nome e prazo, como “Vender 5 sites”." action={<button className="btn btn-shine" onClick={() => openForm()}>+ Adicionar meta</button>} /> : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4 fade-up-2">{others.map((g, i) => { const d = done(g.period), pct = Math.min(100, Math.round((d / g.value) * 100)); return (
-              <article key={g.id ?? i} className="card card-premium hover-lift p-5 animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
-                <div className="flex justify-between items-start gap-3"><b className="break-words min-w-0 leading-snug">{g.name}</b><span className="mono text-sm sm:text-base text-emerald-400 shrink-0">{brl(g.value)}</span></div>
-                <div className="flex flex-wrap items-center gap-2 mt-2"><span className="badge badge-gray">{g.period}</span>{g.deadline ? <span className="hint">até {fmtDateBr(g.deadline)}</span> : null}{pct >= 100 && <span className="badge badge-green">Meta batida!</span>}</div>
-                <div className="funnel-track !h-2 mt-4"><span className="funnel-seg" style={{ width: `${pct}%`, background: "linear-gradient(90deg,#059669,#34d399,#2bf09a)" }} /></div>
-                <div className="flex justify-between items-baseline gap-2 text-sm mt-2.5"><span className="text-zinc-400">Faturado <b className="mono text-zinc-100">{brl(d)}</b></span><b className="mono text-emerald-400">{pct}%</b></div>
-                {g.id && <><div className="divider border-t border-white/10 my-3" aria-hidden="true" /><button type="button" onClick={() => remove(g)} className="btn-danger text-xs border border-red-500/40 text-red-300 rounded-lg px-3 py-1.5 hover:bg-red-500/10 transition-colors">Remover</button></>}</article>); })}</div>)}
-        </section>
-      </>)}
-      <Toast toast={t.toast} onClose={t.close} />
+      <div className="grid md:grid-cols-2 gap-3">{goals.map((g, i) => { const d = done(g.period); const pct = Math.min(100, Math.round((d / g.value) * 100)); return (
+        <div key={i} className="card p-5"><div className="flex justify-between gap-2"><b>{g.name}</b><span className="mono text-sm text-zinc-300">{brl(g.value)}</span></div>
+          <div className="text-xs text-zinc-500 mt-1">{g.period}{g.deadline ? ` · até ${g.deadline.split("-").reverse().join("/")}` : ""}</div>
+          <div className="h-2 rounded-full bg-white/10 mt-4 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all" style={{ width: `${pct}%` }} /></div>
+          <div className="flex justify-between text-sm mt-2"><span className="text-zinc-400">Faturado {brl(d)}</span><b className="mono text-emerald-400">{pct}%</b></div></div>); })}</div>
     </div>
   );
 }
