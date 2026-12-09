@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { getSupabase } from "../../lib/supabase";
+import { ensureOwnProfile } from "../../lib/profile";
 import Toast, { type ToastData } from "../../components/Toast";
 import { PLANS, type PlanId } from "../../lib/plans";
 
@@ -101,6 +102,11 @@ export default function Admin() {
   const [stats, setStats] = useState<AdminStats | null>(null);
   const [audit, setAudit] = useState<AuditEntry[]>([]);
   const [auditWarning, setAuditWarning] = useState("");
+  const [serviceKeyInvalid, setServiceKeyInvalid] = useState(false);
+  const [serviceWarning, setServiceWarning] = useState("");
+  const [health, setHealth] = useState<{ ok: boolean; message: string } | null>(null);
+  const [healthBusy, setHealthBusy] = useState(false);
+  const [myEmail, setMyEmail] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [planFilter, setPlanFilter] = useState("all");
@@ -118,6 +124,16 @@ export default function Admin() {
   }, []);
 
   const authedFetch = useCallback(async (input: string, init?: RequestInit) => {
+    // Token sempre fresco: getSession renova a sessão se o token expirou.
+    // Antes o token era capturado uma vez na montagem e podia estar
+    // vencido/trocado na hora da chamada, derrubando o /admin.
+    try {
+      const sb = getSupabase();
+      if (sb) {
+        const { data } = await sb.auth.getSession();
+        if (data.session?.access_token) tokenRef.current = data.session.access_token;
+      }
+    } catch { /* mantém o token já capturado */ }
     const headers: Record<string, string> = { ...(init?.headers as Record<string, string> | undefined) };
     if (tokenRef.current) headers.Authorization = `Bearer ${tokenRef.current}`;
     if (init?.body) headers["Content-Type"] = "application/json";
@@ -141,11 +157,19 @@ export default function Admin() {
         } else {
           setError(data?.error ?? "Não foi possível carregar os usuários.");
         }
+        setServiceKeyInvalid(false);
+        setServiceWarning("");
         setLoading(false);
         return;
       }
       setUsers(data.users ?? []);
       setStats(data.stats ?? null);
+      // Chave de serviço inválida: a API devolve só a própria linha do
+      // dono + o aviso com o conserto (a lista completa é impossível
+      // sem service_role). Mostra o aviso em destaque, em vez de stats
+      // 0 e "nenhum usuário" — que pareciam "não há cadastros".
+      setServiceKeyInvalid(!!data.serviceKeyInvalid);
+      setServiceWarning(typeof data.warning === "string" ? data.warning : "");
       if (data.emailsUnavailable) {
         setError("Aviso: não foi possível ler os e-mails no Auth — a busca por e-mail pode não funcionar. Verifique a chave de serviço no servidor.");
       }
@@ -175,9 +199,33 @@ export default function Admin() {
     sb.auth.getSession().then(({ data }) => {
       if (!data.session) { setPhase("no-session"); return; }
       tokenRef.current = data.session.access_token;
+      setMyEmail(data.session.user.email ?? null);
+      // Garante a linha `profiles` de quem está logado: sem ela o
+      // servidor responde "Sem perfil" mesmo para o dono.
+      void ensureOwnProfile().catch(() => {});
       setPhase("ready");
     }).catch(() => setPhase("no-session"));
   }, []);
+
+  // Testa a chave de serviço no servidor: diz em segundos se ela está
+  // válida. Sem ela válida, não há lista nem aprovação — o dono precisa
+  // saber disso na hora, não depois de procurar usuário que não existe.
+  async function testHealth() {
+    setHealthBusy(true);
+    setHealth(null);
+    try {
+      const res = await authedFetch("/api/admin/health");
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setHealth({ ok: false, message: data?.error ?? "Não foi possível testar a conexão." });
+      } else {
+        setHealth({ ok: !!data.ok, message: data.message ?? "" });
+      }
+    } catch {
+      setHealth({ ok: false, message: "Falha de rede ao testar a conexão." });
+    }
+    setHealthBusy(false);
+  }
 
   // 2) Lista (com debounce na busca).
   useEffect(() => {
@@ -280,23 +328,90 @@ export default function Admin() {
     );
   }
 
-  const statCards: [string, number, string][] = [
-    ["Total de usuários", stats?.total ?? 0, "Todos os cadastros no sistema."],
-    ["Aguardando aprovação", stats?.pending ?? 0, "Precisam da sua decisão."],
-    ["Usuários ativos", stats?.active ?? 0, "Aprovados e com acesso."],
-    ["Usuários bloqueados", stats?.blocked ?? 0, "Sem acesso até desbloquear."],
-    ["Planos ativos", stats?.plansActive ?? 0, "Dentro do vencimento."],
-    ["Planos expirados", stats?.plansExpired ?? 0, "Venceram — renovar ou trocar."],
+  const statCards: [string, number | string, string][] = [
+    ["Total de usuários", stats ? stats.total : "—", "Todos os cadastros no sistema."],
+    ["Aguardando aprovação", stats ? stats.pending : "—", "Precisam da sua decisão."],
+    ["Usuários ativos", stats ? stats.active : "—", "Aprovados e com acesso."],
+    ["Usuários bloqueados", stats ? stats.blocked : "—", "Sem acesso até desbloquear."],
+    ["Planos ativos", stats ? stats.plansActive : "—", "Dentro do vencimento."],
+    ["Planos expirados", stats ? stats.plansExpired : "—", "Venceram — renovar ou trocar."],
   ];
+
+  // Ações de cada usuário (usadas na tabela do computador e nos cartões do celular).
+  const renderActions = (u: AdminUser) => {
+    const busy = busyUser === u.id;
+    const pick = planPick[u.id] ?? u.plan ?? "mensal";
+    return (
+      <>
+                        {u.role === "owner" ? (
+                          <span className="text-xs text-zinc-500">Conta do dono</span>
+                        ) : (
+                          <div className="flex flex-wrap gap-1.5 items-center">
+                            {u.status === "pending" && (
+                              <>
+                                <button className="btn !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "approve")}>Aprovar</button>
+                                <button className="px-3 py-1.5 text-xs rounded-xl border border-red-800 text-red-300" disabled={busy} onClick={() => doAction(u, "reject")}>Recusar</button>
+                              </>
+                            )}
+                            {u.status === "active" && (
+                              <button className="px-3 py-1.5 text-xs rounded-xl border border-red-800 text-red-300" disabled={busy} onClick={() => doAction(u, "block")}>Bloquear</button>
+                            )}
+                            {u.status === "blocked" && (
+                              <button className="btn !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "unblock")}>Desbloquear</button>
+                            )}
+                            <select
+                              aria-label={`Trocar plano de ${u.email ?? u.name ?? "usuário"}`}
+                              value={pick}
+                              disabled={busy}
+                              onChange={(e) => setPlanPick({ ...planPick, [u.id]: e.target.value as PlanId })}
+                              style={{ width: "auto", marginTop: 0, padding: ".4rem .5rem", fontSize: ".8rem" }}
+                            >
+                              {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </select>
+                            <button className="px-3 py-1.5 text-xs rounded-xl border border-zinc-700" disabled={busy || pick === u.plan} onClick={() => doAction(u, "set_plan", pick)}>Aplicar plano</button>
+                          </div>
+                        )}
+      </>
+    );
+  };
 
   return (
     <div className="space-y-5">
+      {serviceKeyInvalid && (
+        <div
+          className="p-5 space-y-3 rounded-2xl"
+          role="alert"
+          style={{ border: "2px solid rgba(255,90,90,.7)", background: "rgba(255,60,60,.10)", boxShadow: "0 0 32px -8px rgba(255,60,60,.45)" }}
+        >
+          <p className="font-black text-lg text-red-300">⛔ APROVAÇÃO IMPOSSÍVEL NO MOMENTO — CHAVE DE SERVIÇO INVÁLIDA</p>
+          <p className="text-sm text-zinc-100 leading-relaxed">
+            Você entrou no painel, mas a chave de serviço do Supabase no servidor está inválida ou ausente. Sem ela, o painel <b>não consegue listar os usuários nem aprovar ninguém</b> — abaixo aparece só a sua própria conta. Não é falta de cadastro: é a chave.
+          </p>
+          <p className="text-sm text-zinc-200 leading-relaxed">{serviceWarning || "A chave de serviço do Supabase no servidor está inválida. Sem ela o painel não consegue listar os usuários nem aprovar ninguém."}</p>
+          <p className="text-sm text-zinc-300 leading-relaxed">
+            Para corrigir: Supabase → Settings → API Keys → copie a chave <b>service_role</b> (secret) → Vercel → projeto viperai → Settings → Environment Variables → <b>SUPABASE_SERVICE_ROLE_KEY</b> → cole e salve → Deployments → Redeploy. Depois volte aqui e clique em “Recarregar lista”.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button className="btn !py-2" onClick={testHealth} disabled={healthBusy}>{healthBusy ? "Testando…" : "Testar conexão com o banco"}</button>
+            <button className="btn-ghost !py-2" onClick={() => { void loadUsers(); void loadAudit(); }} disabled={loading}>{loading ? "Carregando…" : "Recarregar lista"}</button>
+          </div>
+          {health && (
+            <p className="text-sm card p-3" role="status" style={{ color: health.ok ? "#8dffcc" : "#ffb4b4" }}>
+              {health.ok ? "✅ " : "❌ "}{health.message}
+            </p>
+          )}
+        </div>
+      )}
+
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-black">Painel do Dono</h1>
           <p className="text-sm text-zinc-400 mt-1">Gerencie clientes, planos e aprovações. Toda ação é verificada no servidor e registrada no histórico de auditoria.</p>
+          {myEmail && <p className="text-xs text-zinc-500 mt-1">Logado como <b className="text-zinc-300 break-all">{myEmail}</b> (dono) — as aprovações valem para os outros usuários, nunca para a sua própria conta.</p>}
         </div>
         <div className="flex flex-wrap gap-2">
+          <button className="btn-ghost" onClick={testHealth} disabled={healthBusy}>{healthBusy ? "Testando…" : "Testar conexão"}</button>
+          <button className="btn-ghost" onClick={() => { void loadUsers(); void loadAudit(); }} disabled={loading}>{loading ? "Carregando…" : "Recarregar lista"}</button>
           <Link href="/config" className="btn-ghost">Gerenciar planos</Link>
           <Link href="/central" className="btn-ghost">Central de Vendas</Link>
           <button className="btn-ghost" onClick={checkExpiry} disabled={checkingExpiry}>{checkingExpiry ? "Conferindo…" : "Verificar expirações"}</button>
@@ -348,10 +463,11 @@ export default function Admin() {
         ) : users.length === 0 ? (
           <div className="text-center py-8 space-y-2">
             <p className="font-bold">Nenhum usuário encontrado</p>
-            <p className="text-sm text-zinc-400">Ajuste a busca ou os filtros — ou aguarde o primeiro cadastro.</p>
+            <p className="text-sm text-zinc-400">{serviceKeyInvalid ? "Corrija a chave de serviço no aviso acima e clique em “Recarregar lista”." : "Ajuste a busca ou os filtros — ou aguarde o primeiro cadastro."}</p>
           </div>
         ) : (
-          <div className="overflow-x-auto -mx-4 px-4">
+          <>
+          <div className="hidden md:block overflow-x-auto -mx-4 px-4">
             <table className="w-full text-sm min-w-[46rem]">
               <thead>
                 <tr className="text-left text-xs text-zinc-500 border-b border-white/10">
@@ -385,42 +501,24 @@ export default function Admin() {
                       </td>
                       <td className="py-3 pr-3">{statusPill(u.status)}</td>
                       <td className="py-3 pr-3 text-zinc-400">{fmtDate(u.createdAt)}</td>
-                      <td className="py-3">
-                        {u.role === "owner" ? (
-                          <span className="text-xs text-zinc-500">Conta do dono</span>
-                        ) : (
-                          <div className="flex flex-wrap gap-1.5 items-center">
-                            {u.status === "pending" && (
-                              <>
-                                <button className="btn !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "approve")}>Aprovar</button>
-                                <button className="px-3 py-1.5 text-xs rounded-xl border border-red-800 text-red-300" disabled={busy} onClick={() => doAction(u, "reject")}>Recusar</button>
-                              </>
-                            )}
-                            {u.status === "active" && (
-                              <button className="px-3 py-1.5 text-xs rounded-xl border border-red-800 text-red-300" disabled={busy} onClick={() => doAction(u, "block")}>Bloquear</button>
-                            )}
-                            {u.status === "blocked" && (
-                              <button className="btn !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "unblock")}>Desbloquear</button>
-                            )}
-                            <select
-                              aria-label={`Trocar plano de ${u.email ?? u.name ?? "usuário"}`}
-                              value={pick}
-                              disabled={busy}
-                              onChange={(e) => setPlanPick({ ...planPick, [u.id]: e.target.value as PlanId })}
-                              style={{ width: "auto", marginTop: 0, padding: ".4rem .5rem", fontSize: ".8rem" }}
-                            >
-                              {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                            </select>
-                            <button className="px-3 py-1.5 text-xs rounded-xl border border-zinc-700" disabled={busy || pick === u.plan} onClick={() => doAction(u, "set_plan", pick)}>Aplicar plano</button>
-                          </div>
-                        )}
-                      </td>
+                      <td className="py-3">{renderActions(u)}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
           </div>
+          <ul className="md:hidden grid gap-3" aria-label="Usuários">
+            {users.map((u) => (
+              <li key={u.id} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 space-y-3">
+                <div><div className="font-bold break-words">{u.name ?? "Sem nome"} {u.role === "owner" && <span className="text-[11px] text-emerald-300 font-bold">DONO</span>}</div><div className="text-xs text-zinc-400 break-all">{u.email ?? "e-mail indisponível"}</div></div>
+                <div className="flex flex-wrap gap-2 items-center text-sm">{statusPill(u.status)}<span className="text-zinc-300">{u.plan ? PLANS.find((p) => p.id === u.plan)?.name ?? u.plan : "Sem plano"}</span><span className={u.planStatus === "active" ? "text-emerald-300" : u.planStatus === "expired" ? "text-red-300" : "text-zinc-400"}>{PLAN_STATUS_LABEL[u.planStatus]}</span></div>
+                <div className="text-xs text-zinc-500">Criado em {fmtDate(u.createdAt)}{u.planExpiresAt && u.planStatus !== "none" ? ` · vence ${fmtDate(u.planExpiresAt)}` : ""}</div>
+                {renderActions(u)}
+              </li>
+            ))}
+          </ul>
+          </>
         )}
         <p className="text-xs text-zinc-500">Você não pode alterar o próprio status ou plano, nem o de outro dono. Aprovações, recusas, bloqueios e trocas de plano ficam no histórico abaixo.</p>
       </section>
