@@ -10,7 +10,7 @@ export default function Crm() {
   return (
     <div className="space-y-5"><div><h1>CRM</h1><p className="text-sm text-zinc-400 mt-2">Funil de 7 etapas. Avance ou volte o lead com as setas. Registrar venda fica só na Central de Vendas.</p></div>
       {leads.length === 0 && <div className="card p-6 text-zinc-400">Seu funil está vazio. Salve leads no Hunter para eles aparecerem aqui.</div>}
-      <div className="flex gap-3 overflow-x-auto pb-3 snap-x">{STAGES.map(([s, c]) => {
+      <div className="flex gap-3 overflow-x-auto pb-3 snap-x -mx-4 px-4 sm:mx-0 sm:px-0">{STAGES.map(([s, c]) => {
         const col = leads.map((l, gi) => ({ l, gi })).filter(({ l }) => (l.stage ?? "Novo lead") === s);
         return (
           <div key={s} className="card p-3 min-w-[210px] w-[210px] snap-start" style={{ borderTop: `2px solid ${c}` }}>

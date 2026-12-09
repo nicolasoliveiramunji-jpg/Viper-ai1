@@ -4,6 +4,10 @@
 
 :root { color-scheme: dark; --bg: #030504; --venom: #2bf09a; --line: rgba(43,240,154,.14); --ash: #8a9a91; }
 html { scroll-behavior: smooth; }
+/* Trava anti-estouro horizontal: nenhum elemento largo pode alargar a
+   página no celular e fazer o navegador renderizar o layout de desktop. */
+html, body { overflow-x: clip; }
+button { touch-action: manipulation; }
 body {
   background: var(--bg); color: #e8f1ec; font-family: var(--font-body), system-ui, sans-serif;
   background-image:
@@ -169,3 +173,9 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .plans-email { margin-top: .4rem; width: 100%; }
 .plans-error { margin-top: 1rem; font-size: .85rem; color: #ffb4b4; background: rgba(255,80,80,.08); border: 1px solid rgba(255,80,80,.35); border-radius: 10px; padding: .6rem .8rem; max-width: 36rem; line-height: 1.5; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---- Menu mobile (drawer): hambúrguer + navegação inferior "Menu" ---- */
+.drawer-backdrop { animation: drawer-fade .22s ease-out both; }
+.drawer-panel { animation: drawer-in .26s ease-out both; }
+@keyframes drawer-in { from { transform: translateX(-102%); } to { transform: translateX(0); } }
+@keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }

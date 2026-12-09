@@ -23,7 +23,7 @@ export default function Central() {
           <button className="btn w-full" onClick={register}>Registrar venda</button>
           {msg && <p role="status" className="text-sm text-emerald-300">{msg}</p>}
         </div>
-        <div className="grid grid-cols-2 gap-3 content-start">{[["Hoje", t.hoje], ["Últimos 7 dias", t.semana], ["Este mês", t.mes], ["Total", t.total]].map(([l, v]) => <div key={l as string} className="card p-4"><div className="text-xs text-zinc-400">{l}</div><div className="mono text-xl font-bold text-emerald-400 mt-1">{brl(v as number)}</div></div>)}</div>
+        <div className="grid grid-cols-2 gap-3 content-start">{[["Hoje", t.hoje], ["Últimos 7 dias", t.semana], ["Este mês", t.mes], ["Total", t.total]].map(([l, v]) => <div key={l as string} className="card p-3 sm:p-4 min-w-0"><div className="text-xs text-zinc-400">{l}</div><div className="mono text-lg md:text-xl font-bold text-emerald-400 mt-1 leading-tight break-words">{brl(v as number)}</div></div>)}</div>
       </div>
     </div>
   );

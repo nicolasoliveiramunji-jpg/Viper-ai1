@@ -35,11 +35,11 @@ export default function Home() {
             <Link href="/central" className="btn-ghost">Registrar venda</Link>
           </div>
         </div>
-        <div className="mx-auto"><Radar size={260} blips={[{ id: "a", score: 92 }, { id: "b", score: 71 }, { id: "c", score: 48 }, { id: "d", score: 85 }, { id: "e", score: 30 }]} /></div>
+        <div className="mx-auto w-full max-w-[280px] grid place-items-center"><Radar size={260} blips={[{ id: "a", score: 92 }, { id: "b", score: 71 }, { id: "c", score: 48 }, { id: "d", score: 85 }, { id: "e", score: 30 }]} /></div>
       </section>
       <section className="grid grid-cols-2 md:grid-cols-4 gap-3 fade-up-1">
         {([["Empresas encontradas", String(s.found)], ["Leads salvos", String(s.leads)], ["Vendas registradas", String(s.sales)], ["Faturamento", `R$ ${s.total.toFixed(2).replace(".", ",")}`]]).map(([l, v]) => (
-          <div key={l} className="card p-4"><div className="text-xs text-zinc-400">{l}</div><div className="mono text-2xl font-bold text-emerald-400 mt-1">{v}</div></div>
+          <div key={l} className="card p-3 sm:p-4 min-w-0"><div className="text-xs text-zinc-400">{l}</div><div className="mono text-lg sm:text-xl md:text-2xl font-bold text-emerald-400 mt-1 leading-tight break-words">{v}</div></div>
         ))}
       </section>
       <section className="grid md:grid-cols-[1.2fr_1fr] gap-3 fade-up-2">
@@ -54,7 +54,7 @@ export default function Home() {
         <div className="card p-5 space-y-2 text-sm">
           <h2 className="font-bold mb-1">Atalhos</h2>
           {[["Hunter", "/hunter", "Buscar empresas sem site"], ["CRM", "/crm", "Funil de 7 etapas"], ["Studio", "/studio", "Criar sites com IA"], ["Sales", "/sales", "Consultar faturamento"]].map(([t, h, d]) => (
-            <Link key={h} href={h} className="flex justify-between rounded-xl px-3 py-2 hover:bg-white/5"><b>{t}</b><span className="text-zinc-400">{d}</span></Link>))}
+            <Link key={h} href={h} className="flex justify-between gap-3 rounded-xl px-3 py-2 hover:bg-white/5"><b className="shrink-0">{t}</b><span className="text-zinc-400 text-right min-w-0">{d}</span></Link>))}
         </div>
       </section>
       <p className="text-xs text-zinc-500">Os números vêm do que você fez neste navegador. Nada aqui é inventado.</p>

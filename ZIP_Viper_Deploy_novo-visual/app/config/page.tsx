@@ -120,7 +120,7 @@ export default function Config() {
   }
   return (
     <div className="space-y-4"><h1 className="text-3xl font-black">Configurações</h1>
-      <div className="flex flex-wrap gap-2">{TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`px-3 py-2 rounded-lg text-sm ${tab === t ? "bg-emerald-500 text-black font-bold" : "border border-zinc-700"}`}>{t}</button>)}</div>
+      <div className="flex gap-2 overflow-x-auto flex-nowrap pb-1 -mx-1 px-1">{TABS.map(t => <button key={t} onClick={() => setTab(t)} className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-lg text-sm ${tab === t ? "bg-emerald-500 text-black font-bold" : "border border-zinc-700"}`}>{t}</button>)}</div>
       <div className="card p-4">
         {tab === "Perfil" && <><label>Nome<input value={name} onChange={e => setName(e.target.value)} /></label><p className="text-sm text-zinc-400 mt-2">Foto, plano e função aparecem aqui. Salvo no perfil (Supabase) quando configurado.</p></>}
         {tab === "Aparência" && <p>Tema: preto profundo + verde esmeralda. Claro/escuro e densidade podem ser ajustados aqui.</p>}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { getSupabase } from "../lib/supabase";
 import NotificationsBell from "./NotificationsBell";
 import MusicToggle from "./MusicToggle";
+import { openMobileMenu } from "./Nav";
 
 export default function TopBar() {
   const [loggedIn, setLoggedIn] = useState(false);
@@ -26,10 +27,11 @@ export default function TopBar() {
   }
 
   return (
-    <header className="flex items-center gap-2 px-4 py-3 border-b border-white/5 sticky top-0 bg-[#030504]/80 backdrop-blur-xl z-10">
-      <Link href="/" className="font-display font-bold md:hidden">VIPER<span className="text-emerald-400">.ai</span></Link>
+    <header className="flex items-center gap-2 px-3 sm:px-4 py-3 border-b border-white/5 sticky top-0 bg-[#030504]/80 backdrop-blur-xl z-10 min-w-0">
+      <button type="button" onClick={openMobileMenu} aria-label="Abrir menu" className="md:hidden shrink-0 w-9 h-9 grid place-items-center rounded-xl border border-white/10 text-zinc-200 text-lg leading-none">☰</button>
+      <Link href="/" className="font-display font-bold md:hidden shrink-0">VIPER<span className="text-emerald-400">.ai</span></Link>
       <input placeholder="Buscar módulo, lead, site..." className="max-w-md !mt-0 hidden sm:block" aria-label="Buscar" />
-      <div className="ml-auto flex items-center gap-2">
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
         <MusicToggle />
         <NotificationsBell />
         <Link href="/central" className="btn !py-2 text-sm hidden sm:inline-block">+ Registrar venda</Link>

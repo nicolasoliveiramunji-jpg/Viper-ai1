@@ -45,7 +45,7 @@ export default function Hunter() {
           </div>
           <button className="btn mt-5 w-full sm:w-auto" onClick={search}>Buscar empresas</button>
         </div>
-        <div className="card p-3 grid place-items-center mx-auto lg:mx-0"><Radar size={250} blips={rows.map(({ r, s }) => ({ id: r.id, score: s.score }))} /></div>
+        <div className="card p-3 grid place-items-center mx-auto lg:mx-0 w-full max-w-[280px]"><Radar size={250} blips={rows.map(({ r, s }) => ({ id: r.id, score: s.score }))} /></div>
       </div>
       {searched && (<>
         <div className="flex flex-wrap items-center gap-2">
@@ -54,15 +54,15 @@ export default function Hunter() {
         </div>
         {rows.length === 0 && <div className="card p-6 text-zinc-400">Nenhuma empresa bate com esses filtros. Tire um filtro para ver mais.</div>}
         <div className="space-y-3">{rows.map(({ r, s }, i) => (
-          <div key={r.id} className="card p-4 flex flex-wrap gap-4 items-center animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
+          <div key={r.id} className="card p-4 flex flex-col sm:flex-row gap-4 sm:items-center animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
             <div className={`mono w-16 h-16 rounded-full grid place-items-center text-xl font-bold shrink-0 ${s.score >= 80 ? "text-emerald-400 shadow-[0_0_0_2px_#2bf09a,0_0_24px_rgba(43,240,154,.4)]" : s.score >= 60 ? "text-amber-300 shadow-[0_0_0_2px_#ffc24d]" : "text-zinc-400 shadow-[0_0_0_2px_#3a4640]"}`}>{s.score}</div>
-            <div className="flex-1 min-w-[220px]">
+            <div className="flex-1 min-w-0 w-full sm:w-auto">
               <div className="font-bold">{r.name} <span className="text-xs font-normal text-zinc-400 ml-1">{s.label}</span></div>
-              <div className="text-sm text-zinc-400 mt-0.5">{r.niche} · {r.city} · ★ {r.rating.toFixed(1)} ({r.reviews} avaliações)</div>
-              <div className="text-sm text-zinc-400">{r.phone} · {r.instagram ?? "sem Instagram"} · <span className={r.hasSite ? "" : "text-emerald-300"}>{r.hasSite ? "Com site" : "Sem site"}</span></div>
+              <div className="text-sm text-zinc-400 mt-0.5 break-words">{r.niche} · {r.city} · ★ {r.rating.toFixed(1)} ({r.reviews} avaliações)</div>
+              <div className="text-sm text-zinc-400 break-words">{r.phone} · {r.instagram ?? "sem Instagram"} · <span className={r.hasSite ? "" : "text-emerald-300"}>{r.hasSite ? "Com site" : "Sem site"}</span></div>
               <div className="text-xs text-zinc-500 mt-1">{s.reasons.join(" · ")}</div>
             </div>
-            <button className={saved.includes(r.name) ? "btn-ghost" : "btn"} disabled={saved.includes(r.name)} onClick={() => saveLead(r, s.score)}>{saved.includes(r.name) ? "Lead salvo" : "Salvar lead"}</button>
+            <button className={`${saved.includes(r.name) ? "btn-ghost" : "btn"} w-full sm:w-auto shrink-0`} disabled={saved.includes(r.name)} onClick={() => saveLead(r, s.score)}>{saved.includes(r.name) ? "Lead salvo" : "Salvar lead"}</button>
           </div>))}
         </div>
       </>)}

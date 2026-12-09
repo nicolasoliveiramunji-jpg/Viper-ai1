@@ -17,7 +17,7 @@ export default function Leads() {
           {[0, 1, 2].map((i) => <div key={i} className="card p-4"><div className="skeleton h-5 w-2/3" /></div>)}
         </div>
       ) : leads.length === 0 ? <div className="card p-6 text-zinc-400">Nenhum lead salvo ainda. Vá ao VIPER Hunter e salve um lead.</div> :
-        <div className="space-y-2">{leads.map((l, i) => <div key={i} className="card p-4 flex justify-between"><span><b>{l.name}</b> — {l.niche} • {l.city}</span><span className="text-emerald-400 text-sm mono">{l.score != null ? `${l.score} · ` : ""}{l.stage}</span></div>)}</div>}
+        <div className="space-y-2">{leads.map((l, i) => <div key={i} className="card p-4 flex justify-between gap-3"><span className="min-w-0 truncate"><b>{l.name}</b> — {l.niche} • {l.city}</span><span className="text-emerald-400 text-sm mono shrink-0">{l.score != null ? `${l.score} · ` : ""}{l.stage}</span></div>)}</div>}
     </div>
   );
 }
