@@ -2,8 +2,6 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "../../lib/supabase";
-import { ensureOwnProfile } from "../../lib/profile";
-import ViperMark from "../../components/ViperMark";
 import { ONBOARDED_KEY } from "../../lib/plans";
 
 // Painel de autenticação da Viper AI — um painel só para login/criar conta.
@@ -61,9 +59,6 @@ export default function Login() {
   /** Entra na plataforma: mostra o sucesso e redireciona para a Central. */
   function enterPlatform() {
     markOnboarded();
-    // Garante a linha `profiles` do usuário (sem ela o Painel do Dono
-    // nem o lista para aprovação). Não trava a entrada se falhar.
-    void ensureOwnProfile().catch(() => {});
     setStage("success");
     setTimeout(() => router.push("/"), 900);
   }
@@ -319,21 +314,16 @@ export default function Login() {
 /** Moldura do painel de autenticação: marca VIPER, card com brilho, destaques. */
 function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="login-shell page-enter mx-auto w-full max-w-md px-1 py-4 sm:py-8">
+    <div className="page-enter mx-auto w-full max-w-md px-1 py-4 sm:py-8">
       <div className="flex flex-col items-center text-center">
-        <div className="relative grid place-items-center" aria-hidden="true">
-          <span className="splash-ring" style={{ width: "4.6rem", height: "4.6rem" }} />
-          <div className="splash-mark" style={{ width: "3.75rem", height: "3.75rem" }}>
-            <ViperMark size={34} />
-          </div>
-        </div>
+        <div className="splash-mark" aria-hidden="true" style={{ width: "3.75rem", height: "3.75rem", fontSize: "1.9rem" }}>V</div>
         <div className="mt-3 font-black text-white text-[1.6rem] leading-none tracking-tight" style={{ fontFamily: "var(--font-display), sans-serif" }}>
           VIPER<span style={{ color: "#2bf09a" }}>.ai</span>
         </div>
         <p className="mt-1.5 text-xs font-bold tracking-[.22em] text-zinc-500">ENCONTRE. PONTUE. VENDA. PUBLIQUE.</p>
       </div>
 
-      <div className="card card-premium glow mt-6 p-5 sm:p-7">
+      <div className="card glow mt-6 p-5 sm:p-7">
         {children}
       </div>
 
