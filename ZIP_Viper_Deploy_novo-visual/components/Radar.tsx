@@ -3,7 +3,7 @@ export type Blip = { id: string; score: number };
 // Radar da Viper: quanto maior o Lead Score, mais perto do centro o ponto aparece.
 export default function Radar({ blips = [], size = 300 }: { blips?: Blip[]; size?: number }) {
   return (
-    <svg viewBox="0 0 300 300" width={size} height={size} className="max-w-full h-auto" role="img" aria-label="Radar de oportunidades">
+    <svg viewBox="0 0 300 300" width={size} height={size} className="max-w-full h-auto" style={{ filter: "drop-shadow(0 0 14px rgba(43,240,154,.18))" }} role="img" aria-label="Radar de oportunidades">
       <defs>
         <radialGradient id="rg" cx="50%" cy="50%" r="50%"><stop offset="0" stopColor="#2bf09a" stopOpacity=".16" /><stop offset="1" stopColor="#2bf09a" stopOpacity="0" /></radialGradient>
         <linearGradient id="sw" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#2bf09a" stopOpacity="0" /><stop offset="1" stopColor="#2bf09a" stopOpacity=".55" /></linearGradient>
