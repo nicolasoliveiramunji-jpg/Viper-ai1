@@ -1,0 +1,116 @@
+// Mapeamento nicho → consultas Overpass (tags do OpenStreetMap).
+// Cada nicho tem 1+ consultas { key, value, cuisine?, extraKey?, extraValue? }.
+// `null` = sem tag honesta no mapa para esse nicho: o Hunter avisa em vez
+// de inventar resultados. Os 78 nichos de lib/niches.ts estão todos aqui:
+// 72 com mapeamento, 6 sem cobertura (Dedetização, Limpeza, Reforço
+// escolar, Informática, Pré-vestibular, Personal trainer).
+// Notas de mapeamento (julgamento documentado, não certeza absoluta):
+// - "Marmita" → amenity=restaurant (marmita é vendida por restaurantes;
+//   o mapa não distingue quem vende marmita de quem não vende).
+// - "Açaí" → amenity=fast_food (não há tag própria para açaí).
+// - "Buffet" → amenity=events_venue (buffet como espaço de eventos).
+// - "Marketing" → office=advertising_agency (a tag mais próxima de
+//   agência de marketing); "Consultoria" → office=consulting;
+//   "Corretora" → office=insurance (corretora de seguros).
+// - "Nutricionista" → healthcare=dietitian; "Fisioterapia" →
+//   healthcare=physiotherapist; "Psicologia" → healthcare=psychotherapist;
+//   "Laboratório" → healthcare=laboratory (tags healthcare=* menos comuns).
+// - "Aula de dança" / "Studio de dança" → amenity=dance_school (tag
+//   pouco usada — pode devolver poucos resultados).
+// - "Crossfit" / "Pilates" / "Yoga" / "Boxe" → leisure=fitness_centre
+//   com o esporte como filtro extra (sport=...); sem o filtro viriam
+//   todas as academias.
+export type OsmTagQuery = { key: string; value: string; cuisine?: string; extraKey?: string; extraValue?: string };
+export const NICHE_OSM: Record<string, OsmTagQuery[] | null> = {
+  // Beleza e Bem-estar
+  "Barbearia": [{ key: "shop", value: "hairdresser" }],
+  "Salão de beleza": [{ key: "shop", value: "beauty" }, { key: "shop", value: "hairdresser" }],
+  "Estética": [{ key: "shop", value: "beauty" }],
+  "Tatuagem": [{ key: "shop", value: "tattoo" }],
+  "Massagem": [{ key: "shop", value: "massage" }],
+  "Manicure e pedicure": [{ key: "shop", value: "beauty" }],
+  "Spa": [{ key: "leisure", value: "spa" }],
+  "Depilação": [{ key: "shop", value: "beauty" }],
+  "Design de sobrancelha": [{ key: "shop", value: "beauty" }],
+  // Alimentação
+  "Restaurante": [{ key: "amenity", value: "restaurant" }],
+  "Lanchonete": [{ key: "amenity", value: "fast_food" }],
+  "Pizzaria": [{ key: "amenity", value: "restaurant", cuisine: "pizza" }],
+  "Padaria": [{ key: "shop", value: "bakery" }],
+  "Hamburgueria": [{ key: "amenity", value: "fast_food", cuisine: "burger" }],
+  "Cafeteria": [{ key: "amenity", value: "cafe" }],
+  "Sorveteria": [{ key: "amenity", value: "ice_cream" }],
+  "Marmita": [{ key: "amenity", value: "restaurant" }],
+  "Açaí": [{ key: "amenity", value: "fast_food" }],
+  // Saúde
+  "Dentista": [{ key: "amenity", value: "dentist" }],
+  "Clínica médica": [{ key: "amenity", value: "clinic" }, { key: "amenity", value: "doctors" }],
+  "Farmácia": [{ key: "amenity", value: "pharmacy" }],
+  "Fisioterapia": [{ key: "healthcare", value: "physiotherapist" }],
+  "Psicologia": [{ key: "healthcare", value: "psychotherapist" }],
+  "Nutricionista": [{ key: "healthcare", value: "dietitian" }],
+  "Laboratório": [{ key: "healthcare", value: "laboratory" }],
+  "Ótica": [{ key: "shop", value: "optician" }],
+  "Veterinária": [{ key: "amenity", value: "veterinary" }],
+  // Serviços
+  "Mecânica": [{ key: "shop", value: "car_repair" }],
+  "Lava-jato": [{ key: "amenity", value: "car_wash" }],
+  "Eletricista": [{ key: "craft", value: "electrician" }],
+  "Encanador": [{ key: "craft", value: "plumber" }],
+  "Chaveiro": [{ key: "craft", value: "locksmith" }],
+  "Marcenaria": [{ key: "craft", value: "carpenter" }],
+  "Vidraçaria": [{ key: "craft", value: "glazier" }],
+  "Dedetização": null,
+  "Limpeza": null,
+  // Comércio
+  "Loja de roupas": [{ key: "shop", value: "clothes" }],
+  "Mercado": [{ key: "shop", value: "supermarket" }, { key: "shop", value: "convenience" }],
+  "Pet shop": [{ key: "shop", value: "pet" }],
+  "Papelaria": [{ key: "shop", value: "stationery" }],
+  "Floricultura": [{ key: "shop", value: "florist" }],
+  "Joalheria": [{ key: "shop", value: "jewelry" }],
+  "Loja de móveis": [{ key: "shop", value: "furniture" }],
+  "Eletrônicos": [{ key: "shop", value: "electronics" }],
+  "Calçados": [{ key: "shop", value: "shoes" }],
+  // Profissional
+  "Advocacia": [{ key: "office", value: "lawyer" }],
+  "Contabilidade": [{ key: "office", value: "accountant" }],
+  "Arquitetura": [{ key: "office", value: "architect" }],
+  "Engenharia": [{ key: "office", value: "engineer" }],
+  "Marketing": [{ key: "office", value: "advertising_agency" }],
+  "Consultoria": [{ key: "office", value: "consulting" }],
+  "Imobiliária": [{ key: "office", value: "estate_agent" }],
+  "Corretora": [{ key: "office", value: "insurance" }],
+  "Fotografia": [{ key: "craft", value: "photographer" }],
+  // Educação
+  "Escola": [{ key: "amenity", value: "school" }],
+  "Curso de inglês": [{ key: "amenity", value: "language_school" }],
+  "Autoescola": [{ key: "amenity", value: "driving_school" }],
+  "Reforço escolar": null,
+  "Aula de música": [{ key: "amenity", value: "music_school" }],
+  "Aula de dança": [{ key: "amenity", value: "dance_school" }],
+  "Informática": null,
+  "Idiomas": [{ key: "amenity", value: "language_school" }],
+  "Pré-vestibular": null,
+  // Fitness
+  "Academia": [{ key: "leisure", value: "fitness_centre" }],
+  "Crossfit": [{ key: "leisure", value: "fitness_centre", extraKey: "sport", extraValue: "crossfit" }],
+  "Pilates": [{ key: "leisure", value: "fitness_centre", extraKey: "sport", extraValue: "pilates" }],
+  "Yoga": [{ key: "leisure", value: "fitness_centre", extraKey: "sport", extraValue: "yoga" }],
+  "Natação": [{ key: "leisure", value: "swimming_pool" }],
+  "Artes marciais": [{ key: "amenity", value: "dojo" }],
+  "Personal trainer": null,
+  "Studio de dança": [{ key: "amenity", value: "dance_school" }],
+  "Boxe": [{ key: "leisure", value: "fitness_centre", extraKey: "sport", extraValue: "boxing" }],
+  // Lazer e Outros
+  "Hotel": [{ key: "tourism", value: "hotel" }],
+  "Pousada": [{ key: "tourism", value: "guest_house" }],
+  "Salão de festas": [{ key: "amenity", value: "events_venue" }],
+  "Buffet": [{ key: "amenity", value: "events_venue" }],
+  "Locadora": [{ key: "amenity", value: "car_rental" }],
+  "Lavanderia": [{ key: "shop", value: "laundry" }],
+};
+/** Consultas Overpass do nicho, ou null quando o nicho não tem cobertura no mapa (ou não existe). */
+export function osmMappingFor(niche: string): OsmTagQuery[] | null {
+  return Object.prototype.hasOwnProperty.call(NICHE_OSM, niche) ? NICHE_OSM[niche] : null;
+}

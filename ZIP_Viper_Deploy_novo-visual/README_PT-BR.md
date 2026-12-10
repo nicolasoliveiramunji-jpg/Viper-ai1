@@ -6,6 +6,22 @@ A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto �
 
 **Você NÃO precisa pagar:** GitHub, Vercel (plano Hobby) e Supabase (plano Free) são grátis para começar. Só paga depois, se bombar muito e estourar o limite grátis, ou se um dia quiser domínio próprio (não precisa agora).
 
+## Novidades desta versão (visual + dados reais)
+
+- **REFORMA PREMIUM (2026-12-09):** design system elevado — hierarquia tipográfica com eyebrow e texto em gradiente, cards premium com borda em gradiente, contadores animados, microinterações (brilho varrendo os botões, hover com elevação), arte local em SVG (`public/viper-hero.svg`, sem imagem externa), marca VIPER unificada (componente `ViperMark`) no menu, splash e login, busca de módulos funcional na TopBar, ícones SVG no menu lateral e cartão de plano com vencimento.
+- **Central de Comando:** hero com arte, estatísticas animadas, seção "Oportunidades em destaque" (top 3 leads salvos por Lead Score, com WhatsApp direto) e atividade recente com indicador "tempo real".
+- **Hunter:** atalhos de nichos populares e faixa "Top oportunidades desta busca" (top 3 por Lead Score, com salvar e WhatsApp). Os resultados continuam sendo **demonstração** (não são empresas reais).
+- **Leads:** resumo (salvos/excelentes/boas), filtro por classe de score e **detalhe do lead em modal** (anel de score, motivos do score, contatos, etapa e ações).
+- **CRM:** resumo do funil com distribuição por etapa e **taxa de fechamento** real (clientes conquistados ÷ finalizados).
+- **Central de Vendas:** métodos de pagamento em pills e **ticket médio** real. **Sales:** gráfico de faturamento de 14 dias.
+- **Metas:** resumo de **progresso geral** (média das metas definidas). **Studio:** modelos de texto prontos (Acolhimento, Promoção, Premium) que preenchem título, sobre e serviços.
+- **Dados na sua conta:** leads, vendas, metas e buscas agora são salvos nas tabelas do Supabase (`leads`, `sales`, `goals`, `searches`), com acesso só do dono dos dados. Sem login/Supabase, continua funcionando em modo demonstração no navegador. Dados que já estavam salvos no navegador sobem para a conta automaticamente, uma única vez.
+- **Hunter:** cards com anel de Lead Score, WhatsApp e telefone em destaque, filtros, ordenação e 78 nichos em 9 grupos. Os resultados continuam sendo **demonstração** (não são empresas reais).
+- **Central de Comando:** gráfico de faturamento (14 dias) e atividade recente com os dados reais da conta.
+- **Metas:** anéis do dia, da semana e do mês; o formulário de nova meta abre dentro da própria tela.
+- **CRM:** funil de 7 etapas com arrastar e soltar (mouse e toque) e seletor de etapa como alternativa.
+- **Configurações em abas** (perfil, aparência, notificações, segurança, dispositivos, assinatura e preferências) e **Studio** com etapas, prévia no computador/celular e download do site em HTML.
+
 ## O que tem neste projeto
 
 - Next.js 14, App Router, TypeScript, Tailwind — preto profundo + verde esmeralda/neon, sem copiar Snake IA.
@@ -183,3 +199,32 @@ O código está pronto (botão na tela de login). Para ligar, sem inventar crede
 - `supabase/schema.sql` — tabelas do banco
 - `.env.example` — modelo das variáveis (copie para `.env.local` para rodar no notebook com `npm install` + `npm run dev`)
 - `package.json` — scripts: `npm run dev`, `npm run build`, `npm run start`
+
+### 5. Aprovação de cadastro — se não funcionar
+- **Painel do Dono abre, mas a lista fica vazia ou aparece o aviso de "chave de serviço inválida":** a lista e as aprovações dependem da `SUPABASE_SERVICE_ROLE_KEY` no Vercel. Copie a chave atual em Supabase → Settings → API Keys → `service_role` (secret) → Vercel → projeto viperai → Settings → Environment Variables → `SUPABASE_SERVICE_ROLE_KEY` → Save → Deployments → Redeploy. Depois abra o /admin e clique em "Recarregar lista".
+- **Usuário novo não aparece para aprovar:** a linha em `profiles` é criada no login (`ensureOwnProfile`, `lib/profile.ts`). Se o cadastro foi feito antes dessa correção, basta o usuário entrar de novo na plataforma que a linha é criada como `pending` e aparece no painel.
+- **Conta fica em "aguardando aprovação":** o dono aprova em /admin (botão Aprovar). O usuário não precisa fazer mais nada: na tela "CONTA EM ANÁLISE", o botão "VERIFICAR STATUS DO ACESSO" relê o status e, aprovado, entra direto na plataforma. Não há comprovante de pagamento — a aprovação é do dono, não por comprovante.
+- **O dono nunca fica preso na análise:** a trava de status (`components/OnboardingGate.tsx`) sempre deixa entrar quem tem role `owner`, qualquer que seja o status gravado.
+
+## Instalar a Viper AI no celular (PWA)
+
+A Viper AI é um PWA: dá para instalar no celular como um app, abrindo em tela cheia, sem a barra do navegador.
+
+- **Android (Chrome):** abra o site, toque no botão **“Instalar app”** na barra superior (ele usa o convite real do navegador). Se o botão não aparecer, use o menu **⋮** do Chrome → **“Instalar app”** ou **“Adicionar à tela inicial”**.
+- **iPhone (Safari):** toque em **Compartilhar** → **“Adicionar à Tela de Início”**. (O iOS não mostra o botão automático do Chrome; use o passo manual.)
+- O app instalado abre rápido: o service worker (`public/sw.js`) deixa os arquivos estáticos em cache. Ele **nunca** intercepta login, sessão, APIs do Supabase ou pagamentos — só assets estáticos do próprio site. Navegação é sempre pela rede, com o cache só como fallback offline.
+- Quando houver uma versão nova, o app **atualiza sozinho**: o service worker novo assume (`public/sw.js`, v3) e a página recarrega uma única vez, sem botão e sem aviso (`components/PwaRegister.tsx`, com trava contra loop e espera se o usuário estiver digitando). O app também procura versão nova quando volta ao foco e a cada 30 minutos com o app aberto.
+- Arquivos: `public/manifest.json`, ícones em `public/icons/` (192/512 maskable + apple-touch 180), `components/InstallApp.tsx`, `components/PwaRegister.tsx`.
+
+## Carregamento e sessão — correção (2026-12-09)
+
+- **A Home não pode mais travar nos esqueletos de carregamento:** todo carregamento de dados tem prazo duro de 8 s (`lib/use-load.ts` + `lib/timeout.ts`). Se o banco demorar demais, a Home mostra o painel com zeros e um aviso com "Tentar de novo", nunca o esqueleto para sempre. O mesmo vale para Leads, CRM, Vendas e Metas. As consultas ao Supabase também têm prazo (`lib/data.ts`), a migração de dados locais virou best-effort (nunca trava a leitura) e a navegação do service worker tem prazo de 10 s (`public/sw.js`, v2).
+- **A sessão agora persiste ao fechar e reabrir o app:** o cliente Supabase é único por carregamento (`lib/supabase.ts`, singleton com `persistSession`, `autoRefreshToken` e login com Google em fluxo PKCE, mais robusto no celular/PWA). Antes, cada chamada criava um cliente novo e os vários clientes brigavam pela mesma sessão guardada — com o token vencido, a disputa podia apagar a sessão e o app pedia login de novo a cada abertura. O portão de entrada (`components/OnboardingGate.tsx`) também não manda mais para o login com base numa única leitura lenta: ele tenta de novo antes de concluir que não há sessão. Conta pendente/bloqueada continua vendo "CONTA EM ANÁLISE" — a aprovação do dono não mudou.
+
+## Toque no celular sem travar — correção (2026-12-09)
+
+- **O problema:** tocar em qualquer coisa no celular (app instalado OU navegador, Android e iPhone) congelava a página. A causa não era um bug de JavaScript e sim o custo de renderização: `background-attachment: fixed` + camada fixa com máscara + `backdrop-filter: blur()` em todos os cards (e no TopBar/Menu) faziam o Safari do iPhone e o Chrome de Android re-rasterizarem a página inteira a cada toque. Animações infinitas (radar, ping, pulso) e de entrada em cada navegação agravavam.
+- **A correção (`app/globals.css`, seção "PERFORMANCE NO CELULAR"):** em telas de toque (`@media (pointer: coarse)`) o fundo fixo e a camada de textura somem, o blur some (cards com fundo sólido opaco), o scroll volta a ser instantâneo, as animações de entrada e as infinitas são desligadas e o hover não levanta mais o card. No desktop (mouse) o visual premium continua exatamente igual.
+- **Kanban (`app/crm/page.tsx`):** o arrastar agora atualiza no máximo 1 vez por frame (requestAnimationFrame) em vez de a cada evento de ponteiro — o toque rola livre e o card fantasma acompanha sem congelar.
+- **Atualização automática (`components/PwaRegister.tsx`):** a recarga automática agora espera 3 s sem nenhuma interação (toque/clique) antes de acontecer, além das travas que já existiam (não recarrega digitando, aba oculta ou em loop). O botão de atualizar continua fora — a atualização segue silenciosa.
+- **Menos buscas redundantes (`lib/profile.ts`, `components/Nav.tsx`):** a leitura do perfil/role só refaz em troca real de conta (login/logout); a renovação automática do token (`TOKEN_REFRESHED`) não dispara mais busca no banco nem re-render do menu.

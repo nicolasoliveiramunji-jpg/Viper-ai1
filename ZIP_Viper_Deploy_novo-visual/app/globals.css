@@ -2,7 +2,7 @@
 @tailwind components;
 @tailwind utilities;
 
-:root { color-scheme: dark; --bg: #030504; --venom: #2bf09a; --line: rgba(43,240,154,.14); --ash: #8a9a91; }
+:root { color-scheme: dark; --bg: #030504; --venom: #2bf09a; --line: rgba(43,240,154,.14); --ash: #8a9a91; --r-card: 18px; --r-card-lg: 20px; --r-btn: 12px; --r-pill: 999px; }
 html { scroll-behavior: smooth; }
 /* Trava anti-estouro horizontal: nenhum elemento largo pode alargar a
    página no celular e fazer o navegador renderizar o layout de desktop. */
@@ -26,6 +26,10 @@ body::before {
 }
 h1 { font-family: var(--font-display), sans-serif; font-weight: 700 !important; letter-spacing: -.02em; font-size: clamp(1.45rem, 3vw, 2rem) !important; line-height: 1.15; }
 h2 { font-family: var(--font-display), sans-serif; letter-spacing: -.01em; }
+::selection { background: rgba(43,240,154,.35); color: #fff; }
+/* Ritmo tipográfico do sistema: texto de abertura e legenda. */
+.lead { font-size: 1rem; line-height: 1.6; color: #b8c6be; }
+.caption { font-size: .78rem; color: var(--ash); line-height: 1.45; }
 .mono { font-family: var(--font-mono), monospace; font-variant-numeric: tabular-nums; }
 
 .card {
@@ -43,8 +47,17 @@ h2 { font-family: var(--font-display), sans-serif; letter-spacing: -.01em; }
 .btn:active { transform: translateY(0) scale(.97); }
 .btn-ghost { border: 1px solid rgba(43,240,154,.35); color: #8dffcc; border-radius: 12px; padding: .65rem 1.05rem; font-weight: 700; transition: background .15s; }
 .btn-ghost:hover { background: rgba(43,240,154,.08); }
-.chip { border: 1px solid rgba(255,255,255,.12); border-radius: 999px; padding: .3rem .75rem; font-size: .78rem; color: #b8c6be; cursor: pointer; transition: all .15s; }
+.chip { border: 1px solid rgba(255,255,255,.12); border-radius: var(--r-pill); padding: .3rem .75rem; font-size: .78rem; color: #b8c6be; cursor: pointer; transition: all .15s; }
 .chip[aria-pressed="true"] { background: rgba(43,240,154,.14); border-color: rgba(43,240,154,.55); color: #8dffcc; }
+/* Tabelas do sistema: um só padrão para todas as telas. Em telas
+   estreitas, envolva a tabela em .tbl-wrap para rolar sem estourar. */
+.tbl-wrap { overflow-x: auto; border-radius: var(--r-card); }
+.tbl { width: 100%; border-collapse: collapse; font-size: .88rem; min-width: 34rem; }
+.tbl th { text-align: left; font-size: .7rem; letter-spacing: .12em; text-transform: uppercase; color: var(--ash); font-weight: 800; padding: .6rem .75rem; border-bottom: 1px solid rgba(255,255,255,.08); white-space: nowrap; }
+.tbl td { padding: .7rem .75rem; border-bottom: 1px solid rgba(255,255,255,.05); vertical-align: middle; }
+.tbl tbody tr { transition: background .15s; }
+.tbl tbody tr:hover { background: rgba(43,240,154,.04); }
+.tbl tbody tr:last-child td { border-bottom: none; }
 label { display: block; font-size: .78rem; color: var(--ash); }
 .input, select, input[type="text"], input[type="number"], input[type="email"], input[type="password"], input[type="date"], textarea {
   background: rgba(4,8,6,.8); border: 1px solid rgba(255,255,255,.1); border-radius: 11px; padding: .62rem .8rem; width: 100%; color: #fff; margin-top: .35rem; transition: border-color .15s, box-shadow .15s;
@@ -71,7 +84,13 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .splash-word-ai { color: #2bf09a; }
 .splash-slogan { margin-top: .6rem; font-size: .92rem; color: #8a9a91; letter-spacing: .02em; }
 .splash-bar { margin-top: 1.6rem; width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,.09); overflow: hidden; }
-.splash-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #12c47a, #2bf09a); box-shadow: 0 0 16px rgba(43,240,154,.7); transition: width .12s linear; }
+.splash-bar-fill { position: relative; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #12c47a, #2bf09a); box-shadow: 0 0 16px rgba(43,240,154,.7); transition: width .12s linear; overflow: hidden; }
+.splash-bar-fill::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgba(255,255,255,.55) 50%, transparent 80%);
+  animation: splash-shimmer 1.4s linear infinite;
+}
+@keyframes splash-shimmer { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 .splash-meta { margin-top: .65rem; width: 100%; display: flex; justify-content: space-between; gap: 1rem; font-size: .78rem; color: #8a9a91; }
 @keyframes splash-pulse { 0%, 100% { transform: scale(1); box-shadow: 0 0 0 1px rgba(255,255,255,.18) inset, 0 0 48px -6px rgba(43,240,154,.65); } 50% { transform: scale(1.05); box-shadow: 0 0 0 1px rgba(255,255,255,.18) inset, 0 0 72px -4px rgba(43,240,154,.85); } }
 
@@ -122,6 +141,27 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .notif-foot { display: flex; justify-content: space-between; gap: .5rem; padding: .7rem 1rem; border-top: 1px solid rgba(255,255,255,.07); }
 .notif-action { font-size: .8rem; font-weight: 700; color: #8dffcc; padding: .3rem .2rem; cursor: pointer; background: none; border: none; }
 .notif-action:hover { text-decoration: underline; }
+/* Toast: entrada deslizante, sombra premium e acento verde no sucesso. */
+.toast {
+  position: fixed; bottom: 6rem; left: 50%; z-index: 120; width: min(30rem, calc(100vw - 2rem));
+  display: flex; gap: .65rem; align-items: flex-start; padding: .8rem 1rem;
+  border-radius: 14px; border: 1px solid; backdrop-filter: blur(12px);
+  transform: translateX(-50%);
+  box-shadow: 0 18px 40px -12px rgba(0,0,0,.8), 0 0 28px -12px rgba(43,240,154,.35);
+}
+@media (min-width: 768px) { .toast { bottom: 1.5rem; } }
+.toast-success { border-color: rgba(43,240,154,.5); background: rgba(43,240,154,.12); }
+.toast-error { border-color: rgba(255,80,80,.5); background: rgba(255,80,80,.1); box-shadow: 0 18px 40px -12px rgba(0,0,0,.8), 0 0 28px -12px rgba(255,80,80,.3); }
+.toast-info { border-color: rgba(255,255,255,.2); background: rgba(255,255,255,.06); box-shadow: 0 18px 40px -12px rgba(0,0,0,.8); }
+.toast-icon { width: 1.4rem; height: 1.4rem; border-radius: var(--r-pill); display: grid; place-items: center; font-size: .8rem; font-weight: 800; flex-shrink: 0; color: #02140b; }
+.toast-success .toast-icon { background: #2bf09a; box-shadow: 0 0 14px -2px rgba(43,240,154,.7); }
+.toast-error .toast-icon { background: #ff5a5a; }
+.toast-info .toast-icon { background: #8a9a91; }
+.toast-msg { font-size: .88rem; line-height: 1.45; color: #fff; flex: 1; min-width: 0; overflow-wrap: break-word; }
+.toast-close { background: none; border: none; color: #8a9a91; font-size: 1rem; cursor: pointer; padding: 0 .1rem; line-height: 1; flex-shrink: 0; transition: color .15s, transform .15s; }
+.toast-close:hover { color: #fff; transform: scale(1.1); }
+.toast-pop { animation: toast-in .3s cubic-bezier(.22,1,.36,1) both; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .music-wrap { display: flex; align-items: center; gap: .5rem; }
 .music-note { font-size: 1rem; line-height: 1; }
 .music-label { font-size: .8rem; }
@@ -179,3 +219,293 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .drawer-panel { animation: drawer-in .26s ease-out both; }
 @keyframes drawer-in { from { transform: translateX(-102%); } to { transform: translateX(0); } }
 @keyframes drawer-fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* ===== Acabamento: anéis, gráficos, estados e microinterações ===== */
+.ring-anim { transition: stroke-dashoffset .9s cubic-bezier(.22,1,.36,1); }
+.bar-anim { transform-box: fill-box; transform-origin: bottom; animation: bar-grow .7s cubic-bezier(.22,1,.36,1) both; transition: filter .15s ease; }
+.bar-anim:hover { filter: brightness(1.18); }
+@keyframes bar-grow { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.state-box { display: flex; flex-direction: column; align-items: center; text-align: center; gap: .6rem; padding: 2.5rem 1.25rem; border: 1px dashed rgba(255,255,255,.12); border-radius: 18px; background: rgba(255,255,255,.02); }
+.state-icon { width: 3rem; height: 3rem; border-radius: 999px; display: grid; place-items: center; color: #2bf09a; background: rgba(43,240,154,.1); border: 1px solid rgba(43,240,154,.22); box-shadow: 0 0 24px -6px rgba(43,240,154,.4); }
+.state-error .state-icon { color: #ff7a7a; background: rgba(255,80,80,.1); }
+h2 { font-weight: 700; }
+.section-title { font-family: var(--font-display), sans-serif; font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
+.hint { font-size: .78rem; color: #8a9a91; line-height: 1.45; }
+button:active:not(:disabled) { transform: scale(.98); }
+button:disabled { cursor: not-allowed; opacity: .6; }
+.badge { display: inline-flex; align-items: center; gap: .3rem; padding: .16rem .55rem; border-radius: 999px; font-size: .7rem; font-weight: 700; white-space: nowrap; border: 1px solid transparent; }
+.badge-green { color: #8dffcc; background: rgba(43,240,154,.1); border-color: rgba(43,240,154,.3); }
+.badge-amber { color: #ffd479; background: rgba(255,190,60,.1); border-color: rgba(255,190,60,.32); }
+.badge-gray { color: #b8c6be; background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.14); }
+.contact-btn { display: inline-flex; align-items: center; gap: .4rem; padding: .45rem .8rem; border-radius: 11px; font-size: .85rem; font-weight: 700; transition: transform .15s, background .15s, box-shadow .15s; }
+.contact-btn:hover { transform: translateY(-1px); }
+.contact-wpp { color: #02140b; background: linear-gradient(135deg, #2bf09a, #12c47a); box-shadow: 0 6px 18px -8px rgba(43,240,154,.7); }
+.contact-tel { color: #8dffcc; border: 1px solid rgba(43,240,154,.35); background: rgba(43,240,154,.05); }
+.kanban-col { transition: background .15s, box-shadow .15s; }
+.kanban-col[data-over="true"] { background: rgba(43,240,154,.07); box-shadow: 0 0 0 1.5px rgba(43,240,154,.55), 0 0 28px -10px rgba(43,240,154,.5); }
+.kanban-card { touch-action: pan-y; transition: opacity .15s, transform .15s, border-color .15s; }
+.kanban-card:hover { border-color: rgba(43,240,154,.28); }
+.kanban-card[data-dragging="true"] { opacity: .35; }
+.kanban-ghost { position: fixed; z-index: 300; pointer-events: none; transform: rotate(2deg); box-shadow: 0 24px 50px -12px rgba(0,0,0,.9), 0 0 0 1.5px #2bf09a, 0 0 34px -6px rgba(43,240,154,.6); }
+.drag-grip { touch-action: none; cursor: grab; color: #6f7f77; padding: .2rem .35rem; border-radius: 8px; user-select: none; }
+.drag-grip:hover { color: #8dffcc; background: rgba(43,240,154,.08); }
+.drag-grip:active { cursor: grabbing; }
+.settings-tab { display: flex; align-items: center; gap: .65rem; padding: .65rem .85rem; border-radius: 12px; font-size: .9rem; color: #9fb0a7; transition: background .15s, color .15s; white-space: nowrap; text-align: left; width: 100%; }
+.settings-tab:hover { background: rgba(255,255,255,.05); color: #fff; }
+.settings-tab[aria-current="true"] { background: rgba(43,240,154,.1); color: #8dffcc; box-shadow: inset 2px 0 0 #2bf09a; font-weight: 700; }
+.switch { position: relative; width: 2.7rem; height: 1.5rem; border-radius: 999px; background: rgba(255,255,255,.14); transition: background .2s; flex-shrink: 0; cursor: pointer; border: none; }
+.switch::after { content: ""; position: absolute; top: .18rem; left: .2rem; width: 1.14rem; height: 1.14rem; border-radius: 999px; background: #fff; transition: transform .2s; }
+.switch[aria-checked="true"] { background: #17c97d; box-shadow: 0 0 14px -2px rgba(43,240,154,.6); }
+.switch[aria-checked="true"]::after { transform: translateX(1.18rem); }
+.pref-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 0; border-bottom: 1px solid rgba(255,255,255,.06); }
+.pref-row:last-child { border-bottom: none; }
+.stepper { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.step-dot { width: 1.75rem; height: 1.75rem; border-radius: 999px; display: grid; place-items: center; font-size: .78rem; font-weight: 800; border: 1.5px solid rgba(255,255,255,.18); color: #8a9a91; background: transparent; transition: all .2s; flex-shrink: 0; cursor: pointer; }
+.step-dot[data-state="active"] { border-color: #2bf09a; color: #02140b; background: #2bf09a; box-shadow: 0 0 18px -2px rgba(43,240,154,.7); }
+.step-dot[data-state="done"] { border-color: rgba(43,240,154,.6); color: #8dffcc; background: rgba(43,240,154,.1); }
+.step-line { flex: 1; min-width: 1rem; height: 2px; background: rgba(255,255,255,.1); border-radius: 2px; }
+.step-line[data-done="true"] { background: linear-gradient(90deg, #2bf09a, rgba(43,240,154,.4)); }
+.browser-frame { border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.12); background: #0a0f0c; box-shadow: 0 24px 50px -24px rgba(0,0,0,.9); }
+.browser-bar { display: flex; align-items: center; gap: .5rem; padding: .55rem .8rem; background: rgba(255,255,255,.04); border-bottom: 1px solid rgba(255,255,255,.07); }
+.browser-dot { width: .6rem; height: .6rem; border-radius: 999px; background: rgba(255,255,255,.18); }
+.browser-url { flex: 1; min-width: 0; font-size: .72rem; color: #8a9a91; background: rgba(0,0,0,.4); border-radius: 8px; padding: .25rem .6rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.no-motion *, .no-motion *::before, .no-motion *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+.no-glow .card, .no-glow .btn, .no-glow .glow { box-shadow: none !important; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; } }
+
+/* ================= REFORMA PREMIUM (2026-12-09) =================
+   Camada visual premium sobre o design system existente: hierarquia
+   tipográfica, gradientes, profundidade, microinterações e arte local.
+   Nada aqui muda lógica, dados ou regras — só apresentação. */
+.eyebrow {
+  display: inline-flex; align-items: center; gap: .45rem;
+  font-size: .68rem; font-weight: 800; letter-spacing: .18em; text-transform: uppercase;
+  color: #8dffcc;
+}
+.eyebrow::before { content: ""; width: 1.4rem; height: 2px; border-radius: 2px; background: linear-gradient(90deg, #2bf09a, transparent); }
+.grad-text {
+  background: linear-gradient(92deg, #fff 20%, #8dffcc 55%, #2bf09a 90%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.hero-band {
+  position: relative; overflow: hidden; isolation: isolate;
+}
+.hero-band::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: url("/viper-hero.svg"); background-size: cover; background-position: 85% 20%;
+  opacity: .5; -webkit-mask-image: linear-gradient(100deg, transparent 30%, #000 75%); mask-image: linear-gradient(100deg, transparent 30%, #000 75%);
+}
+.hero-band::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(560px 260px at 88% -10%, rgba(43,240,154,.16), transparent 65%);
+}
+.card-premium {
+  position: relative;
+  background:
+    linear-gradient(180deg, rgba(20,30,24,.85), rgba(8,12,10,.85)) padding-box,
+    linear-gradient(135deg, rgba(43,240,154,.45), rgba(255,255,255,.06) 40%, rgba(43,240,154,.12)) border-box;
+  border: 1px solid transparent; border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 24px 48px -26px rgba(0,0,0,.85);
+}
+/* Painel do player (♪): dropdown de verdade. NÃO combinar `card-premium`
+   com o utilitário `absolute` do Tailwind: `.card-premium` tem
+   `position: relative` em CSS sem camada, e CSS sem camada vence os
+   utilitários do Tailwind (que vivem em @layer). Foi isso que quebrou o
+   painel no celular — ele virava item flex dentro da TopBar, esticava o
+   header até a altura do painel e estourava para a direita da tela, com
+   os nomes das trilhas cortados no meio. A posição vive aqui, nesta regra
+   própria, declarada DEPOIS de `.card-premium` para vencer o
+   `position: relative` dele (mesma especificidade, posterior vence). */
+.music-panel {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 0.5rem);
+  width: min(20rem, calc(100vw - 2rem));
+  z-index: 50;
+}
+/* MOBILE ONLY (<768px): o painel ancora na janela (fixed) com margem nas
+   duas laterais, para nunca ser cortado seja qual for a largura do
+   celular. No desktop continua o dropdown absoluto ao lado do botão ♪. */
+@media (max-width: 767px) {
+  .music-panel {
+    position: fixed;
+    top: 4.5rem;
+    right: 0.75rem;
+    left: 0.75rem;
+    width: auto;
+    max-width: 22rem;
+    margin-inline: auto;
+  }
+}
+.stat-card { position: relative; overflow: hidden; }
+.stat-card::after {
+  content: ""; position: absolute; right: -14px; top: -14px; width: 64px; height: 64px; border-radius: 999px;
+  background: radial-gradient(circle, rgba(43,240,154,.22), transparent 70%); pointer-events: none;
+}
+.stat-ic {
+  width: 2rem; height: 2rem; border-radius: 10px; display: grid; place-items: center; flex-shrink: 0;
+  color: #8dffcc; background: rgba(43,240,154,.1); border: 1px solid rgba(43,240,154,.25);
+}
+.btn-shine { position: relative; overflow: hidden; }
+.btn-shine::after {
+  content: ""; position: absolute; top: 0; left: -80%; width: 55%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255,255,255,.45), transparent);
+  transform: skewX(-18deg); transition: left .55s ease; pointer-events: none;
+}
+.btn-shine:hover::after { left: 130%; }
+.icon-chip {
+  width: 1.9rem; height: 1.9rem; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0;
+  color: #8dffcc; background: rgba(43,240,154,.08); border: 1px solid rgba(43,240,154,.18);
+}
+.nav-item { position: relative; }
+.nav-item[aria-current="page"]::before {
+  content: ""; position: absolute; left: -5px; top: 8px; bottom: 8px; width: 3px; border-radius: 3px;
+  background: linear-gradient(180deg, #2bf09a, #0e9f62); box-shadow: 0 0 12px rgba(43,240,154,.8);
+}
+.seg { display: inline-flex; gap: .25rem; padding: .25rem; border-radius: 12px; border: 1px solid rgba(255,255,255,.1); background: rgba(0,0,0,.4); }
+.seg button { padding: .45rem .8rem; border-radius: 9px; font-size: .82rem; font-weight: 700; color: #9fb0a7; background: none; border: none; cursor: pointer; transition: all .15s; white-space: nowrap; }
+.seg button[aria-pressed="true"] { background: linear-gradient(135deg, #2bf09a, #12c47a); color: #02140b; box-shadow: 0 4px 16px -6px rgba(43,240,154,.7); }
+.seg button:hover:not([aria-pressed="true"]) { color: #fff; background: rgba(255,255,255,.06); }
+.pulse-dot { position: relative; width: .55rem; height: .55rem; border-radius: 999px; background: #2bf09a; flex-shrink: 0; }
+.pulse-dot::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; border: 1.5px solid rgba(43,240,154,.7); animation: pulse-ring 1.8s ease-out infinite; }
+@keyframes pulse-ring { 0% { transform: scale(.6); opacity: 1; } 100% { transform: scale(1.5); opacity: 0; } }
+.float-slow { animation: float-y 5s ease-in-out infinite; }
+@keyframes float-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.funnel-track { display: flex; height: .6rem; border-radius: 999px; overflow: hidden; background: rgba(255,255,255,.07); }
+.funnel-seg { height: 100%; transition: width .6s cubic-bezier(.22,1,.36,1); }
+.login-shell {
+  position: relative;
+}
+.login-shell::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image: url("/viper-hero.svg"); background-size: 720px auto; background-position: center 12%; background-repeat: no-repeat;
+  opacity: .35; -webkit-mask-image: radial-gradient(closest-side at 50% 18%, #000, transparent); mask-image: radial-gradient(closest-side at 50% 18%, #000, transparent);
+}
+.splash-ring { position: absolute; border-radius: 999px; border: 1px solid rgba(43,240,154,.25); animation: splash-ring 2.4s ease-out infinite; }
+@keyframes splash-ring { 0% { transform: scale(.7); opacity: .9; } 100% { transform: scale(1.6); opacity: 0; } }
+.lead-modal-backdrop { animation: drawer-fade .2s ease-out both; }
+.lead-modal-panel { animation: modal-in .28s cubic-bezier(.22,1,.36,1) both; }
+@keyframes modal-in { from { opacity: 0; transform: translateY(14px) scale(.98); } to { opacity: 1; transform: none; } }
+.search-drop {
+  position: absolute; left: 0; right: 0; top: calc(100% + 8px); z-index: 50;
+  background: linear-gradient(180deg, rgba(16,24,19,.98), rgba(8,12,10,.98));
+  border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(14px);
+  box-shadow: 0 24px 48px -16px rgba(0,0,0,.9), 0 0 32px -12px rgba(43,240,154,.3);
+  overflow: hidden; animation: modal-in .18s ease-out both;
+}
+.search-item { display: flex; align-items: center; gap: .65rem; width: 100%; text-align: left; padding: .7rem .9rem; font-size: .88rem; color: #d7e2dc; background: none; border: none; cursor: pointer; }
+.search-item:hover, .search-item[data-active="true"] { background: rgba(43,240,154,.09); color: #fff; }
+.plan-card {
+  border: 1px solid rgba(43,240,154,.22); border-radius: 16px; padding: .85rem .95rem;
+  background: linear-gradient(160deg, rgba(43,240,154,.1), rgba(43,240,154,.02) 60%);
+}
+@media (max-width: 767px) { .hero-band::before { opacity: .28; } }
+
+/* ================= ANIMAÇÕES PARTILHADAS (contrato entre agentes) =================
+   Nomes fixos — as outras telas usam exatamente estas classes:
+   .anim-pop (pop-in), .anim-slide-up (entrada de baixo), .anim-glow
+   (pulso de brilho verde em CTAs, só desktop) e .hover-lift (elevação
+   no hover, só onde hover existe). SEMPRE transform/opacity — nunca
+   blur, width ou layout. Todas são desligadas no bloco pointer:coarse
+   abaixo e cobertas pelos blocos prefers-reduced-motion. */
+@keyframes anim-pop-in { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: scale(1); } }
+.anim-pop { animation: anim-pop-in .28s cubic-bezier(.22,1,.36,1) both; }
+@keyframes anim-slide-up-in { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.anim-slide-up { animation: anim-slide-up-in .3s ease-out both; }
+@keyframes anim-glow-pulse {
+  0%, 100% { box-shadow: 0 0 0 1px rgba(255,255,255,.18) inset, 0 8px 28px -8px rgba(43,240,154,.55); }
+  50% { box-shadow: 0 0 0 1px rgba(255,255,255,.18) inset, 0 8px 34px -6px rgba(43,240,154,.85), 0 0 22px -4px rgba(43,240,154,.55); }
+}
+.anim-glow { animation: anim-glow-pulse 2.6s ease-in-out infinite; }
+@media (hover: hover) {
+  .hover-lift { transition: transform .2s ease, box-shadow .2s ease; }
+  .hover-lift:hover { transform: translateY(-2px); }
+}
+
+/* ================= PERFORMANCE NO CELULAR (2026-12-09) =================
+   CORRIGIDO: "toda hora que eu vou clicar em algo trava" — também no
+   navegador, não só no app instalado. A causa não era um bug de JS e
+   sim o custo de renderização no celular: `background-attachment:
+   fixed` + camada fixa com máscara + `backdrop-filter: blur()` em
+   todos os cards (e no TopBar/Menu) fazem o Safari do iPhone e o
+   Chrome de Android re-rasterizarem a página inteira a cada toque
+   (estado :active, navegação, setState) — congela 1–2 s por toque.
+   Animações infinitas (radar, ping, pulse) e de entrada em cada
+   navegação agravavam: o compositor nunca descansava.
+   Em ponteiros grossos (toque) tudo isso é desligado; no desktop
+   (mouse) o visual premium continua igual. Identidade intacta. */
+@media (pointer: coarse) {
+  html { scroll-behavior: auto; }
+  body { background-attachment: scroll; }
+  body::before { display: none; }
+  .hero-band::before, .login-shell::before { display: none; }
+  /* Sem blur no celular: fundo sólido opaco no lugar do vidro. */
+  .card, .notif-panel, .search-drop, .toast { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  .card { background: linear-gradient(180deg, rgba(16,24,19,.96), rgba(8,12,10,.96)); }
+  .card-premium {
+    background:
+      linear-gradient(180deg, rgba(20,30,24,.96), rgba(8,12,10,.96)) padding-box,
+      linear-gradient(135deg, rgba(43,240,154,.45), rgba(255,255,255,.06) 40%, rgba(43,240,154,.12)) border-box;
+  }
+  .backdrop-blur, .backdrop-blur-sm, .backdrop-blur-xl { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+  /* Sem elevação de hover no toque (:hover fica grudado após o toque). */
+  .card:hover { transform: none; }
+  .btn-shine::after { display: none; }
+  /* Navegação instantânea: sem animação de entrada a cada troca de tela. */
+  .page-enter, .fade-up, .fade-up-1, .fade-up-2, .fade-up-3, .animate-rise, .anim-pop, .anim-slide-up, .anim-glow, .toast-pop, .lead-modal-panel, .lead-modal-backdrop { animation: none !important; }
+  /* Animações infinitas desligadas: o radar fica estático, sem ping. */
+  .animate-sweep, .animate-ping2, .float-slow, .splash-ring, .splash-mark { animation: none !important; }
+  .splash-bar-fill::after { animation: none !important; }
+  .pulse-dot::after { animation: none !important; }
+  .skeleton { animation: none !important; }
+}
+
+/* MOBILE ONLY (<768px): rótulo do stat-card pode quebrar em 2 linhas em vez
+   de cortar com "…" ("Empresas encon…", "Vendas registr…"). A regra vive
+   só dentro desta media query — no desktop o truncate continua valendo e
+   nenhum estilo de PC/notebook muda. */
+@media (max-width: 767px) {
+  .stat-card .truncate { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+}
+
+/* ================= PREMIUM REFORM 2 — SITE INTEIRO (2026-12-09) =================
+   Tokens partilhados por TODAS as telas (contrato entre o coordenador e os
+   agentes de cada tela). Nomes fixos — as telas usam exatamente estas
+   classes: .btn-danger, .list-row, .avatar (.avatar-sm/.avatar-lg),
+   .divider. Nada aqui muda lógica, dados ou regras — só apresentação.
+   ATENÇÃO — CASCATA: estas classes são UNLAYERED (definidas fora de
+   @layer, depois dos @tailwind), por isso vencem os utilitários do
+   Tailwind no mesmo elemento (a mesma armadilha do .music-panel). Quando
+   um utilitário precisar vencer (alinhamento, gap, padding, ring,
+   tamanho), use o prefixo "!" (ex.: !items-start, !px-4, !ring-1).
+   Nunca mova estes tokens para @layer sem re-checar .music-panel e
+   .card-premium, que dependem da ordem atual.
+   Cores permitidas: preto #030504, venom #2bf09a, branco, cinza #8a9a91,
+   âmbar #ffc24d (score 60–79) e vermelho (só erro/destrutivo). */
+.btn-danger {
+  display: inline-flex; align-items: center; gap: .35rem;
+  border: 1px solid rgba(255,90,90,.5); color: #ffb4b4; background: rgba(255,80,80,.06);
+  border-radius: 12px; padding: .65rem 1.05rem; font-weight: 700; cursor: pointer;
+  transition: background .15s, transform .15s, border-color .15s;
+}
+.btn-danger:hover { background: rgba(255,80,80,.14); border-color: rgba(255,90,90,.7); }
+.btn-danger:active { transform: scale(.97); }
+.list-row {
+  display: flex; align-items: center; gap: .75rem;
+  border-radius: 12px; padding: .65rem .75rem;
+  transition: background .15s ease, transform .15s ease;
+}
+.list-row:hover { background: rgba(255,255,255,.05); }
+.avatar {
+  width: 2.5rem; height: 2.5rem; border-radius: 999px; display: grid; place-items: center; flex-shrink: 0;
+  font-weight: 800; font-size: .95rem;
+  background: rgba(43,240,154,.12); color: #8dffcc; border: 1px solid rgba(43,240,154,.35);
+  box-shadow: 0 0 16px -6px rgba(43,240,154,.55);
+}
+.avatar-sm { width: 2rem; height: 2rem; font-size: .8rem; }
+.avatar-lg { width: 3rem; height: 3rem; font-size: 1.15rem; }
+.divider { height: 1px; background: rgba(255,255,255,.07); border: none; margin: 1rem 0; }
+/* Cartão premium: elevação um pouco maior no hover (só onde hover existe). */
+@media (hover: hover) {
+  .card-premium:hover { transform: translateY(-2px); border-color: rgba(43,240,154,.35); box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 28px 52px -26px rgba(0,0,0,.85), 0 0 36px -12px rgba(43,240,154,.32); }
+}
