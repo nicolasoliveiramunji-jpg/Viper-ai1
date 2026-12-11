@@ -10,16 +10,8 @@ export type UserStatus = (typeof USER_STATUSES)[number];
 export const ADMIN_ACTIONS = ["approve", "reject", "block", "unblock", "set_plan"] as const;
 export type AdminAction = (typeof ADMIN_ACTIONS)[number];
 
-export function isValidEmail(value: unknown): value is string {
-  return typeof value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value.trim());
-}
-
 export function isPlanId(value: unknown): value is PlanId {
   return typeof value === "string" && (PLAN_IDS as string[]).includes(value);
-}
-
-export function isUserStatus(value: unknown): value is UserStatus {
-  return typeof value === "string" && (USER_STATUSES as readonly string[]).includes(value);
 }
 
 export function isAdminAction(value: unknown): value is AdminAction {
