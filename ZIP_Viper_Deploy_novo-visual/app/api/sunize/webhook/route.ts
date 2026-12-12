@@ -15,6 +15,14 @@
 //      ainda é conferido na API (best-effort); se a conferência
 //      falhar, o registro do webhook assinado é mantido, mas a tela
 //      de retorno revalida.
+//   5. RENOVAÇÃO (SUBSCRIPTION_RENEWED / SUBSCRIPTION_RECOVERED):
+//      estende o vencimento a partir do vencimento atual quando o
+//      usuário já tem o MESMO plano ainda ativo — a renovação
+//      antecipada não pode comer os dias restantes. Antes, a
+//      renovação caía na ativação normal (plan_started_at = hoje,
+//      vence hoje + duração) e o saldo do período anterior era
+//      perdido. Se o plano atual é outro, já venceu ou não tem
+//      vencimento registrado, a renovação vira ativação nova.
 // Eventos de cancelamento/reembolso/chargeback gravam o status e NÃO
 // ativam nada. A Sunize espera 2xx: devolvemos 200 mesmo sem
 // verificar, mas com verified:false e sem gravar aprovação.
@@ -27,8 +35,8 @@ import {
   getSunizeSubscription, getSunizeTransaction, hasSunizeApiCredentials,
   planFromExternalReference, planFromSunizeData, verifySunizeWebhookSignature,
 } from "../../../../lib/sunize";
-import { recordSunizePayment } from "../../../../lib/supabase-server";
-import { activatePlanForPayer } from "../../../../lib/admin-server";
+import { recordSunizePayment, getServiceSupabase } from "../../../../lib/supabase-server";
+import { activatePlanForPayer, renewPlanForPayer } from "../../../../lib/admin-server";
 import type { PlanId } from "../../../../lib/plans";
 
 export const dynamic = "force-dynamic";
@@ -45,6 +53,38 @@ const CANCEL_EVENTS = new Set([
   "SALE_REFUND",
   "SALE_CHARGEBACK",
 ]);
+
+/**
+ * Deduplicação: a Sunize pode re-entregar o mesmo evento — sem isto,
+ * uma renovação re-entregue estenderia o plano duas vezes e uma venda
+ * re-entregue resetaria plan_started_at. O webhook de assinatura traz
+ * `event` (gravado no `raw`); o de transação não traz — o evento dele
+ * é inferido do status, e o id da transação já é único por venda,
+ * então o id basta para dedup. Devolve true se já existe um registro
+ * pago para o mesmo id + evento, false se não existe, null se a
+ * consulta falhou (fail-closed: o chamador devolve 500 para a Sunize
+ * tentar de novo, em vez de ativar sem saber).
+ */
+async function alreadyRecordedPaid(opts: { transactionId?: string | null; subscriptionId?: string | null; event: string; hasEventField: boolean }): Promise<boolean | null> {
+  try {
+    const sb = getServiceSupabase();
+    if (!sb) return false;
+    let q = sb.from("payments").select("id").eq("gateway", "sunize").in("status", ["paid", "approved"]);
+    if (opts.subscriptionId) q = q.eq("sunize_subscription_id", opts.subscriptionId);
+    else if (opts.transactionId) q = q.eq("sunize_transaction_id", opts.transactionId);
+    else return false;
+    if (opts.hasEventField) q = q.filter("raw->>event", "eq", opts.event);
+    const { data, error } = await q.limit(1);
+    if (error) {
+      console.warn("[sunize webhook] dedup: consulta falhou", error.message);
+      return null;
+    }
+    return !!data && data.length > 0;
+  } catch (e) {
+    console.warn("[sunize webhook] dedup: erro", e);
+    return null;
+  }
+}
 
 export async function POST(req: Request) {
   const rawBody = await req.text().catch(() => "");
@@ -78,23 +118,56 @@ export async function POST(req: Request) {
   // Plano: primeiro o external_id (referência externa ?callback=),
   // depois produto/oferta/valor.
   const plan = planFromExternalReference(externalId) || planFromSunizeData(body) || "";
-  const isPaid = PAID_EVENTS.has(event) && (status === "AUTHORIZED" || status === "ACTIVE");
-  const isCancel = CANCEL_EVENTS.has(event) || status === "CANCELED" || status === "REFUNDED" || status === "CHARGEBACK";
+  // Reembolso/chargeback/cancelamento: registrado apenas; o acesso é
+  // mantido até o vencimento — decisão deliberada.
+  const webhookIsPaid = PAID_EVENTS.has(event) && (status === "AUTHORIZED" || status === "ACTIVE");
+  const webhookIsCancel = CANCEL_EVENTS.has(event) || status === "CANCELED" || status === "REFUNDED" || status === "CHARGEBACK";
 
   // Conferência opcional na API da Sunize (best-effort): se a API
   // responder e disser outro status, vale o da API; se não responder,
   // vale o do webhook assinado (que já prova a origem).
   let apiStatus: string | null = null;
-  if (hasSunizeApiCredentials() && (isPaid || isCancel)) {
+  if (hasSunizeApiCredentials() && (webhookIsPaid || webhookIsCancel)) {
     const { ok, data } = isSubscription
       ? await getSunizeSubscription(id)
       : await getSunizeTransaction(id);
     if (ok && data && typeof data?.status === "string") apiStatus = data.status;
   }
+  // O status que vale é o FINAL (depois da conferência na API): se a
+  // API disser REFUNDED depois de um webhook AUTHORIZED, nada é pago
+  // nem ativado — o isPaid do webhook, sozinho, não basta.
   const finalStatus = apiStatus ?? status;
+  const isPaid = PAID_EVENTS.has(event) && (finalStatus === "AUTHORIZED" || finalStatus === "ACTIVE");
+  const isCancel = CANCEL_EVENTS.has(event) || finalStatus === "CANCELED" || finalStatus === "REFUNDED" || finalStatus === "CHARGEBACK";
+
+  // Re-entrega do mesmo pedido + evento pago: não grava nem ativa de
+  // novo (ver alreadyRecordedPaid). Falha na consulta = 500 para a
+  // Sunize tentar de novo, nunca ativar sem saber.
+  if (isPaid) {
+    const dup = await alreadyRecordedPaid({
+      transactionId: isSubscription ? null : id,
+      subscriptionId: isSubscription ? id : null,
+      event,
+      hasEventField: !!rawEvent,
+    });
+    if (dup === null) {
+      return NextResponse.json({ received: true, verified: true, signatureOk, error: "falha ao verificar duplicidade — tente novamente" }, { status: 500 });
+    }
+    if (dup) {
+      return NextResponse.json({ received: true, verified: true, signatureOk, event, status: finalStatus, paid: true, duplicate: true });
+    }
+  }
+
+  // Plano não identificado NUNCA vira "mensal": um Vitalício pago sem
+  // plano identificado seria gravado como mensal e corromperia o
+  // histórico (e travaria a ativação por fallback, que filtra por
+  // plano). Sem plano, grava "unknown", avisa no log e não ativa.
+  if (isPaid && !plan) {
+    console.warn("[sunize webhook] pagamento confirmado sem plano identificável — registrado como unknown, sem ativação", { event, id, externalId });
+  }
 
   const saved = await recordSunizePayment({
-    plan: plan || "mensal",
+    plan: plan || "unknown",
     kind: plan === "vitalicio" ? "one_time" : "subscription",
     status: isPaid ? "paid" : isCancel ? "cancelled" : finalStatus,
     externalReference: externalId || null,
@@ -108,19 +181,27 @@ export async function POST(req: Request) {
   });
   // Pagamento confirmado no webhook verificado → ativa o plano do usuário
   // (resolve o usuário pelo e-mail do pagador; início/vencimento
-  // calculados no servidor). Best-effort: não quebra o webhook.
+  // calculados no servidor). Renovação (SUBSCRIPTION_RENEWED /
+  // SUBSCRIPTION_RECOVERED) estende o vencimento atual em vez de
+  // recomeçar do zero (renewPlanForPayer, lib/admin-server.ts).
+  // Best-effort: não quebra o webhook.
   let planActivated: { ok: boolean; reason?: string } | null = null;
   if (isPaid && plan) {
-    planActivated = await activatePlanForPayer(
-      body?.customer?.email ? String(body.customer.email) : null,
-      plan as PlanId
-    );
+    const isRenewal = event === "SUBSCRIPTION_RENEWED" || event === "SUBSCRIPTION_RECOVERED";
+    planActivated = isRenewal
+      ? await renewPlanForPayer(
+          body?.customer?.email ? String(body.customer.email) : null,
+          plan as PlanId
+        )
+      : await activatePlanForPayer(
+          body?.customer?.email ? String(body.customer.email) : null,
+          plan as PlanId
+        );
   }
-  console.log("[sunize webhook]", { event, id, plan, status: finalStatus, paid: isPaid, signatureOk, saved: saved.saved, planActivated });
   return NextResponse.json({
     received: true, verified: true, signatureOk,
     event, kind: plan === "vitalicio" ? "one_time" : "subscription",
-    status: finalStatus, paid: isPaid, cancelled: isCancel, saved: saved.saved,
+    status: finalStatus, paid: isPaid, renewal: event === "SUBSCRIPTION_RENEWED" || event === "SUBSCRIPTION_RECOVERED", cancelled: isCancel, saved: saved.saved,
   });
 }
 
