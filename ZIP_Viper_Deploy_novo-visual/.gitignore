@@ -1,6 +1,7 @@
-node_modules
-.next
-package-lock.json
+node_modules/
+.next/
 .env
 .env.local
-*.tsbuildinfo
+.vercel
+*.log
+.DS_Store
