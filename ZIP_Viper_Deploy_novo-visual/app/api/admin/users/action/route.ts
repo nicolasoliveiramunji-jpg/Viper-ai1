@@ -8,7 +8,14 @@
 //   - só o dono pode chamar (requireOwner);
 //   - o dono NÃO pode alterar o próprio status nem o próprio plano;
 //   - o dono NÃO pode bloquear a si mesmo;
-//   - toda ação é registrada no histórico de auditoria (admin_audit_log).
+//   - toda ação é registrada no histórico de auditoria (admin_audit_log);
+//     se o registro de auditoria falhar, a ação é DESFEITA (rollback
+//     para status/plano anteriores) e a rota devolve 500 — nunca há
+//     ação sem rastro.
+//   - set_plan é um OVERRIDE documentado do dono (concede plano + datas
+//     sem pagamento): por isso o motivo é OBRIGATÓRIO e vai para a
+//     auditoria. Datas de plano só são criadas por pagamento confirmado
+//     ou por esse override.
 import { NextResponse } from "next/server";
 import { AdminError, auditLog, getAdminProfile, requireOwner } from "../../../../../lib/admin-server";
 import { getServiceSupabase } from "../../../../../lib/supabase-server";
@@ -72,6 +79,10 @@ export async function POST(req: Request) {
       if (!isPlanId(plan)) {
         return NextResponse.json({ ok: false, error: "Plano inválido. Use mensal, trimestral, anual ou vitalicio." }, { status: 400 });
       }
+      // Override do dono sem pagamento: motivo obrigatório.
+      if (!reason) {
+        return NextResponse.json({ ok: false, error: "Informe o motivo" }, { status: 400 });
+      }
       const startedAt = new Date();
       const expiresAt = computePlanExpiry(plan, startedAt);
       patch = {
@@ -85,12 +96,38 @@ export async function POST(req: Request) {
     const { error } = await sb.from("profiles").update(patch).eq("id", userId);
     if (error) return NextResponse.json({ ok: false, error: "Não foi possível salvar: " + error.message }, { status: 500 });
 
-    await auditLog({
+    // Auditoria obrigatória: se o registro falhar, a ação é desfeita
+    // (volta status/plano/datas anteriores) em vez de devolver ok:true sem rastro.
+    // O rollback restaura TUDO que o patch mudou — inclusive
+    // plan_started_at/plan_expires_at no set_plan — e o próprio rollback
+    // é verificado: se ele também falhar, o erro avisa que o perfil pode
+    // estar inconsistente, para o dono corrigir no painel (nunca há
+    // ação silenciosa sem rastro).
+    const audited = await auditLog({
       actorId: actor.userId,
       targetUserId: userId,
       action: auditAction,
       details: { previousStatus: target.status, previousPlan: target.plan, ...(patch as any), reason: reason || undefined },
     });
+    if (!audited) {
+      const { error: rollbackError } = await sb
+        .from("profiles")
+        .update({
+          status: target.status,
+          plan: target.plan,
+          plan_started_at: target.plan_started_at,
+          plan_expires_at: target.plan_expires_at,
+        })
+        .eq("id", userId);
+      if (rollbackError) {
+        console.error("[admin/action] auditoria falhou E o rollback falhou", { userId, action, rollbackError });
+        return NextResponse.json(
+          { ok: false, error: "Ação NÃO registrada no histórico de auditoria e o desfazer também falhou — confira o perfil do usuário no Painel do Dono antes de tentar de novo." },
+          { status: 500 }
+        );
+      }
+      return NextResponse.json({ ok: false, error: "Ação desfeita: não foi possível registrar no histórico de auditoria." }, { status: 500 });
+    }
 
     return NextResponse.json({ ok: true, action: auditAction, userId });
   } catch (e: any) {
