@@ -19,8 +19,11 @@ type HunterResult = Lead & { score: number; reasons: string[] };
 
 const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const UF_NAMES: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" };
-/** Países da busca mundial (nomes em PT-BR, como o Nominatim entende). */
-const COUNTRIES = ["Brasil", "Portugal", "Estados Unidos", "Canadá", "México", "Argentina", "Chile", "Colômbia", "Peru", "Uruguai", "Paraguai", "Bolívia", "Venezuela", "Equador", "Espanha", "França", "Itália", "Alemanha", "Reino Unido", "Irlanda", "Países Baixos", "Bélgica", "Suíça", "Áustria", "Polônia", "Grécia", "Turquia", "Rússia", "Ucrânia", "Suécia", "Noruega", "Dinamarca", "Finlândia", "Austrália", "Nova Zelândia", "Japão", "China", "Coreia do Sul", "Índia", "Indonésia", "Tailândia", "Vietnã", "Filipinas", "Malásia", "Singapura", "Emirados Árabes Unidos", "Arábia Saudita", "Israel", "Egito", "Marrocos", "Nigéria", "Quênia", "África do Sul", "Angola", "Moçambique"];
+/** Países em destaque no topo do seletor (o resto vem da base mundial). */
+const POPULAR_COUNTRY_CODES = ["BR", "PT", "US", "ES", "AR", "MX", "GB", "FR", "DE", "IT", "CA", "AU", "JP", "AO", "MZ"];
+type GeoCountry = { code: string; name: string; englishName: string; capital?: string };
+type GeoState = { id: number; name: string; englishName?: string; code?: string; type?: string; level?: string | null; parentId?: number | null };
+type GeoCity = { name: string; population?: number | null };
 /** Quantos resultados aparecem de cada vez na lista (o resto vem com "Ver mais"). */
 const PAGE_SIZE = 30;
 const POPULAR_NICHES = ["Barbearia", "Restaurante", "Dentista", "Mecânica", "Academia", "Salão de beleza", "Pizzaria", "Clínica médica"];
@@ -46,7 +49,10 @@ function dedupSearches(list: SearchRec[]): SearchRec[] {
 export default function Hunter() {
   const [niche, setNiche] = useState("Barbearia");
   const [country, setCountry] = useState("Brasil");
+  const [countryCode, setCountryCode] = useState("BR");
   const [state, setState] = useState("CE");
+  // undefined = ainda não escolheu estado; null = "Não sei"/texto livre.
+  const [stateId, setStateId] = useState<number | null | undefined>(undefined);
   const [city, setCity] = useState("");
   const [radius, setRadius] = useState("15 km");
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
@@ -104,6 +110,64 @@ export default function Hunter() {
     return () => { alive = false; };
   }, [isBrazil, state]);
 
+  // Mundo inteiro (base aberta dr5hn via /api/geo): todos os países,
+  // estados/províncias do país e todas as cidades do estado. Brasil
+  // continua no IBGE acima. Texto livre continua possível ("usar
+  // texto digitado") para lugar fora da base.
+  const [geoCountries, setGeoCountries] = useState<GeoCountry[]>([]);
+  const [geoStates, setGeoStates] = useState<GeoState[]>([]);
+  const [geoCities, setGeoCities] = useState<GeoCity[]>([]);
+  const [geoSource, setGeoSource] = useState<"dr5hn" | "fallback" | "">("");
+  const [loadingGeo, setLoadingGeo] = useState("");
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/geo?type=countries").then(r => r.json()).then(d => {
+      if (!alive || !Array.isArray(d?.countries)) return;
+      setGeoCountries(d.countries);
+      setGeoSource(d?.source === "dr5hn" ? "dr5hn" : "fallback");
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  // Busca salva antiga só tem o nome do país: resolve o código.
+  useEffect(() => {
+    if (!geoCountries.length || !country) return;
+    const hit = geoCountries.find(c => c.name === country || c.englishName === country);
+    if (hit && hit.code !== countryCode) setCountryCode(hit.code);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [geoCountries, country]);
+  useEffect(() => {
+    if (isBrazil || !countryCode) { setGeoStates([]); return; }
+    let alive = true;
+    setLoadingGeo("states");
+    fetch(`/api/geo?type=states&country=${countryCode}`).then(r => r.json()).then(d => {
+      if (!alive) return;
+      const list: GeoState[] = Array.isArray(d?.states) ? d.states : [];
+      setGeoStates(list);
+      setGeoSource(d?.source === "dr5hn" ? "dr5hn" : "fallback");
+      // Estado vindo de busca salva (texto): casa com a lista pelo nome/código.
+      if (state && stateId === undefined) {
+        const hit = list.find(x => x.name === state || x.englishName === state || x.code === state);
+        setStateId(hit ? hit.id : null);
+      }
+    }).catch(() => { if (alive) { setGeoStates([]); setGeoSource("fallback"); } })
+      .finally(() => { if (alive) setLoadingGeo(g => g === "states" ? "" : g); });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isBrazil, countryCode]);
+  useEffect(() => {
+    if (isBrazil || !countryCode || stateId === undefined) { setGeoCities([]); return; }
+    let alive = true;
+    setLoadingGeo("cities");
+    const q = stateId === null ? "" : `&stateId=${stateId}`;
+    fetch(`/api/geo?type=cities&country=${countryCode}${q}`).then(r => r.json()).then(d => {
+      if (!alive) return;
+      setGeoCities(Array.isArray(d?.cities) ? d.cities : []);
+      setGeoSource(d?.source === "dr5hn" ? "dr5hn" : "fallback");
+    }).catch(() => { if (alive) { setGeoCities([]); setGeoSource("fallback"); } })
+      .finally(() => { if (alive) setLoadingGeo(g => g === "cities" ? "" : g); });
+    return () => { alive = false; };
+  }, [isBrazil, countryCode, stateId]);
+
   const cityPickerOptions = useMemo<PickerOption[]>(() => {
     const popular = CITIES_BY_UF[state] ?? [];
     const all = allCities.length ? allCities : popular;
@@ -119,10 +183,43 @@ export default function Hunter() {
 
   const nicheOptions = useMemo<PickerOption[]>(
     () => NICHE_GROUPS.flatMap(g => g.niches.map(n => ({ value: n, label: n, group: g.group }))), []);
-  const countryOptions = useMemo<PickerOption[]>(
-    () => [{ value: "", label: "Não sei" }, ...COUNTRIES.map(c => ({ value: c, label: c }))], []);
+  const countryOptions = useMemo<PickerOption[]>(() => {
+    const popular = POPULAR_COUNTRY_CODES
+      .map(code => geoCountries.find(c => c.code === code)).filter(Boolean) as GeoCountry[];
+    const rest = geoCountries.filter(c => !POPULAR_COUNTRY_CODES.includes(c.code));
+    const opt = (c: GeoCountry, group: string): PickerOption => ({
+      value: c.code, label: c.name, group,
+      hint: [c.englishName !== c.name ? c.englishName : "", c.capital ? `capital: ${c.capital}` : ""].filter(Boolean).join(" · ") || undefined,
+    });
+    return [
+      { value: "", label: "Não sei" },
+      ...popular.map(c => opt(c, "Mais buscados")),
+      ...rest.map(c => opt(c, `Todos os países (${geoCountries.length})`)),
+    ];
+  }, [geoCountries]);
   const stateOptions = useMemo<PickerOption[]>(
     () => UFS.map(u => ({ value: u, label: `${u} — ${UF_NAMES[u]}` })), []);
+  const worldStateOptions = useMemo<PickerOption[]>(() => [
+    { value: "__none", label: "Não sei (país inteiro)", hint: "Buscar no país todo" },
+    ...geoStates.map(x => ({
+      value: String(x.id), label: x.name,
+      hint: [x.code, x.type].filter(Boolean).join(" · ") || undefined,
+      group: `Estados / províncias de ${country} (${geoStates.length})`,
+    })),
+  ], [geoStates, country]);
+  const worldCityOptions = useMemo<PickerOption[]>(() => {
+    const byPop = [...geoCities].filter(c => (c.population ?? 0) > 0)
+      .sort((a, b) => (b.population ?? 0) - (a.population ?? 0)).slice(0, 10);
+    const popNames = new Set(byPop.map(c => c.name));
+    const opts: PickerOption[] = [
+      { value: "", label: state ? "Não sei (estado inteiro)" : "Não sei (país inteiro)", hint: "Buscar na região toda" },
+      ...byPop.map(c => ({ value: c.name, label: c.name, group: "Mais populosas" })),
+      ...geoCities.filter(c => !popNames.has(c.name))
+        .map(c => ({ value: c.name, label: c.name, group: `Todas as cidades (${geoCities.length})` })),
+    ];
+    if (city && !opts.some(o => o.value === city)) opts.splice(1, 0, { value: city, label: city, group: "Cidade atual" });
+    return opts;
+  }, [geoCities, city, state]);
   const radiusOptions = useMemo<PickerOption[]>(
     () => ["5 km", "15 km", "30 km", "50 km", "100 km"].map(o => ({ value: o, label: o })), []);
 
@@ -140,7 +237,7 @@ export default function Hunter() {
     const co = override ? (override.country ?? "Brasil") : country;
     const st = override?.state ?? state;
     const c = (override ? override.city : city).trim() || st;
-    if (override) { setNiche(n); setCountry(co); setState(st); setCity(override.city); }
+    if (override) { setNiche(n); setCountry(co); setState(st); setStateId(undefined); setCity(override.city); }
     setSearching(true); setSearchError(null); setUnsupportedNiche(false); setVisibleCount(PAGE_SIZE);
     try {
       const params = new URLSearchParams({ niche: n, city: c, state: st, country: co, radius_km: String(parseInt(radius, 10) || 15) });
@@ -356,11 +453,26 @@ export default function Hunter() {
             <div className="sm:col-span-2 md:col-span-1"><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Nicho</span>
               <Picker value={niche} onChange={setNiche} options={nicheOptions} searchPlaceholder="Buscar nicho…" ariaLabel="Nicho" />
             </div>
-            <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">País</span><Picker value={country} onChange={v => { setCountry(v); setCity(""); setState(v === "Brasil" ? "CE" : ""); }} options={countryOptions} searchPlaceholder="Buscar país…" ariaLabel="País" /></div>
+            <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">País</span><Picker value={countryCode} onChange={code => { const hit = geoCountries.find(c => c.code === code); setCountryCode(code); setCountry(hit?.name ?? ""); setCity(""); setStateId(undefined); setState(code === "BR" ? "CE" : ""); }} options={countryOptions} placeholder="Não sei" searchPlaceholder="Buscar país…" ariaLabel="País" footer={geoCountries.length ? `${geoCountries.length} países · base mundial aberta` : "Carregando países…"} /></div>
             <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Estado{isBrazil ? "" : " / província"}</span>{isBrazil ? (
               <Picker value={state} onChange={v => { setState(v); setCity(""); }} options={stateOptions} searchPlaceholder="Buscar estado…" ariaLabel="Estado" />
             ) : (
-              <input type="text" value={state} onChange={e => setState(e.target.value)} placeholder="Não sei — deixe em branco" />
+              <Picker
+                value={stateId === undefined ? "__unset" : stateId === null ? (state ? state : "__none") : String(stateId)}
+                onChange={v => {
+                  setCity("");
+                  if (v === "__none") { setState(""); setStateId(null); return; }
+                  const hit = geoStates.find(x => String(x.id) === v);
+                  if (hit) { setState(hit.name); setStateId(hit.id); }
+                  else { setState(v); setStateId(null); }
+                }}
+                options={worldStateOptions}
+                placeholder={loadingGeo === "states" ? "Carregando…" : "Escolha o estado / província"}
+                searchPlaceholder="Buscar estado / província…"
+                ariaLabel="Estado ou província"
+                allowCustom
+                footer={loadingGeo === "states" ? "Carregando estados…" : geoStates.length ? `${geoStates.length} estados/divisões de ${country}` : geoSource === "fallback" ? "Base mundial indisponível — digite o estado" : "Sem divisões na base — digite o estado"}
+              />
             )}</div>
             <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Cidade</span>{isBrazil ? (
               <Picker
@@ -373,7 +485,16 @@ export default function Hunter() {
                 footer={loadingCities ? "Carregando todas as cidades…" : citiesSource === "ibge" ? `${allCities.length} cidades de ${UF_NAMES[state] ?? state} · fonte IBGE` : "Mostrando as principais cidades (IBGE indisponível agora)"}
               />
             ) : (
-              <input type="text" value={city} onChange={e => setCity(e.target.value)} placeholder="Digite a cidade (ou deixe em branco)" />
+              <Picker
+                value={city}
+                onChange={setCity}
+                options={worldCityOptions}
+                placeholder={stateId === undefined ? "Escolha o estado primeiro" : loadingGeo === "cities" ? "Carregando cidades…" : "Não sei (região inteira)"}
+                searchPlaceholder="Buscar cidade…"
+                ariaLabel="Cidade"
+                allowCustom
+                footer={stateId === undefined ? "Escolha o estado/província (ou Não sei) para listar as cidades" : loadingGeo === "cities" ? "Carregando todas as cidades…" : geoCities.length ? `${geoCities.length} cidades${state ? ` de ${state}` : ` de ${country}`} · base mundial aberta` : geoSource === "fallback" ? "Mostrando principais cidades (base mundial indisponível)" : "Nenhuma cidade na base — digite o nome"}
+              />
             )}</div>
             <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Raio</span><Picker value={radius} onChange={setRadius} options={radiusOptions} searchable={false} ariaLabel="Raio" /></div>
           </div>

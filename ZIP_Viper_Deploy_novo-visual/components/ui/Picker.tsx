@@ -12,7 +12,7 @@ const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCa
 
 export default function Picker({
   value, onChange, options, placeholder = "Escolha", searchPlaceholder = "Buscar…",
-  searchable = true, ariaLabel, footer,
+  searchable = true, ariaLabel, footer, allowCustom = false, maxRender = 250,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -22,6 +22,10 @@ export default function Picker({
   searchable?: boolean;
   ariaLabel?: string;
   footer?: string;
+  /** Oferece "Usar texto digitado" quando a busca não é uma opção exata. */
+  allowCustom?: boolean;
+  /** Teto de itens renderizados (listas mundiais têm dezenas de milhares). */
+  maxRender?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -31,11 +35,20 @@ export default function Picker({
   const listRef = useRef<HTMLDivElement>(null);
 
   const selected = options.find(o => o.value === value);
+  const normalized = useMemo(
+    () => options.map(o => ({ o, hay: `${norm(o.label)} ${norm(o.hint ?? "")}` })),
+    [options],
+  );
   const filtered = useMemo(() => {
     const q = norm(query);
-    if (!q) return options;
-    return options.filter(o => norm(o.label).includes(q) || norm(o.hint ?? "").includes(q));
-  }, [options, query]);
+    const base = !q ? options : normalized.filter(x => x.hay.includes(q)).map(x => x.o);
+    const typed = query.trim();
+    if (allowCustom && typed && !base.some(o => norm(o.label) === q || o.value === typed)) {
+      return [{ value: typed, label: `Usar “${typed}”`, hint: "texto digitado", group: "Não achou na lista?" }, ...base];
+    }
+    return base;
+  }, [options, normalized, query, allowCustom]);
+  const visible = filtered.slice(0, maxRender);
 
   useEffect(() => {
     if (!open) return;
@@ -68,7 +81,7 @@ export default function Picker({
   function onInputKey(e: React.KeyboardEvent) {
     if (e.key === "ArrowDown") { e.preventDefault(); setHighlight(h => Math.min(h + 1, filtered.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setHighlight(h => Math.max(h - 1, 0)); }
-    else if (e.key === "Enter") { e.preventDefault(); const o = filtered[highlight]; if (o) choose(o); }
+    else if (e.key === "Enter") { e.preventDefault(); const o = visible[highlight]; if (o) choose(o); }
   }
 
   let lastGroup: string | undefined;
@@ -111,7 +124,7 @@ export default function Picker({
             {filtered.length === 0 && (
               <p className="aurora-picker-empty">Nada encontrado para “{query}”. Tente outro nome.</p>
             )}
-            {filtered.map((o, i) => {
+            {visible.map((o, i) => {
               const showGroup = o.group && o.group !== lastGroup;
               lastGroup = o.group;
               const isSel = o.value === value;
@@ -137,6 +150,11 @@ export default function Picker({
               );
             })}
           </div>
+          {filtered.length > visible.length && (
+            <p className="aurora-picker-footer">
+              Mostrando {visible.length} de {filtered.length} — digite para filtrar e achar mais rápido.
+            </p>
+          )}
           {footer && <p className="aurora-picker-footer">{footer}</p>}
         </div>
       )}
