@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { PLANS, formatPlanPrice } from "../lib/plans";
 import { useOwnProfile } from "../lib/profile";
 import { getSupabase } from "../lib/supabase";
-import ViperMark from "./ViperMark";
+import AuroraMark from "./AuroraMark";
 import Avatar from "./Avatar";
 
 export const MENU_OPEN_EVENT = "viper-open-menu";
@@ -86,7 +86,7 @@ function visibleGroups(isOwner: boolean) {
 
 const Logo = () => (
   <div className="flex items-center gap-2.5">
-    <ViperMark size={30} glow />
+    <AuroraMark size={30} glow />
     <span className="font-display text-lg font-bold tracking-tight">AURORA<span className="bg-gradient-to-r from-cyan-300 to-purple-400 bg-clip-text text-transparent">.ai</span></span>
   </div>
 );
@@ -167,7 +167,7 @@ export function MobileDrawer() {
   return (
     <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button aria-label="Fechar menu" className="drawer-backdrop absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
-      <div className="drawer-panel absolute left-0 top-0 bottom-0 w-[85vw] max-w-xs bg-[#071426] border-r border-white/10 rounded-r-3xl shadow-[0_0_60px_-12px_rgba(34,211,238,.3)] flex flex-col overflow-y-auto">
+      <div className="aurora-drawer drawer-panel absolute left-0 top-0 bottom-0 w-[85vw] max-w-xs bg-[#071426] border-r border-white/10 rounded-r-3xl shadow-[0_0_60px_-12px_rgba(34,211,238,.3)] flex flex-col overflow-y-auto">
         <div className="flex items-center justify-between px-4 py-4 border-b border-white/5">
           <Link href="/" onClick={() => setOpen(false)}><Logo /></Link>
           <button type="button" aria-label="Fechar menu" onClick={() => setOpen(false)} className="w-9 h-9 grid place-items-center rounded-xl border border-white/10 text-zinc-300 hover:text-white hover:bg-white/5 text-lg leading-none transition active:scale-95">✕</button>
@@ -215,7 +215,7 @@ export default function Nav() {
   const menuGroups = visibleGroups(isOwner);
   return (
     <>
-      <aside className="w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-white/5 min-h-screen sticky top-0 self-start h-screen overflow-y-auto bg-black/30 backdrop-blur">
+      <aside className="aurora-sidebar w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-white/5 min-h-screen sticky top-0 self-start h-screen overflow-y-auto bg-black/30 backdrop-blur">
         <Link href="/" className="px-1"><Logo /></Link>
         {menuGroups.map(g => (
           <div key={g.title}>
@@ -250,8 +250,8 @@ export function MobileNav() {
   const path = usePathname();
   const tabs: [string, string][] = [["Início", "/"], ["Hunter", "/hunter"], ["CRM", "/crm"], ["Studio", "/studio"], ["Vendas", "/central"]];
   return (
-    <nav className="anim-slide-up md:hidden fixed bottom-3 left-3 right-3 z-20 rounded-2xl border border-[rgba(34,211,238,.22)] bg-[#071426] flex justify-between py-2 px-1 pb-[max(.5rem,env(safe-area-inset-bottom))] text-[11px] shadow-[0_18px_40px_-12px_rgba(0,0,0,.9),0_0_28px_-12px_rgba(34,211,238,.25)]">
-      {tabs.map(([l, h]) => <Link key={h} href={h} className={`flex-1 text-center px-1 py-2 rounded-xl truncate transition active:scale-95 ${(h === "/" ? path === "/" : path.startsWith(h)) ? "bg-emerald-500/15 text-emerald-300 font-bold" : "text-zinc-400"}`}>{l}</Link>)}
+    <nav className="aurora-mobile-nav anim-slide-up md:hidden fixed bottom-3 left-3 right-3 z-20 rounded-2xl border border-[rgba(34,211,238,.22)] bg-[#071426] flex justify-between py-2 px-1 pb-[max(.5rem,env(safe-area-inset-bottom))] text-[11px] shadow-[0_18px_40px_-12px_rgba(0,0,0,.9),0_0_28px_-12px_rgba(34,211,238,.25)]">
+      {tabs.map(([l, h]) => <Link key={h} href={h} aria-current={(h === "/" ? path === "/" : path.startsWith(h)) ? "page" : undefined} className={`flex-1 text-center px-1 py-2 rounded-xl truncate transition active:scale-95 ${(h === "/" ? path === "/" : path.startsWith(h)) ? "bg-emerald-500/15 text-emerald-300 font-bold" : "text-zinc-400"}`}>{l}</Link>)}
       <button type="button" onClick={openMobileMenu} aria-label="Abrir menu completo" className="flex-1 text-center px-1 py-2 rounded-xl text-zinc-300 font-bold transition active:scale-95">☰ Menu</button>
     </nav>
   );

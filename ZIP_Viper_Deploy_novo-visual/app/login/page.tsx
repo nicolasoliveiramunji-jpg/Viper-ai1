@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "../../lib/supabase";
 import { ensureOwnProfile } from "../../lib/profile";
-import ViperMark from "../../components/ViperMark";
+import AuroraMark from "../../components/AuroraMark";
 import { ONBOARDED_KEY } from "../../lib/plans";
 
 // Painel de autenticação da AURORA AI — um painel só para login/criar conta.
@@ -288,7 +288,7 @@ function AuthShell({ children }: { children: React.ReactNode }) {
           <span className="splash-ring" style={{ width: "4.6rem", height: "4.6rem" }} />
           <span className="splash-ring" style={{ width: "4.6rem", height: "4.6rem", animationDelay: ".9s" }} />
           <div className="splash-mark" style={{ width: "3.75rem", height: "3.75rem" }}>
-            <ViperMark size={34} glow />
+            <AuroraMark size={34} glow />
           </div>
         </div>
         <div className="mt-3 font-black text-white text-[1.6rem] leading-none tracking-tight" style={{ fontFamily: "var(--font-display), sans-serif" }}>

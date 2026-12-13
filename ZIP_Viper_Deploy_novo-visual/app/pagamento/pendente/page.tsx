@@ -1,5 +1,5 @@
 import PaymentReturn from "../../../components/PaymentReturn";
-import ViperMark from "../../../components/ViperMark";
+import AuroraMark from "../../../components/AuroraMark";
 export const dynamic = "force-dynamic";
 
 /** Retorno do checkout (pendente): moldura premium em volta do
@@ -10,7 +10,7 @@ export default function PagamentoPendente() {
     <div className="page-enter mx-auto w-full max-w-md px-1 pt-2 sm:pt-6">
       <header className="fade-up mb-5 flex flex-col items-center text-center">
         <div className="splash-mark" style={{ width: "3rem", height: "3rem" }}>
-          <ViperMark size={26} glow />
+          <AuroraMark size={26} glow />
         </div>
         <p className="mt-2.5 text-[.68rem] font-extrabold tracking-[.28em] text-zinc-500">AURORA.AI · RETORNO DO PAGAMENTO</p>
       </header>

@@ -13,12 +13,12 @@
 //    apagados. A nova versão assume imediatamente (skipWaiting + claim) e
 //    o app recarrega UMA vez sozinho para ela (PwaRegister.tsx, com trava
 //    contra loop). NÃO há botão nem aviso manual de atualização.
-const VERSION = "viper-pwa-v3";
-const STATIC_CACHE = `viper-static-${VERSION}`;
-const PAGE_CACHE = `viper-pages-${VERSION}`;
+const VERSION = "aurora-pwa-v4";
+const STATIC_CACHE = `aurora-static-${VERSION}`;
+const PAGE_CACHE = `aurora-pages-${VERSION}`;
 
 // Prefixos de assets estáticos do mesmo domínio que podem ir para o cache.
-const STATIC_PREFIXES = ["/_next/static/", "/icons/", "/viper-logo", "/viper-hero", "/manifest.json"];
+const STATIC_PREFIXES = ["/_next/static/", "/icons/", "/aurora-logo", "/aurora-hero", "/aurora-favicon", "/favicon.ico", "/manifest.json"];
 
 function isStaticAsset(url) {
   if (url.search) return false; // nada com query string

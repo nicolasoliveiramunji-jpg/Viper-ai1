@@ -26,10 +26,12 @@ export const metadata: Metadata = {
   appleWebApp: { capable: true, title: "AURORA AI", statusBarStyle: "black-translucent" },
   icons: {
     icon: [
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/aurora-favicon.png", sizes: "64x64", type: "image/png" },
+      { url: "/icons/aurora-icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/aurora-icon-512.png", sizes: "512x512", type: "image/png" },
     ],
-    apple: "/icons/apple-touch-icon.png",
+    apple: "/icons/aurora-apple-touch-icon.png",
   },
   other: { "mobile-web-app-capable": "yes" },
 };

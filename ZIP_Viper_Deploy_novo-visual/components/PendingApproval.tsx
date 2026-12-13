@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { getSupabase } from "../lib/supabase";
 import { ensureOwnProfile, loadOwnProfile } from "../lib/profile";
 import { PLANS } from "../lib/plans";
-import ViperMark from "./ViperMark";
+import AuroraMark from "./AuroraMark";
 
 type View = "pending" | "blocked" | "creating";
 
@@ -151,7 +151,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
                   border: `1px solid ${accent}55`, background: `${accent}14`,
                 }}
               >
-                <ViperMark size={26} />
+                <AuroraMark size={26} />
               </div>
               <div>
                 <div style={{ fontWeight: 900, letterSpacing: ".18em", fontSize: "1.15rem", color: "#fff" }}>

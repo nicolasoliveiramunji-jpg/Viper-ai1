@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import ViperMark from "./ViperMark";
+import AuroraMark from "./AuroraMark";
 
 const KEY = "viper-splash-seen";
 
@@ -73,7 +73,7 @@ export default function Splash() {
           <span className="splash-ring" style={{ width: "5.4rem", height: "5.4rem", animationDelay: ".8s" }} />
           <span className="splash-ring" style={{ width: "5.4rem", height: "5.4rem", animationDelay: "1.6s" }} />
           <div className="splash-mark">
-            <ViperMark size={40} glow />
+            <AuroraMark size={40} glow />
           </div>
         </div>
         <div className="splash-word">

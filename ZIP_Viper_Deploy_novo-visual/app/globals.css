@@ -292,7 +292,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 }
 .hero-band::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background-image: url("/viper-hero.svg"); background-size: cover; background-position: 85% 20%;
+  background-image: url("/aurora-hero.svg"); background-size: cover; background-position: 85% 20%;
   opacity: .5; -webkit-mask-image: linear-gradient(100deg, transparent 30%, #000 75%); mask-image: linear-gradient(100deg, transparent 30%, #000 75%);
 }
 .hero-band::after {
@@ -704,3 +704,50 @@ html[data-theme="light"] .md\:bg-\[\#020617\]\/85 { background-color: rgba(244,2
 html[data-theme="light"] .bg-\[\#071426\],
 html[data-theme="light"] .bg-\[\#060f22\] { background-color: #ffffff; }
 html[data-theme="light"] .bg-\[\#060f22\]\/95 { background-color: rgba(255,255,255,.96); }
+
+/* ---- Contraste da navegação no tema claro (2026-12-13) ----
+   Print do dono: itens do menu lateral lavados no claro. Sidebar,
+   drawer e barra mobile ganham fundo claro sólido e texto escuro
+   forte; item ativo em ciano fechado legível. */
+html[data-theme="light"] .aurora-sidebar {
+  background: rgba(255,255,255,.86);
+  border-right-color: rgba(10,24,48,.12);
+}
+html[data-theme="light"] .aurora-drawer {
+  background: #f7fbff;
+  border-right-color: rgba(10,24,48,.12);
+}
+html[data-theme="light"] .aurora-sidebar .nav-item,
+html[data-theme="light"] .aurora-drawer .nav-item {
+  color: #1b2c47;
+  font-weight: 600;
+}
+html[data-theme="light"] .aurora-sidebar .nav-item:hover,
+html[data-theme="light"] .aurora-drawer .nav-item:hover {
+  color: #0a1830;
+  background: rgba(8,145,178,.09);
+}
+html[data-theme="light"] .aurora-sidebar .nav-item[aria-current="page"],
+html[data-theme="light"] .aurora-drawer .nav-item[aria-current="page"] {
+  color: #075e75;
+  background: rgba(8,145,178,.16);
+  font-weight: 700;
+}
+html[data-theme="light"] .aurora-sidebar .icon-chip,
+html[data-theme="light"] .aurora-drawer .icon-chip {
+  color: #075e75;
+  background: rgba(8,145,178,.14);
+  border-color: rgba(8,145,178,.4);
+}
+html[data-theme="light"] .aurora-mobile-nav {
+  background: rgba(255,255,255,.97);
+  border-color: rgba(8,145,178,.35);
+  box-shadow: 0 18px 40px -12px rgba(10,35,70,.35);
+}
+html[data-theme="light"] .aurora-mobile-nav a,
+html[data-theme="light"] .aurora-mobile-nav button { color: #2c3e57; font-weight: 600; }
+html[data-theme="light"] .aurora-mobile-nav a[aria-current="page"] { color: #075e75; background: rgba(8,145,178,.16); font-weight: 700; }
+html[data-theme="light"] .aurora-sidebar .text-zinc-500,
+html[data-theme="light"] .aurora-drawer .text-zinc-500 { color: #40597a; }
+html[data-theme="light"] .aurora-sidebar .text-zinc-400,
+html[data-theme="light"] .aurora-drawer .text-zinc-400 { color: #2c3e57; }
