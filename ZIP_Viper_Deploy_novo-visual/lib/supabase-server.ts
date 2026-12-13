@@ -7,24 +7,7 @@ export function getServiceSupabase(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key || url.includes("SEU-PROJETO")) return null;
-  return createClient(url, key, {
-    auth: { persistSession: false, autoRefreshToken: false },
-    // CORRIGIDO (2026-12-12) — CAUSA RAIZ do histórico do VIPER Shop
-    // vazio com a linha existindo: o Next 14 cacheia fetch GET no Data
-    // Cache por padrão ("auto cache", revalidate=false ≈ 1 ano), e
-    // `export const dynamic = "force-dynamic"` numa rota só-GET NÃO
-    // desliga isso (só marca forceDynamic; revalidate continua false e
-    // o autoNoCache exige revalidate===0). A URL do select de
-    // shop_videos é constante por usuário, então a primeira resposta
-    // (lista vazia, antes de gerar) ficou cacheada para sempre; o
-    // insert funciona porque POST numa rota com método não-estático
-    // roda com revalidate=0. cache:"no-store" em todo fetch do cliente
-    // service_role mata o Data Cache para TODAS as rotas de servidor.
-    global: {
-      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
-        fetch(input, { ...init, cache: "no-store" }),
-    },
-  });
+  return createClient(url, key);
 }
 
 export interface MpPaymentRecord {
