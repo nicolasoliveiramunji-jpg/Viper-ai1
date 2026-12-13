@@ -30,6 +30,17 @@ import { PLANS, type PlanId } from "./plans";
 const CAKTO_API = "https://api.cakto.com.br/public_api";
 const CAKTO_PAY_HOST = "pay.cakto.com.br";
 
+export type CaktoPlanId = PlanId;
+export const CAKTO_RECURRING: PlanId[] = ["mensal", "trimestral", "anual"];
+
+/** Frequência de cada plano recorrente (a recorrência em si é definida
+ *  no produto de assinatura criado no painel da Cakto, pela titular). */
+export const CAKTO_RECURRENCE: Record<string, string> = {
+  mensal: "1 mês",
+  trimestral: "3 meses",
+  anual: "12 meses",
+};
+
 function envVar(name: string): string | null {
   const v = process.env[name];
   if (!v || v.includes("SEU-") || v.includes("COLE-AQUI") || v.trim() === "") return null;
@@ -59,6 +70,9 @@ export function getCaktoCheckoutUrl(planId: PlanId): string | null {
 
 export function isCaktoPlanConfigured(planId: PlanId): boolean {
   return !!getCaktoCheckoutUrl(planId);
+}
+export function isCaktoConfigured(): boolean {
+  return PLANS.some((p) => isCaktoPlanConfigured(p.id));
 }
 
 /** id do produto Cakto de um plano (opcional — ajuda a identificar o
@@ -101,28 +115,9 @@ export function planFromExternalReference(ref: unknown): PlanId | "" {
   return "";
 }
 
-/** Payload `data` do webhook da Cakto (só os campos que o código usa). */
-export interface CaktoWebhookData {
-  id?: string;
-  status?: string;
-  callback?: string;
-  /** Valor do pedido. A Cakto documenta valores em REAIS, mas o webhook
-   *  pode trazer centavos — ver planFromCaktoData (normalização). */
-  amount?: number;
-  paymentMethod?: string;
-  product?: { id?: string; short_id?: string };
-  offer?: { id?: string };
-  customer?: { email?: string };
-}
-
 /** Plano a partir do produto/oferta que veio no webhook (quando não há
- *  ?callback=). Último recurso: valor único do plano (97/147/997/297).
- *  Unidades do `amount`: a Cakto documenta reais, mas se vier em
- *  centavos (9700) a comparação em reais falharia silenciosamente —
- *  por isso < 1000 é tratado como reais e >= 1000 como centavos
- *  (mesma regra de lib/kiwify.ts). Valor sem plano correspondente é
- *  registrado no log em vez de voltar "" em silêncio. */
-export function planFromCaktoData(data: CaktoWebhookData | null | undefined): PlanId | "" {
+ *  ?callback=). Último recurso: valor único do plano (97/147/997/297). */
+export function planFromCaktoData(data: any): PlanId | "" {
   const productId = data?.product?.id ?? data?.product?.short_id ?? null;
   const offerId = data?.offer?.id ?? null;
   for (const p of PLANS) {
@@ -131,10 +126,8 @@ export function planFromCaktoData(data: CaktoWebhookData | null | undefined): Pl
   }
   const amount = typeof data?.amount === "number" ? data.amount : null;
   if (amount !== null) {
-    const amountReais = amount < 1000 ? amount : amount / 100;
-    const hit = PLANS.find((p) => p.price === amountReais);
+    const hit = PLANS.find((p) => p.price === amount);
     if (hit) return hit.id;
-    console.warn("[cakto] planFromCaktoData: valor sem plano correspondente", { amount });
   }
   return "";
 }

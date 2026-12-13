@@ -8,7 +8,6 @@ import { NextResponse } from "next/server";
 import { getPayment, getPreapproval, isMercadoPagoConfigured } from "../../../../lib/mercadopago";
 
 export const dynamic = "force-dynamic";
-export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
