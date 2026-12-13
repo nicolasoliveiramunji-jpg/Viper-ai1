@@ -63,7 +63,31 @@ function stockQueryFor(niche: string): string {
 }
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
-interface StudioPhoto { url: string; alt: string; source: "upload" | "stock"; attribution?: string }
+/** Photo Hub: 4 fontes, até 12 fotos; a PRIMEIRA é a capa (hero). */
+const MAX_PHOTOS = 12;
+type PhotoSource = "upload" | "company" | "stock" | "ai";
+type PhotoFocus = "center" | "top" | "bottom";
+interface StudioPhoto { url: string; alt: string; source: PhotoSource; attribution?: string; focus?: PhotoFocus }
+const PHOTO_BADGES: Record<PhotoSource, string> = {
+  upload: "Empresa",
+  company: "Empresa · link",
+  stock: "Ilustrativa",
+  ai: "IA",
+};
+const PHOTO_BADGE_TITLES: Record<PhotoSource, string> = {
+  upload: "Foto real da empresa (enviada do aparelho)",
+  company: "Foto da empresa (link)",
+  stock: "Foto ilustrativa do nicho — não é da empresa",
+  ai: "Imagem ilustrativa gerada por IA — não é foto da empresa",
+};
+/** Checklist da fonte 3 (pedir fotos à empresa). */
+const ASK_PHOTOS: [string, string][] = [
+  ["Fachada", "de frente, de dia, foto deitada (horizontal) — vira a capa"],
+  ["Interior", "o espaço amplo, arrumado e bem iluminado"],
+  ["Serviço em ação", "atendendo um cliente de verdade"],
+  ["Equipe", "quem atende, sorrindo para a câmera"],
+  ["Produto / resultado", "o melhor trabalho ou produto, de perto"],
+];
 
 export default function Studio() {
   const [step, setStep] = useState(1);
@@ -90,8 +114,15 @@ export default function Studio() {
   const [language, setLanguage] = useState<SiteLang>("pt");
   const [templateId, setTemplateId] = useState<TemplateId | null>(null);
   const [photos, setPhotos] = useState<StudioPhoto[]>([]);
-  const [photoBusy, setPhotoBusy] = useState(false);
+  const photosRef = useRef<StudioPhoto[]>([]);
+  const [photoBusy, setPhotoBusy] = useState<PhotoSource | null>(null);
   const [photoError, setPhotoError] = useState<string | null>(null);
+  const [photoNotice, setPhotoNotice] = useState<string | null>(null);
+  const [photoLink, setPhotoLink] = useState("");
+  const [dropActive, setDropActive] = useState(false);
+  const [dragPhotoIdx, setDragPhotoIdx] = useState<number | null>(null);
+  const [askChecked, setAskChecked] = useState<boolean[]>(ASK_PHOTOS.map(() => true));
+  const [askCopied, setAskCopied] = useState(false);
   const [customBg, setCustomBg] = useState("");
   const [customAc, setCustomAc] = useState("");
   const [hoursText, setHoursText] = useState("");
@@ -129,7 +160,8 @@ export default function Studio() {
     setLead(null); setSiteDone(false); setPublishedUrl(null); setPublishedStale(false); setPublishError(null); setMarkWarning(null); setUfWarning(null); setAiHtml(null); setAiError(null); setAiStale(false);
     setName(""); setNiche("Barbearia"); setCity(""); setUf(""); setWhats("");
     setHeadline(""); setAbout(""); setServices("");
-    setUserPrompt(""); setLanguage("pt"); setTemplateId(null); setPhotos([]); setPhotoError(null);
+    setUserPrompt(""); setLanguage("pt"); setTemplateId(null); updatePhotos(() => []); setPhotoError(null); setPhotoNotice(null);
+    setPhotoLink(""); setAskChecked(ASK_PHOTOS.map(() => true)); setAskCopied(false);
     setCustomBg(""); setCustomAc(""); setHoursText(""); setEditInstruction("");
     setStep(1);
     try {
@@ -154,7 +186,7 @@ export default function Studio() {
     return opts;
   }, [city]);
   const nicheOffList = niche.trim() !== "" && !ALL_NICHES.includes(niche);
-  const photoKey = photos.map(p => p.url).join("|");
+  const photoKey = photos.map(p => `${p.url}:${p.focus ?? "center"}`).join("|");
   useEffect(() => { if (publishedUrl) setPublishedStale(true); if (aiHtml) setAiStale(true); setPublishError(null); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [name, niche, city, uf, whats, theme, headline, about, services, language, userPrompt, templateId, photoKey, customBg, customAc, hoursText]);
@@ -197,15 +229,21 @@ export default function Studio() {
     const items = (list.length ? list : ["Atendimento personalizado"]).map(s => `<li>${esc(s)}</li>`).join("");
     return `<!doctype html><html lang="${htmlLangFor(language)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(biz)}</title><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:${bg};color:${th.fg}}header,section,footer{max-width:960px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center}a.btn{display:inline-block;background:${ac};color:${bg};padding:12px 22px;border-radius:12px;font-weight:700;text-decoration:none}h1{font-size:clamp(1.8rem,5vw,3rem);margin:.2em 0}ul{padding-left:1.1em;line-height:1.9}small{opacity:.6}</style></head><body><header><b>${esc(biz)}</b><span style="color:${ac}">${esc(niche)}</span></header><section><small>${esc(niche)}${city.trim() ? " · " + esc(city.trim()) : ""}</small><h1>${esc(title)}</h1><p style="max-width:560px;opacity:.85;line-height:1.6">${esc(desc)}</p>${wa ? `<a class="btn" href="https://wa.me/${wa}">${esc(strings.chatWhatsApp)}</a>` : ""}</section><section><h2>${esc(strings.ourServices)}</h2><ul>${items}</ul></section><footer><small>© ${new Date().getFullYear()} ${esc(biz)}</small></footer></body></html>`;
   }
+  // Todas as fotos (até 12) vão para o modelo/IA na ordem do hub —
+  // a primeira é a capa (hero); o corte (focus) vai junto.
+  const photoPayload = useMemo(
+    () => photos.map(p => ({ url: p.url, alt: p.alt, attribution: p.attribution, source: p.source, focus: p.focus ?? "center" as PhotoFocus })),
+    [photos],
+  );
   /** HTML do modelo pronto escolhido — recalcula ao vivo com os dados. */
   const templateHtml = useMemo(() => templateId ? renderTemplateSite(templateId, {
     name: biz, niche, city: city.trim(), uf, whatsapp: wa,
     headline: headline.trim(), about: about.trim(), services: list,
     hours: hoursText.split("\n").map(h => h.trim()).filter(Boolean),
-    photos: photos.map(p => ({ url: p.url, alt: p.alt, attribution: p.attribution })),
+    photos: photoPayload,
     lang: language,
     colors: { ...(customBg ? { bg: customBg } : {}), ...(customAc ? { ac: customAc } : {}) },
-  }) : null, [templateId, biz, niche, city, uf, wa, headline, about, list, hoursText, photos, language, customBg, customAc]);
+  }) : null, [templateId, biz, niche, city, uf, wa, headline, about, list, hoursText, photoPayload, language, customBg, customAc]);
   /** HTML que vale: IA > modelo pronto > modelo padrão. */
   function currentHtml(): string { return aiHtml ?? templateHtml ?? html(); }
   const sourceLabel = aiHtml ? "✨ Criado com IA" : templateId ? `Modelo pronto: ${SITE_TEMPLATES.find(t => t.id === templateId)?.label}` : "Modelo padrão";
@@ -240,7 +278,7 @@ export default function Studio() {
             language,
             ...(userPrompt.trim() ? { userPrompt: userPrompt.trim().slice(0, 600) } : {}),
             ...(adjust?.trim() ? { editInstruction: adjust.trim().slice(0, 600) } : {}),
-            ...(photos.length ? { photos: photos.map(p => ({ url: p.url, alt: p.alt })) } : {}),
+            ...(photos.length ? { photos: photoPayload } : {}),
           }),
         });
       } catch {
@@ -277,57 +315,147 @@ export default function Studio() {
       return canvas.toDataURL("image/jpeg", 0.75);
     } finally { URL.revokeObjectURL(url); }
   }
-  async function uploadPhotos(files: FileList | null) {
+  // ----- Photo Hub (4 fontes, até 12 fotos, 1ª = capa) -----
+  /** Alt automático: empresa+nicho nas reais; "ilustrativa" nas demais. */
+  function autoAlt(source: PhotoSource): string {
+    if (source === "stock") return `Foto ilustrativa de ${niche}`;
+    if (source === "ai") return `Foto ilustrativa gerada por IA — ${niche}`;
+    return `${biz} — ${niche}`;
+  }
+  /** Atualiza as fotos mantendo o espelho síncrono (contagens exatas). */
+  function updatePhotos(fn: (prev: StudioPhoto[]) => StudioPhoto[]) {
+    photosRef.current = fn(photosRef.current);
+    setPhotos(photosRef.current);
+  }
+  /** Acrescenta fotos novas (sem repetir URL) respeitando o teto de 12. */
+  function addPhotos(fresh: StudioPhoto[]): number {
+    const prev = photosRef.current;
+    const seen = new Set(prev.map(x => x.url));
+    const room = MAX_PHOTOS - prev.length;
+    const next = fresh.filter(x => x.url && !seen.has(x.url)).slice(0, Math.max(0, room));
+    if (next.length) updatePhotos(() => [...prev, ...next]);
+    return next.length;
+  }
+  function movePhoto(i: number, dir: -1 | 1) {
+    updatePhotos(prev => {
+      const j = i + dir;
+      if (j < 0 || j >= prev.length) return prev;
+      const next = [...prev];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+  }
+  /** ★ Capa: a foto escolhida vai para a frente (vira o hero). */
+  function makeHero(i: number) {
+    updatePhotos(prev => (i <= 0 || i >= prev.length ? prev : [prev[i], ...prev.filter((_, j) => j !== i)]));
+  }
+  function setPhotoFocus(i: number, focus: PhotoFocus) {
+    updatePhotos(prev => prev.map((x, j) => (j === i ? { ...x, focus } : x)));
+  }
+  async function postPhotos(body: Record<string, unknown>): Promise<{ ok: boolean; data: any }> {
+    const token = await authToken();
+    const res = await fetch("/api/studio/photos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: JSON.stringify(body),
+    }).catch(() => null);
+    const data: any = res ? await res.json().catch(() => null) : null;
+    return { ok: !!res?.ok, data };
+  }
+  function photoFull(): boolean {
+    if (photos.length < MAX_PHOTOS) return false;
+    setPhotoError(`Limite de ${MAX_PHOTOS} fotos por site — remova alguma para trocar.`);
+    return true;
+  }
+  /** Fonte 1: enviar fotos da empresa (clique ou arrastar e soltar). */
+  async function uploadPhotos(files: FileList | File[] | null) {
     if (!files?.length || photoBusy) return;
-    const room = 6 - photos.length;
-    if (room <= 0) { setPhotoError("Limite de 6 fotos por site — remova alguma para trocar."); return; }
-    setPhotoBusy(true); setPhotoError(null);
+    if (photoFull()) return;
+    const images = Array.from(files).filter(f => f.type.startsWith("image/"));
+    if (!images.length) { setPhotoError("Solte arquivos de imagem (JPG, PNG ou WebP)."); return; }
+    const room = MAX_PHOTOS - photos.length;
+    setPhotoBusy("upload"); setPhotoError(null); setPhotoNotice(null);
+    let sent = 0;
     try {
-      const token = await authToken();
-      for (const file of Array.from(files).slice(0, room)) {
+      for (const file of images.slice(0, room)) {
         let dataUrl: string;
         try { dataUrl = await compressPhoto(file); }
         catch { setPhotoError("Não consegui ler uma das fotos. Tente outra imagem."); continue; }
-        const res = await fetch("/api/studio/photos", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({ mode: "upload", dataUrl }),
-        }).catch(() => null);
-        const data: any = res ? await res.json().catch(() => null) : null;
-        if (!res?.ok || typeof data?.url !== "string") {
+        const { ok, data } = await postPhotos({ mode: "upload", dataUrl });
+        if (!ok || typeof data?.url !== "string") {
           setPhotoError(typeof data?.error === "string" ? data.error : "Não foi possível enviar a foto agora. Tente de novo.");
           continue;
         }
-        setPhotos(prev => prev.length >= 6 ? prev : [...prev, { url: data.url, alt: biz, source: "upload" as const }]);
+        sent += addPhotos([{ url: data.url, alt: autoAlt("upload"), source: "upload", focus: "center" }]);
       }
-    } finally { setPhotoBusy(false); }
+      if (sent > 0) setPhotoNotice(sent === 1 ? "✓ Foto da empresa adicionada." : `✓ ${sent} fotos da empresa adicionadas.`);
+      if (images.length > room) setPhotoError(`Só cabem mais ${room} foto(s) — o limite é ${MAX_PHOTOS} por site.`);
+    } finally { setPhotoBusy(null); }
   }
+  /** Fonte 2: importar fotos do site público da empresa pelo link. */
+  async function importPhotosFromLink() {
+    if (photoBusy || !photoLink.trim()) return;
+    if (photoFull()) return;
+    setPhotoBusy("company"); setPhotoError(null); setPhotoNotice(null);
+    try {
+      const room = MAX_PHOTOS - photos.length;
+      const { ok, data } = await postPhotos({ mode: "link", url: photoLink.trim(), count: Math.min(room, 8) });
+      if (!ok || !Array.isArray(data?.photos) || !data.photos.length) {
+        setPhotoError(typeof data?.error === "string" ? data.error : "Não encontrei fotos nesse link. Confira o endereço — ou envie as fotos do aparelho.");
+        return;
+      }
+      const added = addPhotos(data.photos.map((x: any) => ({
+        url: String(x.url),
+        alt: typeof x.alt === "string" && x.alt.trim() ? x.alt.trim() : autoAlt("company"),
+        source: "company" as const, focus: "center" as PhotoFocus,
+      })));
+      setPhotoNotice(added === 1 ? "✓ 1 foto da empresa importada do link." : `✓ ${added} fotos da empresa importadas do link. Confira e remova as que não servirem.`);
+      if (added > 0) setPhotoLink("");
+    } finally { setPhotoBusy(null); }
+  }
+  /** Fonte 4a: fotos ilustrativas reais do nicho (banco livre). */
   async function searchStockPhotos() {
     if (photoBusy) return;
-    if (photos.length >= 6) { setPhotoError("Limite de 6 fotos por site — remova alguma para trocar."); return; }
-    setPhotoBusy(true); setPhotoError(null);
+    if (photoFull()) return;
+    setPhotoBusy("stock"); setPhotoError(null); setPhotoNotice(null);
     try {
-      const token = await authToken();
-      const res = await fetch("/api/studio/photos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ mode: "stock", query: stockQueryFor(niche) }),
-      }).catch(() => null);
-      const data: any = res ? await res.json().catch(() => null) : null;
-      if (!res?.ok || !Array.isArray(data?.photos) || !data.photos.length) {
+      const room = MAX_PHOTOS - photos.length;
+      const { ok, data } = await postPhotos({ mode: "stock", query: stockQueryFor(niche), count: Math.min(room, 6) });
+      if (!ok || !Array.isArray(data?.photos) || !data.photos.length) {
         setPhotoError(typeof data?.error === "string" ? data.error : "Nenhuma foto ilustrativa encontrada agora. Tente de novo — ou envie fotos da empresa.");
         return;
       }
-      setPhotos(prev => {
-        const room = 6 - prev.length;
-        const fresh = data.photos.slice(0, room).map((p: any) => ({
-          url: String(p.url), alt: String(p.title || niche), source: "stock" as const,
-          attribution: typeof p.attribution === "string" ? p.attribution : undefined,
-        }));
-        return [...prev, ...fresh];
-      });
-    } finally { setPhotoBusy(false); }
+      const added = addPhotos(data.photos.map((x: any) => ({
+        url: String(x.url), alt: autoAlt("stock"), source: "stock" as const, focus: "center" as PhotoFocus,
+        attribution: typeof x.attribution === "string" ? x.attribution : undefined,
+      })));
+      setPhotoNotice(added === 1 ? "✓ 1 foto ilustrativa do nicho adicionada." : `✓ ${added} fotos ilustrativas do nicho adicionadas.`);
+    } finally { setPhotoBusy(null); }
   }
+  /** Fonte 4b: foto ilustrativa gerada por IA (pode não ter quota). */
+  async function generateAiPhoto() {
+    if (photoBusy) return;
+    if (photoFull()) return;
+    setPhotoBusy("ai"); setPhotoError(null); setPhotoNotice(null);
+    try {
+      const { ok, data } = await postPhotos({ mode: "ai", niche, name: name.trim(), city: city.trim() });
+      if (!ok || !Array.isArray(data?.photos) || !data.photos.length) {
+        setPhotoError(typeof data?.error === "string" ? data.error : "Não consegui gerar a foto com IA agora. Use fotos da empresa ou ilustrativas do nicho.");
+        return;
+      }
+      addPhotos(data.photos.map((x: any) => ({
+        url: String(x.url), alt: autoAlt("ai"), source: "ai" as const, focus: "center" as PhotoFocus,
+        attribution: typeof x.attribution === "string" ? x.attribution : "Imagem ilustrativa gerada por IA (não é foto da empresa)",
+      })));
+      setPhotoNotice("✓ Foto ilustrativa gerada por IA adicionada.");
+    } finally { setPhotoBusy(null); }
+  }
+  /** Fonte 3: mensagem pronta pedindo as fotos à empresa. */
+  const askMessage = useMemo(() => {
+    const wanted = ASK_PHOTOS.filter((_, i) => askChecked[i]).map(([label, tip]) => `• ${label} — ${tip}`);
+    const list = wanted.length ? wanted.join("\n") : "• As melhores fotos do espaço, do serviço em ação e da equipe";
+    return `Olá! Estou montando o site da ${name.trim() || "sua empresa"} e, para ficar profissional, preciso de algumas fotos reais de vocês. Pode me enviar por aqui, do jeito que estiverem no celular?\n\n${list}\n\nDicas rápidas: foto deitada (horizontal) para a capa, luz do dia, sem filtro e sem texto por cima. Se puder, envie no tamanho original (sem print). Obrigado!`;
+  }, [askChecked, name]);
   async function download() {
     setMarkWarning(null);
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([currentHtml()], { type: "text/html" }));
@@ -466,34 +594,133 @@ export default function Studio() {
                 </button>
               ))}
             </div>
-            <div className="space-y-2.5">
-              <p className="text-xs font-bold text-zinc-400">Fotos do site (opcional, até 6)</p>
-              <label className="btn-ghost w-full text-center cursor-pointer">
-                {photoBusy ? "Enviando foto…" : "📷 Enviar fotos da empresa"}
-                <input type="file" accept="image/*" multiple className="hidden" disabled={photoBusy}
-                  onChange={e => { uploadPhotos(e.target.files); e.target.value = ""; }} />
-              </label>
-              <button type="button" className="btn-ghost w-full" disabled={photoBusy} onClick={searchStockPhotos}>
-                {photoBusy ? "Buscando…" : "🔎 Buscar fotos ilustrativas do nicho"}
-              </button>
-              <p className="hint">Foto enviada = foto real da empresa. Foto ilustrativa = imagem do segmento (não é da empresa) e o site avisa isso no rodapé.</p>
+            <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-bold text-zinc-400">Fotos do site (opcional)</p>
+                <span className="badge badge-green shrink-0" aria-label={`${photos.length} de ${MAX_PHOTOS} fotos`}>{photos.length}/{MAX_PHOTOS}</span>
+              </div>
+              <p className="hint">A <b>primeira foto é a capa</b> do site (★). Foto real da empresa vende muito mais que ilustrativa — use as fontes na ordem: enviar, link do site, pedir no WhatsApp e, só se faltar, ilustrativa/IA.</p>
               {photoError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{photoError}</p>}
+              {photoNotice && <p className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2.5 text-sm text-emerald-200 leading-snug">{photoNotice}</p>}
               {photos.length > 0 && (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-2 gap-2" aria-label="Fotos escolhidas">
                   {photos.map((p, i) => (
-                    <figure key={p.url} className="relative rounded-xl overflow-hidden border border-white/10">
+                    <figure key={p.url}
+                      draggable
+                      onDragStart={() => setDragPhotoIdx(i)}
+                      onDragEnd={() => setDragPhotoIdx(null)}
+                      onDragOver={e => e.preventDefault()}
+                      onDrop={e => {
+                        e.preventDefault();
+                        if (dragPhotoIdx === null || dragPhotoIdx === i) return;
+                        updatePhotos(prev => {
+                          const next = [...prev];
+                          const [moved] = next.splice(dragPhotoIdx, 1);
+                          next.splice(i, 0, moved);
+                          return next;
+                        });
+                        setDragPhotoIdx(null);
+                      }}
+                      className={`relative rounded-xl overflow-hidden border ${i === 0 ? "border-emerald-400/70" : "border-white/10"} ${dragPhotoIdx === i ? "opacity-50" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={p.url} alt={p.alt} className="w-full h-20 object-cover block" />
-                      <figcaption className="text-[10px] px-1.5 py-1 bg-black/60 leading-tight" style={{ color: "#e4e4e7" }}>
-                        {p.source === "upload" ? "Foto da empresa" : "Ilustrativa do nicho"}{i === 0 ? " · capa" : ""}
-                      </figcaption>
-                      <button type="button" aria-label="Remover foto"
+                      <img src={p.url} alt={p.alt} draggable={false} className="w-full h-24 object-cover block"
+                        style={{ objectPosition: p.focus === "top" ? "50% 0%" : p.focus === "bottom" ? "50% 100%" : "50% 50%" }} />
+                      <span className="absolute top-1 left-1 flex gap-1">
+                        {i === 0 && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-400 text-black">★ Capa</span>}
+                        <span title={PHOTO_BADGE_TITLES[p.source]} className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/70" style={{ color: "#fff" }}>{PHOTO_BADGES[p.source]}</span>
+                      </span>
+                      <button type="button" aria-label={`Remover foto ${i + 1}`}
                         className="absolute top-1 right-1 w-6 h-6 grid place-items-center rounded-full bg-black/70 text-xs" style={{ color: "#fff" }}
-                        onClick={() => setPhotos(prev => prev.filter((_, j) => j !== i))}>✕</button>
+                        onClick={() => updatePhotos(prev => prev.filter((_, j) => j !== i))}>✕</button>
+                      <figcaption className="px-1.5 py-1.5 bg-black/60 space-y-1.5">
+                        <span className="flex items-center gap-1">
+                          <button type="button" disabled={i === 0} onClick={() => makeHero(i)}
+                            aria-label={i === 0 ? "Esta já é a foto de capa" : `Tornar a foto ${i + 1} a capa do site`}
+                            title="Tornar capa (primeira foto / hero)"
+                            className="text-[11px] font-bold px-1.5 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>★ Capa</button>
+                          <button type="button" disabled={i === 0} onClick={() => movePhoto(i, -1)} aria-label={`Mover foto ${i + 1} para antes`}
+                            className="text-[11px] px-1.5 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>↑</button>
+                          <button type="button" disabled={i === photos.length - 1} onClick={() => movePhoto(i, 1)} aria-label={`Mover foto ${i + 1} para depois`}
+                            className="text-[11px] px-1.5 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>↓</button>
+                          <label className="ml-auto flex items-center gap-1 text-[10px]" style={{ color: "#d4d4d8" }}>
+                            Corte
+                            <select value={p.focus ?? "center"} onChange={e => setPhotoFocus(i, e.target.value as PhotoFocus)}
+                              aria-label={`Foco do corte da foto ${i + 1}`}
+                              className="text-[11px] rounded-md bg-white/10"
+                              style={{ width: "auto", marginTop: 0, padding: "0.2rem 0.3rem", color: "#fff" }}>
+                              <option value="center">Centro</option>
+                              <option value="top">Topo</option>
+                              <option value="bottom">Base</option>
+                            </select>
+                          </label>
+                        </span>
+                        <span className="block text-[10px] leading-tight truncate" style={{ color: "#a1a1aa" }} title={p.alt}>{i + 1}. {p.alt}</span>
+                      </figcaption>
                     </figure>
                   ))}
                 </div>
               )}
+              {photos.length > 1 && <p className="hint">Arraste as fotos para reordenar (ou use ↑ ↓). “Corte” escolhe qual parte da foto aparece quando ela é recortada no site.</p>}
+              <div className="rounded-xl border border-white/10 p-3 space-y-2">
+                <p className="text-sm font-bold text-white">1 · Enviar fotos da empresa</p>
+                <label
+                  onDragOver={e => { e.preventDefault(); setDropActive(true); }}
+                  onDragLeave={() => setDropActive(false)}
+                  onDrop={e => { e.preventDefault(); setDropActive(false); uploadPhotos(e.dataTransfer.files); }}
+                  className={`block text-center cursor-pointer rounded-xl border-2 border-dashed px-3 py-4 transition ${dropActive ? "border-emerald-400 bg-emerald-500/10" : "border-white/20 hover:border-white/40"}`}>
+                  <span className="block text-sm font-bold text-white">{photoBusy === "upload" ? "Enviando fotos…" : "📷 Toque para escolher ou arraste as fotos aqui"}</span>
+                  <span className="hint block mt-1">Foto real da empresa, direto do aparelho ou do computador. Pode mandar várias de uma vez.</span>
+                  <input type="file" accept="image/*" multiple className="hidden" disabled={!!photoBusy}
+                    onChange={e => { uploadPhotos(e.target.files); e.target.value = ""; }} />
+                </label>
+              </div>
+              <div className="rounded-xl border border-white/10 p-3 space-y-2">
+                <p className="text-sm font-bold text-white">2 · Importar do link da empresa</p>
+                <p className="hint">Cole o link do <b>site</b> da empresa e eu busco as fotos públicas da página. Instagram e Google Maps bloqueiam esse acesso — nesses casos, salve as fotos do perfil/ficha no aparelho e use a fonte 1.</p>
+                <input className="input" type="url" inputMode="url" value={photoLink} onChange={e => setPhotoLink(e.target.value)}
+                  onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); importPhotosFromLink(); } }}
+                  placeholder="https://site-da-empresa.com.br" aria-label="Link do site da empresa" />
+                <button type="button" className="btn-ghost w-full" disabled={!!photoBusy || !photoLink.trim()} onClick={importPhotosFromLink}>
+                  {photoBusy === "company" ? "Buscando fotos no link…" : "🔗 Buscar fotos nesse link"}
+                </button>
+              </div>
+              <div className="rounded-xl border border-white/10 p-3 space-y-2">
+                <p className="text-sm font-bold text-white">3 · Pedir as fotos à empresa</p>
+                <p className="hint">Marque o que falta e envie a mensagem pronta — foto original da empresa é a que mais vende.</p>
+                <ul className="space-y-1.5">
+                  {ASK_PHOTOS.map(([label, tip], i) => (
+                    <li key={label}>
+                      <label className="flex items-start gap-2.5 text-sm cursor-pointer rounded-lg border border-white/5 bg-white/[.02] px-2.5 py-2">
+                        <input type="checkbox" checked={askChecked[i]} className="w-4 h-4 mt-0.5 shrink-0 accent-cyan-400"
+                          onChange={e => setAskChecked(prev => prev.map((v, j) => (j === i ? e.target.checked : v)))} />
+                        <span className="min-w-0"><b className="text-zinc-100">{label}</b> <span className="text-zinc-400">— {tip}</span></span>
+                      </label>
+                    </li>
+                  ))}
+                </ul>
+                <p className="text-xs rounded-xl bg-black/40 border border-white/5 p-3 leading-relaxed whitespace-pre-line max-h-44 overflow-y-auto text-zinc-300">{askMessage}</p>
+                <div className="flex flex-wrap gap-2">
+                  {wa ? (
+                    <a className="btn hover-lift flex-1 text-center" href={`https://wa.me/${wa}?text=${encodeURIComponent(askMessage)}`} target="_blank" rel="noreferrer">Pedir no WhatsApp ↗</a>
+                  ) : (
+                    <p className="hint w-full">Preencha o WhatsApp da empresa na Etapa 1 para enviar direto — ou copie a mensagem:</p>
+                  )}
+                  <button type="button" className="btn-ghost hover-lift flex-1"
+                    onClick={() => { navigator.clipboard?.writeText(askMessage); setAskCopied(true); setTimeout(() => setAskCopied(false), 1800); }}>
+                    {askCopied ? "✓ Copiado" : "Copiar mensagem"}
+                  </button>
+                </div>
+              </div>
+              <div className="rounded-xl border border-white/10 p-3 space-y-2">
+                <p className="text-sm font-bold text-white">4 · Completar com ilustrativas</p>
+                <button type="button" className="btn-ghost w-full" disabled={!!photoBusy} onClick={searchStockPhotos}>
+                  {photoBusy === "stock" ? "Buscando fotos…" : `🔎 Buscar fotos ilustrativas de ${niche || "negócios do nicho"}`}
+                </button>
+                <button type="button" className="btn-ghost w-full" disabled={!!photoBusy} onClick={generateAiPhoto}>
+                  {photoBusy === "ai" ? "Gerando foto com IA…" : "✨ Gerar foto ilustrativa com IA"}
+                </button>
+                <p className="hint">Ilustrativa e IA <b>não são fotos da empresa</b> — servem para completar a galeria e o site avisa isso no rodapé. A geração por IA pode estar sem quota; se falhar, as outras fontes continuam funcionando.</p>
+              </div>
             </div>
           </div>}
           {step === 3 && <div className="space-y-3.5">

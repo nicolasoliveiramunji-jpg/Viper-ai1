@@ -1,5 +1,5 @@
-// POST /api/studio/photos — fotos do site (AURORA Studio).
-// Dois modos:
+// POST /api/studio/photos — fotos do site (AURORA Studio, Photo Hub).
+// Modos:
 //  a) { mode: "upload", dataUrl } — foto DA EMPRESA enviada pelo
 //     usuário (jpeg/png/webp, até 2,5 MB decodificados). Sobe para o
 //     bucket público `sites`, prefixo photos/<uid>/, e devolve a URL
@@ -14,9 +14,30 @@
 //     site publicado não depender de URL externa (CSP só libera
 //     img-src *.supabase.co). NUNCA são apresentadas como fotos da
 //     empresa — a UI rotula "ilustrativas" e a atribuição vai junto.
+//  c) { mode: "link", url, count? } — fotos DA EMPRESA a partir do
+//     site público dela: busca og:image/twitter:image e <img> da
+//     página, baixa e re-hospeda no bucket (source "company").
+//     Instagram/Google Maps bloqueiam esse acesso de fora: a rota
+//     detecta o domínio e devolve orientação honesta (salvar as
+//     fotos do perfil/ficha e enviar por upload), nunca foto falsa.
+//     SSRF: só http/https em porta padrão, sem credenciais, host
+//     público resolvido via DNS e conferido (IP privado/reservado/
+//     localhost/metadata bloqueados), conexão fixada no IP validado
+//     (sem rebinding entre checagem e fetch), redirect limitado e
+//     revalidado a cada salto, timeout e teto de tamanho, e imagem
+//     conferida por content-type E assinatura (magic bytes).
+//  d) { mode: "ai", niche, name?, city? } — foto ILUSTRATIVA gerada
+//     por IA (Gemini image, mesmo padrão de lib/shop-video.ts).
+//     Sem chave ou sem quota (free tier de imagem = 0), devolve 503
+//     honesto orientando as outras fontes. source "ai".
 // SEGURANÇA: mesmo padrão da rota de geração (Bearer → perfil ativo +
 // plano ou dono), rate limit 30/dia por usuário. Nenhuma chave exposta.
 import { NextResponse } from "next/server";
+import { lookup } from "node:dns/promises";
+import http from "node:http";
+import https from "node:https";
+import net from "node:net";
+import zlib from "node:zlib";
 import { getSupabase } from "../../../../lib/supabase";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { SITES_BUCKET } from "../../../../lib/sites";
@@ -33,6 +54,15 @@ const STOCK_WANTED = 6;
 const ALLOWED_LICENSES = new Set(["cc0", "pdm", "by", "by-sa"]);
 const USER_AGENT = "AuroraAI-Studio/1.0 (site builder; illustrative photos)";
 const MIN_STOCK_BYTES = 8_000; // abaixo disso é ícone/placeholder, não foto de site
+const MAX_LINK_BYTES = 3_000_000; // teto da página e de cada imagem do link
+const MIN_LINK_IMAGE_BYTES = 5_000;
+const LINK_CANDIDATES_TRIED = 16;
+const MAX_AI_BYTES = 6_000_000;
+const RATE_LINK_PER_DAY = 20;
+const RATE_AI_PER_DAY = 10;
+// Modelos de imagem do Gemini (mesmos de lib/shop-video.ts, docs
+// ai.google.dev conferidos em 2026-12-13; free tier sem quota).
+const AI_IMAGE_MODELS = ["gemini-3.1-flash-image", "gemini-2.5-flash-image"];
 
 // Nicho em PT → buscas em EN no Openverse (o acervo é majoritariamente
 // Flickr/Wikimedia com títulos em inglês; buscar "barbearia" cru devolve
@@ -234,13 +264,286 @@ function extFor(contentType: string): string {
   return "jpg";
 }
 
+// ---------- Assinatura de imagem (magic bytes) ----------
+// Content-type sozinho é forjável; a foto só entra se os bytes forem
+// mesmo JPEG/PNG/WebP.
+function sniffImage(buf: Buffer): "image/jpeg" | "image/png" | "image/webp" | null {
+  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
+  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
+  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "image/webp";
+  return null;
+}
+
+// ---------- SSRF guard + fetch seguro (mode "link") ----------
+// IP privado, reservado, loopback, link-local (inclui o metadata
+// 169.254.169.254), multicast, documentação e NAT64/6to4 (que
+// embutem IPv4 e poderiam alcançar rede interna) são bloqueados.
+function isPrivateIp(ip: string): boolean {
+  const kind = net.isIP(ip);
+  if (kind === 4) {
+    const [a, b, c] = ip.split(".").map(Number);
+    return (
+      a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 192 && b === 0 && (c === 0 || c === 2)) ||
+      (a === 198 && (b === 18 || b === 19 || (b === 51 && c === 100))) ||
+      (a === 203 && b === 0 && c === 113) ||
+      (a === 100 && b >= 64 && b <= 127) // CGNAT 100.64/10
+    );
+  }
+  if (kind === 6) {
+    const v = ip.toLowerCase().split("%")[0];
+    const mapped = v.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/);
+    if (mapped) return isPrivateIp(mapped[1]);
+    const mappedHex = v.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/);
+    if (mappedHex) {
+      const hi = parseInt(mappedHex[1], 16), lo = parseInt(mappedHex[2], 16);
+      return isPrivateIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`);
+    }
+    return (
+      v === "::" || v === "::1" ||
+      /^fe[89ab]/.test(v) || // fe80::/10 link-local
+      /^f[cd]/.test(v) || // fc00::/7 unique-local
+      v.startsWith("ff") || // multicast
+      v.startsWith("2001:db8") || // documentação
+      v.startsWith("64:ff9b") || // NAT64
+      v.startsWith("2002:") || // 6to4
+      v.startsWith("100::") // discard-only
+    );
+  }
+  return true; // não é IP: trata como bloqueado (fail-closed)
+}
+
+const BLOCKED_HOST_SUFFIXES = [".localhost", ".local", ".internal", ".intranet", ".lan", ".home", ".corp"];
+function isBlockedHostname(hostname: string): boolean {
+  const h = hostname.toLowerCase().replace(/\.$/, "");
+  return (
+    h === "localhost" || h === "metadata.google.internal" || h === "instance-data" ||
+    !h.includes(".") && !net.isIP(h) || // nome curto de rede interna
+    BLOCKED_HOST_SUFFIXES.some((s) => h.endsWith(s))
+  );
+}
+
+/** Valida a URL colada: só http/https, porta padrão, sem credenciais. */
+function parsePublicUrl(raw: string): URL | null {
+  let text = raw.trim().slice(0, 2048);
+  if (!text) return null;
+  if (text.startsWith("//")) text = `https:${text}`;
+  else if (!/^[a-z][a-z0-9+.-]*:/i.test(text)) text = `https://${text}`;
+  let url: URL;
+  try { url = new URL(text); } catch { return null; }
+  if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+  if (url.username || url.password) return null;
+  if (url.port && url.port !== (url.protocol === "https:" ? "443" : "80")) return null;
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  if (!host || isBlockedHostname(host)) return null;
+  if (net.isIP(host) && isPrivateIp(host)) return null;
+  url.hash = "";
+  return url;
+}
+
+/**
+ * Resolve o host e devolve UM IP público — ou null se qualquer
+ * endereço resolvido for privado (fail-closed contra rebinding com
+ * resposta mista). A conexão é feita nesse IP exato (pinning), então
+ * não há segunda resolução entre a checagem e o fetch.
+ */
+async function resolvePublicIp(hostname: string): Promise<string | null> {
+  const host = hostname.replace(/^\[|\]$/g, "");
+  if (net.isIP(host)) return isPrivateIp(host) ? null : host;
+  try {
+    const records = await lookup(host, { all: true, verbatim: true });
+    if (!records.length || records.some((r) => isPrivateIp(r.address))) return null;
+    return records[0].address;
+  } catch { return null; }
+}
+
+interface SafeFetchResult {
+  status: number;
+  contentType: string;
+  buffer: Buffer;
+  finalUrl: URL;
+}
+
+/** Uma requisição GET fixada no IP validado (Host/SNI = hostname). */
+function requestOnce(url: URL, ip: string, maxBytes: number, timeoutMs: number, accept: string)
+  : Promise<{ status: number; headers: http.IncomingHttpHeaders; buffer: Buffer | null }> {
+  return new Promise((resolve) => {
+    const isHttps = url.protocol === "https:";
+    const host = url.hostname.replace(/^\[|\]$/g, "");
+    const req = (isHttps ? https : http).request({
+      protocol: url.protocol,
+      host: ip,
+      family: net.isIP(ip) === 6 ? 6 : 4,
+      port: isHttps ? 443 : 80,
+      path: `${url.pathname}${url.search}`,
+      method: "GET",
+      agent: false,
+      ...(isHttps && !net.isIP(host) ? { servername: host } : {}),
+      headers: {
+        Host: url.host,
+        "User-Agent": USER_AGENT,
+        Accept: accept,
+        "Accept-Encoding": "identity",
+        Connection: "close",
+      },
+    }, (res) => {
+      const chunks: Buffer[] = [];
+      let total = 0;
+      let settled = false;
+      const done = (buffer: Buffer | null) => {
+        if (settled) return; settled = true;
+        resolve({ status: res.statusCode ?? 0, headers: res.headers, buffer });
+      };
+      res.on("data", (chunk: Buffer) => {
+        total += chunk.length;
+        if (total > maxBytes) { res.destroy(); req.destroy(); done(null); return; }
+        chunks.push(chunk);
+      });
+      res.on("end", () => done(Buffer.concat(chunks)));
+      res.on("error", () => done(null));
+    });
+    req.setTimeout(timeoutMs, () => { req.destroy(new Error("timeout")); });
+    req.on("error", () => resolve({ status: 0, headers: {}, buffer: null }));
+    req.end();
+  });
+}
+
+/**
+ * GET público com guard completo: valida URL, resolve e confere o
+ * IP, fixa a conexão nele, segue no máximo 3 redirects revalidando
+ * cada salto do zero, com timeout por salto e teto de bytes.
+ * Devolve null para bloqueio de segurança, rede, tamanho ou status
+ * de erro — o chamador traduz para mensagem honesta.
+ */
+async function safeFetch(initial: URL, maxBytes: number, accept: string): Promise<SafeFetchResult | null> {
+  let url = initial;
+  for (let hop = 0; hop <= 3; hop++) {
+    const ip = await resolvePublicIp(url.hostname);
+    if (!ip) return null;
+    const { status, headers, buffer } = await requestOnce(url, ip, maxBytes, 8_000, accept);
+    if (status >= 300 && status < 400 && typeof headers.location === "string") {
+      if (hop === 3) return null;
+      let next: URL | null = null;
+      try { next = parsePublicUrl(new URL(headers.location, url).toString()); } catch { next = null; }
+      if (!next) return null;
+      url = next;
+      continue;
+    }
+    if (status < 200 || status >= 300 || !buffer) return null;
+    let body = buffer;
+    const encoding = String(headers["content-encoding"] ?? "").toLowerCase();
+    try {
+      if (encoding.includes("gzip")) body = zlib.gunzipSync(buffer, { maxOutputLength: maxBytes });
+      else if (encoding.includes("deflate")) body = zlib.inflateSync(buffer, { maxOutputLength: maxBytes });
+      else if (encoding.includes("br")) body = zlib.brotliDecompressSync(buffer, { maxOutputLength: maxBytes });
+    } catch { return null; }
+    return {
+      status,
+      contentType: String(headers["content-type"] ?? "").split(";")[0].trim().toLowerCase(),
+      buffer: body,
+      finalUrl: url,
+    };
+  }
+  return null;
+}
+
+/** Instagram/Google não deixam baixar fotos por link — detectar e orientar. */
+function blockedPlatform(hostname: string): "instagram" | "google" | null {
+  const h = hostname.toLowerCase().replace(/^www\./, "");
+  if (h === "instagram.com" || h.endsWith(".instagram.com") || h === "instagr.am") return "instagram";
+  if (
+    h === "goo.gl" || h === "g.co" || h.endsWith(".goo.gl") ||
+    /(^|\.)google\.[a-z]{2,}(\.[a-z]{2})?$/.test(h)
+  ) return "google";
+  return null;
+}
+
+function decodeEntities(s: string): string {
+  return s.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+}
+function parseAttrs(tag: string): Record<string, string> {
+  const attrs: Record<string, string> = {};
+  const re = /([a-zA-Z][a-zA-Z0-9-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'`>]+))/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(tag))) attrs[m[1].toLowerCase()] = decodeEntities(m[2] ?? m[3] ?? m[4] ?? "");
+  return attrs;
+}
+function srcsetBest(srcset: string): string {
+  const entries = srcset.split(",").map((part) => {
+    const [u, descriptor] = part.trim().split(/\s+/);
+    const width = descriptor?.endsWith("w") ? parseInt(descriptor, 10) || 0 : 0;
+    return { u: u ?? "", width };
+  }).filter((e) => e.u);
+  entries.sort((a, b) => b.width - a.width);
+  return entries[0]?.u ?? "";
+}
+const SKIP_IMG_PATH = /(favicon|sprite|placeholder|blank|pixel|tracking|spacer|1x1)/i;
+const SKIP_IMG_PATH_SOFT = /(logo|icon|avatar|badge|button)/i;
+
+/**
+ * Candidatas a foto da página, em ordem de qualidade provável:
+ * og:image/twitter:image, link image_src/preload, depois <img>
+ * (src/srcset/data-src). Filtra ícone/logo/placeholder e imagem
+ * declarada minúscula; deduplica.
+ */
+function extractImageCandidates(html: string, pageUrl: URL): { url: URL; alt: string }[] {
+  let base = pageUrl;
+  const baseMatch = html.match(/<base[^>]+href\s*=\s*["']([^"']+)["']/i);
+  if (baseMatch) { try { base = new URL(decodeEntities(baseMatch[1]), pageUrl); } catch { /* fica a da página */ } }
+  const out: { url: URL; alt: string; soft: boolean }[] = [];
+  const seen = new Set<string>();
+  const push = (raw: string, alt: string, soft: boolean) => {
+    const text = raw.trim();
+    if (!text || text.startsWith("data:") || text.startsWith("blob:")) return;
+    let url: URL | null = null;
+    try { url = parsePublicUrl(new URL(text, base).toString()); } catch { url = null; }
+    if (!url) return;
+    if (/\.(svg|ico|gif|bmp|tiff?)(\?|$)/i.test(url.pathname)) return;
+    if (SKIP_IMG_PATH.test(url.pathname)) return;
+    if (soft && SKIP_IMG_PATH_SOFT.test(url.pathname)) return;
+    const key = url.toString();
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ url, alt: alt.slice(0, 120), soft });
+  };
+  for (const tag of html.match(/<meta[^>]+>/gi) ?? []) {
+    const attrs = parseAttrs(tag);
+    const key = (attrs.property ?? attrs.name ?? "").toLowerCase();
+    if (["og:image", "og:image:secure_url", "og:image:url", "twitter:image", "twitter:image:src"].includes(key) && attrs.content) {
+      push(attrs.content, "", false);
+    }
+  }
+  for (const tag of html.match(/<link[^>]+>/gi) ?? []) {
+    const attrs = parseAttrs(tag);
+    const rel = (attrs.rel ?? "").toLowerCase();
+    if ((rel.includes("image_src") || (rel.includes("preload") && (attrs.as ?? "").toLowerCase() === "image")) && attrs.href) {
+      push(attrs.href, "", false);
+    }
+  }
+  const imgTags = [...(html.match(/<img[^>]+>/gi) ?? []), ...(html.match(/<source[^>]+>/gi) ?? [])];
+  for (const tag of imgTags) {
+    const attrs = parseAttrs(tag);
+    const w = parseInt(attrs.width ?? "", 10) || 0;
+    const h = parseInt(attrs.height ?? "", 10) || 0;
+    if ((w > 0 && w < 200) || (h > 0 && h < 120)) continue;
+    const raw = attrs.src || attrs["data-src"] || attrs["data-lazy-src"] || attrs["data-original"] ||
+      (attrs.srcset ? srcsetBest(attrs.srcset) : "") || (attrs["data-srcset"] ? srcsetBest(attrs["data-srcset"]) : "");
+    if (raw) push(raw, (attrs.alt ?? "").trim(), true);
+  }
+  return out.map(({ url, alt }) => ({ url, alt }));
+}
+
 export async function POST(req: Request) {
   let body: any = null;
   try { body = await req.json(); } catch {
     return NextResponse.json({ error: "Dados inválidos." }, { status: 400 });
   }
   const mode = body?.mode;
-  if (mode !== "upload" && mode !== "stock") {
+  if (mode !== "upload" && mode !== "stock" && mode !== "link" && mode !== "ai") {
     return NextResponse.json({ error: "Modo de foto inválido." }, { status: 400 });
   }
 
@@ -295,6 +598,151 @@ export async function POST(req: Request) {
     const url = await uploadPhoto(bytes, m[1], "");
     if (!url) return NextResponse.json({ error: "Não foi possível subir a foto agora. Tente de novo em instantes." }, { status: 502 });
     return NextResponse.json({ url });
+  }
+
+  if (mode === "link") {
+    // Fotos da empresa a partir do site público dela.
+    if (rateLimited(`link:${uid}:${today}`, RATE_LINK_PER_DAY)) {
+      return NextResponse.json({ error: "Você já importou fotos por link muitas vezes hoje. Tente de novo amanhã — ou envie as fotos direto do aparelho." }, { status: 429 });
+    }
+    const rawUrl = typeof body?.url === "string" ? body.url : "";
+    const pageUrl = parsePublicUrl(rawUrl);
+    if (!pageUrl) {
+      return NextResponse.json({ error: "Cole um link público válido do site da empresa (começando com https://). Links internos, locais ou com senha não são aceitos." }, { status: 400 });
+    }
+    const platform = blockedPlatform(pageUrl.hostname);
+    if (platform === "instagram") {
+      return NextResponse.json({
+        error: "O Instagram não deixa baixar as fotos do perfil por link — ele bloqueia esse acesso de fora, então não dá para importar daqui. Abra o perfil da empresa, salve as melhores fotos no aparelho e envie em “1 · Enviar fotos da empresa”, ou peça as fotos originais pelo WhatsApp (fonte 3).",
+        code: "blocked_platform", platform,
+      }, { status: 422 });
+    }
+    if (platform === "google") {
+      return NextResponse.json({
+        error: "O Google Maps não deixa baixar as fotos da ficha por link — ele bloqueia esse acesso de fora, então não dá para importar daqui. Abra a ficha da empresa no Maps, salve as melhores fotos no aparelho e envie em “1 · Enviar fotos da empresa”, ou peça as fotos originais pelo WhatsApp (fonte 3).",
+        code: "blocked_platform", platform,
+      }, { status: 422 });
+    }
+    const wanted = Math.min(12, Math.max(1, Number(body?.count) || 8));
+    const page = await safeFetch(pageUrl, MAX_LINK_BYTES, "text/html,application/xhtml+xml,image/jpeg,image/png,image/webp");
+    if (!page) {
+      return NextResponse.json({ error: "Não consegui abrir esse link daqui — o site pode estar fora do ar ou bloqueando o acesso. Confira o endereço, ou envie as fotos direto do aparelho (fonte 1)." }, { status: 502 });
+    }
+    const photos: { url: string; alt: string; source: "company" }[] = [];
+    const directType = sniffImage(page.buffer);
+    if (directType && (page.contentType.startsWith("image/") || page.contentType === "application/octet-stream" || !page.contentType)) {
+      // Link direto para uma imagem pública.
+      if (page.buffer.length >= MIN_LINK_IMAGE_BYTES) {
+        const url = await uploadPhoto(page.buffer, directType, "company-");
+        if (url) photos.push({ url, alt: "", source: "company" });
+      }
+    } else if (page.contentType.includes("html") || page.contentType.includes("xml") || !page.contentType) {
+      const html = page.buffer.subarray(0, 1_500_000).toString("utf8");
+      const candidates = extractImageCandidates(html, page.finalUrl).slice(0, LINK_CANDIDATES_TRIED);
+      // Lotes de 4 em paralelo, parando ao atingir o pedido; prazo
+      // total confortável dentro do maxDuration da rota.
+      const deadline = Date.now() + 40_000;
+      for (let i = 0; i < candidates.length && photos.length < wanted && Date.now() < deadline; i += 4) {
+        const batch = candidates.slice(i, i + 4);
+        const fetched = await Promise.all(batch.map(async (candidate) => {
+          const img = await safeFetch(candidate.url, MAX_LINK_BYTES, "image/jpeg,image/png,image/webp");
+          if (!img || img.buffer.length < MIN_LINK_IMAGE_BYTES) return null;
+          const type = sniffImage(img.buffer);
+          if (!type) return null;
+          if (img.contentType && !img.contentType.startsWith("image/") && img.contentType !== "application/octet-stream") return null;
+          const url = await uploadPhoto(img.buffer, type, "company-");
+          return url ? { url, alt: candidate.alt, source: "company" as const } : null;
+        }));
+        for (const photo of fetched) {
+          if (photo && photos.length < wanted) photos.push(photo);
+        }
+      }
+    }
+    if (!photos.length) {
+      return NextResponse.json({ error: "Abri o link, mas não encontrei fotos públicas aproveitáveis nessa página. Tente o link da página inicial do site, envie as fotos do aparelho (fonte 1) ou peça pelo WhatsApp (fonte 3)." }, { status: 422 });
+    }
+    return NextResponse.json({ photos });
+  }
+
+  if (mode === "ai") {
+    // Foto ilustrativa gerada por IA (Gemini image). Nunca é foto da
+    // empresa: a UI rotula "IA / ilustrativa" e a atribuição diz isso.
+    if (rateLimited(`ai:${uid}:${today}`, RATE_AI_PER_DAY)) {
+      return NextResponse.json({ error: "Você já gerou o limite de fotos com IA por hoje. Use fotos da empresa ou ilustrativas do nicho." }, { status: 429 });
+    }
+    const clean = (v: unknown, max: number) =>
+      (typeof v === "string" ? v : "").replace(/["'`\\<>{}[\]\n\r]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+    const niche = clean(body?.niche, 60);
+    const bizName = clean(body?.name, 60);
+    const city = clean(body?.city, 40);
+    if (!niche) return NextResponse.json({ error: "Informe o nicho da empresa (Etapa 1) para gerar a foto com IA." }, { status: 400 });
+    const apiKey = (process.env.GEMINI_API_KEY ?? "").trim();
+    const unavailable = (quota: boolean) => NextResponse.json({
+      error: quota
+        ? "A geração de foto por IA está indisponível: a chave atual não tem quota gratuita para imagem. Use fotos reais da empresa (fontes 1 a 3) ou as ilustrativas do nicho — elas funcionam agora."
+        : "Não consegui gerar a foto com IA agora. Tente de novo em instantes — ou use fotos da empresa / ilustrativas do nicho.",
+      code: quota ? "ai_quota" : "ai_unavailable",
+    }, { status: 503 });
+    if (!apiKey) return unavailable(true);
+    const prompt =
+      `Photorealistic wide 16:9 advertising photo for a local business website. ` +
+      `Business type: ${niche}${city ? `, in ${city}, Brazil` : ", in Brazil"}. ` +
+      `Show the welcoming interior and the main service in action, bright natural light, ` +
+      `clean premium composition with copy space on one side. ` +
+      `No text, no words, no letters, no logos, no brand marks, no watermark, no readable signs` +
+      `${bizName ? `, do not write the business name` : ""}. Fictional people only, nobody famous.`;
+    // Mesmo padrão de lib/shop-video.ts: TEXT+IMAGE com imageConfig
+    // e, se o modelo recusar o shape, sem imageConfig. Quota zero
+    // corta na hora (não adianta repetir). Prazo total ~50 s.
+    const deadline = Date.now() + 50_000;
+    let quotaZero = false;
+    for (const model of AI_IMAGE_MODELS) {
+      for (const generationConfig of [
+        { responseModalities: ["TEXT", "IMAGE"], imageConfig: { aspectRatio: "16:9" } },
+        { responseModalities: ["TEXT", "IMAGE"] },
+      ]) {
+        const remaining = deadline - Date.now();
+        if (remaining < 5_000) return unavailable(quotaZero);
+        try {
+          const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig }),
+            signal: AbortSignal.timeout(Math.min(30_000, remaining)),
+          });
+          if (!res.ok) {
+            const bodyText = await res.text().catch(() => "");
+            quotaZero = res.status === 429 && /limit:\s*0|free tier/i.test(bodyText);
+            console.error("[studio/photos] gemini-image recusou", { model, status: res.status, quotaZero });
+            if (quotaZero) return unavailable(true);
+            continue;
+          }
+          const json: any = await res.json().catch(() => null);
+          const parts: any[] = json?.candidates?.[0]?.content?.parts ?? [];
+          for (const part of parts) {
+            const data = part?.inlineData?.data ?? part?.inline_data?.data;
+            if (typeof data !== "string" || data.length < 1000) continue;
+            const buf = Buffer.from(data, "base64");
+            const type = sniffImage(buf);
+            if (!type || buf.length < 10_000 || buf.length > MAX_AI_BYTES) continue;
+            const url = await uploadPhoto(buf, type, "ai-");
+            if (!url) return unavailable(false);
+            return NextResponse.json({
+              photos: [{
+                url,
+                alt: `Foto ilustrativa gerada por IA — ${niche}`,
+                source: "ai",
+                attribution: "Imagem ilustrativa gerada por IA (não é foto da empresa)",
+              }],
+            });
+          }
+          console.error("[studio/photos] gemini-image sem imagem", { model, finishReason: json?.candidates?.[0]?.finishReason ?? null });
+        } catch (e) {
+          console.error("[studio/photos] gemini-image falhou", { model, message: e instanceof Error ? e.message : "erro" });
+        }
+      }
+    }
+    return unavailable(quotaZero);
   }
 
   // mode === "stock": fotos ilustrativas do nicho (Openverse).
@@ -361,22 +809,23 @@ export async function POST(req: Request) {
   const candidates = Array.from(new Set(pool.values()))
     .sort((a, b) => scoreCandidate(b.r, keywords, b.variantIdx, b.order) - scoreCandidate(a.r, keywords, a.variantIdx, a.order))
     .map(({ r }) => r);
-  const photos: { url: string; attribution: string; title: string }[] = [];
+  const wanted = Math.min(12, Math.max(1, Number(body?.count) || STOCK_WANTED));
+  const photos: { url: string; attribution: string; title: string; source: "stock" }[] = [];
   for (const r of candidates) {
-    if (photos.length >= STOCK_WANTED) break;
+    if (photos.length >= wanted) break;
     if ((Number(r?.filesize) || 0) > MAX_STOCK_BYTES) continue;
     try {
-      const res = await fetch(r.url, {
-        headers: { "User-Agent": USER_AGENT },
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) continue;
-      const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+      // Mesmo fetch com guard SSRF do mode "link": a URL vem de um
+      // índice externo, então host/IP/redirect são revalidados.
+      const remote = parsePublicUrl(String(r.url));
+      if (!remote) continue;
+      const res = await safeFetch(remote, MAX_STOCK_BYTES, "image/jpeg,image/png,image/webp");
+      if (!res) continue;
+      const contentType = res.contentType;
       if (!["image/jpeg", "image/png", "image/webp"].includes(contentType)) continue;
-      const declared = Number(res.headers.get("content-length")) || 0;
-      if (declared > MAX_STOCK_BYTES) continue;
-      const buf = Buffer.from(await res.arrayBuffer());
+      const buf = res.buffer;
       if (buf.length < MIN_STOCK_BYTES || buf.length > MAX_STOCK_BYTES) continue;
+      if (sniffImage(buf) !== contentType) continue; // bytes têm que ser a imagem declarada
       const url = await uploadPhoto(buf, contentType, "stock-");
       if (!url) continue;
       const creator = typeof r.creator === "string" && r.creator.trim() ? r.creator.trim() : "autor desconhecido";
@@ -384,6 +833,7 @@ export async function POST(req: Request) {
         url,
         attribution: `Foto: ${creator} (${String(r.license).toUpperCase()}) via Openverse`,
         title: typeof r.title === "string" ? r.title.slice(0, 120) : "",
+        source: "stock",
       });
     } catch { /* foto individual falhou: pula, sem derrubar a busca */ }
   }
