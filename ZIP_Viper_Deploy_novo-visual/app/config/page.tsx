@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import PlanCheckout from "../../components/PlanCheckout";
 import PageHeader from "../../components/ui/PageHeader";
 import InstallApp, { useIsMobileTouch } from "../../components/InstallApp";
-import { PerfilPanel, AparenciaPanel, NotificacoesPanel, SegurancaPanel, DispositivosPanel, PreferenciasPanel, Section } from "../../components/settings/Panels";
+import { PerfilPanel, AparenciaPanel, NotificacoesPanel, SegurancaPanel, SuportePanel, PreferenciasPanel, Section } from "../../components/settings/Panels";
 import { PLANS, formatPlanPrice, type PlanId, getPlanPaymentStatus, getPendingPayment, getPlanMpId, setPlanPaymentStatus, activatePlan, syncPlanToServer, type PendingPayment, type PlanPaymentStatus, getPendingGateway, getPendingOrderId, type PaymentGateway } from "../../lib/plans";
 import { ensureOwnProfile, loadOwnProfile, type OwnProfile } from "../../lib/profile";
 import { planStatus } from "../../lib/plan-expiry";
@@ -21,7 +21,7 @@ const KIWIFY_CHECKOUTS: { id: PlanId; url: string }[] = [
   { id: "anual", url: "https://pay.kiwify.com.br/C7YveZT" },
   { id: "vitalicio", url: "https://pay.kiwify.com.br/eotIo0T" },
 ];
-const TABS = ["Perfil", "Aparência", "Notificações", "Segurança", "Dispositivos", "Assinatura e Planos", "Preferências"];
+const TABS = ["Perfil", "Aparência", "Notificações", "Segurança", "Ajuda e Suporte", "Assinatura e Planos", "Preferências"];
 export default function Config() {
   const isMobileTouch = useIsMobileTouch();
   const [tab, setTab] = useState("Perfil"); const [name, setName] = useState("");
@@ -207,7 +207,7 @@ export default function Config() {
     <div className="space-y-5 page-enter">
       <div className="flex items-start gap-3">
         <span className="icon-chip shrink-0" aria-hidden="true">V</span>
-        <PageHeader eyebrow="Conta · Perfil e assinatura" title="Configurações" description="Ajuste seu perfil, aparência, notificações, segurança, dispositivos, plano e preferências em um só lugar." />
+        <PageHeader eyebrow="Conta · Perfil e assinatura" title="Configurações" description="Ajuste seu perfil, aparência, notificações, segurança, ajuda, plano e preferências em um só lugar." />
       </div>
       <div className="grid md:grid-cols-[14.5rem_1fr] gap-4 items-start">
         <div className="contents md:block card md:p-2">
@@ -230,7 +230,7 @@ export default function Config() {
         {tab === "Aparência" && <AparenciaPanel />}
         {tab === "Notificações" && <NotificacoesPanel />}
         {tab === "Segurança" && <SegurancaPanel />}
-        {tab === "Dispositivos" && <DispositivosPanel />}
+        {tab === "Ajuda e Suporte" && <SuportePanel />}
         {tab === "Assinatura e Planos" && <Section title="Assinatura e planos" description="Plano atual, pagamento e links de compra."><div className="space-y-5">
           <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.06] px-4 py-3 anim-pop">
             <p className="eyebrow mb-1">Plano atual</p>

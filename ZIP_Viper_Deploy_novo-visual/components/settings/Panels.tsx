@@ -186,10 +186,24 @@ export function NotificacoesPanel() {
   );
 }
 
+function describeDevice(ua: string): string {
+  const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iOS/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Mac OS X|Macintosh/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "Sistema desconhecido";
+  const br = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Navegador";
+  return `${br} no ${os}`;
+}
 export function SegurancaPanel() {
   const s = useSessionInfo(); const router = useRouter();
   const [msg, setMsg] = useState(""); const [busy, setBusy] = useState(false);
+  const [dev, setDev] = useState("");
+  useEffect(() => setDev(describeDevice(navigator.userAgent)), []);
   const google = s.provider === "google";
+  async function disconnectOthers() {
+    const sb = getSupabase(); if (!sb) return;
+    setBusy(true); setMsg("");
+    const { error } = await sb.auth.signOut({ scope: "others" });
+    setMsg(error ? "Não foi possível encerrar as outras sessões." : "Os outros dispositivos foram desconectados. Só este aparelho continua conectado.");
+    setBusy(false);
+  }
   async function resetPassword() {
     const sb = getSupabase(); if (!sb || !s.email) return;
     setBusy(true); setMsg("");
@@ -205,6 +219,8 @@ export function SegurancaPanel() {
       <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-1">
         <div className="pref-row"><div><b>Forma de entrada</b><p className="hint">{!s.ready ? "Carregando…" : google ? "Conta Google (a senha é gerenciada pelo Google)." : s.email ? "E-mail e senha." : "Sem conta conectada (modo demonstração)."}</p></div><span className="badge badge-green">{google ? "Google" : s.email ? "E-mail" : "—"}</span></div>
         {s.email && !google && <div className="pref-row"><div><b>Trocar senha</b><p className="hint">Enviamos um link seguro para o seu e-mail.</p></div><button className="btn-ghost !py-2 shrink-0" onClick={resetPassword} disabled={busy}>Enviar link</button></div>}
+        <div className="pref-row"><div><b>{dev || "Este aparelho"}</b><p className="hint">Dispositivo atual{s.lastSignIn ? ` · último acesso em ${new Date(s.lastSignIn).toLocaleString("pt-BR")}` : ""}</p></div><span className="badge badge-green">Este aparelho</span></div>
+        {s.email && <div className="pref-row"><div><b>Desconectar os outros dispositivos</b><p className="hint">Mantém só este aparelho conectado.</p></div><button className="btn-ghost shrink-0" onClick={disconnectOthers} disabled={busy}>Desconectar</button></div>}
         {s.email && <div className="pref-row"><div><b>Sair de todos os dispositivos</b><p className="hint">Encerra a sessão em todos os aparelhos, inclusive este.</p></div><button className="btn-danger shrink-0" onClick={signOutEverywhere} disabled={busy}>Sair de tudo</button></div>}
       </div>
       {msg && <p role="status" className="text-sm text-emerald-300">{msg}</p>}
@@ -212,24 +228,28 @@ export function SegurancaPanel() {
   );
 }
 
-function describeDevice(ua: string): string {
-  const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad|iOS/i.test(ua) ? "iOS" : /Windows/i.test(ua) ? "Windows" : /Mac OS X|Macintosh/i.test(ua) ? "macOS" : /Linux/i.test(ua) ? "Linux" : "Sistema desconhecido";
-  const br = /Edg\//.test(ua) ? "Edge" : /OPR\/|Opera/.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Navegador";
-  return `${br} no ${os}`;
-}
-export function DispositivosPanel() {
-  const s = useSessionInfo(); const [dev, setDev] = useState(""); const [msg, setMsg] = useState("");
-  useEffect(() => setDev(describeDevice(navigator.userAgent)), []);
-  async function others() {
-    const sb = getSupabase(); if (!sb) return;
-    const { error } = await sb.auth.signOut({ scope: "others" });
-    setMsg(error ? "Não foi possível encerrar as outras sessões." : "Os outros dispositivos foram desconectados.");
+
+export function SuportePanel() {
+  const [msg, setMsg] = useState("");
+  async function updateApp() {
+    setMsg("Procurando atualização…");
+    try {
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.update().catch(() => {})));
+      }
+      setMsg("Recarregando com a versão mais nova…");
+      setTimeout(() => window.location.reload(), 600);
+    } catch { window.location.reload(); }
   }
   return (
-    <Section title="Dispositivos" description="Onde a sua conta está aberta.">
+    <Section title="Ajuda e Suporte" description="Fale com o suporte, aprenda a vender e mantenha o app atualizado.">
       <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-1">
-        <div className="pref-row"><div><b>{dev || "Este aparelho"}</b><p className="hint">Dispositivo atual{s.lastSignIn ? ` · último acesso em ${new Date(s.lastSignIn).toLocaleString("pt-BR")}` : ""}</p></div><span className="badge badge-green">Este aparelho</span></div>
-        {s.email && <div className="pref-row"><div><b>Desconectar os outros dispositivos</b><p className="hint">Mantém só este aparelho conectado.</p></div><button className="btn-ghost shrink-0" onClick={others}>Desconectar</button></div>}
+        <div className="pref-row"><div><b>Suporte no WhatsApp</b><p className="hint">Dúvida sobre conta, plano ou plataforma.</p></div><a className="btn shrink-0 !py-2" href="https://wa.me/5517996592718?text=Oi!%20Preciso%20de%20ajuda%20na%20AURORA%20AI" target="_blank" rel="noreferrer">Chamar</a></div>
+        <div className="pref-row"><div><b>Suporte por e-mail</b><p className="hint">nicolasoliveiramunji@gmail.com</p></div><a className="btn-ghost shrink-0 !py-2" href="mailto:nicolasoliveiramunji@gmail.com?subject=Ajuda%20AURORA%20AI">Enviar</a></div>
+        <div className="pref-row"><div><b>Como vender</b><p className="hint">Guia de abordagem, preço e o curso bônus de quem entra.</p></div><a className="btn-ghost shrink-0 !py-2" href="/como-vender">Abrir</a></div>
+        <div className="pref-row"><div><b>Privacidade</b><p className="hint">Como seus dados são tratados.</p></div><a className="btn-ghost shrink-0 !py-2" href="/privacidade">Abrir</a></div>
+        <div className="pref-row"><div><b>Atualizar o app</b><p className="hint">Se algo parecer antigo ou quebrado, force a versão mais nova.</p></div><button className="btn-ghost shrink-0 !py-2" onClick={updateApp}>Atualizar</button></div>
       </div>
       {msg && <p role="status" className="text-sm text-emerald-300">{msg}</p>}
     </Section>
