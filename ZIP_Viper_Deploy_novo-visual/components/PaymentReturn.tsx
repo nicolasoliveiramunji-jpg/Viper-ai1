@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   activatePlan, clearPendingPayment, getPendingGateway, getPendingOrderId,
-  getPendingPayment, syncPlanToServer, type PlanId,
+  getPendingPayment, type PlanId,
 } from "../lib/plans";
 
 type Outcome = "success" | "failure" | "pending";
@@ -77,10 +77,6 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
         }
         if (data.approved === true || data.active === true) {
           activatePlan(plan, transactionId || subscriptionId || orderId || callback || undefined);
-          // Grava o plano também no perfil do usuário no banco (se ele
-          // estiver logado): o servidor re-confere o pagamento. O
-          // webhook faz o mesmo pelo e-mail do pagador.
-          void syncPlanToServer({ plan, gateway: "sunize", transactionId: transactionId || undefined, subscriptionId: subscriptionId || undefined, orderId: orderId || undefined, callback: callback || undefined });
           setDetail(`Pagamento confirmado na Sunize (status: ${data.status}).`);
           setState("confirmed");
         } else {
@@ -104,7 +100,6 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
         }
         if (data.approved === true || data.active === true) {
           activatePlan(plan, orderId || callback || undefined);
-          void syncPlanToServer({ plan, gateway: "cakto", orderId: orderId || undefined, callback: callback || undefined });
           setDetail(`Pagamento confirmado na Cakto (status: ${data.status}).`);
           setState("confirmed");
         } else {
@@ -126,7 +121,6 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
       const confirmed = data.kind === "subscription" ? data.active === true : data.approved === true;
       if (confirmed) {
         activatePlan(plan, preapprovalId || paymentId || undefined);
-        void syncPlanToServer({ plan, gateway: "mercadopago", preapprovalId: preapprovalId || undefined, paymentId: paymentId || undefined });
         setDetail(data.kind === "subscription" ? `Assinatura ativa (status: ${data.status}).` : `Pagamento aprovado (status: ${data.status}).`);
         setState("confirmed");
       } else {
@@ -157,56 +151,44 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
     failure: "Pagamento não concluído",
     pending: "Pagamento pendente",
   };
-  const stateIcon: Record<CheckState, { glyph: string; cls: string }> = {
-    checking: { glyph: "◷", cls: "state-icon" },
-    confirmed: { glyph: "✓", cls: "state-icon" },
-    not_confirmed: { glyph: "◷", cls: "state-icon" },
-    error: { glyph: "!", cls: "state-icon" },
-    no_id: { glyph: outcome === "failure" ? "✕" : "?", cls: "state-icon" },
-  };
-  const icon = stateIcon[state];
-  const iconError = state === "error" || (state === "no_id" && outcome === "failure");
   return (
-    <div className="card card-premium p-6 max-w-md mx-auto space-y-3 page-enter fade-up">
-      <div className="flex items-center gap-3">
-        <div className={iconError ? "state-error" : undefined}><div className={icon.cls} aria-hidden="true">{icon.glyph}</div></div>
-        <h1 className="text-2xl font-black">{titles[outcome]}</h1>
-      </div>
-      {state === "checking" && <p className="text-sm text-zinc-300 flex items-center gap-2"><span className="pulse-dot" aria-hidden="true" />Conferindo seu pagamento direto na {gatewayLabel}… aguarde.</p>}
+    <div className="card p-6 max-w-md mx-auto space-y-3">
+      <h1 className="text-2xl font-black">{titles[outcome]}</h1>
+      {state === "checking" && <p className="text-sm text-zinc-300">Conferindo seu pagamento direto na {gatewayLabel}… aguarde.</p>}
       {state === "confirmed" && (
         <>
           <p className="text-sm text-zinc-300">Pagamento confirmado! {detail}</p>
-          <p className="text-sm text-zinc-300">Seu plano <b>{planId}</b> foi confirmado. Ele passa a valer no seu perfil — se você entrar com a conta que pagou, ele já aparece em Configurações &gt; Assinatura e Planos.</p>
-          <div className="flex gap-2"><Link className="btn btn-shine" href="/login">Entrar / criar conta</Link><Link className="btn-ghost" href="/">Ir para a plataforma</Link></div>
+          <p className="text-sm text-zinc-300">Seu plano <b>{planId}</b> está ativo neste navegador. Agora é só entrar ou criar sua conta.</p>
+          <div className="flex gap-2"><Link className="btn" href="/login">Entrar / criar conta</Link><Link className="btn-ghost" href="/">Ir para a plataforma</Link></div>
         </>
       )}
       {state === "not_confirmed" && (
         <>
           <p className="text-sm text-zinc-300">{detail}</p>
           <p className="text-sm text-zinc-400">Se pagou com Pix ou boleto, a confirmação pode demorar alguns minutos. O plano só é ativado quando a {gatewayLabel} confirma — nada foi cobrado à toa aqui.</p>
-          <div className="flex gap-2 flex-wrap"><button className="btn btn-shine" onClick={retryCheck}>Verificar novamente</button><Link className="btn-ghost" href="/login">Ir para o login</Link></div>
+          <div className="flex gap-2 flex-wrap"><button className="btn" onClick={retryCheck}>Verificar novamente</button><Link className="btn-ghost" href="/login">Ir para o login</Link></div>
         </>
       )}
       {state === "error" && (
         <>
           <p className="text-sm text-zinc-300">{detail}</p>
           <p className="text-sm text-zinc-400">Seu plano NÃO foi ativado. Tente verificar de novo — se o pagamento foi feito, ele aparece assim que a {gatewayLabel} responder.</p>
-          <div className="flex gap-2 flex-wrap"><button className="btn btn-shine" onClick={retryCheck}>Verificar novamente</button></div>
+          <div className="flex gap-2 flex-wrap"><button className="btn" onClick={retryCheck}>Verificar novamente</button></div>
         </>
       )}
       {state === "no_id" && outcome === "failure" && (
         <>
           <p className="text-sm text-zinc-300">O pagamento foi cancelado ou recusado na {gatewayLabel}. Nenhum plano foi ativado e nada foi cobrado por aqui.</p>
-          <div className="flex gap-2 flex-wrap"><button className="btn btn-shine" onClick={tryAgain}>Escolher outro plano</button><Link className="btn-ghost" href="/">Voltar ao início</Link></div>
+          <div className="flex gap-2 flex-wrap"><button className="btn" onClick={tryAgain}>Escolher outro plano</button><Link className="btn-ghost" href="/">Voltar ao início</Link></div>
         </>
       )}
       {state === "no_id" && outcome !== "failure" && (
         <>
           <p className="text-sm text-zinc-300">Não encontramos o código do pagamento no retorno da {gatewayLabel}. Seu plano NÃO foi ativado.</p>
-          <div className="flex gap-2 flex-wrap"><button className="btn btn-shine" onClick={tryAgain}>Voltar e escolher o plano</button></div>
+          <div className="flex gap-2 flex-wrap"><button className="btn" onClick={tryAgain}>Voltar e escolher o plano</button></div>
         </>
       )}
-      {mpId && <p className="text-xs text-zinc-500 rounded-lg bg-white/[0.03] border border-white/10 px-3 py-2 break-all">Referência {gatewayLabel}: <span className="mono">{mpId}</span></p>}
+      {mpId && <p className="text-xs text-zinc-500">Referência {gatewayLabel}: {mpId}</p>}
       <p className="text-xs text-zinc-500">Dúvidas sobre a cobrança? Fale com o dono da Viper AI informando o e-mail usado no pagamento.</p>
     </div>
   );
