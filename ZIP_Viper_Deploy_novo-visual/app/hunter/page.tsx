@@ -1,72 +1,649 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import Radar from "../../components/Radar";
+import ScoreRing, { scoreColor } from "../../components/ui/ScoreRing";
+import PageHeader from "../../components/ui/PageHeader";
+import EmptyState, { ErrorBox } from "../../components/ui/EmptyState";
+import Toast from "../../components/Toast";
+import { useToastState } from "../../components/ui/useToastState";
 import { NICHE_GROUPS } from "../../lib/niches";
-import { demoBusinesses, leadScore } from "../../lib/score";
-import { load, save } from "../../lib/store";
+import { CITIES_BY_UF } from "../../lib/groups";
+import { leadScore, scoreLabel, waDigits, type Lead } from "../../lib/score";
+import { listLeads, listSearches, recordSearch, saveLead, type SearchRec } from "../../lib/data";
+import { isBrazilianMobile } from "../../lib/osm-search";
+
+/** Resultado da busca real: Lead + score e motivos calculados no servidor. */
+type HunterResult = Lead & { score: number; reasons: string[] };
+
 const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
-const FILTERS = [["nosite", "Sem site"], ["nowpp", "Sem botão de WhatsApp"], ["insta", "Com Instagram"]] as const;
+/** Países da busca mundial (nomes em PT-BR, como o Nominatim entende). */
+const COUNTRIES = ["Brasil", "Portugal", "Estados Unidos", "Canadá", "México", "Argentina", "Chile", "Colômbia", "Peru", "Uruguai", "Paraguai", "Bolívia", "Venezuela", "Equador", "Espanha", "França", "Itália", "Alemanha", "Reino Unido", "Irlanda", "Países Baixos", "Bélgica", "Suíça", "Áustria", "Polônia", "Grécia", "Turquia", "Rússia", "Ucrânia", "Suécia", "Noruega", "Dinamarca", "Finlândia", "Austrália", "Nova Zelândia", "Japão", "China", "Coreia do Sul", "Índia", "Indonésia", "Tailândia", "Vietnã", "Filipinas", "Malásia", "Singapura", "Emirados Árabes Unidos", "Arábia Saudita", "Israel", "Egito", "Marrocos", "Nigéria", "Quênia", "África do Sul", "Angola", "Moçambique"];
+/** Quantos resultados aparecem de cada vez na lista (o resto vem com "Ver mais"). */
+const PAGE_SIZE = 30;
+const POPULAR_NICHES = ["Barbearia", "Restaurante", "Dentista", "Mecânica", "Academia", "Salão de beleza", "Pizzaria", "Clínica médica"];
+type SiteFilter = "all" | "no" | "yes";
+type PhoneFilter = "all" | "yes" | "no";
+type RatingFilter = "all" | "yes" | "no";
+type SortKey = "score" | "name" | "phone";
+type SearchContext = { niche: string; city: string; state: string; country: string; radius: string };
+const SORTS = [["score", "Maior Lead Score"], ["phone", "Com telefone primeiro"], ["name", "Nome (A–Z)"]] as const;
+
+const hasPhone = (r: Lead) => Boolean(r.phone?.trim() || r.whatsapp?.trim());
+const hasRating = (r: Lead) => typeof r.rating === "number" || (typeof r.reviews === "number" && r.reviews > 0);
+const validWhatsapp = (r: Lead) => isBrazilianMobile(r.whatsapp) ? waDigits(r.whatsapp) : "";
+const externalUrl = (raw?: string) => raw ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : "";
+
+/** Buscas salvas sem repetir o mesmo nicho+cidade+estado+país — fica a mais recente de cada. */
+function dedupSearches(list: SearchRec[]): SearchRec[] {
+  const seen = new Set<string>(); const out: SearchRec[] = [];
+  for (const s of list) { const k = `${s.niche}|${s.city}|${s.state ?? ""}|${s.country ?? ""}`; if (!seen.has(k)) { seen.add(k); out.push(s); } }
+  return out.slice(0, 8);
+}
+
 export default function Hunter() {
   const [niche, setNiche] = useState("Barbearia");
-  const [country, setCountry] = useState("Brasil"); const [state, setState] = useState("CE");
-  const [city, setCity] = useState("Não sei"); const [district, setDistrict] = useState("Não sei");
+  const [country, setCountry] = useState("Brasil");
+  const [state, setState] = useState("CE");
+  const [city, setCity] = useState("");
   const [radius, setRadius] = useState("15 km");
-  const [results, setResults] = useState<ReturnType<typeof demoBusinesses>>([]);
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
+  const isBrazil = country === "Brasil";
+  const [results, setResults] = useState<HunterResult[]>([]);
   const [searched, setSearched] = useState(false);
-  const [filters, setFilters] = useState<string[]>([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState<string | null>(null);
+  const [unsupportedNiche, setUnsupportedNiche] = useState(false);
+  const [savedSearches, setSavedSearches] = useState<SearchRec[]>([]);
+  const [siteFilter, setSiteFilter] = useState<SiteFilter>("all");
+  const [phoneFilter, setPhoneFilter] = useState<PhoneFilter>("all");
+  const [ratingFilter, setRatingFilter] = useState<RatingFilter>("all");
+  const [whatsappOnly, setWhatsappOnly] = useState(false);
+  const [minScore, setMinScore] = useState(0);
+  const [sort, setSort] = useState<SortKey>("score");
   const [saved, setSaved] = useState<string[]>([]);
-  const [toast, setToast] = useState("");
-  function search() {
-    const r = demoBusinesses(niche, city === "Não sei" ? state : city);
-    setResults(r); setSearched(true); setFilters([]);
-    save("viper_found", load<number>("viper_found", 0) + r.length);
+  const [saving, setSaving] = useState<string | null>(null);
+  const [creatingSite, setCreatingSite] = useState<string | null>(null);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkSaving, setBulkSaving] = useState(false);
+  const [searchContext, setSearchContext] = useState<SearchContext | null>(null);
+  const [source, setSource] = useState("openstreetmap");
+  const router = useRouter();
+  const t = useToastState();
+  const place = [city.trim() || state, !isBrazil && country ? country : ""].filter(Boolean).join(", ");
+  // No Brasil, cidade em lista fechada (mesma lista da página Grupos,
+  // lib/groups.ts): capitais + principais cidades do estado escolhido.
+  // Cidade vazia = "Não sei" — a busca usa o estado inteiro (contrato
+  // da rota intacto: ela recebe uma string de cidade e geocodifica
+  // cidade ou estado). Uma cidade salva antes (fora da lista) continua
+  // aparecendo como opção, para a busca salva não perder o valor.
+  // Fora do Brasil não há lista viável de cidades: campo de texto
+  // livre, geocodificado pelo Nominatim (vazio = "Não sei", busca a
+  // região inteira). O mesmo vale para o estado/província.
+  const cityOptions = useMemo(() => {
+    const list = CITIES_BY_UF[state] ?? [];
+    return city && !list.includes(city) ? [city, ...list] : list;
+  }, [state, city]);
+
+  // Buscas salvas: uma só fonte (recordSearch/listSearches em
+  // lib/data.ts, chave viper_searches) — sem espelho local separado.
+  useEffect(() => {
+    (async () => {
+      try { setSavedSearches(dedupSearches(await listSearches())); }
+      catch { setSavedSearches([]); }
+    })();
+  }, []);
+
+  async function search(override?: { niche: string; city: string; state: string; country?: string }) {
+    const n = override?.niche ?? niche;
+    const co = override ? (override.country ?? "Brasil") : country;
+    const st = override?.state ?? state;
+    const c = (override ? override.city : city).trim() || st;
+    if (override) { setNiche(n); setCountry(co); setState(st); setCity(override.city); }
+    setSearching(true); setSearchError(null); setUnsupportedNiche(false); setVisibleCount(PAGE_SIZE);
+    try {
+      const params = new URLSearchParams({ niche: n, city: c, state: st, country: co, radius_km: String(parseInt(radius, 10) || 15) });
+      const res = await fetch(`/api/hunter/search?${params.toString()}`);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setSearchError(typeof data?.error === "string" && data.error ? data.error : "Não consegui buscar empresas agora. Tente de novo.");
+        setUnsupportedNiche(!!data?.unsupported);
+        setResults([]); setSearched(true); setSearching(false);
+        return;
+      }
+      const r: HunterResult[] = Array.isArray(data?.results) ? data.results : [];
+      setSource(typeof data?.source === "string" && data.source ? data.source : "openstreetmap");
+      try { await recordSearch(n, c, st, r.length, co); } catch (e) { t.show("A busca foi feita, mas não foi possível registrá-la na sua conta.", "error"); }
+      // A busca já foi registrada por recordSearch() (chave única
+      // viper_searches em lib/data.ts) — relê a lista salva da mesma fonte.
+      try { setSavedSearches(dedupSearches(await listSearches())); } catch {}
+      setResults(r); setSearched(true); setSearchContext({ niche: n, city: c, state: st, country: co, radius }); clearResultFilters(); setSaved([]); setSelected(new Set()); setSelectMode(false); setSearching(false);
+    } catch {
+      setSearchError("Não consegui buscar empresas agora. Verifique sua conexão e tente de novo.");
+      setResults([]); setSearched(true); setSearching(false);
+    }
   }
-  function saveLead(r: ReturnType<typeof demoBusinesses>[number], score: number) {
-    const leads = load<any[]>("viper_leads", []);
-    if (!leads.find(l => l.name === r.name)) { leads.push({ name: r.name, niche, city, stage: "Novo lead", score }); save("viper_leads", leads); }
-    setSaved(s => [...s, r.name]); setToast("Lead salvo: " + r.name); setTimeout(() => setToast(""), 2200);
+  function clearResultFilters() {
+    setSiteFilter("all"); setPhoneFilter("all"); setRatingFilter("all");
+    setWhatsappOnly(false); setMinScore(0); setSort("score"); setVisibleCount(PAGE_SIZE);
   }
-  const rows = useMemo(() => results.map(r => ({ r, s: leadScore(r) })).filter(({ r }) =>
-    (!filters.includes("nosite") || !r.hasSite) && (!filters.includes("nowpp") || !r.hasWhatsappButton) && (!filters.includes("insta") || !!r.instagram)
-  ).sort((a, b) => b.s.score - a.s.score), [results, filters]);
-  const sel = (v: string, set: (x: string) => void, opts: string[]) => <select value={v} onChange={e => set(e.target.value)}>{opts.map(o => <option key={o}>{o}</option>)}</select>;
-  return (
-    <div className="space-y-5">
-      <div><h1>Hunter</h1><p className="text-sm text-zinc-400 mt-2 max-w-2xl">Busque empresas por nicho e região. Os resultados são de <b className="text-zinc-200">demonstração local</b>; para empresas reais, conecte a Google Places API (veja o README).</p></div>
-      <div className="grid lg:grid-cols-[1fr_auto] gap-4">
-        <div className="card p-5">
-          <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3">
-            <label>Nicho<select value={niche} onChange={e => setNiche(e.target.value)}>{NICHE_GROUPS.map(g => (<optgroup key={g.group} label={g.group}>{g.niches.map(n => <option key={n}>{n}</option>)}</optgroup>))}</select></label>
-            <label>País{sel(country, setCountry, ["Brasil", "Portugal", "Estados Unidos", "Não sei"])}</label>
-            <label>Estado{sel(state, setState, [...UFS, "Não sei"])}</label>
-            <label>Cidade{sel(city, setCity, ["Fortaleza", "São Paulo", "Rio de Janeiro", "Não sei"])}</label>
-            <label>Bairro{sel(district, setDistrict, ["Centro", "Aldeota", "Meireles", "Não sei"])}</label>
-            <label>Raio{sel(radius, setRadius, ["5 km", "15 km", "30 km", "50 km"])}</label>
-          </div>
-          <button className="btn mt-5 w-full sm:w-auto" onClick={search}>Buscar empresas</button>
-        </div>
-        <div className="card p-3 grid place-items-center mx-auto lg:mx-0 w-full max-w-[280px]"><Radar size={250} blips={rows.map(({ r, s }) => ({ id: r.id, score: s.score }))} /></div>
+
+  async function save(r: Lead, s: { score: number; reasons: string[] }, quiet = false): Promise<"created" | "exists" | "error"> {
+    setSaving(r.id);
+    try {
+      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: r.phone, whatsapp: r.whatsapp, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons });
+      setSaved(current => current.includes(r.id) ? current : [...current, r.id]);
+      if (!quiet) t.show(res === "exists" ? `${r.name} já estava nos seus leads.` : `Lead salvo: ${r.name}`, res === "exists" ? "info" : "success");
+      return res;
+    } catch {
+      if (!quiet) t.show("Não foi possível salvar o lead. Tente de novo.", "error");
+      return "error";
+    } finally { setSaving(null); }
+  }
+
+  async function createSite(r: Lead, s: { score: number; reasons: string[] }) {
+    if (creatingSite) return;
+    setCreatingSite(r.id);
+    try {
+      const status = await save(r, s, true);
+      if (status === "error") throw new Error("save");
+      const leads = await listLeads();
+      const lead = leads.find(l => l.name === r.name && l.niche === r.niche && l.city === r.city);
+      if (!lead) throw new Error("not-found");
+      router.push(`/studio?lead=${lead.id}`);
+    } catch {
+      t.show("Não consegui salvar o lead para abrir o Studio. Tente de novo.", "error");
+      setCreatingSite(null);
+    }
+  }
+
+  async function copyPhone(r: Lead) {
+    const number = r.whatsapp || r.phone;
+    if (!number) return;
+    try { await navigator.clipboard.writeText(number); }
+    catch {
+      const textarea = document.createElement("textarea");
+      textarea.value = number; textarea.style.position = "fixed"; textarea.style.opacity = "0";
+      document.body.appendChild(textarea); textarea.select(); document.execCommand("copy"); textarea.remove();
+    }
+    t.show(`Telefone de ${r.name} copiado.`);
+  }
+
+  function toggleSelected(id: string) {
+    setSelected(current => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  async function saveSelected() {
+    if (!selected.size || bulkSaving) return;
+    setBulkSaving(true);
+    const chosen = scored.filter(({ r }) => selected.has(r.id));
+    const seen = new Set<string>();
+    let created = 0, existing = 0, errors = 0;
+    for (const item of chosen) {
+      const key = `${item.r.name}|${item.r.niche}|${item.r.city}`.toLowerCase();
+      if (seen.has(key)) { existing++; continue; }
+      seen.add(key);
+      const status = await save(item.r, item.s, true);
+      if (status === "created") created++;
+      else if (status === "exists") existing++;
+      else errors++;
+    }
+    setBulkSaving(false);
+    if (created || existing) setSelected(new Set());
+    const parts = [
+      created ? `${created} ${created === 1 ? "lead salvo" : "leads salvos"}` : "",
+      existing ? `${existing} já ${existing === 1 ? "estava" : "estavam"} na base` : "",
+      errors ? `${errors} não ${errors === 1 ? "foi salvo" : "foram salvos"}` : "",
+    ].filter(Boolean).join(" · ");
+    t.show(parts || "Nada para salvar.", errors ? "error" : "success");
+  }
+
+  // O score e os motivos vêm da busca (servidor); leadScore só como
+  // segurança, caso um resultado chegue sem eles.
+  const scored = useMemo(() => results.map(r => ({
+    r,
+    s: typeof r.score === "number" && Array.isArray(r.reasons) && r.reasons.length
+      ? { score: r.score, label: scoreLabel(r.score), reasons: r.reasons }
+      : leadScore(r),
+  })), [results]);
+  const counts = useMemo(() => ({
+    total: scored.length,
+    noSite: scored.filter(({ r }) => !r.hasSite).length,
+    withSite: scored.filter(({ r }) => r.hasSite).length,
+    withPhone: scored.filter(({ r }) => hasPhone(r)).length,
+    noPhone: scored.filter(({ r }) => !hasPhone(r)).length,
+    withRating: scored.filter(({ r }) => hasRating(r)).length,
+    noRating: scored.filter(({ r }) => !hasRating(r)).length,
+    withWhatsapp: scored.filter(({ r }) => Boolean(validWhatsapp(r))).length,
+    excellent: scored.filter(({ s }) => s.score >= 80).length,
+    average: scored.length ? Math.round(scored.reduce((sum, x) => sum + x.s.score, 0) / scored.length) : 0,
+  }), [scored]);
+  const rows = useMemo(() => scored.filter(({ r, s }) =>
+    (siteFilter === "all" || (siteFilter === "no" ? !r.hasSite : r.hasSite)) &&
+    (phoneFilter === "all" || (phoneFilter === "yes" ? hasPhone(r) : !hasPhone(r))) &&
+    (ratingFilter === "all" || (ratingFilter === "yes" ? hasRating(r) : !hasRating(r))) &&
+    (!whatsappOnly || Boolean(validWhatsapp(r))) && s.score >= minScore
+  ).sort((a, b) => sort === "name"
+    ? a.r.name.localeCompare(b.r.name, "pt-BR")
+    : sort === "phone"
+      ? Number(hasPhone(b.r)) - Number(hasPhone(a.r)) || b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
+      : b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
+  ), [scored, siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort]);
+  const topRows = useMemo(() => [...scored].sort((a, b) => b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")).slice(0, 3), [scored]);
+  const visibleRows = rows.slice(0, visibleCount);
+  const activeFilterCount = [siteFilter !== "all", phoneFilter !== "all", ratingFilter !== "all", whatsappOnly, minScore > 0].filter(Boolean).length;
+  const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(({ r }) => selected.has(r.id));
+
+  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort]);
+
+  const locationOf = (r: Lead) => [r.niche, [r.city, r.state].filter(Boolean).join("/"), searchContext?.country && searchContext.country !== "Brasil" ? searchContext.country : ""].filter(Boolean).join(" · ");
+
+  function resultActions(r: Lead, s: { score: number; reasons: string[] }, compact = false) {
+    const wa = validWhatsapp(r);
+    const isSaved = saved.includes(r.id);
+    const phone = r.phone || r.whatsapp;
+    const base = "min-h-[44px] flex-1 justify-center whitespace-nowrap !px-3 text-sm";
+    return (
+      <div className="flex flex-wrap gap-2">
+        {wa && <a className={`contact-btn contact-wpp ${base}`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+        <button type="button" className={`${isSaved ? "btn-ghost" : "btn"} ${base}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>{isSaved ? "✓ Lead salvo" : saving === r.id ? "Salvando…" : "Salvar lead"}</button>
+        <button type="button" className={`btn-ghost ${base}`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>{creatingSite === r.id ? "Abrindo Studio…" : "✦ Criar site"}</button>
+        {!compact && phone && <a className={`contact-btn contact-tel ${base}`} href={`tel:+${waDigits(phone)}`}>Ligar</a>}
+        {!compact && phone && <button type="button" className={`btn-ghost ${base}`} onClick={() => void copyPhone(r)}>Copiar telefone</button>}
+        {!compact && r.website && <a className={`btn-ghost inline-flex items-center ${base}`} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">Ver site atual ↗</a>}
       </div>
-      {searched && (<>
-        <div className="flex flex-wrap items-center gap-2">
-          <p className="text-sm text-zinc-400 mr-2">{rows.length} de {results.length} empresas (demonstração) · {niche} em {city === "Não sei" ? state : city}, raio {radius}</p>
-          {FILTERS.map(([k, l]) => <button key={k} className="chip" aria-pressed={filters.includes(k)} onClick={() => setFilters(f => f.includes(k) ? f.filter(x => x !== k) : [...f, k])}>{l}</button>)}
+    );
+  }
+
+  function resultFacts(r: Lead) {
+    const phone = r.whatsapp || r.phone;
+    return (
+      <>
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          <span className={`badge ${r.hasSite ? "badge-gray" : "badge-green"}`}>{r.hasSite ? "Com site" : "Sem site"}</span>
+          <span className={`badge ${hasPhone(r) ? "badge-gray" : "badge-amber"}`}>{hasPhone(r) ? "Com telefone" : "Sem telefone"}</span>
+          <span className={`badge ${hasRating(r) ? "badge-amber" : "badge-gray"}`}>{hasRating(r) ? "Com avaliação" : "Sem avaliação"}</span>
+          {validWhatsapp(r) && <span className="badge badge-green">WhatsApp válido</span>}
+          {r.hasWhatsappButton === false && <span className="badge badge-green">Sem botão de WhatsApp</span>}
+          {r.instagram && <span className="badge badge-gray">{r.instagram}</span>}
         </div>
-        {rows.length === 0 && <div className="card p-6 text-zinc-400">Nenhuma empresa bate com esses filtros. Tire um filtro para ver mais.</div>}
-        <div className="space-y-3">{rows.map(({ r, s }, i) => (
-          <div key={r.id} className="card p-4 flex flex-col sm:flex-row gap-4 sm:items-center animate-rise" style={{ animationDelay: `${i * 40}ms` }}>
-            <div className={`mono w-16 h-16 rounded-full grid place-items-center text-xl font-bold shrink-0 ${s.score >= 80 ? "text-emerald-400 shadow-[0_0_0_2px_#2bf09a,0_0_24px_rgba(43,240,154,.4)]" : s.score >= 60 ? "text-amber-300 shadow-[0_0_0_2px_#ffc24d]" : "text-zinc-400 shadow-[0_0_0_2px_#3a4640]"}`}>{s.score}</div>
-            <div className="flex-1 min-w-0 w-full sm:w-auto">
-              <div className="font-bold">{r.name} <span className="text-xs font-normal text-zinc-400 ml-1">{s.label}</span></div>
-              <div className="text-sm text-zinc-400 mt-0.5 break-words">{r.niche} · {r.city} · ★ {r.rating.toFixed(1)} ({r.reviews} avaliações)</div>
-              <div className="text-sm text-zinc-400 break-words">{r.phone} · {r.instagram ?? "sem Instagram"} · <span className={r.hasSite ? "" : "text-emerald-300"}>{r.hasSite ? "Com site" : "Sem site"}</span></div>
-              <div className="text-xs text-zinc-500 mt-1">{s.reasons.join(" · ")}</div>
+        <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-zinc-400">
+          <span className="break-all">{phone ? `☎ ${phone}` : "Telefone não informado"}</span>
+          {typeof r.rating === "number"
+            ? <span className="text-amber-300">★ {r.rating.toFixed(1)}{typeof r.reviews === "number" && r.reviews > 0 ? ` (${r.reviews} avaliações)` : ""}</span>
+            : typeof r.reviews === "number" && r.reviews > 0
+              ? <span>{r.reviews} avaliações</span>
+              : <span>Avaliação não informada</span>}
+        </div>
+      </>
+    );
+  }
+
+  function scoreDetails(s: { score: number; reasons: string[] }) {
+    return (
+      <details className="mt-3 rounded-xl border border-white/[0.07] bg-black/25 px-3 py-2.5">
+        <summary className="flex min-h-[32px] cursor-pointer select-none items-center gap-2 text-xs font-semibold text-zinc-400 hover:text-emerald-300">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400/70" aria-hidden="true" />Por que esse score?
+        </summary>
+        <ul className="mt-2 space-y-1 text-xs leading-relaxed text-zinc-400">
+          <li><b className="text-zinc-200">35 · Base</b> — todo lead começa com 35 pontos</li>
+          {s.reasons.map((reason, i) => <li key={i}>{reason}</li>)}
+          <li className="mt-1.5 flex items-center justify-between border-t border-white/[0.07] pt-1.5"><span className="font-bold text-zinc-200">Total</span><b className="mono text-sm text-emerald-400">{s.score}</b></li>
+        </ul>
+      </details>
+    );
+  }
+
+  return (
+    <div className="space-y-4 sm:space-y-5">
+      <PageHeader eyebrow="VIPER Hunter · Prospecção" title="VIPER Hunter" description="Encontre empresas reais, veja quem tem mais chance de virar cliente e salve os melhores leads. Telefone, site e avaliação só aparecem quando a fonte informa — confirme antes de ligar." />
+
+      <div className="grid lg:grid-cols-[1fr_auto] gap-4 items-start">
+        <section className="card card-premium p-4 sm:p-6 fade-up" aria-label="Filtros da busca">
+          <div className="flex items-start gap-3 mb-4 sm:mb-5">
+            <span className="icon-chip shrink-0" aria-hidden="true">⌕</span>
+            <div className="min-w-0">
+              <h2 className="section-title">Buscar empresas</h2>
+              <p className="hint mt-0.5">Escolha o nicho e a região — o Hunter ordena quem mais vale o contato.</p>
             </div>
-            <button className={`${saved.includes(r.name) ? "btn-ghost" : "btn"} w-full sm:w-auto shrink-0`} disabled={saved.includes(r.name)} onClick={() => saveLead(r, s.score)}>{saved.includes(r.name) ? "Lead salvo" : "Salvar lead"}</button>
-          </div>))}
+          </div>
+          <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
+            <label className="sm:col-span-2 md:col-span-1"><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Nicho</span>
+              <select value={niche} onChange={e => setNiche(e.target.value)}>{NICHE_GROUPS.map(g => (<optgroup key={g.group} label={g.group}>{g.niches.map(n => <option key={n}>{n}</option>)}</optgroup>))}</select>
+            </label>
+            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">País</span><select value={country} onChange={e => { const v = e.target.value; setCountry(v); setCity(""); setState(v === "Brasil" ? "CE" : ""); }}><option value="">Não sei</option>{COUNTRIES.map(c => <option key={c}>{c}</option>)}</select></label>
+            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Estado{isBrazil ? "" : " / província"}</span>{isBrazil ? (
+              <select value={state} onChange={e => { setState(e.target.value); setCity(""); }}>{UFS.map(u => <option key={u}>{u}</option>)}</select>
+            ) : (
+              <input type="text" value={state} onChange={e => setState(e.target.value)} placeholder="Não sei — deixe em branco" />
+            )}</label>
+            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Cidade</span>{isBrazil ? (
+              <select value={city} onChange={e => setCity(e.target.value)}><option value="">Não sei (todo o estado)</option>{cityOptions.map(c => <option key={c} value={c}>{c}</option>)}</select>
+            ) : (
+              <input type="text" value={city} onChange={e => setCity(e.target.value)} placeholder="Digite a cidade (ou deixe em branco)" />
+            )}</label>
+            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Raio</span><select value={radius} onChange={e => setRadius(e.target.value)}>{["5 km", "15 km", "30 km", "50 km", "100 km"].map(o => <option key={o}>{o}</option>)}</select></label>
+          </div>
+          <div className="mt-5">
+            <button className="btn btn-shine anim-glow w-full sm:w-auto px-7 max-sm:!py-3.5 max-sm:text-base" onClick={() => search()} disabled={searching}>{searching ? "Buscando…" : "Buscar empresas"}</button>
+          </div>
+          <div className="divider my-4" aria-hidden="true" />
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mr-1">Populares:</span>
+            {POPULAR_NICHES.map(n => (
+              <button key={n} type="button" className="chip max-sm:!px-3.5 max-sm:!py-2" aria-pressed={niche === n} onClick={() => setNiche(n)}>{n}</button>
+            ))}
+          </div>
+          <p className="hint mt-4">{searchContext && results.length ? `Última busca: ${searchContext.niche} em ${searchContext.city || searchContext.state}${searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""}, raio de ${searchContext.radius}.` : "Escolha o nicho e a região e toque em Buscar empresas."}</p>
+        </section>
+        <div className="card p-4 sm:p-5 w-full sm:max-w-[300px] mx-auto lg:mx-0 fade-up-1" aria-label="Radar de empresas">
+          <div className="flex items-start gap-3 mb-2">
+            <span className="icon-chip shrink-0" aria-hidden="true">◎</span>
+            <div className="min-w-0">
+              <h2 className="section-title">Radar</h2>
+              <p className="hint mt-0.5">Cada ponto é uma empresa da busca atual.</p>
+            </div>
+          </div>
+          <div className="grid place-items-center">
+            <Radar size={250} blips={rows.map(({ r, s }) => ({ id: r.id, score: s.score }))} />
+          </div>
+          <p className="hint text-center mt-1">{rows.length ? `${rows.length} ${rows.length === 1 ? "empresa" : "empresas"} no radar` : "Faça uma busca para ver os pontos."}</p>
         </div>
+      </div>
+
+      {savedSearches.length > 0 && (
+        <section className="card p-4 sm:p-5 fade-up-1" aria-label="Buscas salvas">
+          <div className="mb-3">
+            <h2 className="section-title">Buscas salvas</h2>
+            <p className="hint mt-0.5">Toque numa busca para rodar de novo com os mesmos filtros.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {savedSearches.map(s => (
+              <button key={s.id} type="button" className="chip max-sm:!px-3.5 max-sm:!py-2 max-w-full break-words text-left" disabled={searching} onClick={() => search({ niche: s.niche, city: s.city, state: s.state ?? "", country: s.country })}>
+                {s.niche} · {[s.city || s.state, s.country && s.country !== "Brasil" ? s.country : ""].filter(Boolean).join(", ")}{s.count ? ` (${s.count})` : ""}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {searching && (
+        <div className="space-y-3 fade-up" role="status" aria-label="Buscando empresas">
+          <div className="flex items-center gap-2 px-1">
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+            <span className="text-sm text-zinc-400">Buscando empresas em {place}…</span>
+          </div>
+          {[0, 1, 2].map(i => (
+            <div key={i} className="card p-4 sm:p-5 space-y-3">
+              <div className="flex gap-4">
+                <div className="skeleton h-[72px] w-[72px] rounded-full shrink-0" />
+                <div className="flex-1 space-y-2 pt-1"><div className="skeleton h-5 w-2/3" /><div className="skeleton h-4 w-1/2" /><div className="skeleton h-4 w-1/3" /></div>
+              </div>
+              <div className="skeleton h-9 w-full" />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {!searched ? (
+        <div className="fade-up-1">
+          <EmptyState title="Faça a sua primeira busca" description="Os resultados aparecem aqui com Lead Score de 0 a 100, telefone e WhatsApp para o contato." />
+        </div>
+      ) : searchError ? (
+        <div className="fade-up-1">
+          <ErrorBox message={searchError} onRetry={() => search()} />
+          {unsupportedNiche && <p className="hint text-center mt-3">Esse nicho ainda não tem cobertura no mapa — escolha outro nicho na lista acima.</p>}
+        </div>
+      ) : (<>
+        <section className="card card-premium p-4 sm:p-5 fade-up-1" aria-label="Informações e filtros dos resultados">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="eyebrow">Informações da busca</p>
+              <h2 className="section-title mt-1">O que foi encontrado</h2>
+              <p className="hint mt-1">
+                {searchContext ? `${searchContext.niche} em ${searchContext.city || searchContext.state}${searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""} · raio de ${searchContext.radius}` : "Resultados da busca atual"}
+                {" · "}Fonte: {source === "foursquare" ? "Foursquare" : "OpenStreetMap"}
+              </p>
+            </div>
+            <button
+              type="button"
+              className={`${selectMode ? "btn" : "btn-ghost"} min-h-[44px] shrink-0 !px-3.5 text-sm`}
+              aria-pressed={selectMode}
+              onClick={() => { setSelectMode(v => !v); setSelected(new Set()); }}
+            >
+              {selectMode ? "Sair da seleção" : "Selecionar empresas"}
+            </button>
+          </div>
+
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6" aria-label="Resumo clicável dos resultados">
+            {[
+              { label: "Encontradas", value: counts.total, sub: "nesta busca", active: activeFilterCount === 0, action: clearResultFilters },
+              { label: "Sem site", value: counts.noSite, sub: "oportunidade direta", active: siteFilter === "no", action: () => setSiteFilter(siteFilter === "no" ? "all" : "no") },
+              { label: "Com telefone", value: counts.withPhone, sub: "prontas para contato", active: phoneFilter === "yes", action: () => setPhoneFilter(phoneFilter === "yes" ? "all" : "yes") },
+              { label: "Com avaliação", value: counts.withRating, sub: "nota conhecida", active: ratingFilter === "yes", action: () => setRatingFilter(ratingFilter === "yes" ? "all" : "yes") },
+              { label: "Com WhatsApp", value: counts.withWhatsapp, sub: "celular validado", active: whatsappOnly, action: () => setWhatsappOnly(v => !v) },
+              { label: "Score médio", value: counts.average, sub: `${counts.excellent} excelente${counts.excellent === 1 ? "" : "s"} (80+)`, active: minScore === 80, action: () => setMinScore(minScore === 80 ? 0 : 80) },
+            ].map(stat => (
+              <button
+                key={stat.label}
+                type="button"
+                onClick={stat.action}
+                aria-pressed={stat.active}
+                className={`min-w-0 rounded-2xl border p-3 text-left transition active:scale-[.98] ${stat.active ? "border-emerald-400/60 bg-emerald-400/[0.09]" : "border-white/[0.08] bg-black/25 hover:border-emerald-400/30"}`}
+              >
+                <span className="block truncate text-[11px] font-bold uppercase tracking-[0.07em] text-zinc-400">{stat.label}</span>
+                <b className="mono mt-1 block text-[26px] leading-none text-white">{stat.value}</b>
+                <span className="mt-1 block text-[11px] leading-snug text-zinc-500">{stat.sub}</span>
+              </button>
+            ))}
+          </div>
+
+          <details className="mt-3 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-2.5">
+            <summary className="flex min-h-[40px] cursor-pointer select-none items-center justify-between gap-3 text-sm font-bold text-zinc-200">
+              <span>ⓘ Informações: como entender o score e os filtros</span><span className="text-emerald-300">Abrir</span>
+            </summary>
+            <div className="grid gap-3 border-t border-white/[0.07] pt-3 text-[13px] leading-relaxed text-zinc-400 sm:grid-cols-2">
+              <p><b className="text-zinc-100">Lead Score (0–100):</b> quanto maior, maior a chance de a empresa precisar de um site e valer o contato. <b className="text-emerald-300">80+</b> excelente · <b className="text-amber-300">60–79</b> boa · <b className="text-zinc-200">40–59</b> moderada · abaixo de 40, prioridade menor.</p>
+              <p><b className="text-zinc-100">Sem site</b> mostra quem ainda não tem site identificado. <b className="text-zinc-100">Com telefone</b> mostra quem dá para contatar agora. <b className="text-zinc-100">Com avaliação</b> mostra só quem tem nota/avaliações conhecidas; “sem avaliação” significa dado desconhecido, não empresa ruim.</p>
+              <p>Os filtros se somam: por exemplo, <b className="text-zinc-100">Sem site + Com telefone + Score 60+</b> deixa só empresas sem site, contatáveis e com boa oportunidade.</p>
+              <p>{source === "foursquare" ? "Fonte: Foursquare." : "Fonte: © OpenStreetMap contributors."} Telefone, site e avaliação só aparecem quando a fonte informa. Confira os dados antes de ligar ou mandar mensagem.</p>
+            </div>
+          </details>
+
+          <div className="divider my-4" aria-hidden="true" />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-white">Escolha o que quer ver</h3>
+              <p className="hint mt-0.5"><b className="text-emerald-300">{rows.length}</b> de {results.length} empresas com os filtros atuais{activeFilterCount ? ` · ${activeFilterCount} filtro${activeFilterCount > 1 ? "s" : ""} ativo${activeFilterCount > 1 ? "s" : ""}` : ""}</p>
+            </div>
+            {activeFilterCount > 0 && <button type="button" className="btn-ghost min-h-[44px] !px-3.5 text-sm" onClick={clearResultFilters}>Limpar filtros ✕</button>}
+          </div>
+
+          <div className="mt-3 grid gap-3 lg:grid-cols-3">
+            {[
+              {
+                label: "Site", value: siteFilter, set: (v: string) => setSiteFilter(v as SiteFilter),
+                options: [["all", `Todos (${counts.total})`], ["no", `Sem site (${counts.noSite})`], ["yes", `Com site (${counts.withSite})`]],
+              },
+              {
+                label: "Telefone", value: phoneFilter, set: (v: string) => setPhoneFilter(v as PhoneFilter),
+                options: [["all", `Todos (${counts.total})`], ["yes", `Com telefone (${counts.withPhone})`], ["no", `Sem telefone (${counts.noPhone})`]],
+              },
+              {
+                label: "Avaliação", value: ratingFilter, set: (v: string) => setRatingFilter(v as RatingFilter),
+                options: [["all", `Todas (${counts.total})`], ["yes", `Com avaliação (${counts.withRating})`], ["no", `Sem avaliação (${counts.noRating})`]],
+              },
+            ].map(group => (
+              <div key={group.label} className="rounded-2xl border border-white/[0.07] bg-black/20 p-2.5">
+                <p className="px-1 pb-2 text-[11px] font-bold uppercase tracking-wider text-zinc-500">{group.label}</p>
+                <div className="flex flex-wrap gap-1.5" role="group" aria-label={`Filtro: ${group.label}`}>
+                  {group.options.map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className="chip min-h-[42px] flex-1 whitespace-nowrap !px-3 font-bold"
+                      aria-pressed={group.value === value}
+                      onClick={() => group.set(value)}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-3 grid gap-3 sm:grid-cols-3">
+            <button
+              type="button"
+              className="chip min-h-[48px] !rounded-xl !px-3.5 text-left font-bold"
+              aria-pressed={whatsappOnly}
+              onClick={() => setWhatsappOnly(v => !v)}
+            >
+              {whatsappOnly ? "✓ " : ""}Só com WhatsApp ({counts.withWhatsapp})
+            </button>
+            <label>
+              <span className="sr-only">Lead Score mínimo</span>
+              <select value={minScore} onChange={e => setMinScore(Number(e.target.value))} className="!mt-0 min-h-[48px] cursor-pointer !rounded-xl" aria-label="Lead Score mínimo">
+                <option value={0}>Score: todos</option>
+                <option value={40}>Score: 40 ou mais</option>
+                <option value={60}>Score: 60 ou mais</option>
+                <option value={80}>Score: 80 ou mais</option>
+              </select>
+            </label>
+            <label>
+              <span className="sr-only">Ordenar resultados</span>
+              <select value={sort} onChange={e => setSort(e.target.value as SortKey)} className="!mt-0 min-h-[48px] cursor-pointer !rounded-xl" aria-label="Ordenar resultados">
+                {SORTS.map(([k, l]) => <option key={k} value={k}>Ordenar: {l}</option>)}
+              </select>
+            </label>
+          </div>
+        </section>
+
+        {topRows.length > 0 && (
+          <section className="card card-premium overflow-hidden p-4 sm:p-6" aria-label="Top oportunidades desta busca">
+            <div className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="eyebrow">Comece por aqui</p>
+                <h2 className="section-title mt-1">Top oportunidades desta busca</h2>
+                <p className="hint mt-0.5">Os 3 maiores Lead Scores da busca — salve, crie o site ou entre em contato primeiro.</p>
+              </div>
+              <span className="badge badge-gray shrink-0">{source === "foursquare" ? "Foursquare" : "OpenStreetMap"}</span>
+            </div>
+            <div className="mt-4 grid gap-3 md:grid-cols-3">
+              {topRows.map(({ r, s }, i) => (
+                <article
+                  key={r.id}
+                  className={`relative overflow-hidden rounded-2xl border p-4 animate-rise hover-lift ${i === 0 ? "border-emerald-400/50 bg-emerald-400/[0.06] shadow-[0_0_34px_-12px_rgba(43,240,154,.65)]" : "border-white/10 bg-black/30"} ${selected.has(r.id) ? "!border-emerald-300" : ""}`}
+                  style={{ animationDelay: `${i * 60}ms` }}
+                >
+                  <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />
+                  <div className="flex items-start gap-3">
+                    {selectMode && (
+                      <label className="grid min-h-[44px] min-w-[34px] cursor-pointer place-items-center" aria-label={`Selecionar ${r.name}`}>
+                        <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-emerald-400" />
+                      </label>
+                    )}
+                    <ScoreRing score={s.score} size={62} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <b className="break-words text-[16px] leading-snug text-white">{r.name}</b>
+                        <span className={`mono shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold ${i === 0 ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-200" : "border-white/10 bg-white/[0.04] text-zinc-300"}`}>#{i + 1}</span>
+                      </div>
+                      <span className="mt-1 block break-words text-[13px] text-zinc-400">{locationOf(r)}</span>
+                      <span className={`badge mt-2 ${s.score >= 80 ? "badge-green" : s.score >= 60 ? "badge-amber" : "badge-gray"}`}>{s.label}</span>
+                    </div>
+                  </div>
+                  {resultFacts(r)}
+                  <div className="mt-3.5 border-t border-white/[0.07] pt-3.5">{resultActions(r, s, true)}</div>
+                  {scoreDetails(s)}
+                </article>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <div className="flex flex-wrap items-end justify-between gap-2 px-1 pt-1">
+          <div>
+            <h2 className="section-title">Empresas encontradas</h2>
+            <p className="hint mt-0.5">Mostrando {Math.min(visibleCount, rows.length)} de {rows.length} com os filtros escolhidos.</p>
+          </div>
+          <p className="text-xs text-zinc-500">{sort === "score" ? "Maior score primeiro" : sort === "phone" ? "Com telefone primeiro" : "Nome A–Z"}</p>
+        </div>
+
+        {selectMode && (
+          <section className="sticky top-[4.35rem] z-30 rounded-2xl border border-emerald-400/30 p-3 shadow-[0_20px_44px_-20px_rgba(0,0,0,.95),0_0_30px_-14px_rgba(43,240,154,.55)]" style={{ background: "#07100b" }} aria-label="Salvar empresas selecionadas">
+            <div className="flex flex-wrap items-center gap-2">
+              <b className="mr-1 text-sm text-white tabular-nums">{selected.size} selecionada{selected.size === 1 ? "" : "s"}</b>
+              <button
+                type="button"
+                className="btn-ghost min-h-[44px] !px-3 text-sm"
+                disabled={!visibleRows.length || bulkSaving}
+                onClick={() => setSelected(current => {
+                  const next = new Set(current);
+                  if (allVisibleSelected) visibleRows.forEach(({ r }) => next.delete(r.id));
+                  else visibleRows.forEach(({ r }) => next.add(r.id));
+                  return next;
+                })}
+              >
+                {allVisibleSelected ? "Desmarcar visíveis" : "Selecionar visíveis"}
+              </button>
+              <button type="button" className="btn-ghost min-h-[44px] !px-3 text-sm" disabled={!selected.size || bulkSaving} onClick={() => setSelected(new Set())}>Limpar</button>
+              <button type="button" className="btn min-h-[44px] flex-1 !px-4 text-sm sm:flex-none" disabled={!selected.size || bulkSaving} onClick={() => void saveSelected()}>
+                {bulkSaving ? "Salvando…" : `Salvar selecionados (${selected.size})`}
+              </button>
+            </div>
+            <p className="hint mt-2">Quem já estiver nos seus leads é reconhecido e não é duplicado.</p>
+          </section>
+        )}
+
+        {rows.length === 0 && results.length === 0 && <EmptyState title="Nenhuma empresa encontrada" description={`Nenhuma empresa de ${searchContext?.niche ?? niche} foi encontrada num raio de ${searchContext?.radius ?? radius} de ${place}. Tente um raio maior, outra cidade ou outro nicho.`} action={<button type="button" className="btn-ghost min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />}
+        {rows.length === 0 && results.length > 0 && <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros para ver a busca inteira." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />}
+
+        <section className="grid gap-3 sm:gap-4 lg:grid-cols-2" aria-label="Resultados da busca">
+          {visibleRows.map(({ r, s }, i) => (
+            <article
+              key={r.id}
+              className={`card relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${selected.has(r.id) ? "!border-emerald-400/60" : ""}`}
+              style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
+            >
+              <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />
+              <div className="flex items-start gap-3 sm:gap-4">
+                {selectMode && (
+                  <label className="grid min-h-[44px] min-w-[34px] cursor-pointer place-items-center" aria-label={`Selecionar ${r.name}`}>
+                    <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-emerald-400" />
+                  </label>
+                )}
+                <ScoreRing score={s.score} size={68} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                    <h3 className="break-words text-[16px] font-bold leading-snug tracking-tight text-white">{r.name}</h3>
+                    <span className={`badge ${s.score >= 80 ? "badge-green" : s.score >= 60 ? "badge-amber" : "badge-gray"}`}>{s.label}</span>
+                    {saved.includes(r.id) && <span className="badge badge-green">✓ Nos leads</span>}
+                  </div>
+                  <p className="mt-1 break-words text-[13px] text-zinc-400">{locationOf(r)}</p>
+                  {resultFacts(r)}
+                </div>
+              </div>
+              <div className="mt-4 border-t border-white/[0.07] pt-3.5">{resultActions(r, s)}</div>
+              {scoreDetails(s)}
+            </article>
+          ))}
+        </section>
+
+        {rows.length > visibleCount && (
+          <div className="flex flex-col items-center gap-2 pt-1">
+            <p className="hint">Mostrando {visibleCount} de {rows.length} empresas com os filtros atuais</p>
+            <button type="button" className="btn-ghost min-h-[48px] !px-5" onClick={() => setVisibleCount(v => v + PAGE_SIZE)}>Ver mais empresas ({rows.length - visibleCount} restantes)</button>
+          </div>
+        )}
       </>)}
-      {toast && <div role="status" className="fixed bottom-24 md:bottom-6 right-4 card glow px-4 py-3 text-sm text-emerald-300 z-30 animate-rise">{toast}</div>}
+      <Toast toast={t.toast} onClose={t.close} />
     </div>
   );
 }
