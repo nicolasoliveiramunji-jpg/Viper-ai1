@@ -38,16 +38,12 @@ export function computePlanExpiry(plan: PlanId, startedAt: Date | string): Date 
 export function planStatus(plan: PlanId | null, expiresAt: Date | string | null, now: Date = new Date()): PlanStatus {
   if (!plan) return "none";
   if (PLAN_DURATION_MONTHS[plan] === null) return "active"; // Vitalício
-  if (!expiresAt) return "expired"; // plano com duração mas sem vencimento registrado
+  // Sem vencimento registrado não dá para afirmar que venceu: o plano
+  // existe e nenhuma data de expiração foi gravada (é o caso dos donos
+  // e de cadastros antigos). Antes isto voltava "expired" e o painel
+  // mostrava todo mundo como "Plano expirado" sem ser verdade.
+  if (!expiresAt) return "active";
   const exp = new Date(expiresAt);
-  if (Number.isNaN(exp.getTime())) return "expired";
+  if (Number.isNaN(exp.getTime())) return "active";
   return exp.getTime() > now.getTime() ? "active" : "expired";
-}
-
-/** Quantos dias faltam para o vencimento (negativo = vencido). null = sem vencimento. */
-export function daysUntilExpiry(expiresAt: Date | string | null, now: Date = new Date()): number | null {
-  if (!expiresAt) return null;
-  const exp = new Date(expiresAt);
-  if (Number.isNaN(exp.getTime())) return null;
-  return Math.floor((exp.getTime() - now.getTime()) / 86_400_000);
 }
