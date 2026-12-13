@@ -15,6 +15,14 @@ export const metadata: Metadata = {
   description: "Prospecção de empresas sem site profissional e criação de sites com IA.",
   // PWA instalável: o navegador lê o manifest para oferecer "Instalar app".
   manifest: "/manifest.json",
+  metadataBase: new URL("https://viperai-tau.vercel.app"),
+  openGraph: {
+    title: "AURORA AI — Encontre. Pontue. Venda. Publique.",
+    description: "Prospecte empresas, crie sites e cardápios com IA.",
+    type: "website",
+    images: [{ url: "/aurora-og.jpg", width: 1200, height: 630, alt: "AURORA AI" }],
+  },
+  twitter: { card: "summary_large_image", title: "AURORA AI", description: "Prospecte empresas, crie sites e cardápios com IA.", images: ["/aurora-og.jpg"] },
   appleWebApp: { capable: true, title: "AURORA AI", statusBarStyle: "black-translucent" },
   icons: {
     icon: [

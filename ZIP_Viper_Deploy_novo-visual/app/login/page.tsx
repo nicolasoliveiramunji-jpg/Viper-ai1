@@ -298,7 +298,8 @@ function AuthShell({ children }: { children: React.ReactNode }) {
         <span className="mt-3 block h-px w-16 bg-gradient-to-r from-transparent via-[#22d3ee]/60 to-transparent" aria-hidden="true" />
       </div>
 
-      <div className="card card-premium glow mt-6 p-5 sm:p-7">
+      <img src="/aurora-capa.jpg" alt="AURORA AI — Prospecte empresas, crie sites e cardápios com IA" width={1600} height={900} className="mt-6 w-full rounded-2xl border border-cyan-400/25 shadow-[0_24px_48px_-20px_rgba(34,211,238,.45)]" />
+      <div className="card card-premium glow mt-4 p-5 sm:p-7">
         {children}
       </div>
 

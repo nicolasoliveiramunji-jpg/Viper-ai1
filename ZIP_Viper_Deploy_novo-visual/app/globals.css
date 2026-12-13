@@ -69,7 +69,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible, a:focus-visible
 .splash {
   position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center;
   background: #020617;
-  background-image: radial-gradient(700px 420px at 50% 30%, rgba(34,211,238,.12), transparent 65%);
+  background-image: linear-gradient(rgba(2,6,23,.55), rgba(2,6,23,.78)), url("/aurora-capa.jpg");
+  background-size: cover; background-position: center;
   transition: opacity .4s ease; padding: 1.5rem;
 }
 .splash-inner { width: 100%; max-width: 22rem; display: flex; flex-direction: column; align-items: center; text-align: center; }
@@ -377,7 +378,7 @@ button:disabled { cursor: not-allowed; opacity: .6; }
 }
 .login-shell::before {
   content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background-image: url("/viper-hero.svg"); background-size: 720px auto; background-position: center 12%; background-repeat: no-repeat;
+  background-image: url("/aurora-capa.jpg"); background-size: cover; background-position: center 12%; background-repeat: no-repeat;
   opacity: .35; -webkit-mask-image: radial-gradient(closest-side at 50% 18%, #000, transparent); mask-image: radial-gradient(closest-side at 50% 18%, #000, transparent);
 }
 .splash-ring { position: absolute; border-radius: 999px; border: 1px solid rgba(34,211,238,.25); animation: splash-ring 2.4s ease-out infinite; }
