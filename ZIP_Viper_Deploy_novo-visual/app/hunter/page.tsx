@@ -7,6 +7,7 @@ import PageHeader from "../../components/ui/PageHeader";
 import EmptyState, { ErrorBox } from "../../components/ui/EmptyState";
 import Toast from "../../components/Toast";
 import { useToastState } from "../../components/ui/useToastState";
+import Picker, { type PickerOption } from "../../components/ui/Picker";
 import { NICHE_GROUPS } from "../../lib/niches";
 import { CITIES_BY_UF } from "../../lib/groups";
 import { leadScore, scoreLabel, waDigits, type Lead } from "../../lib/score";
@@ -17,6 +18,7 @@ import { isBrazilianMobile } from "../../lib/osm-search";
 type HunterResult = Lead & { score: number; reasons: string[] };
 
 const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
+const UF_NAMES: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" };
 /** Países da busca mundial (nomes em PT-BR, como o Nominatim entende). */
 const COUNTRIES = ["Brasil", "Portugal", "Estados Unidos", "Canadá", "México", "Argentina", "Chile", "Colômbia", "Peru", "Uruguai", "Paraguai", "Bolívia", "Venezuela", "Equador", "Espanha", "França", "Itália", "Alemanha", "Reino Unido", "Irlanda", "Países Baixos", "Bélgica", "Suíça", "Áustria", "Polônia", "Grécia", "Turquia", "Rússia", "Ucrânia", "Suécia", "Noruega", "Dinamarca", "Finlândia", "Austrália", "Nova Zelândia", "Japão", "China", "Coreia do Sul", "Índia", "Indonésia", "Tailândia", "Vietnã", "Filipinas", "Malásia", "Singapura", "Emirados Árabes Unidos", "Arábia Saudita", "Israel", "Egito", "Marrocos", "Nigéria", "Quênia", "África do Sul", "Angola", "Moçambique"];
 /** Quantos resultados aparecem de cada vez na lista (o resto vem com "Ver mais"). */
@@ -81,10 +83,48 @@ export default function Hunter() {
   // Fora do Brasil não há lista viável de cidades: campo de texto
   // livre, geocodificado pelo Nominatim (vazio = "Não sei", busca a
   // região inteira). O mesmo vale para o estado/província.
-  const cityOptions = useMemo(() => {
-    const list = CITIES_BY_UF[state] ?? [];
-    return city && !list.includes(city) ? [city, ...list] : list;
-  }, [state, city]);
+  // TODAS as cidades do estado (IBGE via /api/cities; CE = 184).
+  // Enquanto carrega ou se o IBGE cair, usa as principais embutidas.
+  const [allCities, setAllCities] = useState<string[]>([]);
+  const [citiesSource, setCitiesSource] = useState<"ibge" | "fallback" | "">("");
+  const [loadingCities, setLoadingCities] = useState(false);
+  useEffect(() => {
+    if (!isBrazil || !state) return;
+    let alive = true;
+    setLoadingCities(true);
+    fetch(`/api/cities?uf=${state}`)
+      .then(r => r.json())
+      .then(d => {
+        if (!alive) return;
+        setAllCities(Array.isArray(d?.cities) ? d.cities : []);
+        setCitiesSource(d?.source === "ibge" ? "ibge" : "fallback");
+      })
+      .catch(() => { if (alive) { setAllCities([]); setCitiesSource("fallback"); } })
+      .finally(() => { if (alive) setLoadingCities(false); });
+    return () => { alive = false; };
+  }, [isBrazil, state]);
+
+  const cityPickerOptions = useMemo<PickerOption[]>(() => {
+    const popular = CITIES_BY_UF[state] ?? [];
+    const all = allCities.length ? allCities : popular;
+    const rest = all.filter(c => !popular.includes(c));
+    const opts: PickerOption[] = [
+      { value: "", label: "Não sei (todo o estado)", hint: "Buscar no estado inteiro" },
+      ...popular.filter(c => all.includes(c)).map(c => ({ value: c, label: c, group: "Mais buscadas" })),
+      ...rest.map(c => ({ value: c, label: c, group: `Todas as cidades de ${UF_NAMES[state] ?? state} (${all.length})` })),
+    ];
+    if (city && !opts.some(o => o.value === city)) opts.splice(1, 0, { value: city, label: city, group: "Cidade atual" });
+    return opts;
+  }, [state, city, allCities]);
+
+  const nicheOptions = useMemo<PickerOption[]>(
+    () => NICHE_GROUPS.flatMap(g => g.niches.map(n => ({ value: n, label: n, group: g.group }))), []);
+  const countryOptions = useMemo<PickerOption[]>(
+    () => [{ value: "", label: "Não sei" }, ...COUNTRIES.map(c => ({ value: c, label: c }))], []);
+  const stateOptions = useMemo<PickerOption[]>(
+    () => UFS.map(u => ({ value: u, label: `${u} — ${UF_NAMES[u]}` })), []);
+  const radiusOptions = useMemo<PickerOption[]>(
+    () => ["5 km", "15 km", "30 km", "50 km", "100 km"].map(o => ({ value: o, label: o })), []);
 
   // Buscas salvas: uma só fonte (recordSearch/listSearches em
   // lib/data.ts, chave viper_searches) — sem espelho local separado.
@@ -313,21 +353,29 @@ export default function Hunter() {
             </div>
           </div>
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
-            <label className="sm:col-span-2 md:col-span-1"><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Nicho</span>
-              <select value={niche} onChange={e => setNiche(e.target.value)}>{NICHE_GROUPS.map(g => (<optgroup key={g.group} label={g.group}>{g.niches.map(n => <option key={n}>{n}</option>)}</optgroup>))}</select>
-            </label>
-            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">País</span><select value={country} onChange={e => { const v = e.target.value; setCountry(v); setCity(""); setState(v === "Brasil" ? "CE" : ""); }}><option value="">Não sei</option>{COUNTRIES.map(c => <option key={c}>{c}</option>)}</select></label>
-            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Estado{isBrazil ? "" : " / província"}</span>{isBrazil ? (
-              <select value={state} onChange={e => { setState(e.target.value); setCity(""); }}>{UFS.map(u => <option key={u}>{u}</option>)}</select>
+            <div className="sm:col-span-2 md:col-span-1"><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Nicho</span>
+              <Picker value={niche} onChange={setNiche} options={nicheOptions} searchPlaceholder="Buscar nicho…" ariaLabel="Nicho" />
+            </div>
+            <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">País</span><Picker value={country} onChange={v => { setCountry(v); setCity(""); setState(v === "Brasil" ? "CE" : ""); }} options={countryOptions} searchPlaceholder="Buscar país…" ariaLabel="País" /></div>
+            <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Estado{isBrazil ? "" : " / província"}</span>{isBrazil ? (
+              <Picker value={state} onChange={v => { setState(v); setCity(""); }} options={stateOptions} searchPlaceholder="Buscar estado…" ariaLabel="Estado" />
             ) : (
               <input type="text" value={state} onChange={e => setState(e.target.value)} placeholder="Não sei — deixe em branco" />
-            )}</label>
-            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Cidade</span>{isBrazil ? (
-              <select value={city} onChange={e => setCity(e.target.value)}><option value="">Não sei (todo o estado)</option>{cityOptions.map(c => <option key={c} value={c}>{c}</option>)}</select>
+            )}</div>
+            <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Cidade</span>{isBrazil ? (
+              <Picker
+                value={city}
+                onChange={setCity}
+                options={cityPickerOptions}
+                placeholder="Não sei (todo o estado)"
+                searchPlaceholder="Buscar cidade…"
+                ariaLabel="Cidade"
+                footer={loadingCities ? "Carregando todas as cidades…" : citiesSource === "ibge" ? `${allCities.length} cidades de ${UF_NAMES[state] ?? state} · fonte IBGE` : "Mostrando as principais cidades (IBGE indisponível agora)"}
+              />
             ) : (
               <input type="text" value={city} onChange={e => setCity(e.target.value)} placeholder="Digite a cidade (ou deixe em branco)" />
-            )}</label>
-            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Raio</span><select value={radius} onChange={e => setRadius(e.target.value)}>{["5 km", "15 km", "30 km", "50 km", "100 km"].map(o => <option key={o}>{o}</option>)}</select></label>
+            )}</div>
+            <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Raio</span><Picker value={radius} onChange={setRadius} options={radiusOptions} searchable={false} ariaLabel="Raio" /></div>
           </div>
           <div className="mt-5">
             <button className="btn btn-shine anim-glow w-full sm:w-auto px-7 max-sm:!py-3.5 max-sm:text-base" onClick={() => search()} disabled={searching}>{searching ? "Buscando…" : "Buscar empresas"}</button>

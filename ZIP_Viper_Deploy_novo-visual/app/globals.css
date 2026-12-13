@@ -751,3 +751,73 @@ html[data-theme="light"] .aurora-sidebar .text-zinc-500,
 html[data-theme="light"] .aurora-drawer .text-zinc-500 { color: #40597a; }
 html[data-theme="light"] .aurora-sidebar .text-zinc-400,
 html[data-theme="light"] .aurora-drawer .text-zinc-400 { color: #2c3e57; }
+
+/* ---- Painel de escolha AURORA (Picker, 2026-12-13) ----
+   Substitui o select nativo no Hunter: botão + painel próprio com
+   busca, azul escuro/ciano/roxo; claro legível. */
+.aurora-picker { position: relative; margin-top: .35rem; }
+.aurora-picker-btn {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  background: rgba(3,7,20,.8); border: 1px solid rgba(255,255,255,.1); border-radius: 11px;
+  padding: .62rem .8rem; color: #fff; font-size: .95rem; text-align: left; cursor: pointer;
+  transition: border-color .15s, box-shadow .15s; min-height: 44px;
+}
+.aurora-picker-btn:hover, .aurora-picker-btn[aria-expanded="true"] {
+  border-color: var(--venom); box-shadow: 0 0 0 3px rgba(34,211,238,.18);
+}
+.aurora-picker-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.aurora-picker-placeholder { color: var(--ash); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.aurora-picker-chevron { color: var(--venom); transition: transform .18s; flex-shrink: 0; }
+.aurora-picker-chevron.open { transform: rotate(180deg); }
+.aurora-picker-panel {
+  position: absolute; z-index: 60; top: calc(100% + 6px); left: 0;
+  width: min(340px, calc(100vw - 2rem));
+  background: linear-gradient(180deg, #0a1830, #071426);
+  border: 1px solid rgba(34,211,238,.35); border-radius: 16px;
+  box-shadow: 0 24px 48px -16px rgba(0,0,0,.85), 0 0 32px -12px rgba(168,85,247,.45);
+  overflow: hidden; animation: aurora-picker-in .16s ease;
+}
+@keyframes aurora-picker-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.aurora-picker-search {
+  display: flex; align-items: center; gap: .45rem; padding: .55rem .7rem;
+  border-bottom: 1px solid rgba(34,211,238,.18); color: var(--venom);
+}
+.aurora-picker-search input {
+  flex: 1; min-width: 0; background: transparent; border: none; margin: 0; padding: .3rem 0;
+  color: #fff; font-size: .95rem;
+}
+.aurora-picker-search input:focus { box-shadow: none; border: none; }
+.aurora-picker-search input::placeholder { color: #7d93b5; }
+.aurora-picker-search button { color: var(--ash); padding: .25rem .4rem; cursor: pointer; }
+.aurora-picker-list { max-height: min(46vh, 340px); overflow-y: auto; overscroll-behavior: contain; padding: .35rem; }
+.aurora-picker-group {
+  padding: .55rem .6rem .25rem; font-size: .65rem; font-weight: 800;
+  letter-spacing: .12em; text-transform: uppercase; color: #a78bfa;
+}
+.aurora-picker-item {
+  width: 100%; display: flex; align-items: center; justify-content: space-between; gap: .5rem;
+  padding: .6rem .6rem; border-radius: 10px; color: #dbeafe; font-size: .95rem;
+  text-align: left; cursor: pointer; min-height: 44px;
+}
+.aurora-picker-item.highlight { background: rgba(34,211,238,.12); }
+.aurora-picker-item.selected { background: linear-gradient(90deg, rgba(34,211,238,.18), rgba(168,85,247,.18)); color: #fff; font-weight: 700; }
+.aurora-picker-item-label { display: flex; flex-direction: column; min-width: 0; }
+.aurora-picker-item-label small { color: var(--ash); font-size: .72rem; font-weight: 500; }
+.aurora-picker-check { color: var(--venom); font-weight: 900; flex-shrink: 0; }
+.aurora-picker-empty { padding: .9rem .7rem; color: var(--ash); font-size: .88rem; }
+.aurora-picker-footer {
+  padding: .5rem .7rem; border-top: 1px solid rgba(34,211,238,.15);
+  color: var(--ash); font-size: .72rem;
+}
+html[data-theme="light"] .aurora-picker-btn { background: #fff; border-color: rgba(8,145,178,.35); color: #0a1830; }
+html[data-theme="light"] .aurora-picker-panel {
+  background: #fff; border-color: rgba(8,145,178,.4);
+  box-shadow: 0 24px 48px -16px rgba(10,35,70,.4), 0 0 28px -14px rgba(168,85,247,.4);
+}
+html[data-theme="light"] .aurora-picker-search { border-bottom-color: rgba(8,145,178,.2); color: #0e7490; }
+html[data-theme="light"] .aurora-picker-search input { color: #0a1830; }
+html[data-theme="light"] .aurora-picker-item { color: #1b2c47; }
+html[data-theme="light"] .aurora-picker-item.highlight { background: rgba(8,145,178,.1); }
+html[data-theme="light"] .aurora-picker-item.selected { background: linear-gradient(90deg, rgba(8,145,178,.16), rgba(168,85,247,.16)); color: #0a1830; }
+html[data-theme="light"] .aurora-picker-group { color: #7c3aed; }
+html[data-theme="light"] .aurora-picker-footer { border-top-color: rgba(8,145,178,.18); }
