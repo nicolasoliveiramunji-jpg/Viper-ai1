@@ -1,0 +1,100 @@
+"use client";
+// Avatar da conta na TopBar: tocar abre o menu da conta (Meu perfil,
+// AURORA Members, Configurações). Foto do perfil (avatar_url) com
+// fallback para a foto do Google e depois iniciais.
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import Avatar from "./Avatar";
+import { useOwnProfile } from "../lib/profile";
+import { getSupabase } from "../lib/supabase";
+
+export default function AccountMenu() {
+  const { profile } = useOwnProfile();
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState<string | null>(null);
+  const [googleAvatar, setGoogleAvatar] = useState<string | null>(null);
+  const wrapRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const sb = getSupabase();
+    if (!sb) return;
+    sb.auth
+      .getSession()
+      .then(({ data }) => {
+        const u = data.session?.user;
+        setEmail(u?.email ?? null);
+        setGoogleAvatar(((u?.user_metadata as any)?.avatar_url as string) ?? null);
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDoc = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open ]);
+
+  if (!email && !profile) return null;
+  const name = profile?.name || email?.split("@")[0] || "Minha conta";
+  const avatar = profile?.avatar_url || googleAvatar;
+
+  return (
+    <div ref={wrapRef} className="relative shrink-0">
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        aria-label="Minha conta"
+        aria-expanded={open}
+        title="Minha conta"
+        className="grid place-items-center rounded-full transition active:scale-95"
+      >
+        <Avatar name={name} src={avatar} size={36} />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          aria-label="Minha conta"
+          className="card-premium absolute right-0 top-[calc(100%+8px)] z-50 w-64 p-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,.7)]"
+          style={{ animation: "modal-in .22s cubic-bezier(.22,1,.36,1) both" }}
+        >
+          <div className="flex items-center gap-3 px-2.5 py-2">
+            <Avatar name={name} src={avatar} size={44} />
+            <div className="min-w-0">
+              <div className="truncate text-sm font-bold">{name}</div>
+              {email && <div className="truncate text-xs text-zinc-400">{email}</div>}
+              <span className={`badge mt-1 ${profile?.role === "owner" ? "badge-green" : "badge-gray"}`}>
+                {profile?.role === "owner" ? "Dono" : "Membro"}
+              </span>
+            </div>
+          </div>
+          <div className="divider my-1.5" aria-hidden="true" />
+          {[
+            ["Meu perfil", "/config"],
+            ["AURORA Members", "/members"],
+            ["Configurações", "/config"],
+          ].map(([label, href]) => (
+            <Link
+              key={label}
+              href={href}
+              role="menuitem"
+              onClick={() => setOpen(false)}
+              className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-300 transition hover:bg-white/5 hover:text-white"
+            >
+              {label}
+            </Link>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

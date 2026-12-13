@@ -1,0 +1,313 @@
+// ORION AI — chat de IA da AURORA AI (pedido do dono 2026-12-13).
+// Pergunte qualquer coisa: vender site, responder objeção, roteiro de
+// vídeo, legenda, preço, abordagem no WhatsApp. Histórico das últimas
+// conversas guardado só neste navegador (localStorage).
+"use client";
+import { useCallback, useEffect, useRef, useState } from "react";
+import PageHeader from "../../components/ui/PageHeader";
+import Toast from "../../components/Toast";
+import { useToastState } from "../../components/ui/useToastState";
+import { getSupabase } from "../../lib/supabase";
+import { load, save } from "../../lib/store";
+
+type Msg = { role: "user" | "assistant"; content: string };
+type Conversation = { id: string; title: string; messages: Msg[]; updatedAt: number };
+
+const STORAGE_KEY = "viper_orion_conversations";
+const MAX_CONVERSATIONS = 10;
+
+const SUGGESTIONS: { label: string; prompt: string }[] = [
+  { label: "Como vender um site?", prompt: "Como eu vendo um site para uma empresa local que ainda não tem site? Me dá o passo a passo prático, da abordagem ao fechamento." },
+  { label: "Cliente achou caro", prompt: "O cliente respondeu que achou caro o site. Escreve 3 respostas prontas para eu copiar e mandar no WhatsApp, sem baixar o preço de cara." },
+  { label: "Ideia de vídeo TikTok", prompt: "Me dá uma ideia de vídeo curto pro TikTok divulgando a AURORA AI, com gancho dos 3 primeiros segundos, roteiro e legenda pronta." },
+  { label: "Roteiro de abordagem", prompt: "Escreve uma mensagem de abordagem no WhatsApp para uma barbearia sem site, oferecendo uma prévia gratuita do site dela. Curta e natural, pronta para copiar." },
+  { label: "Quanto cobrar?", prompt: "Quanto eu cobro por um site básico para empresa local e por um cardápio digital com QR Code? Como eu apresento o preço sem assustar o cliente?" },
+  { label: "Legenda Instagram", prompt: "Escreve uma legenda de Instagram para divulgar que eu faço sites e cardápios digitais para empresas da minha cidade, com chamada para o WhatsApp." },
+];
+
+async function authToken(): Promise<string | null> {
+  const sb = getSupabase();
+  if (!sb) return null;
+  for (let attempt = 0; attempt < 6; attempt++) {
+    const { data } = await sb.auth.getSession().catch(() => ({ data: { session: null } }));
+    const token = data.session?.access_token ?? null;
+    if (token) return token;
+    await new Promise((r) => setTimeout(r, 500));
+  }
+  return null;
+}
+
+function newConversation(): Conversation {
+  return { id: `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`, title: "Nova conversa", messages: [], updatedAt: Date.now() };
+}
+
+export default function Orion() {
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [input, setInput] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const t = useToastState();
+
+  useEffect(() => {
+    const saved = load<Conversation[]>(STORAGE_KEY, []);
+    const valid = Array.isArray(saved) ? saved.filter((c) => c && Array.isArray(c.messages)) : [];
+    if (valid.length > 0) {
+      setConversations(valid);
+      setActiveId(valid[0].id);
+    } else {
+      const first = newConversation();
+      setConversations([first]);
+      setActiveId(first.id);
+    }
+  }, []);
+
+  const active = conversations.find((c) => c.id === activeId) ?? conversations[0] ?? null;
+  const messages = active?.messages ?? [];
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [messages.length, sending]);
+
+  const persist = useCallback((next: Conversation[]) => {
+    const trimmed = [...next].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, MAX_CONVERSATIONS);
+    setConversations(trimmed);
+    save(STORAGE_KEY, trimmed);
+  }, []);
+
+  function startNew() {
+    const fresh = newConversation();
+    persist([fresh, ...conversations.filter((c) => c.messages.length > 0)]);
+    setActiveId(fresh.id);
+    setError(null);
+    setShowHistory(false);
+    inputRef.current?.focus();
+  }
+
+  function openConversation(id: string) {
+    setActiveId(id);
+    setShowHistory(false);
+    setError(null);
+  }
+
+  function deleteConversation(id: string) {
+    const next = conversations.filter((c) => c.id !== id);
+    if (next.length === 0) {
+      const fresh = newConversation();
+      persist([fresh]);
+      setActiveId(fresh.id);
+    } else {
+      persist(next);
+      if (activeId === id) setActiveId(next[0].id);
+    }
+  }
+
+  async function send(text: string) {
+    const content = text.trim();
+    if (!content || sending || !active) return;
+    setError(null);
+    setInput("");
+    const withUser: Msg[] = [...active.messages, { role: "user", content }];
+    const updated: Conversation = {
+      ...active,
+      messages: withUser,
+      title: active.messages.length === 0 ? content.slice(0, 48) : active.title,
+      updatedAt: Date.now(),
+    };
+    persist(conversations.map((c) => (c.id === active.id ? updated : c)));
+    setSending(true);
+    try {
+      const token = await authToken();
+      if (!token) throw new Error("Faça login para falar com o ORION AI.");
+      const res = await fetch("/api/orion/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ messages: withUser.slice(-20) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || typeof data?.reply !== "string" || !data.reply.trim()) {
+        throw new Error(typeof data?.error === "string" && data.error ? data.error : "O ORION AI não conseguiu responder agora. Tente de novo.");
+      }
+      const done: Conversation = {
+        ...updated,
+        messages: [...withUser, { role: "assistant", content: data.reply.trim() }],
+        updatedAt: Date.now(),
+      };
+      persist([done, ...conversations.filter((c) => c.id !== active.id)]);
+      setActiveId(done.id);
+    } catch (e) {
+      setError(e instanceof Error && e.message ? e.message : "O ORION AI não conseguiu responder agora. Tente de novo.");
+    } finally {
+      setSending(false);
+      inputRef.current?.focus();
+    }
+  }
+
+  async function copyAnswer(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      t.show("Resposta copiada ✓");
+    } catch {
+      t.show("Não consegui copiar — selecione o texto manualmente.", "error");
+    }
+  }
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        eyebrow="ORION AI · Inteligência da Aurora"
+        title="ORION AI"
+        description="Pergunte qualquer coisa: como vender, responder objeção, roteiro de vídeo, legenda, preço, abordagem no WhatsApp. O ORION responde na hora, em português e direto ao ponto."
+        actions={
+          <>
+            <button type="button" className="btn-ghost" onClick={() => setShowHistory((s) => !s)}>
+              Conversas ({conversations.filter((c) => c.messages.length > 0).length})
+            </button>
+            <button type="button" className="btn" onClick={startNew}>+ Nova conversa</button>
+          </>
+        }
+      />
+
+      {showHistory && (
+        <section className="card card-premium p-4 sm:p-5 fade-up" aria-label="Histórico de conversas">
+          <h2 className="section-title mb-3">Suas conversas</h2>
+          {conversations.filter((c) => c.messages.length > 0).length === 0 ? (
+            <p className="hint">Nenhuma conversa ainda — faça a primeira pergunta aqui embaixo.</p>
+          ) : (
+            <div className="space-y-2">
+              {conversations.filter((c) => c.messages.length > 0).map((c) => (
+                <div key={c.id} className="flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2.5">
+                  <button type="button" className="flex-1 text-left min-w-0" onClick={() => openConversation(c.id)}>
+                    <span className="block truncate text-sm font-semibold">{c.title}</span>
+                    <span className="block text-xs text-zinc-500">
+                      {c.messages.length} mensagens · {new Date(c.updatedAt).toLocaleDateString("pt-BR")}
+                      {c.id === active?.id ? " · aberta agora" : ""}
+                    </span>
+                  </button>
+                  <button type="button" className="btn-ghost !py-1.5 !px-3 !text-xs text-red-300 shrink-0" onClick={() => deleteConversation(c.id)}>
+                    Apagar
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <p className="hint mt-3">O histórico fica guardado só neste navegador (últimas {MAX_CONVERSATIONS} conversas).</p>
+        </section>
+      )}
+
+      <section className="card card-premium p-4 sm:p-6" aria-label="Conversa com o ORION AI">
+        {messages.length === 0 && !sending && (
+          <div className="py-6 text-center space-y-4">
+            <div className="mx-auto w-16 h-16 rounded-3xl grid place-items-center bg-emerald-400/10 border border-emerald-400/30" aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-300">
+                <path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4z" />
+                <path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+                <path d="M5 16l.6 1.5L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.5z" />
+              </svg>
+            </div>
+            <div>
+              <h2 className="section-title text-xl">E aí, o que você quer resolver hoje?</h2>
+              <p className="hint mt-1">Toque numa sugestão ou escreva sua pergunta.</p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-2 max-w-2xl mx-auto">
+              {SUGGESTIONS.map((s) => (
+                <button key={s.label} type="button" className="chip" onClick={() => send(s.prompt)} disabled={sending}>
+                  {s.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="space-y-4" role="log" aria-live="polite" aria-label="Mensagens">
+          {messages.map((m, i) => (
+            <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+              <div
+                className={`max-w-[88%] sm:max-w-[75%] rounded-3xl px-4 py-3 text-[15px] leading-relaxed whitespace-pre-wrap break-words ${
+                  m.role === "user"
+                    ? "bg-emerald-500 text-emerald-950 font-medium rounded-br-lg"
+                    : "bg-white/[.04] border border-white/10 rounded-bl-lg"
+                }`}
+              >
+                {m.role === "assistant" && (
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1.5">ORION AI</span>
+                )}
+                {m.content}
+                {m.role === "assistant" && (
+                  <button
+                    type="button"
+                    className="block mt-2.5 text-xs font-bold text-emerald-300 hover:text-emerald-200"
+                    onClick={() => copyAnswer(m.content)}
+                  >
+                    Copiar resposta
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+
+          {sending && (
+            <div className="flex justify-start" role="status" aria-label="ORION AI está pensando">
+              <div className="rounded-3xl rounded-bl-lg px-4 py-3.5 bg-white/[.04] border border-white/10">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1.5">ORION AI</span>
+                <span className="flex gap-1.5" aria-hidden="true">
+                  {[0, 1, 2].map((d) => (
+                    <span key={d} className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce" style={{ animationDelay: `${d * 160}ms` }} />
+                  ))}
+                </span>
+              </div>
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        {error && (
+          <div className="mt-4 rounded-2xl border border-red-400/30 bg-red-400/5 px-4 py-3 text-sm text-red-200" role="alert">
+            {error}
+          </div>
+        )}
+
+        {messages.length > 0 && (
+          <div className="flex flex-wrap gap-2 mt-5">
+            {SUGGESTIONS.slice(0, 4).map((s) => (
+              <button key={s.label} type="button" className="chip" onClick={() => send(s.prompt)} disabled={sending}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <form
+          className="mt-4 flex items-end gap-2"
+          onSubmit={(e) => { e.preventDefault(); send(input); }}
+        >
+          <textarea
+            ref={inputRef}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send(input);
+              }
+            }}
+            placeholder="Pergunte qualquer coisa ao ORION AI…"
+            rows={2}
+            maxLength={4000}
+            className="flex-1 resize-none"
+            aria-label="Sua pergunta para o ORION AI"
+          />
+          <button type="submit" className="btn btn-shine !px-6 shrink-0" disabled={sending || !input.trim()}>
+            {sending ? "Pensando…" : "Enviar"}
+          </button>
+        </form>
+        <p className="hint mt-2">Enter envia · Shift+Enter quebra linha · limite de 30 mensagens por dia (dono sem limite).</p>
+      </section>
+
+      <Toast toast={t.toast} onClose={t.close} />
+    </div>
+  );
+}

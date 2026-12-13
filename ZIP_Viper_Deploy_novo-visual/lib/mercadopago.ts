@@ -16,9 +16,9 @@ export const RECURRING_PLANS: RecurringPlanId[] = ["mensal", "trimestral", "anua
 
 /** Frequência da recorrência de cada plano (meses entre cobranças). */
 export const MP_RECURRENCE: Record<RecurringPlanId, { frequency: number; reason: string }> = {
-  mensal: { frequency: 1, reason: "Viper AI — Plano Mensal" },
-  trimestral: { frequency: 3, reason: "Viper AI — Plano Trimestral" },
-  anual: { frequency: 12, reason: "Viper AI — Plano Anual" },
+  mensal: { frequency: 1, reason: "AURORA AI — Plano Mensal" },
+  trimestral: { frequency: 3, reason: "AURORA AI — Plano Trimestral" },
+  anual: { frequency: 12, reason: "AURORA AI — Plano Anual" },
 };
 
 export function getAccessToken(): string | null {
@@ -75,7 +75,7 @@ export async function createVitalicioPreference(opts: { email: string; baseUrl: 
   return mpFetch("/checkout/preferences", {
     method: "POST",
     body: JSON.stringify({
-      items: [{ id: "vitalicio", title: "Viper AI — Plano Vitalício", description: "Acesso vitalício à Viper AI. Pagamento único.", quantity: 1, unit_price: plan.price, currency_id: "BRL" }],
+      items: [{ id: "vitalicio", title: "AURORA AI — Plano Vitalício", description: "Acesso vitalício à Viper AI. Pagamento único.", quantity: 1, unit_price: plan.price, currency_id: "BRL" }],
       payer: { email: opts.email },
       external_reference: opts.externalReference,
       back_urls: {

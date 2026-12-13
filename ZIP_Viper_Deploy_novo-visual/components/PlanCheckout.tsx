@@ -59,7 +59,7 @@ export default function PlanCheckout() {
   }
 
   return (
-    <div>
+    <div className="fade-up">
       <label className="plans-email-label" style={{ marginTop: 0 }}>
         Seu e-mail (o mesmo da cobrança na Sunize)
         <input
@@ -84,12 +84,12 @@ export default function PlanCheckout() {
             <p className="plans-tagline">{p.tagline}</p>
             {p.bestValue && p.bestValueReason && <p className="plans-reason">{p.bestValueReason}</p>}
             <ul className="plans-features">
-              <li>VIPER Hunter — busca de empresas</li>
-              <li>VIPER Leads e CRM com funil</li>
-              <li>VIPER Studio — criação de sites</li>
+              <li>AURORA Hunter — busca de empresas</li>
+              <li>AURORA Leads e CRM com funil</li>
+              <li>AURORA Studio — criação de sites</li>
               <li>Central de Vendas e Metas</li>
             </ul>
-            <button className="btn plans-cta" onClick={() => select(p.id)} disabled={busy !== null}>
+            <button className="btn btn-shine plans-cta" onClick={() => select(p.id)} disabled={busy !== null}>
               {busy === p.id ? "Abrindo a Sunize…" : `Escolher ${p.name}`}
             </button>
           </article>

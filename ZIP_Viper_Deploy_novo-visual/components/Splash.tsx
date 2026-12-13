@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import ViperMark from "./ViperMark";
 
 const KEY = "viper-splash-seen";
 
@@ -62,23 +63,28 @@ export default function Splash() {
   return (
     <div
       role="status"
-      aria-label="Carregando Viper AI"
+      aria-label="Carregando AURORA AI"
       className="splash"
       style={{ opacity: fading ? 0 : 1 }}
     >
-      <div className="splash-inner">
-        <div className="splash-mark" aria-hidden="true">
-          V
+      <div className="splash-inner anim-slide-up">
+        <div className="relative grid place-items-center" aria-hidden="true">
+          <span className="splash-ring" style={{ width: "5.4rem", height: "5.4rem" }} />
+          <span className="splash-ring" style={{ width: "5.4rem", height: "5.4rem", animationDelay: ".8s" }} />
+          <span className="splash-ring" style={{ width: "5.4rem", height: "5.4rem", animationDelay: "1.6s" }} />
+          <div className="splash-mark">
+            <ViperMark size={40} glow />
+          </div>
         </div>
         <div className="splash-word">
-          VIPER<span className="splash-word-ai">.ai</span>
+          AURORA<span className="splash-word-ai">.ai</span>
         </div>
-        <p className="splash-slogan">Encontre. Pontue. Venda. Publique.</p>
-        <div className="splash-bar" aria-hidden="true">
+        <p className="splash-slogan fade-up-1">Encontre. Pontue. Venda. Publique.</p>
+        <div className="splash-bar fade-up-2" aria-hidden="true">
           <div className="splash-bar-fill" style={{ width: `${progress}%` }} />
         </div>
-        <div className="splash-meta">
-          <span>Carregando central Viper</span>
+        <div className="splash-meta fade-up-3">
+          <span>Carregando central Aurora</span>
           <span className="mono">{progress}%</span>
         </div>
       </div>

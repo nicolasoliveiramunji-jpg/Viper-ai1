@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   if (!isMercadoPagoConfigured()) {
     return NextResponse.json({
       configured: false,
-      error: "Pagamento ainda não configurado pelo dono da Viper AI. O Mercado Pago precisa ser ligado (variável MERCADO_PAGO_ACCESS_TOKEN na Vercel) antes de cobrar qualquer plano.",
+      error: "Pagamento ainda não configurado pelo dono da AURORA AI. O Mercado Pago precisa ser ligado (variável MERCADO_PAGO_ACCESS_TOKEN na Vercel) antes de cobrar qualquer plano.",
     }, { status: 503 });
   }
 

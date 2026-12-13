@@ -1,15 +1,31 @@
-# Viper AI — Projeto para Deploy (Vercel grátis + Supabase grátis, SEM domínio próprio)
+# AURORA AI — Projeto para Deploy (Vercel grátis + Supabase grátis, SEM domínio próprio)
 
 > Leia isto antes de tudo, desgraça — é o caminho de verdade, sem pagar nada pra começar.
 
-A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto é o código pronto para isso. O link final vai ser o subdomínio grátis da Vercel, tipo `https://viper-ai.vercel.app` (o nome exato a Vercel escolhe/mostra na hora — você pode trocar para outro nome grátis disponível).
+A AURORA AI de verdade precisa de um servidor e um banco de dados. Este projeto é o código pronto para isso. O link final vai ser o subdomínio grátis da Vercel, tipo `https://viper-ai.vercel.app` (o nome exato a Vercel escolhe/mostra na hora — você pode trocar para outro nome grátis disponível).
 
 **Você NÃO precisa pagar:** GitHub, Vercel (plano Hobby) e Supabase (plano Free) são grátis para começar. Só paga depois, se bombar muito e estourar o limite grátis, ou se um dia quiser domínio próprio (não precisa agora).
+
+## Novidades desta versão (visual + dados reais)
+
+- **REFORMA PREMIUM (2026-12-09):** design system elevado — hierarquia tipográfica com eyebrow e texto em gradiente, cards premium com borda em gradiente, contadores animados, microinterações (brilho varrendo os botões, hover com elevação), arte local em SVG (`public/viper-hero.svg`, sem imagem externa), marca AURORA unificada (componente `ViperMark`) no menu, splash e login, busca de módulos funcional na TopBar, ícones SVG no menu lateral e cartão de plano com vencimento.
+- **Central de Comando:** hero com arte, estatísticas animadas, seção "Oportunidades em destaque" (top 3 leads salvos por Lead Score, com WhatsApp direto) e atividade recente com indicador "tempo real".
+- **Hunter:** atalhos de nichos populares e faixa "Top oportunidades desta busca" (top 3 por Lead Score, com salvar e WhatsApp). Os resultados continuam sendo **demonstração** (não são empresas reais).
+- **Leads:** resumo (salvos/excelentes/boas), filtro por classe de score e **detalhe do lead em modal** (anel de score, motivos do score, contatos, etapa e ações).
+- **CRM:** resumo do funil com distribuição por etapa e **taxa de fechamento** real (clientes conquistados ÷ finalizados).
+- **Central de Vendas:** métodos de pagamento em pills e **ticket médio** real. **Sales:** gráfico de faturamento de 14 dias.
+- **Metas:** resumo de **progresso geral** (média das metas definidas). **Studio:** modelos de texto prontos (Acolhimento, Promoção, Premium) que preenchem título, sobre e serviços.
+- **Dados na sua conta:** leads, vendas, metas e buscas agora são salvos nas tabelas do Supabase (`leads`, `sales`, `goals`, `searches`), com acesso só do dono dos dados. Sem login/Supabase, continua funcionando em modo demonstração no navegador. Dados que já estavam salvos no navegador sobem para a conta automaticamente, uma única vez.
+- **Hunter:** cards com anel de Lead Score, WhatsApp e telefone em destaque, filtros, ordenação e 78 nichos em 9 grupos. Os resultados continuam sendo **demonstração** (não são empresas reais).
+- **Central de Comando:** gráfico de faturamento (14 dias) e atividade recente com os dados reais da conta.
+- **Metas:** anéis do dia, da semana e do mês; o formulário de nova meta abre dentro da própria tela.
+- **CRM:** funil de 7 etapas com arrastar e soltar (mouse e toque) e seletor de etapa como alternativa.
+- **Configurações em abas** (perfil, aparência, notificações, segurança, dispositivos, assinatura e preferências) e **Studio** com etapas, prévia no computador/celular e download do site em HTML.
 
 ## O que tem neste projeto
 
 - Next.js 14, App Router, TypeScript, Tailwind — preto profundo + verde esmeralda/neon, sem copiar Snake IA.
-- Central de Comando (Início), VIPER Hunter (78 nichos em 9 grupos, país/estado/cidade/bairro com "Não sei", raio, Lead Score 0–100 determinístico), VIPER Leads, VIPER CRM Kanban de 7 etapas, VIPER Studio (4 etapas + gerador de proposta/mensagem), VIPER Sales só consulta, Central de Vendas como ÚNICO lugar de Registrar Venda, Metas (Dia/Semana/Mês + ADICIONAR META dentro do próprio painel), Configurações em abas, Painel do Dono (gestão de usuários, aprovação, bloqueio, planos e auditoria — ver seção "Evolução profissional"), tela de carregamento, menu de notificações, música ambiente (Web Audio, sem arquivo) e fluxo de entrada: Carregamento → Login → plataforma (a tela de planos na entrada foi removida — ver abaixo).
+- Central de Comando (Início), AURORA Hunter (78 nichos em 9 grupos, país/estado/cidade/bairro com "Não sei", raio, Lead Score 0–100 determinístico), AURORA Leads, AURORA CRM Kanban de 7 etapas, AURORA Studio (4 etapas + gerador de proposta/mensagem), AURORA Sales só consulta, Central de Vendas como ÚNICO lugar de Registrar Venda, Metas (Dia/Semana/Mês + ADICIONAR META dentro do próprio painel), Configurações em abas, Painel do Dono (gestão de usuários, aprovação, bloqueio, planos e auditoria — ver seção "Evolução profissional"), tela de carregamento, menu de notificações, música ambiente (Web Audio, sem arquivo) e fluxo de entrada: Carregamento → Login → plataforma (a tela de planos na entrada foi removida — ver abaixo).
 - Planos (valores definidos pelo dono em 2026-12-08): Mensal R$ 97/mês, Trimestral R$ 147/trimestre, Anual R$ 997/ano, Vitalício R$ 297 pagamento único. O Vitalício é o melhor valor: custa menos que 1 ano do Anual e nunca é cobrado de novo. Na segunda visita, com login feito, aparece só o carregamento e a plataforma abre direto. A venda NÃO acontece mais na entrada do site: os planos são vendidos pelos links de checkout (Sunize e Kiwify) em Configurações > Assinatura e Planos, ou pelos links de afiliado — assim a comissão do afiliado não é roubada pela tela de planos do site.
 - Supabase Auth (login/cadastro com e-mail e senha) + tabelas em `supabase/schema.sql`.
 
@@ -27,7 +43,7 @@ A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto �
    ```
    git init
    git add .
-   git commit -m "Viper AI"
+   git commit -m "AURORA AI"
    git branch -M main
    git remote add origin https://github.com/SEU-USUARIO/viper-ai.git
    git push -u origin main
@@ -91,7 +107,7 @@ A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto �
 4. Na Vercel, adicione `SUNIZE_CHECKOUT_MENSAL`, `SUNIZE_CHECKOUT_TRIMESTRAL`, `SUNIZE_CHECKOUT_ANUAL`, `SUNIZE_CHECKOUT_VITALICIO`, `SUNIZE_API_KEY`, `SUNIZE_API_SECRET`, `SUNIZE_WEBHOOK_SECRET` e `NEXT_PUBLIC_SITE_URL`, e faça Redeploy. Opcional: `SUNIZE_PRODUCT_*` (ids dos produtos).
 5. Rode o `supabase/schema.sql` de novo para criar/atualizar a tabela `payments` (o SQL usa `if not exists` / `add column if not exists`, não quebra o que já existe).
 
-**Sem os links de checkout, nada é cobrado:** a compra de plano mostra "Pagamento ainda não configurado pela dona da Viper AI" e o usuário fica nela. Nenhum pagamento é inventado ou simulado em lugar nenhum. Sem `SUNIZE_WEBHOOK_SECRET`, o webhook não consegue verificar a origem e não registra nada como pago.
+**Sem os links de checkout, nada é cobrado:** a compra de plano mostra "Pagamento ainda não configurado pela dona da AURORA AI" e o usuário fica nela. Nenhum pagamento é inventado ou simulado em lugar nenhum. Sem `SUNIZE_WEBHOOK_SECRET`, o webhook não consegue verificar a origem e não registra nada como pago.
 
 **Teste:** com um comprador de teste (nunca com a própria conta da titular como compradora), escolha um plano em Configurações > Assinatura e Planos, pague no checkout da Sunize e confira se o plano só ativa depois da confirmação — e se o webhook aparece como entregue (2xx) na Sunize (Integrações > SunizeAPI > eventos, ou `GET /v2/events`).
 
@@ -115,7 +131,7 @@ A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto �
 4. Na Vercel, adicione `CAKTO_CHECKOUT_MENSAL`, `CAKTO_CHECKOUT_TRIMESTRAL`, `CAKTO_CHECKOUT_ANUAL`, `CAKTO_CHECKOUT_VITALICIO`, `CAKTO_WEBHOOK_SECRET` e `NEXT_PUBLIC_SITE_URL`, e faça Redeploy. Opcional: `CAKTO_PRODUCT_*` (ids dos produtos) e `CAKTO_CLIENT_ID` + `CAKTO_CLIENT_SECRET` (Integrações > Cakto API, escopos read/write products, offers, orders, subscriptions, webhooks) para conferir pedidos na API.
 5. Rode o `supabase/schema.sql` de novo para criar/atualizar a tabela `payments` (o SQL usa `if not exists` / `add column if not exists`, não quebra o que já existe).
 
-**Sem os links de checkout, nada é cobrado:** a compra de plano mostra "Pagamento ainda não configurado pela dona da Viper AI" e o usuário fica nela. Nenhum pagamento é inventado ou simulado em lugar nenhum. Sem `CAKTO_WEBHOOK_SECRET`, o webhook não consegue verificar a origem e não registra nada como pago.
+**Sem os links de checkout, nada é cobrado:** a compra de plano mostra "Pagamento ainda não configurado pela dona da AURORA AI" e o usuário fica nela. Nenhum pagamento é inventado ou simulado em lugar nenhum. Sem `CAKTO_WEBHOOK_SECRET`, o webhook não consegue verificar a origem e não registra nada como pago.
 
 **Teste:** com um comprador de teste (nunca com a própria conta da titular como compradora), escolha um plano na primeira visita, pague no checkout da Cakto e confira se o plano só ativa depois da confirmação — e se o webhook aparece no painel da Cakto como entregue (2xx).
 
@@ -144,7 +160,7 @@ A Viper AI de verdade precisa de um servidor e um banco de dados. Este projeto �
 
 - **Busca real de empresas:** o Hunter deste projeto mostra empresas de **demonstração local** (nomes gerados a partir do nicho/cidade, com score determinístico). Para empresas reais, precisa de uma chave da **Google Places API** (Google Cloud, tem cota gratuita) e ligar a busca no código em `app/hunter/page.tsx`. Nenhum dado real foi inventado aqui.
 - **Login com Google:** o botão "Continuar com Google" existe na tela de login e chama o OAuth do Supabase de verdade, mas o provedor Google precisa ser ativado (veja "Login com Google (OAuth)" abaixo). Sem ativar, o Supabase devolve erro e a tela mostra o motivo. O login com e-mail/senha já funciona.
-- **Pagamento real:** **ligado via Sunize** (veja a seção acima), conta de um adulto titular. Sem os links de checkout `SUNIZE_CHECKOUT_*` na Vercel, a compra mostra erro e nenhum pagamento é processado — nada é simulado. A Cakto e o Mercado Pago continuam no código como alternativas, mas não são o gateway ativo. Os mesmos 4 planos também existem na **Kiwify** (Pix Automático, cartão e boleto; afiliados a 30%) — os links diretos estão em Configurações > Assinatura e Planos, mas a confirmação da Kiwify ainda NÃO ativa o plano automaticamente na Viper (não há webhook da Kiwify integrado). As taxas da Sunize/Kiwify são descontadas por elas antes de o dinheiro cair na conta da titular; confira os valores no painel de cada uma, porque mudam.
+- **Pagamento real:** **ligado via Sunize** (veja a seção acima), conta de um adulto titular. Sem os links de checkout `SUNIZE_CHECKOUT_*` na Vercel, a compra mostra erro e nenhum pagamento é processado — nada é simulado. A Cakto e o Mercado Pago continuam no código como alternativas, mas não são o gateway ativo. Os mesmos 4 planos também existem na **Kiwify** (Pix Automático, cartão e boleto; afiliados a 30%) — os links diretos estão em Configurações > Assinatura e Planos. A confirmação da Kiwify ativa o plano automaticamente quando o webhook está configurado (KIWIFY_WEBHOOK_SECRET no Vercel + webhook criado no painel da Kiwify, URL https://viperai-tau.vercel.app/api/kiwify/webhook). Sem isso, a ativação é manual. As taxas da Sunize/Kiwify são descontadas por elas antes de o dinheiro cair na conta da titular; confira os valores no painel de cada uma, porque mudam.
 - **Publicação de sites dos clientes:** o Studio cria a prévia do site, mas publicar num domínio real depende da hospedagem configurada. Não é automático neste projeto.
 
 ## Evolução profissional (2026-12-08) — o que mudou
@@ -163,7 +179,7 @@ O fluxo era Carregamento → Planos → Login → plataforma. Agora é **Carrega
 - **Para ativar o painel:** rode o `supabase/schema.sql` atualizado no Supabase (cria as colunas `status`, `plan_started_at`, `plan_expires_at` e a tabela `admin_audit_log`) e defina `role = 'owner'` no seu usuário na tabela `profiles`. Sem isso, a API devolve 403 e a tela explica o motivo.
 
 ### 3. Ativação automática do plano pelo webhook
-Quando o gateway confirma um pagamento (webhook verificado — Sunize, Cakto ou Mercado Pago), o servidor ativa o plano do pagador (resolve o usuário pelo e-mail, grava plano + início + vencimento calculados no servidor). Se o e-mail do pagador não tiver usuário na Viper, o pagamento fica registrado na tabela `payments`, mas o plano não é ativado — o dono ativa manualmente no Painel do Dono.
+Quando o gateway confirma um pagamento (webhook verificado — Sunize, Cakto ou Mercado Pago), o servidor ativa o plano do pagador (resolve o usuário pelo e-mail, grava plano + início + vencimento calculados no servidor). Se o e-mail do pagador não tiver usuário na Aurora, o pagamento fica registrado na tabela `payments`, mas o plano não é ativado — o dono ativa manualmente no Painel do Dono.
 
 ### 4. Login com Google (OAuth) — o que falta configurar
 O código está pronto (botão na tela de login). Para ligar, sem inventar credencial nenhuma:
@@ -183,3 +199,32 @@ O código está pronto (botão na tela de login). Para ligar, sem inventar crede
 - `supabase/schema.sql` — tabelas do banco
 - `.env.example` — modelo das variáveis (copie para `.env.local` para rodar no notebook com `npm install` + `npm run dev`)
 - `package.json` — scripts: `npm run dev`, `npm run build`, `npm run start`
+
+### 5. Aprovação de cadastro — se não funcionar
+- **Painel do Dono abre, mas a lista fica vazia ou aparece o aviso de "chave de serviço inválida":** a lista e as aprovações dependem da `SUPABASE_SERVICE_ROLE_KEY` no Vercel. Copie a chave atual em Supabase → Settings → API Keys → `service_role` (secret) → Vercel → projeto viperai → Settings → Environment Variables → `SUPABASE_SERVICE_ROLE_KEY` → Save → Deployments → Redeploy. Depois abra o /admin e clique em "Recarregar lista".
+- **Usuário novo não aparece para aprovar:** a linha em `profiles` é criada no login (`ensureOwnProfile`, `lib/profile.ts`). Se o cadastro foi feito antes dessa correção, basta o usuário entrar de novo na plataforma que a linha é criada como `pending` e aparece no painel.
+- **Conta fica em "aguardando aprovação":** o dono aprova em /admin (botão Aprovar). O usuário não precisa fazer mais nada: na tela "CONTA EM ANÁLISE", o botão "VERIFICAR STATUS DO ACESSO" relê o status e, aprovado, entra direto na plataforma. Não há comprovante de pagamento — a aprovação é do dono, não por comprovante.
+- **O dono nunca fica preso na análise:** a trava de status (`components/OnboardingGate.tsx`) sempre deixa entrar quem tem role `owner`, qualquer que seja o status gravado.
+
+## Instalar a AURORA AI no celular (PWA)
+
+A AURORA AI é um PWA: dá para instalar no celular como um app, abrindo em tela cheia, sem a barra do navegador.
+
+- **Android (Chrome):** abra o site, toque no botão **“Instalar app”** na barra superior (ele usa o convite real do navegador). Se o botão não aparecer, use o menu **⋮** do Chrome → **“Instalar app”** ou **“Adicionar à tela inicial”**.
+- **iPhone (Safari):** toque em **Compartilhar** → **“Adicionar à Tela de Início”**. (O iOS não mostra o botão automático do Chrome; use o passo manual.)
+- O app instalado abre rápido: o service worker (`public/sw.js`) deixa os arquivos estáticos em cache. Ele **nunca** intercepta login, sessão, APIs do Supabase ou pagamentos — só assets estáticos do próprio site. Navegação é sempre pela rede, com o cache só como fallback offline.
+- Quando houver uma versão nova, o app **atualiza sozinho**: o service worker novo assume (`public/sw.js`, v3) e a página recarrega uma única vez, sem botão e sem aviso (`components/PwaRegister.tsx`, com trava contra loop e espera se o usuário estiver digitando). O app também procura versão nova quando volta ao foco e a cada 30 minutos com o app aberto.
+- Arquivos: `public/manifest.json`, ícones em `public/icons/` (192/512 maskable + apple-touch 180), `components/InstallApp.tsx`, `components/PwaRegister.tsx`.
+
+## Carregamento e sessão — correção (2026-12-09)
+
+- **A Home não pode mais travar nos esqueletos de carregamento:** todo carregamento de dados tem prazo duro de 8 s (`lib/use-load.ts` + `lib/timeout.ts`). Se o banco demorar demais, a Home mostra o painel com zeros e um aviso com "Tentar de novo", nunca o esqueleto para sempre. O mesmo vale para Leads, CRM, Vendas e Metas. As consultas ao Supabase também têm prazo (`lib/data.ts`), a migração de dados locais virou best-effort (nunca trava a leitura) e a navegação do service worker tem prazo de 10 s (`public/sw.js`, v2).
+- **A sessão agora persiste ao fechar e reabrir o app:** o cliente Supabase é único por carregamento (`lib/supabase.ts`, singleton com `persistSession`, `autoRefreshToken` e login com Google em fluxo PKCE, mais robusto no celular/PWA). Antes, cada chamada criava um cliente novo e os vários clientes brigavam pela mesma sessão guardada — com o token vencido, a disputa podia apagar a sessão e o app pedia login de novo a cada abertura. O portão de entrada (`components/OnboardingGate.tsx`) também não manda mais para o login com base numa única leitura lenta: ele tenta de novo antes de concluir que não há sessão. Conta pendente/bloqueada continua vendo "CONTA EM ANÁLISE" — a aprovação do dono não mudou.
+
+## Toque no celular sem travar — correção (2026-12-09)
+
+- **O problema:** tocar em qualquer coisa no celular (app instalado OU navegador, Android e iPhone) congelava a página. A causa não era um bug de JavaScript e sim o custo de renderização: `background-attachment: fixed` + camada fixa com máscara + `backdrop-filter: blur()` em todos os cards (e no TopBar/Menu) faziam o Safari do iPhone e o Chrome de Android re-rasterizarem a página inteira a cada toque. Animações infinitas (radar, ping, pulso) e de entrada em cada navegação agravavam.
+- **A correção (`app/globals.css`, seção "PERFORMANCE NO CELULAR"):** em telas de toque (`@media (pointer: coarse)`) o fundo fixo e a camada de textura somem, o blur some (cards com fundo sólido opaco), o scroll volta a ser instantâneo, as animações de entrada e as infinitas são desligadas e o hover não levanta mais o card. No desktop (mouse) o visual premium continua exatamente igual.
+- **Kanban (`app/crm/page.tsx`):** o arrastar agora atualiza no máximo 1 vez por frame (requestAnimationFrame) em vez de a cada evento de ponteiro — o toque rola livre e o card fantasma acompanha sem congelar.
+- **Atualização automática (`components/PwaRegister.tsx`):** a recarga automática agora espera 3 s sem nenhuma interação (toque/clique) antes de acontecer, além das travas que já existiam (não recarrega digitando, aba oculta ou em loop). O botão de atualizar continua fora — a atualização segue silenciosa.
+- **Menos buscas redundantes (`lib/profile.ts`, `components/Nav.tsx`):** a leitura do perfil/role só refaz em troca real de conta (login/logout); a renovação automática do token (`TOKEN_REFRESHED`) não dispara mais busca no banco nem re-render do menu.

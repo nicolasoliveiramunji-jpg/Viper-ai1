@@ -29,7 +29,7 @@ export async function POST(req: Request) {
   if (!checkoutUrl) {
     return NextResponse.json({
       configured: false,
-      error: "Pagamento ainda não configurado pela dona da Viper AI. O checkout da Cakto deste plano precisa ser ligado (variável CAKTO_CHECKOUT_" + plan.id.toUpperCase() + " na Vercel) antes de cobrar qualquer plano.",
+      error: "Pagamento ainda não configurado pela dono da AURORA AI. O checkout da Cakto deste plano precisa ser ligado (variável CAKTO_CHECKOUT_" + plan.id.toUpperCase() + " na Vercel) antes de cobrar qualquer plano.",
     }, { status: 503 });
   }
 
