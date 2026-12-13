@@ -359,11 +359,21 @@ export function buildAiPrompt(input: AiGenerateInput): string {
   // negócios diferentes ganham arquiteturas visuais diferentes, em vez
   // de todos repetirem o mesmo esqueleto mudando só a cor.
   const variantSeed = `${name}|${niche}`.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const heroVariant = [
-    "SPLIT PREMIUM: texto do hero à esquerda e, à direita, um painel visual em camadas feito só com CSS (cartão glass com monograma gigante, mini-cartão do serviço principal, chips de cidade/horário/WhatsApp e formas decorativas do nicho); no celular o painel vai para baixo do texto.",
-    "MONUMENTAL CENTRADO: hero centrado e cinematográfico, palavra gigante vazada do nicho ou da cidade atrás do título, título enorme, CTAs centrados e uma faixa inferior com os serviços/diferenciais em chips; profundidade com gradientes radiais e padrão CSS do nicho.",
-    "EDITORIAL DESLOCADO: hero assimétrico, eyebrow e título alinhados à esquerda com uma coluna visual estreita à direita (blocos de gradiente, monograma e cartão de serviço sobrepostos com margem negativa), bastante respiro e ritmo de revista premium.",
-  ][variantSeed % 3];
+  const hasPhotos = (input.photos ?? []).some((ph) =>
+    /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//.test(ph.url)
+  );
+  const heroVariants = [
+    "SPLIT PREMIUM: texto do hero à esquerda (55%) e, à direita (45%), um painel visual em camadas (cartão glass com monograma gigante, mini-cartão do serviço principal sobreposto com margem negativa, chips de cidade/agendamento e formas decorativas do nicho); no celular o painel vai para baixo do texto, sem espremer.",
+    "MONUMENTAL: hero cinematográfico com palavra gigante vazada do nicho ou da cidade atrás do título (contorno, aria-hidden), título enorme alinhado à esquerda ou centrado SÓ aqui, CTAs e uma faixa inferior com serviços/diferenciais em chips; profundidade com gradientes radiais e padrão CSS do nicho.",
+    "EDITORIAL DESLOCADO: hero assimétrico de revista premium — eyebrow e título à esquerda ocupando ~7 colunas, coluna visual estreita à direita (blocos de gradiente, monograma e cartão de serviço sobrepostos), linha divisória fina, bastante respiro e um índice numerado dos serviços principais.",
+    "GRADIENT-MESH: hero sobre malha de gradientes (2–3 manchas radiais accent/accent-2/surface desfocadas via radial-gradient em camadas, nunca arco-íris), cartão glass central ou deslocado com o título, anel/arco decorativo do nicho e chips flutuantes; texto sempre sobre superfície com contraste garantido, nunca direto sobre a mancha mais clara.",
+    ...(hasPhotos
+      ? [
+          "FOTO FULL-BLEED: a primeira foto fornecida ocupa todo o fundo do hero (img absoluta inset:0, object-fit:cover, object-position:center) com overlay em gradiente da cor --bg (opaco embaixo/à esquerda, transparente no topo) para o título branco/claro ficar legível; conteúdo ancorado embaixo à esquerda, badge do nicho, CTAs e chips sobre o overlay; no celular altura min(88svh,640px) e foco da foto preservado.",
+        ]
+      : []),
+  ];
+  const heroVariant = heroVariants[variantSeed % heroVariants.length];
 
   const cleanFree = (v?: string) => (v ?? "").replace(/[<>]/g, "").trim().slice(0, 600);
   const userPrompt = cleanFree(input.userPrompt);
@@ -372,7 +382,7 @@ export function buildAiPrompt(input: AiGenerateInput): string {
   const ownerBlock = [
     ...(userPrompt ? [``, `PEDIDO DO DONO DO SITE (prioridade visual/conteúdo, sem violar regras duras): ${userPrompt}`] : []),
     ...(editInstruction ? [``, `AJUSTE PEDIDO (aplique sobre o site, mantendo dados, abas e regras duras): ${editInstruction}`] : []),
-    ...(photos.length ? [``, `FOTOS DO SITE (use EXATAMENTE estas URLs em <img>, a primeira como imagem principal do hero na aba Início e as demais como galeria nas abas Início/Sobre; alt descritivo em cada uma; CSS object-fit:cover; NENHUMA outra URL externa):`, ...photos.map((ph, i) => `- foto ${i + 1}: ${ph.url}${ph.alt ? ` (alt sugerido: ${cleanFree(ph.alt).slice(0, 120)})` : ""}`)] : []),
+    ...(photos.length ? [``, `FOTOS DO SITE (use EXATAMENTE estas URLs em <img>; a PRIMEIRA é obrigatória no hero da aba Início — full-bleed com overlay ou painel split — e as demais formam galeria nas abas Início/Sobre; alt descritivo e específico em TODAS; object-fit:cover + object-position:center; cortes com aspect-ratio definido (hero 16/10 ou full-bleed, galeria 4/3 e 3/4 alternados); galeria em grade com spans variados (primeira foto maior), radius do nicho, overlay em gradiente sutil na base com legenda curta quando ajudar, hover com scale(1.04) na img dentro de overflow:hidden; nunca estique, nunca deixe foto sem tratamento nem texto ilegível sobre foto; loading="lazy" nas fotos fora do hero; NENHUMA outra URL externa):`, ...photos.map((ph, i) => `- foto ${i + 1}: ${ph.url}${ph.alt ? ` (alt sugerido: ${cleanFree(ph.alt).slice(0, 120)})` : ""}`)] : []),
   ];
 
   const servicesBlock =
@@ -416,43 +426,52 @@ export function buildAiPrompt(input: AiGenerateInput): string {
     `- Educação — Escola, Curso de inglês, Autoescola, Reforço escolar, Aula de música, Idiomas, Pré-vestibular, Informática: azul/violeta amigável (#4f46e5) sobre fundo claro; jovem e acolhedor.`,
     `- Lazer — Hotel, Pousada, Salão de festas, Buffet, Locadora, Lavanderia: tons quentes de hospitalidade; dourado suave (#c9a227) ou azul-piscina (#0ea5e9).`,
     `- Nicho fora desta lista: deduza a identidade visual do segmento (cores, clima, tipografia) e nunca caia no verde padrão.`,
+    `- MOTIVO GRÁFICO DO NICHO (um só, repetido com parcimônia em hero/divisores/cards — é o que separa este site de um template): barbearia = listra diagonal fina + tesoura/navalha em SVG de traço; salão/estética = arcos e curvas suaves; spa/massagem = círculos concêntricos e folhas; tatuagem = traço forte, cruzamentos e moldura dupla; gastronomia = textura de grade/pontos quente + selo circular; academia/esporte = diagonais de velocidade e números gigantes; pilates/yoga/dança = arcos e linhas fluidas; pet = pegada/pata em SVG e formas redondas; saúde = cruz/grade clínica sutil e círculos; serviços/mecânica = grade técnica e faixa de alerta discreta; comércio = vitrine com molduras finas; profissional = linhas finas e monograma serifado; educação = formas geométricas amigáveis; hotelaria/lazer = arcos e sol/horizonte. Nunca misture motivos de outro nicho.`,
     ``,
     `DIREÇÃO DE ARTE — o site precisa parecer feito por um estúdio premiado, não um template:`,
     `- Composição deste site: ${heroVariant}`,
     `- Fundo em camadas, nunca cor chapada: gradientes radiais/lineares com as cores da paleta, padrão CSS sutil do nicho (listras diagonais, grade fina, pontos, arcos ou brilho radial), formas ::before/::after e profundidade com sombras coloridas discretas. Use uma palavra gigante vazada (contorno via -webkit-text-stroke, preenchimento transparente, aria-hidden="true") como textura atrás do hero ou de uma seção, sem prejudicar a leitura.`,
-    `- Ritmo visual: alterne superfícies entre seções, sobreponha cartões com margem negativa onde fizer sentido, varie alinhamentos e larguras; nada de blocos idênticos repetidos. Cada seção tem eyebrow, título forte e um elemento visual próprio.`,
-    `- Ícones somente como SVG inline simples de traço (stroke="currentColor", fill="none", sem xmlns, sem imagem externa), reutilizando classes; ou símbolos unicode discretos. Nunca emoji de rosto, nunca foto falsa${photos.length ? "; <img> SOMENTE com as URLs de foto fornecidas acima" : ", nunca <img>"}.`,
-    `- Movimento elegante só com CSS: entrada suave com @keyframes (fade + translateY) e delays escalonados, hover com elevação/sombra/transição nos cartões e botões, marquee lento de serviços quando combinar com o nicho. Respeite @media (prefers-reduced-motion: reduce) desligando animações.`,
-    `- Acabamento: ::selection na cor de destaque, :focus-visible visível, scrollbar discreta se estilizar, bordas com gradiente ou brilho sutil nos elementos principais, chips/pills para cidade, horário e diferenciais.`,
-    `- Orçamento de saída: HTML total entre 14 KB e 22 KB — densidade premium, não volume. CSS agressivamente compacto (classes reutilizáveis, variáveis, uma regra por linha, espaços mínimos estilo minificado, sem comentários, sem indentação), mas substancial: pelo menos 6 KB de CSS de verdade. Nenhuma seção de enchimento: cada bloco existe porque vende. Se precisar encurtar, encurte textos — nunca corte CSS, seções, responsividade ou fechamento de tags. Site bonito e denso, nunca volumoso.`,
+    `- Ritmo visual: alterne superfícies entre seções (bg → surface → faixa accent → bg), sobreponha cartões com margem negativa onde fizer sentido, varie alinhamentos e larguras; cada seção tem eyebrow com linha, título forte e um elemento visual próprio. PROIBIDO layout genérico: tudo centrado em todas as seções, cards idênticos em grade uniforme sem nenhum destaque, seções brancas chapadas sem textura/gradiente, hero só com título+botão sobre cor lisa, grade de 3 colunas repetida em toda aba. Pelo menos uma seção assimétrica, um card em destaque maior que os outros e uma faixa de cor cheia por site.`,
+    `- Ícones somente como SVG inline simples de traço (stroke="currentColor", stroke-width="1.8", fill="none", sem xmlns, sem imagem externa), dentro de chip circular/quadrado com fundo accent translúcido; reutilize classes. PROIBIDO emoji como ícone (nada de ✂️💅🏋️🐾 ou rosto) e proibido foto falsa${photos.length ? "; <img> SOMENTE com as URLs de foto fornecidas acima" : ", nunca <img>"}. Símbolos tipográficos discretos (★, ✦, —, →) são permitidos.`,
+    `- Movimento elegante só com CSS: entrada suave com @keyframes (opacity + translateY(14px)) e delays escalonados nos filhos do hero e nos cards, hover com elevação translateY(-4px) + sombra maior + borda accent nos cartões e botões (transition .25s), marquee lento da faixa de serviços, seta do CTA deslizando no hover. @media (prefers-reduced-motion: reduce) desliga animações e transições.`,
+    `- Micro-detalhes obrigatórios (são o acabamento premium): eyebrow com linha de 32px antes do texto (flex + ::before), badges/pills para cidade/nicho/agendamento, divisores em hairline com gradiente que some nas pontas, borda em gradiente no card destaque e no CTA final, sombras tingidas (preto translúcido + toque da cor accent, em 2 camadas), ::selection na cor de destaque com texto --on-accent, :focus-visible com outline 2px accent + offset, scrollbar discreta se estilizar.`,
+    `- Orçamento de saída: HTML total entre 14 KB e 22 KB — densidade premium, não volume. CSS agressivamente compacto (classes reutilizáveis, variáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários, sem indentação), mas substancial: pelo menos 7 KB de CSS de verdade. Reaproveite a mesma classe de card/botão/chip em todas as abas em vez de repetir regras. Nenhuma seção de enchimento: cada bloco existe porque vende. Se precisar encurtar, encurte textos — nunca corte CSS, seções, responsividade ou fechamento de tags.`,
     ``,
     `LAYOUT EM ABAS (OBRIGATÓRIO — o site NÃO é uma página longa de rolagem; cada assunto é uma ABA que troca sem JavaScript):`,
-    `MECANISMO EXATO DAS ABAS (CSS puro, sem script): logo após <body>, 7 inputs escondidos <input type="radio" name="viper-tab" id="tab-inicio" checked>, id="tab-servicos", id="tab-sobre", id="tab-avaliacoes", id="tab-faq", id="tab-horarios", id="tab-contato" (classe que os esconde visualmente mas mantém foco); depois <header> fixo (sticky) com monograma + nome + botão WhatsApp compacto; depois a BARRA DE ABAS <nav class="tabbar"> sticky logo abaixo do header, com 7 <label for="tab-inicio">…</label> etc. na ordem Início, Serviços, Sobre, Avaliações, Perguntas/FAQ, Horários, Contato (rótulos no idioma do site), rolável na horizontal no celular (overflow-x:auto, labels flex:none, sem quebra); depois <main> com 7 painéis <section class="panel panel-inicio" id="inicio">, panel-servicos id="servicos", panel-sobre id="sobre", panel-avaliacoes id="avaliacoes", panel-faq id="faq", panel-horarios id="horarios", panel-contato id="contato". CSS: .panel{display:none} e, para cada aba, #tab-servicos:checked ~ main .panel-servicos{display:block} (idem as 7) e #tab-servicos:checked ~ .tabbar label[for="tab-servicos"]{aba ativa com cor de destaque}. Os inputs PRECISAM ser irmãos anteriores de header/nav/main para o seletor ~ funcionar. Rodapé e botão flutuante de WhatsApp ficam FORA dos painéis (sempre visíveis). Botões internos que levam a outra aba são <label for="tab-servicos"> estilizados como botão (âncora #servicos NÃO troca de aba).`,
+    `MECANISMO EXATO DAS ABAS (CSS puro, sem script): logo após <body>, 7 inputs escondidos <input type="radio" name="viper-tab" id="tab-inicio" checked>, id="tab-servicos", id="tab-sobre", id="tab-avaliacoes", id="tab-faq", id="tab-horarios", id="tab-contato" (classe que os esconde visualmente mas mantém foco); depois <header> fixo (sticky) com monograma + nome + botão WhatsApp compacto; depois a BARRA DE ABAS <nav class="tabbar"> sticky logo abaixo do header, com 7 <label for="tab-inicio">…</label> etc. na ordem Início, Serviços, Sobre, Avaliações, Perguntas/FAQ, Horários, Contato (rótulos no idioma do site), rolável na horizontal no celular (overflow-x:auto, labels flex:none, sem quebra); depois <main> com 7 painéis <section class="panel panel-inicio" id="inicio">, panel-servicos id="servicos", panel-sobre id="sobre", panel-avaliacoes id="avaliacoes", panel-faq id="faq", panel-horarios id="horarios", panel-contato id="contato". CSS: .panel{display:none} e, para cada aba, #tab-servicos:checked ~ main .panel-servicos{display:block} (idem as 7) e #tab-servicos:checked ~ .tabbar label[for="tab-servicos"]{aba ativa com cor de destaque}. Os inputs PRECISAM ser irmãos anteriores de header/nav/main para o seletor ~ funcionar. Rodapé, barra CTA móvel e botão flutuante ficam FORA dos painéis (sempre visíveis). POLIMENTO DA BARRA DE ABAS: header e tabbar sticky com backdrop-filter:blur(14px), fundo translúcido da cor --bg, borda inferior hairline; labels em pill (padding 10px 18px, radius 999px, peso 650, cor --muted, transition), aba ativa em pill accent com texto --on-accent e sombra discreta, hover sobe a cor para --text; no celular a barra rola na horizontal sem scrollbar visível, com respiro nas pontas e labels sem quebrar; foco do radio escondido aparece como outline no label correspondente (:focus-visible). Botões internos que levam a outra aba são <label for="tab-servicos"> estilizados como botão (âncora #servicos NÃO troca de aba).`,
     `CONTEÚDO DE CADA ABA:`,
-    `1. ABA INÍCIO (#inicio): hero cinematográfico seguindo a composição indicada na direção de arte (eyebrow "NICHO · CIDADE", título GIGANTE clamp(2.7rem,7vw,5rem), subheadline com benefício concreto, botão primário WhatsApp ou label para a aba Contato, label secundário "Ver serviços" for="tab-servicos", chips honestos de cidade/nicho/agendamento${photos.length ? ", foto principal fornecida com object-fit:cover" : ", painel visual CSS"}) + FAIXA DE DIFERENCIAIS (3–4 itens curtos e verdadeiros derivados dos serviços/cidade/agendamento, sem números inventados).`,
-    `2. ABA SERVIÇOS (#servicos): eyebrow + h2 forte; grade responsiva (repeat(auto-fit,minmax(min(100%,260px),1fr))); primeiro serviço em DESTAQUE visual; cada card com surface em camadas, borda sutil, radius do nicho, padding 26–30px, sombra profunda, ícone SVG de traço ou número 01/02, nome específico, descrição concreta de 1–2 frases e preço SOMENTE se informado.`,
-    `3. ABA SOBRE (#sobre): split editorial com texto real e específico (reescreva se o informado for genérico), painel visual CSS ou galeria com as fotos fornecidas, "Como funciona" em 3 passos concretos do nicho, sem promessas inventadas.`,
-    `4. ABA AVALIAÇÕES (#avaliacoes): 3 cards premium com aspas em CSS, fileira ★★★★★, texto específico citando serviço e detalhe concreto, nome completo comum do país. Nunca afirme que são avaliações reais coletadas e nunca invente média/contagem.`,
-    `5. ABA PERGUNTAS (#faq): details/summary sem JavaScript, 4 perguntas específicas do nicho, respostas curtas e honestas, summary estilizado com marcador +/− em CSS.`,
-    `6. ABA HORÁRIOS (#horarios): cartão/tabela elegante (dia | horário), horários típicos do país e do nicho; se exige agendamento, deixe claro sem inventar disponibilidade em tempo real.`,
-    `7. ABA CONTATO (#contato): cartão final grande com gradiente da cor de destaque, título forte, número visível quando houver, botão GRANDE de WhatsApp com o link exato, cidade/UF. Sem número: label para a aba Horários, nunca wa.me quebrado.`,
-    `8. RODAPÉ (fora dos painéis): marca + frase curta específica; cidade/UF e nicho; ano atual. Se houver WhatsApp, botão flutuante pill fixo fora dos painéis (link exato, sombra forte, safe-area) e padding-bottom no body.`,
+    `1. ABA INÍCIO (#inicio): hero cinematográfico seguindo a composição indicada na direção de arte (eyebrow "NICHO · CIDADE" com linha, UM ÚNICO h1 GIGANTE clamp(2.55rem,7vw,5rem), subheadline com benefício concreto, botão primário WhatsApp ou label para a aba Contato, label secundário "Ver serviços" for="tab-servicos", chips honestos de cidade/nicho/agendamento${photos.length ? ", primeira foto fornecida como imagem principal do hero com overlay" : ", painel visual CSS"}) + FAIXA MARQUEE obrigatória logo abaixo do hero (faixa de cor accent ou surface-2 com os nomes curtos dos serviços separados por ✦, rolando devagar com @keyframes translateX, conteúdo duplicado com aria-hidden="true" na cópia, pausada em reduced-motion) + SERVIÇO EM DESTAQUE (um card largo assimétrico do serviço principal: número 01 ou ícone, badge "Destaque", descrição concreta, CTA de agendamento) + FAIXA DE DIFERENCIAIS (3–4 itens curtos e verdadeiros derivados dos serviços/cidade/agendamento, sem números inventados) + FAIXA CTA final da aba (banda larga em gradiente accent com título curto de ação e botão WhatsApp/label Contato).`,
+    `2. ABA SERVIÇOS (#servicos): eyebrow + h2 forte; grade responsiva (repeat(auto-fit,minmax(min(100%,260px),1fr)), gap 18–22px); primeiro serviço em DESTAQUE visual (ocupa 2 colunas no desktop ou borda em gradiente + badge "Destaque"); cada serviço é <article class="card"> com a anatomia completa: chip com ícone SVG de traço OU número 01/02, h3 com nome específico, descrição concreta de 1–2 frases, rodapé do card com chip do nicho/agendamento e CTA discreto ("Agendar →" para WhatsApp ou label Contato), preço SOMENTE se informado; hover eleva o card. Mínimo 4 cards article no site somando serviços e avaliações.`,
+    `3. ABA SOBRE (#sobre): split editorial com texto real e específico (reescreva se o informado for genérico), painel visual CSS ou galeria com as fotos fornecidas, e PROCESSO em 3 passos numerados 01/02/03 ligados por linha (como o cliente agenda, o que acontece no atendimento, como finaliza — concreto para o nicho, sem promessas inventadas).`,
+    `4. ABA AVALIAÇÕES (#avaliacoes): 3 <article class="card"> premium com aspas grandes em CSS, fileira ★★★★★ na cor accent, texto específico citando serviço e detalhe concreto, nome completo comum do país + serviço feito. Nunca afirme que são avaliações reais coletadas e nunca invente média/contagem.`,
+    `5. ABA PERGUNTAS (#faq): details/summary sem JavaScript, 4 perguntas específicas do nicho, respostas curtas e honestas, summary estilizado com marcador +/− em CSS e divisor hairline entre itens.`,
+    `6. ABA HORÁRIOS (#horarios): cartão/tabela elegante (dia | horário) com linhas alternadas em surface/surface-2, horários típicos do país e do nicho; se exige agendamento, deixe claro sem inventar disponibilidade em tempo real.`,
+    `7. ABA CONTATO (#contato): cartão final grande com gradiente da cor de destaque e borda em gradiente, título forte, número visível quando houver, botão GRANDE de WhatsApp com o link exato, cidade/UF. Sem número: label para a aba Horários, nunca wa.me quebrado.`,
+    `8. RODAPÉ RICO (fora dos painéis, sempre visível): 3 colunas no desktop (marca com monograma + nome EXATO do negócio + frase curta específica | navegação com labels para as abas | contato com cidade/UF, nicho e WhatsApp quando houver), divisor hairline em gradiente, linha final com © ano atual + nome do negócio + cidade. O nome do negócio aparece literalmente no rodapé.`,
+    `9. BARRA CTA MÓVEL FIXA (fora dos painéis): no celular (<=768px), barra fixa embaixo (position:fixed, safe-area-inset-bottom, fundo surface com blur e borda superior) com dois botões lado a lado de altura >=52px — WhatsApp (link exato, cor accent) + "Serviços" (label for="tab-servicos"); sem WhatsApp, "Contato" (label for="tab-contato") + "Serviços". Body com padding-bottom no celular para a barra nunca cobrir conteúdo. No desktop essa barra some e, havendo WhatsApp, entra um botão flutuante pill fixo no canto (link exato, sombra forte). Com WhatsApp informado, o link wa.me exato aparece pelo menos 2 vezes (header/hero/contato/barra); sem WhatsApp, pelo menos 2 labels apontam para a aba Contato (barra de abas + CTA do hero).`,
     ``,
-    `SISTEMA DE DESIGN (CSS): variáveis :root com --bg, --surface, --surface-2, --text, --muted, --accent, --accent-2, --on-accent, --radius; container max-width 1180px com padding lateral 20–28px; seções com padding 80–112px no desktop e 56–72px no celular, alternando superfícies; hierarquia tipográfica forte — h1 clamp(2.7rem,7vw,5rem), h2 clamp(1.9rem,4.5vw,3rem), eyebrow em caixa alta com letter-spacing .16em, corpo 1rem/1.65; display sans pesada em caixa alta para nichos masculinos/energia/esporte e serifada (Georgia, "Times New Roman", serif) para elegantes/gastronomia/hotelaria, sempre com stacks do sistema; botões min-height 52px, padding 14px 28px, radius coerente com o nicho, peso 750, transições suaves; cartões com sombras em camadas e bordas translúcidas; html{scroll-behavior:smooth}; body{overflow-x:hidden}; breakpoint 768px com nav compacta, hero empilhado, grades em 1 coluna, alvos de toque >=44px e nenhum overflow horizontal em 375px; contraste sempre legível.`,
+    `SISTEMA DE DESIGN (CSS) — tokens exatos, não invente outra escala:`,
+    `- Variáveis :root obrigatórias: --bg, --surface, --surface-2, --text, --muted, --accent, --accent-2, --on-accent, --radius. --bg, --text, --accent e --on-accent são SEMPRE hex sólido (#rrggbb) para o contraste ser conferível. Harmonia 60/30/10: 60% fundo/superfícies tingidas da mesma família do --bg (surface = bg clareado/escurecido ~6%, surface-2 ~12%, nunca cinza neutro sem relação), 30% texto e blocos secundários, 10% accent; --accent-2 é vizinho análogo ou complementar suave do accent (gradientes só entre accent→accent-2 ou accent→surface, nunca arco-íris).`,
+    `- CONTRASTE (regra dura): --text sobre --bg com razão >= 4.5:1; --muted sobre --bg também >= 4.5:1 (muted é texto pequeno, não enfeite); --on-accent sobre --accent >= 4.5:1 — sobre accent claro/vivo (lima, dourado, rosa, laranja) o texto do botão é ESCURO (quase preto tingido), nunca branco; accent como cor de texto pequeno sobre --bg só se também passar de 4.5:1, senão use accent só em elementos grandes/bordas/ícones. Confira os pares antes de responder.`,
+    `- TIPOGRAFIA (escala fixa): h1 clamp(2.55rem,7vw,5rem)/1.02, peso 800–900, letter-spacing -.02em; h2 clamp(1.9rem,4.5vw,3rem)/1.08, peso 800; h3 1.25–1.5rem/1.2, peso 750; lead/subheadline 1.125rem/1.6; corpo 1rem/1.65; pequeno/chips .875rem; eyebrow .75rem caixa alta letter-spacing .18em peso 750 na cor accent legível; largura de leitura máxima 62ch em parágrafos. Display sans pesada em caixa alta para nichos masculinos/energia/esporte e serifada (Georgia, "Times New Roman", serif) para elegantes/gastronomia/hotelaria, sempre stacks do sistema. Exatamente UM h1; pelo menos 6 títulos h2/h3 no site (um h2 por aba + h3 nos cards/processo).`,
+    `- ESPAÇAMENTO (tokens): escala 4/8/12/16/24/32/48/64/96px; container max-width 1180px, padding lateral clamp(20px,5vw,32px); painéis/seções com padding-block clamp(56px,9vw,112px); gap de grade 18–22px; card padding 26–30px (22px no celular); respiro entre eyebrow→título 14px, título→texto 16px, texto→CTA 28px. Radius do nicho (reto 4–10px energia/masculino, 18–24px beleza/pet, 14–18px demais) aplicado com consistência; botões radius = --radius ou pill.`,
+    `- COMPONENTES: botão primário min-height 52px, padding 14px 28px, peso 750, fundo accent (ou gradiente accent→accent-2) com texto --on-accent, sombra tingida, hover translateY(-2px); botão secundário ghost com borda translúcida e fundo glass; card = surface em camadas + borda 1px translúcida + radius do nicho + sombra em 2 camadas + transition, hover translateY(-4px) com sombra maior; chip/badge pill com fundo accent translúcido, borda fina e texto .8rem peso 650; header/tabbar sticky com blur; pelo menos 2 gradientes (linear/radial) de verdade no CSS, box-shadow, border-radius, transition e @keyframes presentes.`,
+    `- BASE: *{box-sizing:border-box}; html{scroll-behavior:smooth}; body{margin:0;overflow-x:hidden;background:var(--bg);color:var(--text)}; img{max-width:100%;display:block}; :focus-visible visível; @media (prefers-reduced-motion: reduce) sem animações.`,
+    `- CELULAR 375px (mobile-first de verdade, breakpoint max-width:768px): hero empilhado com título cabendo sem cortar palavra (h1 mínimo 2.55rem, overflow-wrap:break-word), CTAs do hero em largura total empilhados, chips quebrando em várias linhas, grades em 1 coluna, card destaque sem span, marquee continua, tabbar rolável, barra CTA fixa embaixo com safe-area e padding-bottom no body, alvos de toque >=48px, tabela de horários sem rolagem horizontal, nenhum elemento com largura fixa maior que a tela, nenhum overflow horizontal. Teste mentalmente cada seção em 375px antes de responder.`,
     ``,
     `CONTEÚDO — regras de texto (desobedecer invalida a resposta):`,
-    `- PROIBIDO escrever qualquer uma destas frases genéricas: "Atendimento personalizado", "Qualidade e confiança", "profissionais qualificados", "o melhor atendimento da região", "venha nos conhecer", "serviços de qualidade", "sua satisfação é nossa prioridade", "excelência em cada detalhe". PROIBIDO também qualquer frase que poderia estar no site de qualquer negócio do mesmo nicho.`,
+    `- PROIBIDO escrever qualquer uma destas frases genéricas: "Atendimento personalizado", "Qualidade e confiança", "profissionais qualificados", "o melhor atendimento da região", "venha nos conhecer", "serviços de qualidade", "sua satisfação é nossa prioridade", "excelência em cada detalhe", "qualidade garantida", "tradição e qualidade", "equipe especializada", "soluções completas", "tudo em um só lugar", "feito para você", "pensado para você", "experiência única", "momentos inesquecíveis", "realize seu sonho", "não perca tempo", "a melhor escolha". PROIBIDO também qualquer frase que poderia estar no site de qualquer negócio do mesmo nicho — troque adjetivo vazio por detalhe concreto (técnica, produto, tempo, etapa, bairro/cidade).`,
     `- PROIBIDO nomes vagos de serviço: "Corte", "Atendimento", "Serviço premium", "Pacote completo", "Serviço 1". Cada serviço tem nome específico + descrição concreta: o que é feito, como é feito, com o quê e qual o resultado (ex.: barbearia, "Corte degradê com navalha e finalização com pomada modeladora — laterais zeradas na máquina, topo texturizado na tesoura, acabamento com navalha e pomada"). Se os serviços não foram informados, crie 4–6 serviços ESPECÍFICOS e reais para o nicho, com descrição concreta — nunca genéricos.`,
     `- Depoimentos com nomes completos comuns do país e detalhes concretos de um serviço específico. Nunca invente números de prova social ("4.9 de 312 avaliações", "mais de 10 anos de experiência", "+500 clientes") — nenhum número sem dado real.`,
     `- Preços: SOMENTE os que vierem nos dados (ex.: se um serviço informado trouxer "R$ 40", mantenha). Sem preço informado, NÃO mostre preço nenhum — nunca escreva "a partir de R$ --", "consulte valores" ou qualquer valor inventado.`,
     `- Nunca escreva lorem ipsum, "texto de exemplo", "seu texto aqui" ou qualquer placeholder.`,
     ``,
     `REGRAS OBRIGATÓRIAS — desobedecer qualquer uma invalida a resposta:`,
-    `1. Devolva UMA ÚNICA página HTML completa, em um só arquivo, começando com <!doctype html> e terminando com </html>. A tag <html> usa lang="${lang.langAttr}". O <head> é obrigatório e literal nesta ordem: <meta charset="utf-8">, <meta name="viewport" content="width=device-width, initial-scale=1">, <title> com nome + nicho + cidade, <meta name="description"> específica e UMA tag <style>. Sem viewport o site fica miniaturizado e feio no celular — nunca omita.`,
+    `1. Devolva UMA ÚNICA página HTML completa, em um só arquivo, começando com <!doctype html> e terminando com </html>. A tag <html> usa lang="${lang.langAttr}". O <head> é obrigatório e literal nesta ordem: <meta charset="utf-8">, <meta name="viewport" content="width=device-width, initial-scale=1">, <title> com nome + nicho + cidade, <meta name="description" content="..."> específica do negócio com 90–155 caracteres e UMA tag <style>. Sem viewport o site fica miniaturizado e feio no celular — nunca omita.`,
     `2. Todo o CSS vai dentro de UMA tag <style> no <head>. NÃO use <script> em hipótese alguma. NÃO use <iframe>. NÃO use manipuladores de evento (onclick, onload, onmouseover ou qualquer atributo on*). NÃO use links javascript:. NÃO use <meta http-equiv="refresh">. FAQ usa details/summary, sem JavaScript.`,
     `3. NÃO use fonte externa nem <link> externo (nada de Google Fonts ou CDN). URLs permitidas: o link exato do WhatsApp${photos.length ? " e EXATAMENTE as URLs de foto fornecidas (em <img> com alt e object-fit:cover)" : "; nenhum <img>"}. O design é CSS puro + SVG inline simples: gradientes, padrões, cores, bordas, sombras e tipografia do sistema (system-ui, -apple-system, "Segoe UI", Roboto, Georgia, serif).`,
     `4. A página é responsiva de verdade em 375px e no computador: sem overflow horizontal, nav compacta no celular, grades empilhando, botões de toque grandes e texto sempre legível.`,
-    `5. Antes de responder, confira silenciosamente: viewport presente; 7 inputs radio name="viper-tab" (tab-inicio…tab-contato) + 7 labels + painéis #inicio #servicos #sobre #avaliacoes #faq #horarios #contato presentes com o CSS :checked ~ trocando os painéis; todos os botões de WhatsApp com o link exato (ou nenhum wa.me se não houver número); nenhuma frase banida; nenhum preço, média de avaliação ou contagem inventada; nenhum recurso externo; contraste legível; </footer>, </body> e </html> fechados.`,
+    `5. Antes de responder, confira silenciosamente CADA item (resposta fora disto é rejeitada e refeita): viewport + title + meta description presentes; exatamente um h1 e pelo menos 6 h2/h3; pelo menos 4 <article class="card">; 7 inputs radio name="viper-tab" (tab-inicio…tab-contato) + 7 labels + painéis #inicio #servicos #sobre #avaliacoes #faq #horarios #contato com o CSS :checked ~ trocando os painéis; marquee, serviço em destaque, processo em 3 passos, faixa CTA, rodapé rico com o nome exato do negócio e barra CTA móvel presentes; CSS com position sticky/fixed, @media max-width:768px, clamp(), pelo menos 2 gradientes, box-shadow, border-radius, transition, @keyframes, :focus-visible, prefers-reduced-motion e overflow-x:hidden no body; --bg/--text/--accent/--on-accent em hex com contraste >= 4.5:1 nos pares texto/fundo e on-accent/accent; todos os botões de WhatsApp com o link exato aparecendo pelo menos 2 vezes (ou nenhum wa.me e pelo menos 2 labels para a aba Contato, se não houver número);${photos.length ? " primeira foto fornecida usada no hero e alt em todas as img;" : ""} nenhuma frase banida, nenhum lorem ipsum/placeholder; nenhum preço, média de avaliação ou contagem inventada; nenhum recurso externo; </footer>, </body> e </html> fechados.`,
     `6. Devolva SOMENTE o código HTML. Sem cercas de markdown (\`\`\`html), sem explicações antes ou depois, sem comentários sobre o que você fez.`,
   ].join("\n");
 }
@@ -460,7 +479,7 @@ export function buildAiPrompt(input: AiGenerateInput): string {
 const RETRY_FORBIDDEN_INSTRUCTION =
   "ATENÇÃO: sua resposta anterior continha conteúdo proibido — gere novamente SEM scripts, SEM iframes, SEM manipuladores de evento, SEM links javascript: e SEM meta refresh, apenas HTML + CSS inline. Mantenha o mesmo nível premium de design.";
 const RETRY_COMPACT_INSTRUCTION =
-  "ATENÇÃO: sua resposta anterior foi cortada (estourou o limite de saída) ou não trouxe um HTML completo. Gere novamente o site inteiro, MUITO mais compacto: HTML total de NO MÁXIMO 14 KB, CSS agressivamente compacto (classes reutilizáveis, uma regra por linha, espaços mínimos estilo minificado, sem comentários nem indentação, mas pelo menos 6 KB de CSS substancial), textos mais curtos e diretos, sem perder nenhuma seção obrigatória, responsividade nem acabamento visual. Termine obrigatoriamente com </footer></body></html>.";
+  "ATENÇÃO: sua resposta anterior foi cortada (estourou o limite de saída) ou não trouxe um HTML completo. Gere novamente o site inteiro, MUITO mais compacto: HTML total de NO MÁXIMO 14 KB, CSS agressivamente compacto (classes reutilizáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários nem indentação, mas pelo menos 7 KB de CSS substancial — encurte textos e reaproveite classes em vez de cortar CSS), textos mais curtos e diretos, sem perder nenhuma seção obrigatória (7 abas, marquee, destaque, processo, faixa CTA, rodapé rico, barra CTA móvel), responsividade, contraste >= 4.5:1 nem acabamento visual. Termine obrigatoriamente com </footer></body></html>.";
 
 const BANNED_GENERIC_PHRASES = [
   "atendimento personalizado",
@@ -471,35 +490,125 @@ const BANNED_GENERIC_PHRASES = [
   "serviços de qualidade",
   "sua satisfação é nossa prioridade",
   "excelência em cada detalhe",
+  "qualidade garantida",
+  "tradição e qualidade",
+  "equipe especializada",
+  "soluções completas",
+  "tudo em um só lugar",
+  "feito para você",
+  "pensado para você",
+  "experiência única",
+  "momentos inesquecíveis",
+  "realize seu sonho",
+  "não perca tempo",
+  "a melhor escolha",
 ];
 
+/** Hex sólido (#rgb/#rrggbb) -> [r,g,b] 0–255; null se não parseável. */
+function parseHexColor(value: string): [number, number, number] | null {
+  const m = value.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+  if (!m) return null;
+  const hex = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1];
+  return [
+    parseInt(hex.slice(0, 2), 16),
+    parseInt(hex.slice(2, 4), 16),
+    parseInt(hex.slice(4, 6), 16),
+  ];
+}
+
+/** Razão de contraste WCAG entre duas cores hex parseáveis. */
+function contrastRatio(a: [number, number, number], b: [number, number, number]): number {
+  const luminance = ([r, g, b]: [number, number, number]) => {
+    const channel = (v: number) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+  };
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+/** Valor hex de uma variável CSS (--bg etc.), quando declarado sólido. */
+function cssVarHex(css: string, name: string): [number, number, number] | null {
+  const m = css.match(new RegExp(`${name}\\s*:\\s*(#[0-9a-fA-F]{3,6})\\b`));
+  return m ? parseHexColor(m[1]) : null;
+}
+
+/** Minúsculas sem acento, para comparar nome do negócio no rodapé. */
+function normalizeForMatch(value: string): string {
+  return value
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
- * Portão de qualidade barato: impede aceitar uma página pelada só
- * porque ela é HTML válido. Confere a estrutura que o prompt exige
- * (head/viewport, seções, CSS substancial, wa.me exato, nada externo,
- * nenhuma frase genérica banida). Devolve os defeitos encontrados —
- * vazios = passou. Os textos de defeito são internos e seguros para
- * entrar na instrução de retry.
+ * Portão de qualidade barato (regex/parse leve, sem DOM): impede
+ * aceitar uma página pelada só porque ela é HTML válido. Confere a
+ * estrutura E o acabamento que o prompt exige explicitamente — head/
+ * viewport/meta description, hierarquia (1 h1, >=6 h2/h3, >=4 cards),
+ * abas, CSS substancial com sticky/@media/clamp/gradientes/sombra/
+ * radius/transition/animação/foco/reduced-motion/overflow-x, CTA de
+ * WhatsApp repetido (ou labels de Contato), fotos fornecidas usadas
+ * no hero com alt, contraste --text/--bg >= 4,5:1 quando parseável,
+ * nome do negócio no rodapé, wa.me exato, nada externo, nenhuma frase
+ * genérica banida nem placeholder. Devolve os defeitos em PT-BR —
+ * vazios = passou. Os textos são internos e seguros para o retry.
+ * Tolerâncias deliberadas (para o portão não reprovar sempre): CSS
+ * >= 6 KB aqui contra 7 KB pedidos no prompt, >= 6 labels de aba
+ * contra 7 pedidos, meta description >= 30 caracteres contra 90–155
+ * pedidos e contraste só quando os dois hex são parseáveis.
  */
 export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput): string[] {
   const issues: string[] = [];
   const lower = html.toLowerCase();
   if (!/<meta[^>]+name=["']viewport["'][^>]*>/i.test(html)) issues.push("faltou meta viewport");
   if (!/<title>[^<]{3,}<\/title>/i.test(html)) issues.push("faltou title");
+  const metaTags = html.match(/<meta\b[^>]*>/gi) ?? [];
+  const description = metaTags
+    .filter((tag) => /name=["']description["']/i.test(tag))
+    .map((tag) => tag.match(/content=["']([^"']*)["']/i)?.[1] ?? "")
+    .sort((a, b) => b.length - a.length)[0];
+  if (!description || description.trim().length < 30) {
+    issues.push("faltou meta description específica (90–155 caracteres)");
+  }
   const styleBlocks = html.match(/<style[\s>]/gi) ?? [];
   if (styleBlocks.length !== 1) issues.push("precisa de exatamente uma tag style");
   const css = html.match(/<style[^>]*>([\s\S]*?)<\/style>/i)?.[1] ?? "";
-  if (css.trim().length < 6_000) issues.push("CSS pobre demais para um site premium");
+  if (css.trim().length < 6_000) issues.push("CSS pobre demais para um site premium (mínimo 7 KB pedidos)");
+  // Hierarquia e blocos de conteúdo.
+  if (!/<h1[\s>]/i.test(html)) issues.push("faltou o h1 do hero");
+  const subHeadings = html.match(/<h[23][\s>]/gi) ?? [];
+  if (subHeadings.length < 6) issues.push("poucos títulos h2/h3 (pelo menos 6: um por aba + cards)");
+  const cardBlocks = (html.match(/<(?:article|div|li)\b[^>]*>/gi) ?? []).filter((tag) =>
+    /^<article\b/i.test(tag) || /class=["'][^"']*\b(?:card|servico|depoimento|review|testimonial)\b[^"']*["']/i.test(tag)
+  );
+  if (cardBlocks.length < 4) issues.push("poucos cards de serviço/avaliação (pelo menos 4 article.card)");
   for (const id of ["servicos", "sobre", "avaliacoes", "faq", "horarios", "contato"]) {
     if (!new RegExp(`id=["']${id}["']`, "i").test(html)) issues.push(`faltou a seção #${id}`);
   }
-  if (!/<\/footer>/i.test(html)) issues.push("faltou o rodapé");
-  // Abas CSS-only: pelo menos 5 radio inputs viper-tab + labels tab-*.
+  const footerHtml = html.match(/<footer\b[\s\S]*?<\/footer>/i)?.[0] ?? "";
+  if (!footerHtml) {
+    issues.push("faltou o rodapé");
+  } else if (cleanLine(input.name)) {
+    const footerText = normalizeForMatch(footerHtml.replace(/<[^>]+>/g, " "));
+    if (!footerText.includes(normalizeForMatch(cleanLine(input.name)))) {
+      issues.push("rodapé sem o nome exato do negócio");
+    }
+  }
+  // Abas CSS-only: pelo menos 5 radio inputs viper-tab e 6 labels
+  // tab-* (o prompt pede 7/7; a folga evita reprovar por um label).
   const tabInputs = html.match(/<input[^>]*type=["']radio["'][^>]*>/gi) ?? [];
   const viperTabs = tabInputs.filter((tag) => /name=["']viper-tab["']/i.test(tag) && /id=["']tab-/i.test(tag));
   const tabLabels = html.match(/<label[^>]*for=["']tab-[^"']+["'][^>]*>/gi) ?? [];
-  if (viperTabs.length < 5 || tabLabels.length < 5) {
-    issues.push("faltou a estrutura de abas (radio inputs viper-tab + labels)");
+  if (viperTabs.length < 5) {
+    issues.push("faltou a estrutura de abas (radio inputs viper-tab)");
+  }
+  if (tabLabels.length < 6) {
+    issues.push("faltaram rótulos das abas (7 labels tab-inicio…tab-contato)");
   }
   if (input.language) {
     const expected = htmlLangFor(input.language);
@@ -507,13 +616,64 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
     const okLang = input.language === "pt" ? /^pt(-BR)?$/i.test(langAttr) : langAttr.toLowerCase() === expected.toLowerCase();
     if (!okLang) issues.push(`atributo lang deveria ser ${expected}`);
   }
+  // Acabamento CSS exigido no prompt — cada item é barato de conferir
+  // e o defeito volta no retry com o nome exato do que faltou.
+  if (!/position\s*:\s*(?:sticky|fixed)/i.test(css)) issues.push("faltou position sticky/fixed (header, tabbar e barra CTA)");
+  if (!/@media\b/i.test(css)) issues.push("faltou @media (responsivo max-width:768px)");
+  if (!/clamp\s*\(/i.test(css)) issues.push("faltou clamp() na tipografia/espaçamento fluido");
+  const gradients = css.match(/(?:linear|radial|conic)-gradient\s*\(/gi) ?? [];
+  if (gradients.length < 2) issues.push("poucos gradientes (pelo menos 2: hero e faixa CTA/destaque)");
+  if (!/box-shadow\s*:/i.test(css)) issues.push("faltou box-shadow (profundidade dos cards/botões)");
+  if (!/border-radius\s*:/i.test(css)) issues.push("faltou border-radius coerente com o nicho");
+  if (!/transition\s*:/i.test(css)) issues.push("faltou transition (hover suave de cards/botões)");
+  if (!/@keyframes\b/i.test(css) && !/animation\s*:/i.test(css)) issues.push("faltou animação CSS (@keyframes de entrada/marquee)");
+  if (!/:focus-visible\b/i.test(css)) issues.push("faltou :focus-visible visível");
+  if (!/prefers-reduced-motion/i.test(css)) issues.push("faltou @media (prefers-reduced-motion: reduce)");
+  if (!/overflow-x\s*:\s*(?:hidden|clip)/i.test(css)) issues.push("faltou overflow-x:hidden no body");
+  // Contraste texto/fundo: --text/--bg em hex (o prompt exige hex
+  // sólido justamente para isto); sem variáveis, tenta o body. Só
+  // reprova quando os dois lados são parseáveis.
+  let bgColor = cssVarHex(css, "--bg");
+  let textColor = cssVarHex(css, "--text");
+  if (!bgColor || !textColor) {
+    const bodyRule = css.match(/\bbody\s*\{([^}]*)\}/i)?.[1] ?? "";
+    const bodyBg = bodyRule.match(/background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})\b/i)?.[1];
+    const bodyFg = bodyRule.match(/(?:^|;)\s*color\s*:\s*(#[0-9a-fA-F]{3,6})\b/i)?.[1];
+    bgColor = bgColor ?? (bodyBg ? parseHexColor(bodyBg) : null);
+    textColor = textColor ?? (bodyFg ? parseHexColor(bodyFg) : null);
+  }
+  if (bgColor && textColor) {
+    const ratio = contrastRatio(textColor, bgColor);
+    if (ratio < 4.5) {
+      issues.push(
+        `contraste texto/fundo baixo (${ratio.toFixed(2).replace(".", ",")}:1, mínimo 4,5:1) — ajuste --text/--bg`
+      );
+    }
+  }
   const providedPhotos = new Set((input.photos ?? []).map((ph) => ph.url));
   const supabasePhoto = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//i;
   if (/<link[\s>]/i.test(html)) issues.push("usou link externo, proibido");
+  const imgTags = html.match(/<img\b[^>]*>/gi) ?? [];
   const imgSrcs = Array.from(html.matchAll(/<img[^>]*src=["']([^"']+)["']/gi), (m) => m[1]);
-  if (/<img[\s>]/i.test(html) && imgSrcs.length === 0) issues.push("usou img sem src válido");
+  if (imgTags.length > 0 && imgSrcs.length === 0) issues.push("usou img sem src válido");
+  if (imgTags.some((tag) => !/alt=["'][^"']{3,}["']/i.test(tag))) {
+    issues.push("img sem alt descritivo");
+  }
   if (imgSrcs.some((src) => !providedPhotos.has(src) && !supabasePhoto.test(src))) {
     issues.push("usou img com URL não fornecida");
+  }
+  if (providedPhotos.size > 0) {
+    const usedPhotos = imgSrcs.filter((src) => providedPhotos.has(src));
+    if (usedPhotos.length === 0) {
+      issues.push("foto fornecida não foi usada no site");
+    } else {
+      // Hero = antes do painel de Serviços (ordem fixa das abas).
+      const servicosIdx = html.search(/id=["']servicos["']/i);
+      const firstUsedIdx = Math.min(...usedPhotos.map((url) => html.indexOf(url)));
+      if (servicosIdx > 0 && firstUsedIdx > servicosIdx) {
+        issues.push("foto fornecida fora do hero/aba Início (a primeira foto abre o hero)");
+      }
+    }
   }
   const externalUrls = html.match(/https?:\/\/[^\s"'<>]+/gi) ?? [];
   if (externalUrls.some((url) => !/^https:\/\/wa\.me\//i.test(url) && !providedPhotos.has(url) && !supabasePhoto.test(url))) {
@@ -522,14 +682,26 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   if (BANNED_GENERIC_PHRASES.some((phrase) => lower.includes(phrase))) {
     issues.push("usou frase genérica banida");
   }
+  const visibleText = html.replace(/<style[\s\S]*?<\/style>/gi, "");
+  if (/lorem ipsum|seu texto aqui|texto de exemplo|placeholder|example\.com/i.test(visibleText)) {
+    issues.push("usou lorem ipsum/placeholder em vez de texto real");
+  }
   const whatsappDigits = normalizeWhatsappDigits(input);
   const waLinks = Array.from(html.matchAll(/https:\/\/wa\.me\/(\d+)/gi), (m) => m[1]);
   if (whatsappDigits) {
-    if (waLinks.length === 0 || waLinks.some((digits) => digits !== whatsappDigits)) {
-      issues.push("link de WhatsApp ausente ou diferente do número informado");
+    if (waLinks.some((digits) => digits !== whatsappDigits)) {
+      issues.push("link de WhatsApp diferente do número informado");
+    }
+    if (waLinks.length < 2) {
+      issues.push("CTA de WhatsApp precisa aparecer pelo menos 2 vezes (hero/contato/barra móvel)");
     }
   } else if (waLinks.length > 0 || lower.includes("wa.me")) {
     issues.push("criou link wa.me sem número informado");
+  } else {
+    const contatoLabels = html.match(/<label[^>]*for=["']tab-contato["'][^>]*>/gi) ?? [];
+    if (contatoLabels.length < 2) {
+      issues.push("sem WhatsApp, faltou CTA para a aba Contato (barra de abas + hero)");
+    }
   }
   return issues;
 }

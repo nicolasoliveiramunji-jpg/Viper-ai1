@@ -1,11 +1,19 @@
-// Modelos PRONTOS do VIPER Studio — sites bonitos SEM IA, gerados na
+// Modelos PRONTOS do AURORA Studio — sites premium SEM IA, gerados na
 // hora a partir dos dados da empresa. HTML puro + CSS, ZERO JavaScript:
 // as ABAS funcionam com radio inputs escondidos + labels (CSS-only),
 // então funcionam sob o CSP estrito de /sites/<path> (script-src 'none')
 // e em qualquer celular. Fotos só entram com URL fornecida (upload da
-// empresa ou foto ilustrativa re-hospedada no bucket `sites`).
+// empresa ou foto ilustrativa re-hospedada no bucket `sites`); os únicos
+// destinos externos são as fotos fornecidas e wa.me.
+// Direção de arte: o TEMPLATE escolhido continua reconhecível (fundo,
+// superfícies e clima), e o NICHO afina acento, tipografia, raio e
+// padrão (barbearia dourado escuro, salão rosé serifado, academia lima
+// caixa-alta, pet teal arredondado, restaurante terracota, saúde azul…).
+// Cor customizada do usuário sempre vence o nicho.
 // Honestidade: nenhum depoimento inventado (a aba Avaliações convida o
-// cliente a avaliar), nenhum preço inventado, horários padrão são
+// cliente a avaliar), nenhum preço inventado, nenhuma estatística
+// inventada (a faixa de números só usa dados reais: nº de serviços
+// listados, cidade, atendimento com hora marcada), horários padrão são
 // texto editável ("a confirmar"), nunca horário falso como se fosse real.
 import { SITE_STRINGS, htmlLangFor, type SiteLang } from "./site-i18n";
 
@@ -46,48 +54,46 @@ export const SITE_TEMPLATES: { id: TemplateId; label: string; desc: string; swat
   { id: "vibrant", label: "Vibrante", desc: "Rosa e ciano alegres, cantos bem redondos", swatch: ["#fff5f8", "#ec4899", "#06b6d4"] },
 ];
 
+const SANS = "system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
+const SERIF = "Georgia,'Playfair Display','Times New Roman',serif";
+const CONDENSED = "'Arial Narrow','Helvetica Neue Condensed',system-ui,-apple-system,sans-serif";
+
 const PALETTES: Record<TemplateId, Palette> = {
   "dark-premium": {
-    bg: "#0a0d0b", surface: "#131915", fg: "#eef5f0", muted: "#9db3a6", ac: "#2bf09a", ac2: "#12c47a",
-    onAc: "#04120a", radius: "18px", font: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",
-    headingFont: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif", border: "rgba(255,255,255,.09)",
-    heroGrad: "radial-gradient(720px 420px at 85% -10%,rgba(43,240,154,.22),transparent 60%),radial-gradient(560px 380px at -10% 20%,rgba(18,196,122,.14),transparent 60%)",
-    shadow: "0 18px 44px -18px rgba(0,0,0,.75)",
+    bg: "#0a0d0b", surface: "#131915", fg: "#eef5f0", muted: "#a7bcae", ac: "#2bf09a", ac2: "#12c47a",
+    onAc: "#04120a", radius: "18px", font: SANS, headingFont: SANS, border: "rgba(255,255,255,.10)",
+    heroGrad: "radial-gradient(760px 440px at 88% -12%,rgba(43,240,154,.24),transparent 62%),radial-gradient(580px 400px at -12% 22%,rgba(18,196,122,.15),transparent 62%)",
+    shadow: "0 22px 50px -20px rgba(0,0,0,.78)",
   },
   "light-clean": {
-    bg: "#f7f8f6", surface: "#ffffff", fg: "#16211b", muted: "#5b6b61", ac: "#0e9f62", ac2: "#2bf09a",
-    onAc: "#ffffff", radius: "16px", font: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",
-    headingFont: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif", border: "rgba(20,40,30,.10)",
-    heroGrad: "radial-gradient(720px 420px at 85% -10%,rgba(14,159,98,.16),transparent 60%),radial-gradient(560px 380px at -10% 20%,rgba(43,240,154,.14),transparent 60%)",
-    shadow: "0 16px 38px -18px rgba(20,50,35,.28)",
+    bg: "#f6f8f5", surface: "#ffffff", fg: "#14211a", muted: "#4f6156", ac: "#0b8a55", ac2: "#12c47a",
+    onAc: "#ffffff", radius: "16px", font: SANS, headingFont: SANS, border: "rgba(20,40,30,.11)",
+    heroGrad: "radial-gradient(760px 440px at 88% -12%,rgba(11,138,85,.17),transparent 62%),radial-gradient(580px 400px at -12% 22%,rgba(43,240,154,.15),transparent 62%)",
+    shadow: "0 18px 42px -20px rgba(20,50,35,.30)",
   },
   "bold-color": {
-    bg: "#171233", surface: "#221a4a", fg: "#f4f1ff", muted: "#b9b0e0", ac: "#f97316", ac2: "#8b5cf6",
-    onAc: "#ffffff", radius: "20px", font: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",
-    headingFont: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif", border: "rgba(255,255,255,.12)",
-    heroGrad: "radial-gradient(760px 460px at 90% -10%,rgba(249,115,22,.35),transparent 60%),radial-gradient(640px 420px at -10% 25%,rgba(139,92,246,.40),transparent 60%)",
-    shadow: "0 20px 46px -18px rgba(10,5,40,.8)",
+    bg: "#150f30", surface: "#211947", fg: "#f5f2ff", muted: "#c0b6e6", ac: "#f97316", ac2: "#8b5cf6",
+    onAc: "#ffffff", radius: "20px", font: SANS, headingFont: SANS, border: "rgba(255,255,255,.13)",
+    heroGrad: "radial-gradient(800px 480px at 92% -12%,rgba(249,115,22,.38),transparent 62%),radial-gradient(660px 440px at -12% 26%,rgba(139,92,246,.42),transparent 62%)",
+    shadow: "0 24px 52px -20px rgba(8,4,36,.85)",
   },
   "minimal": {
-    bg: "#ffffff", surface: "#fafafa", fg: "#111111", muted: "#5f5f5f", ac: "#111111", ac2: "#444444",
-    onAc: "#ffffff", radius: "8px", font: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",
-    headingFont: "Georgia,'Times New Roman',serif", border: "rgba(0,0,0,.12)",
-    heroGrad: "linear-gradient(180deg,#ffffff,#f4f4f4)",
-    shadow: "0 10px 28px -16px rgba(0,0,0,.22)",
+    bg: "#ffffff", surface: "#fafafa", fg: "#111111", muted: "#555555", ac: "#111111", ac2: "#444444",
+    onAc: "#ffffff", radius: "8px", font: SANS, headingFont: SERIF, border: "rgba(0,0,0,.13)",
+    heroGrad: "linear-gradient(180deg,#ffffff,#f3f3f3)",
+    shadow: "0 12px 32px -18px rgba(0,0,0,.24)",
   },
   "luxury-gold": {
-    bg: "#0d0a06", surface: "#1a1409", fg: "#f5ead2", muted: "#c3ab7d", ac: "#d8a94b", ac2: "#a97c2f",
-    onAc: "#1a1206", radius: "12px", font: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",
-    headingFont: "Georgia,'Times New Roman',serif", border: "rgba(216,169,75,.22)",
-    heroGrad: "radial-gradient(720px 420px at 85% -10%,rgba(216,169,75,.22),transparent 60%),radial-gradient(560px 380px at -10% 20%,rgba(169,124,47,.16),transparent 60%)",
-    shadow: "0 18px 44px -18px rgba(0,0,0,.8)",
+    bg: "#0d0a06", surface: "#1b150a", fg: "#f7eeda", muted: "#cdb488", ac: "#d8a94b", ac2: "#a97c2f",
+    onAc: "#1a1206", radius: "12px", font: SANS, headingFont: SERIF, border: "rgba(216,169,75,.24)",
+    heroGrad: "radial-gradient(760px 440px at 88% -12%,rgba(216,169,75,.24),transparent 62%),radial-gradient(580px 400px at -12% 22%,rgba(169,124,47,.17),transparent 62%)",
+    shadow: "0 22px 50px -20px rgba(0,0,0,.82)",
   },
   "vibrant": {
-    bg: "#fff5f8", surface: "#ffffff", fg: "#2b1220", muted: "#7a5568", ac: "#ec4899", ac2: "#06b6d4",
-    onAc: "#ffffff", radius: "24px", font: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif",
-    headingFont: "system-ui,-apple-system,'Segoe UI',Roboto,sans-serif", border: "rgba(236,72,153,.16)",
-    heroGrad: "radial-gradient(720px 420px at 85% -10%,rgba(236,72,153,.20),transparent 60%),radial-gradient(560px 380px at -10% 20%,rgba(6,182,212,.20),transparent 60%)",
-    shadow: "0 18px 42px -18px rgba(190,24,93,.35)",
+    bg: "#fff5f8", surface: "#ffffff", fg: "#2b1220", muted: "#6e4a5e", ac: "#db2777", ac2: "#0891b2",
+    onAc: "#ffffff", radius: "24px", font: SANS, headingFont: SANS, border: "rgba(219,39,119,.17)",
+    heroGrad: "radial-gradient(760px 440px at 88% -12%,rgba(219,39,119,.20),transparent 62%),radial-gradient(580px 400px at -12% 22%,rgba(8,145,178,.20),transparent 62%)",
+    shadow: "0 20px 46px -20px rgba(190,24,93,.38)",
   },
 };
 
@@ -99,31 +105,237 @@ function isDark(hex: string): boolean {
   const r = (n >> 16) & 255, g = (n >> 8) & 255, b = n & 255;
   return (0.299 * r + 0.587 * g + 0.114 * b) < 140;
 }
+function rgba(hex: string, a: number): string {
+  const h = validHex(hex);
+  if (!h) return `rgba(0,0,0,${a})`;
+  const n = parseInt(h.slice(1), 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 
-/** Serviços padrão por nicho (palavra-chave) — pt/en/es completos;
- * fr/de/it usam a lista genérica localizada. Nunca preços. */
-const NICHE_SERVICES: { keys: string[]; pt: string[]; en: string[]; es: string[] }[] = [
-  { keys: ["barbearia", "barber"], pt: ["Corte degradê com acabamento na navalha", "Barba desenhada com toalha quente", "Corte + barba no mesmo atendimento", "Pigmentação e alinhamento de barba"],
+/* ------------------------------------------------------------------ */
+/* Direção de arte por nicho                                           */
+/* ------------------------------------------------------------------ */
+
+type Pattern = "diag" | "dots" | "grid" | "rings" | "none";
+interface NicheArt {
+  id: string;
+  keys: string[];
+  /** Acento p/ template escuro / claro (contraste garantido nos dois). */
+  acDark: string; ac2Dark: string; onAcDark: string;
+  acLight: string; ac2Light: string; onAcLight: string;
+  /** Tom sutil de fundo (só templates escuros/claro-clean; template manda). */
+  bgDark?: string; surfaceDark?: string;
+  heading: string; radius: string; upper: boolean; tracking: string;
+  pattern: Pattern; icon: string;
+}
+
+const NICHE_ART: NicheArt[] = [
+  { id: "barbearia", keys: ["barbearia", "barber", "barbeiro"],
+    acDark: "#d8a94b", ac2Dark: "#8a5a1e", onAcDark: "#1c1204",
+    acLight: "#92400e", ac2Light: "#b45309", onAcLight: "#ffffff",
+    bgDark: "#0c0906", surfaceDark: "#1a140d",
+    heading: SANS, radius: "12px", upper: true, tracking: "-.01em", pattern: "diag", icon: "scissors" },
+  { id: "salao", keys: ["salão", "salao", "beleza", "cabeleire", "estética", "estetica", "manicure", "sobrancelha", "maquiagem", "depilação", "depilacao"],
+    acDark: "#f0a6c0", ac2Dark: "#c96f92", onAcDark: "#2a0e1a",
+    acLight: "#be185d", ac2Light: "#9d4e6e", onAcLight: "#ffffff",
+    bgDark: "#120a0e", surfaceDark: "#1f1219",
+    heading: SERIF, radius: "22px", upper: false, tracking: "0", pattern: "rings", icon: "sparkles" },
+  { id: "academia", keys: ["academia", "crossfit", "boxe", "personal", "musculação", "musculacao", "pilates", "yoga", "artes marciais", "jiu"],
+    acDark: "#b8e62e", ac2Dark: "#f97316", onAcDark: "#17260a",
+    acLight: "#4d7c0f", ac2Light: "#ea580c", onAcLight: "#ffffff",
+    bgDark: "#0a0c07", surfaceDark: "#151a10",
+    heading: CONDENSED, radius: "10px", upper: true, tracking: ".01em", pattern: "diag", icon: "dumbbell" },
+  { id: "pet", keys: ["pet", "veterin", "banho e tosa"],
+    acDark: "#2dd4bf", ac2Dark: "#f59e0b", onAcDark: "#04231e",
+    acLight: "#0f766e", ac2Light: "#d97706", onAcLight: "#ffffff",
+    bgDark: "#071110", surfaceDark: "#0f1e1b",
+    heading: SANS, radius: "28px", upper: false, tracking: "-.01em", pattern: "dots", icon: "paw" },
+  { id: "restaurante", keys: ["restaurante", "pizzaria", "hamburg", "lanchonete", "cafeteria", "padaria", "sorveteria", "açaí", "acai", "marmita", "bar ", "espetinho", "sushi", "doceria", "confeitaria"],
+    acDark: "#ff9a5c", ac2Dark: "#c2410c", onAcDark: "#2a1204",
+    acLight: "#c2410c", ac2Light: "#9a3412", onAcLight: "#ffffff",
+    bgDark: "#120b07", surfaceDark: "#20140c",
+    heading: SERIF, radius: "18px", upper: false, tracking: "0", pattern: "dots", icon: "utensils" },
+  { id: "saude", keys: ["clínica", "clinica", "dentista", "odonto", "saúde", "saude", "fisioterapia", "psicolog", "nutricion", "farmácia", "farmacia", "ótica", "otica", "médic", "medic"],
+    acDark: "#4cc3ff", ac2Dark: "#2563eb", onAcDark: "#04182b",
+    acLight: "#0369a1", ac2Light: "#1d4ed8", onAcLight: "#ffffff",
+    bgDark: "#070d14", surfaceDark: "#0e1a26",
+    heading: SANS, radius: "16px", upper: false, tracking: "-.015em", pattern: "grid", icon: "pulse" },
+  { id: "auto", keys: ["oficina", "mecânic", "mecanic", "auto center", "borracharia", "lava", "funilaria", "peças", "pecas"],
+    acDark: "#ff7847", ac2Dark: "#dc2626", onAcDark: "#260b02",
+    acLight: "#c2410c", ac2Light: "#b91c1c", onAcLight: "#ffffff",
+    bgDark: "#0e0a08", surfaceDark: "#1c130e",
+    heading: CONDENSED, radius: "10px", upper: true, tracking: ".01em", pattern: "diag", icon: "wrench" },
+  { id: "juridico", keys: ["advocacia", "advogad", "jurídic", "juridic", "contabilidade", "contador", "consultoria"],
+    acDark: "#c9a86a", ac2Dark: "#31517d", onAcDark: "#171006",
+    acLight: "#8a6a2f", ac2Light: "#1e3a5f", onAcLight: "#ffffff",
+    bgDark: "#090c12", surfaceDark: "#121926",
+    heading: SERIF, radius: "6px", upper: false, tracking: "0", pattern: "grid", icon: "scale" },
+  { id: "educacao", keys: ["escola", "curso", "reforço", "reforco", "aulas", "idiomas", "ensino"],
+    acDark: "#a5b4fc", ac2Dark: "#f59e0b", onAcDark: "#141233",
+    acLight: "#4338ca", ac2Light: "#b45309", onAcLight: "#ffffff",
+    bgDark: "#0a0a16", surfaceDark: "#15152a",
+    heading: SANS, radius: "18px", upper: false, tracking: "-.01em", pattern: "dots", icon: "book" },
+  { id: "imobiliaria", keys: ["imobiliária", "imobiliaria", "imóveis", "imoveis", "corretor"],
+    acDark: "#34d399", ac2Dark: "#0f766e", onAcDark: "#04231a",
+    acLight: "#047857", ac2Light: "#0f766e", onAcLight: "#ffffff",
+    bgDark: "#07100c", surfaceDark: "#0f1d16",
+    heading: SERIF, radius: "12px", upper: false, tracking: "0", pattern: "grid", icon: "home" },
+  { id: "loja", keys: ["loja", "mercado", "papelaria", "floricultura", "joalheria", "móveis", "moveis", "eletrônicos", "eletronicos", "calçados", "calcados", "roupas", "moda", "boutique"],
+    acDark: "#c4b5fd", ac2Dark: "#ec4899", onAcDark: "#1d1233",
+    acLight: "#6d28d9", ac2Light: "#be185d", onAcLight: "#ffffff",
+    heading: SANS, radius: "20px", upper: false, tracking: "-.01em", pattern: "dots", icon: "bag" },
+];
+
+function artFor(niche: string): NicheArt | undefined {
+  const n = norm(niche);
+  if (!n) return undefined;
+  return NICHE_ART.find((a) => a.keys.some((k) => n.includes(norm(k))));
+}
+
+/* ------------------------------------------------------------------ */
+/* Ícones SVG (stroke, sem emoji, sem fonte externa)                   */
+/* ------------------------------------------------------------------ */
+
+const ICON_PATHS: Record<string, string> = {
+  scissors: '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.12 15.88"/><path d="M14.47 14.48 20 20"/><path d="M8.12 8.12 12 12"/>',
+  sparkles: '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  dumbbell: '<path d="M6.5 6.5v11"/><path d="M3.5 9v6"/><path d="M17.5 6.5v11"/><path d="M20.5 9v6"/><path d="M6.5 12h11"/>',
+  paw: '<circle cx="5.5" cy="10" r="1.8"/><circle cx="9.5" cy="5.8" r="1.9"/><circle cx="14.5" cy="5.8" r="1.9"/><circle cx="18.5" cy="10" r="1.8"/><path d="M12 11.5c3 0 5.5 2.6 5.5 5.2 0 1.9-1.4 3-3.2 3-1 0-1.5-.4-2.3-.4s-1.3.4-2.3.4c-1.8 0-3.2-1.1-3.2-3C6.5 14.1 9 11.5 12 11.5z"/>',
+  utensils: '<path d="M7 2v20"/><path d="M4 2v6a3 3 0 0 0 6 0V2"/><path d="M17 2c-1.7 1.8-2.5 4.6-2.5 7.5 0 2 .8 3.5 2.5 3.5v9"/>',
+  pulse: '<path d="M12 20.5S3.5 15.4 3.5 9.3A4.6 4.6 0 0 1 12 6a4.6 4.6 0 0 1 8.5 3.3c0 6.1-8.5 11.2-8.5 11.2z"/><path d="M4 12h4l1.8-3 2.6 5L14.2 12H20"/>',
+  wrench: '<path d="M14.7 6.3a4.5 4.5 0 0 0-6 5.6L3 17.6V21h3.4l5.7-5.7a4.5 4.5 0 0 0 5.6-6L14.5 12l-2.5-2.5z"/>',
+  scale: '<path d="M12 3v18"/><path d="M5 21h14"/><path d="M12 6H5m7 0h7"/><path d="M5 6l-2.5 6a3.6 3.6 0 0 0 5 0z"/><path d="M19 6l-2.5 6a3.6 3.6 0 0 0 5 0z"/>',
+  book: '<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/>',
+  home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M9.5 21v-6h5v6"/>',
+  bag: '<path d="M5 8h14l-1.2 12.2a1.8 1.8 0 0 1-1.8 1.8H8a1.8 1.8 0 0 1-1.8-1.8z"/><path d="M8.5 10V6.5a3.5 3.5 0 0 1 7 0V10"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="m9.5 15.5 2 2 3.5-3.5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
+  pin: '<path d="M12 21.5S5 15.8 5 10a7 7 0 0 1 14 0c0 5.8-7 11.5-7 11.5z"/><circle cx="12" cy="10" r="2.8"/>',
+  chat: '<path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/><path d="M8.5 10.5h.01M12 10.5h.01M15.5 10.5h.01"/>',
+  star: '<path d="m12 3 2.7 5.6 6.1.8-4.4 4.2 1 6L12 16.8 6.6 19.6l1-6L3.2 9.4l6.1-.8z"/>',
+  check: '<circle cx="12" cy="12" r="9"/><path d="m8.2 12.4 2.6 2.6 5-5.4"/>',
+  shield: '<path d="M12 3l7 2.6v5.6c0 4.8-3 8-7 9.8-4-1.8-7-5-7-9.8V5.6z"/><path d="m9 11.8 2.2 2.2 3.8-4"/>',
+  leaf: '<path d="M5 19C5 10 11 4.5 20 4c.5 9-5 15-13 15"/><path d="M5 19c1.5-5 4.5-8.5 9-10.5"/>',
+  bolt: '<path d="M13 2 4.5 13.5H11L9.5 22 19 10h-6.5z"/>',
+  flame: '<path d="M12 22c4.4 0 7.5-3 7.5-7.3 0-3-1.8-5.2-3.4-7C14.6 6 13.4 4.3 13.2 2c-3 1.8-4.7 4.6-4.9 7.4-.1 1.2.1 2.3.6 3.3-.9-.6-1.7-1.6-2.1-2.9-1.4 1.5-2.3 3.4-2.3 5.2C4.5 19 7.6 22 12 22z"/>',
+  droplet: '<path d="M12 3s6.5 6.6 6.5 11a6.5 6.5 0 0 1-13 0C5.5 9.6 12 3 12 3z"/>',
+  brush: '<path d="M14.5 4.5 19.5 9.5 11 18H6v-5z"/><path d="M12.5 6.5l5 5"/><path d="M6 18c-1.2 1-2 2.2-2.2 3.8C5.4 21.6 6.8 20.6 8 19.4"/>',
+  smile: '<circle cx="12" cy="12" r="9"/><path d="M8 14.5c1 1.4 2.4 2 4 2s3-.6 4-2"/><path d="M9 9.5h.01M15 9.5h.01"/>',
+  car: '<path d="M4 16 5.6 9.8A2 2 0 0 1 7.5 8.3h9a2 2 0 0 1 1.9 1.5L20 16"/><path d="M3 16h18v4h-2.5M3 20h2.5"/><circle cx="7.5" cy="18" r="1.8"/><circle cx="16.5" cy="18" r="1.8"/><path d="M9.3 18h5.4"/>',
+  palette: '<circle cx="12" cy="12" r="9"/><circle cx="8" cy="9" r="1.1"/><circle cx="12.5" cy="7" r="1.1"/><circle cx="16" cy="10" r="1.1"/><path d="M12 21c-1 0-1.6-.8-1.6-1.6 0-1 .8-1.4 1.9-1.4H15a6 6 0 0 0 6-6"/>',
+};
+const icon = (name: string, cls = "ic") =>
+  `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON_PATHS[name] ?? ICON_PATHS.check}</svg>`;
+
+/** Ícone por palavra-chave do nome do serviço (multilíngue). */
+const SERVICE_ICON_KEYS: [string[], string][] = [
+  [["barba", "beard", "navalha", "razor"], "scissors"],
+  [["corte", "cabelo", "hair", "escova", "blowout", "coloracao", "color", "mecha", "pigment"], "scissors"],
+  [["sobrancelha", "eyebrow", "maquiagem", "makeup", "estetica", "facial", "limpeza de pele"], "sparkles"],
+  [["manicure", "pedicure", "unha", "nail"], "sparkles"],
+  [["treino", "musculacao", "funcional", "crossfit", "academia", "training", "workout", "aula coletiva", "class"], "dumbbell"],
+  [["banho", "tosa", "grooming", "pelagem", "coat", "pet"], "paw"],
+  [["pizza", "hamburg", "prato", "dish", "almoco", "jantar", "lunch", "dinner", "comida", "food", "cardapio", "menu"], "utensils"],
+  [["consulta", "avaliacao", "assessment", "tratamento", "treatment", "saude", "health", "dente", "tooth"], "pulse"],
+  [["hidratacao", "hydration"], "droplet"],
+  [["pintura", "paint", "design", "arte"], "palette"],
+  [["carro", "car", "mecanica", "oficina", "oleo", "freio"], "wrench"],
+  [["entrega", "delivery", "retirada", "pickup", "pedido", "order"], "bag"],
+  [["agendamento", "booking", "hora marcada", "appointment", "reserva"], "calendar"],
+  [["orcamento", "quote", "preco", "price"], "chat"],
+];
+function iconForService(service: string, art: NicheArt | undefined, i: number): string {
+  const s = norm(service);
+  const hit = SERVICE_ICON_KEYS.find(([keys]) => keys.some((k) => s.includes(k)));
+  if (hit) return hit[1];
+  const cycle = [art?.icon ?? "check", "star", "check", "shield", "leaf", "bolt"];
+  return cycle[i % cycle.length];
+}
+
+/* ------------------------------------------------------------------ */
+/* Serviços padrão + descrições concretas por nicho (pt/en/es)         */
+/* ------------------------------------------------------------------ */
+
+interface NicheServices { id: string; pt: string[]; en: string[]; es: string[]; descPt: string[]; descEn: string[]; descEs: string[] }
+const NICHE_SERVICES: NicheServices[] = [
+  { id: "barbearia",
+    pt: ["Corte degradê com acabamento na navalha", "Barba desenhada com toalha quente", "Corte + barba no mesmo atendimento", "Pigmentação e alinhamento de barba"],
     en: ["Fade haircut with razor finish", "Beard shaping with hot towel", "Haircut + beard in one visit", "Beard tinting and line-up"],
-    es: ["Corte degradado con acabado a navaja", "Barba perfilada con toalla caliente", "Corte + barba en la misma visita", "Pigmentación y perfilado de barba"] },
-  { keys: ["salão", "salao", "beleza", "cabeleire", "estética", "estetica", "manicure", "sobrancelha"], pt: ["Corte e escova modelada", "Coloração com tratamento pós-química", "Manicure e pedicure completa", "Design de sobrancelha com mapeamento"],
+    es: ["Corte degradado con acabado a navaja", "Barba perfilada con toalla caliente", "Corte + barba en la misma visita", "Pigmentación y perfilado de barba"],
+    descPt: ["Degradê limpo, contorno marcado e finalização na navalha para sair pronto.", "Desenho respeitando o formato do rosto, com toalha quente e óleo finalizador.", "Os dois serviços em uma visita só: você sai alinhado da cabeça à barba.", "Preenche falhas, marca o desenho e devolve presença à barba."],
+    descEn: ["A clean fade, sharp edges and a razor finish — leave ready for anything.", "Shaped to your face, with a hot towel and finishing oil.", "Both services in a single visit: sharp from hair to beard.", "Fills in gaps, defines the lines and brings your beard back to life."],
+    descEs: ["Degradado limpio, contorno marcado y acabado a navaja para salir listo.", "Diseño según tu rostro, con toalla caliente y aceite finalizador.", "Ambos servicios en una sola visita: impecable de la cabeza a la barba.", "Rellena huecos, marca el diseño y le devuelve presencia a tu barba."] },
+  { id: "salao",
+    pt: ["Corte e escova modelada", "Coloração com tratamento pós-química", "Manicure e pedicure completa", "Design de sobrancelha com mapeamento"],
     en: ["Haircut and blowout styling", "Hair color with post-treatment care", "Full manicure and pedicure", "Eyebrow design with face mapping"],
-    es: ["Corte y brushing modelado", "Coloración con tratamiento post-químico", "Manicura y pedicura completa", "Diseño de cejas con mapeo facial"] },
-  { keys: ["academia", "crossfit", "boxe", "personal", "musculação", "musculacao"], pt: ["Musculação com acompanhamento", "Treino funcional em circuito", "Avaliação física e plano de treino", "Aulas coletivas para todos os níveis"],
+    es: ["Corte y brushing modelado", "Coloración con tratamiento post-químico", "Manicura y pedicura completa", "Diseño de cejas con mapeo facial"],
+    descPt: ["Corte pensado para o seu tipo de fio, com escova que valoriza o movimento.", "Cor nova sem abrir mão da saúde do fio: tratamento logo após a química.", "Cutícula, formato e esmaltação com acabamento caprichado, mãos e pés.", "Mapeamento do rosto para desenhar a sobrancelha que combina com você."],
+    descEn: ["A cut designed for your hair type, finished with a blowout full of movement.", "New color without sacrificing hair health: treatment right after coloring.", "Cuticle care, shaping and polish with a careful finish, hands and feet.", "Face mapping to design the eyebrow shape that truly suits you."],
+    descEs: ["Corte pensado para tu tipo de cabello, con brushing que realza el movimiento.", "Color nuevo sin descuidar la salud del cabello: tratamiento tras el proceso.", "Cutícula, forma y esmaltado con acabado cuidadoso, manos y pies.", "Mapeo facial para diseñar las cejas que combinan contigo."] },
+  { id: "academia",
+    pt: ["Musculação com acompanhamento", "Treino funcional em circuito", "Avaliação física e plano de treino", "Aulas coletivas para todos os níveis"],
     en: ["Weight training with coaching", "Functional circuit training", "Fitness assessment and training plan", "Group classes for all levels"],
-    es: ["Musculación con acompañamiento", "Entrenamiento funcional en circuito", "Evaluación física y plan de entrenamiento", "Clases grupales para todos los niveles"] },
-  { keys: ["pet", "veterin"], pt: ["Banho e tosa higiênica", "Hidratação de pelagem", "Tosa na tesoura por raça", "Corte de unhas e limpeza de ouvidos"],
+    es: ["Musculación con acompañamiento", "Entrenamiento funcional en circuito", "Evaluación física y plan de entrenamiento", "Clases grupales para todos los niveles"],
+    descPt: ["Treino montado para o seu objetivo, com correção de execução no salão.", "Circuito dinâmico para condicionamento, força e gasto calórico.", "Medidas, testes e um plano claro para você saber exatamente o que fazer.", "Energia de grupo com adaptação para quem está começando ou já treina forte."],
+    descEn: ["A program built around your goal, with form checks on the gym floor.", "A dynamic circuit for conditioning, strength and calorie burn.", "Measurements, tests and a clear plan so you know exactly what to do.", "Group energy with adaptations for beginners and advanced athletes alike."],
+    descEs: ["Entrenamiento según tu objetivo, con corrección de técnica en sala.", "Circuito dinámico para condición física, fuerza y quema de calorías.", "Medidas, pruebas y un plan claro para saber exactamente qué hacer.", "Energía de grupo con adaptación para principiantes y avanzados."] },
+  { id: "pet",
+    pt: ["Banho e tosa higiênica", "Hidratação de pelagem", "Tosa na tesoura por raça", "Corte de unhas e limpeza de ouvidos"],
     en: ["Bath and hygienic grooming", "Coat hydration treatment", "Breed-standard scissor cut", "Nail trimming and ear cleaning"],
-    es: ["Baño y corte higiénico", "Hidratación del pelaje", "Corte a tijera según la raza", "Corte de uñas y limpieza de oídos"] },
-  { keys: ["restaurante", "pizzaria", "hamburg", "lanchonete", "cafeteria", "padaria", "sorveteria", "açaí", "acai", "marmita"], pt: ["Pratos feitos na hora", "Opções para almoço e jantar", "Pedidos pelo WhatsApp", "Retirada no local"],
+    es: ["Baño y corte higiénico", "Hidratación del pelaje", "Corte a tijera según la raza", "Corte de uñas y limpieza de oídos"],
+    descPt: ["Banho completo com tosa higiênica para o seu pet voltar cheiroso e confortável.", "Tratamento que devolve brilho e maciez, sem pesar na pelagem.", "Corte desenhado na tesoura respeitando o padrão e o charme da raça.", "Cuidados rápidos e delicados para a rotina de saúde do seu pet."],
+    descEn: ["A full bath with hygienic trim so your pet comes home fresh and comfy.", "A treatment that restores shine and softness without weighing the coat down.", "A scissor cut shaped to the breed standard and its natural charm.", "Quick, gentle care for your pet's everyday health routine."],
+    descEs: ["Baño completo con corte higiénico para que tu mascota vuelva fresca y cómoda.", "Tratamiento que devuelve brillo y suavidad sin apelmazar el pelaje.", "Corte a tijera según el estándar y el encanto de la raza.", "Cuidados rápidos y delicados para la rutina de salud de tu mascota."] },
+  { id: "restaurante",
+    pt: ["Pratos feitos na hora", "Opções para almoço e jantar", "Pedidos pelo WhatsApp", "Retirada no local"],
     en: ["Freshly made dishes", "Lunch and dinner options", "Order on WhatsApp", "Pickup at the restaurant"],
-    es: ["Platos hechos al momento", "Opciones para almuerzo y cena", "Pedidos por WhatsApp", "Retiro en el local"] },
-  { keys: ["clínica", "clinica", "dentista", "saúde", "saude", "fisioterapia", "psicolog", "nutricion", "farmácia", "farmacia", "ótica", "otica"], pt: ["Consulta com hora marcada", "Avaliação inicial completa", "Acompanhamento do tratamento", "Agendamento pelo WhatsApp"],
+    es: ["Platos hechos al momento", "Opciones para almuerzo y cena", "Pedidos por WhatsApp", "Retiro en el local"],
+    descPt: ["Nada de comida esperando: seu pedido é preparado quando você pede.", "Cardápio pensado para a refeição do dia a dia e para a noite também.", "Peça em poucos toques, confirme pelo WhatsApp e só aguarde ficar pronto.", "Passe, pegue seu pedido quentinho e aproveite onde quiser."],
+    descEn: ["No food sitting around: your order is made when you ask for it.", "A menu made for everyday lunches and for dinner too.", "Order in a few taps, confirm on WhatsApp and just wait for it to be ready.", "Stop by, grab your order while it's hot and enjoy it anywhere."],
+    descEs: ["Nada de comida esperando: tu pedido se prepara cuando lo pides.", "Menú pensado para el almuerzo de cada día y también para la cena.", "Pide en pocos toques, confirma por WhatsApp y espera a que esté listo.", "Pasa, recoge tu pedido calentito y disfrútalo donde quieras."] },
+  { id: "saude",
+    pt: ["Consulta com hora marcada", "Avaliação inicial completa", "Acompanhamento do tratamento", "Agendamento pelo WhatsApp"],
     en: ["Appointments at a set time", "Complete initial assessment", "Treatment follow-up", "Booking on WhatsApp"],
-    es: ["Consulta con cita previa", "Evaluación inicial completa", "Seguimiento del tratamiento", "Reserva por WhatsApp"] },
-  { keys: ["loja", "mercado", "papelaria", "floricultura", "joalheria", "móveis", "moveis", "eletrônicos", "eletronicos", "calçados", "calcados", "roupas"], pt: ["Novidades toda semana", "Atendimento pelo WhatsApp", "Reserva de produtos", "Retirada na loja"],
+    es: ["Consulta con cita previa", "Evaluación inicial completa", "Seguimiento del tratamiento", "Reserva por WhatsApp"],
+    descPt: ["Horário reservado para você, sem sala de espera cheia.", "Primeira conversa completa para entender seu caso e montar o plano certo.", "Retornos e ajustes ao longo do caminho, com você sabendo cada passo.", "Marque, remarque e tire dúvidas direto pelo WhatsApp."],
+    descEn: ["A time reserved just for you — no crowded waiting room.", "A thorough first visit to understand your case and build the right plan.", "Check-ins and adjustments along the way, with every step explained.", "Book, reschedule and ask questions right on WhatsApp."],
+    descEs: ["Horario reservado para ti, sin sala de espera llena.", "Primera visita completa para entender tu caso y armar el plan correcto.", "Controles y ajustes en el camino, con cada paso explicado.", "Reserva, reprograma y resuelve dudas directo por WhatsApp."] },
+  { id: "auto",
+    pt: ["Revisão completa do veículo", "Troca de óleo e filtros", "Freios e suspensão", "Diagnóstico pelo WhatsApp"],
+    en: ["Full vehicle inspection", "Oil and filter change", "Brakes and suspension", "Diagnosis on WhatsApp"],
+    es: ["Revisión completa del vehículo", "Cambio de aceite y filtros", "Frenos y suspensión", "Diagnóstico por WhatsApp"],
+    descPt: ["Checagem dos itens de segurança para você rodar tranquilo.", "Óleo e filtros trocados no prazo certo para proteger o motor.", "Freio firme e suspensão revisada: segurança que você sente ao dirigir.", "Descreva o problema pelo WhatsApp e receba a orientação inicial."],
+    descEn: ["Safety items checked so you can drive with peace of mind.", "Oil and filters changed on schedule to protect your engine.", "Firm brakes and checked suspension: safety you can feel.", "Describe the problem on WhatsApp and get initial guidance."],
+    descEs: ["Revisión de los ítems de seguridad para manejar tranquilo.", "Aceite y filtros cambiados a tiempo para proteger el motor.", "Frenos firmes y suspensión revisada: seguridad que se siente.", "Describe el problema por WhatsApp y recibe la orientación inicial."] },
+  { id: "juridico",
+    pt: ["Primeira conversa de avaliação", "Análise do seu caso", "Acompanhamento próximo", "Atendimento pelo WhatsApp"],
+    en: ["Initial assessment conversation", "Review of your case", "Close follow-up", "Service on WhatsApp"],
+    es: ["Primera conversación de evaluación", "Análisis de tu caso", "Seguimiento cercano", "Atención por WhatsApp"],
+    descPt: ["Entendemos sua situação antes de qualquer compromisso.", "Estudo cuidadoso do caso para indicar o melhor caminho.", "Você acompanha cada etapa, sem ficar no escuro.", "Tire dúvidas e agende pelo WhatsApp, com sigilo."],
+    descEn: ["We understand your situation before any commitment.", "A careful review of your case to point the best path.", "You follow every step — never left in the dark.", "Ask questions and book on WhatsApp, in confidence."],
+    descEs: ["Entendemos tu situación antes de cualquier compromiso.", "Estudio cuidadoso del caso para indicar el mejor camino.", "Acompañas cada etapa, sin quedarte a oscuras.", "Resuelve dudas y agenda por WhatsApp, con confidencialidad."] },
+  { id: "educacao",
+    pt: ["Aulas para todos os níveis", "Turmas reduzidas", "Material de apoio incluso", "Matrícula pelo WhatsApp"],
+    en: ["Classes for all levels", "Small groups", "Study materials included", "Enroll on WhatsApp"],
+    es: ["Clases para todos los niveles", "Grupos reducidos", "Material de apoyo incluido", "Inscripción por WhatsApp"],
+    descPt: ["Do primeiro passo ao avançado, no seu ritmo.", "Poucos alunos por turma para atenção de verdade.", "Você recebe o material para estudar também em casa.", "Garanta sua vaga em poucos toques pelo WhatsApp."],
+    descEn: ["From first steps to advanced, at your pace.", "Few students per class for real attention.", "Materials included so you can study at home too.", "Secure your spot in a few taps on WhatsApp."],
+    descEs: ["Del primer paso al nivel avanzado, a tu ritmo.", "Pocos alumnos por grupo para atención de verdad.", "Material incluido para estudiar también en casa.", "Asegura tu cupo en pocos toques por WhatsApp."] },
+  { id: "imobiliaria",
+    pt: ["Imóveis para compra e aluguel", "Avaliação do seu imóvel", "Visitas agendadas", "Atendimento pelo WhatsApp"],
+    en: ["Homes for sale and rent", "Property valuation", "Scheduled visits", "Service on WhatsApp"],
+    es: ["Inmuebles en venta y alquiler", "Valuación de tu inmueble", "Visitas programadas", "Atención por WhatsApp"],
+    descPt: ["Opções selecionadas na região para o seu momento de vida.", "Análise de mercado para precificar com segurança.", "Visite nos horários que funcionam para você.", "Receba opções e tire dúvidas direto pelo WhatsApp."],
+    descEn: ["Selected options in the area for your stage of life.", "Market analysis to price with confidence.", "Visit at times that work for you.", "Get options and answers right on WhatsApp."],
+    descEs: ["Opciones seleccionadas en la zona para tu momento de vida.", "Análisis de mercado para poner precio con seguridad.", "Visita en los horarios que te convienen.", "Recibe opciones y resuelve dudas por WhatsApp."] },
+  { id: "loja",
+    pt: ["Novidades toda semana", "Atendimento pelo WhatsApp", "Reserva de produtos", "Retirada na loja"],
     en: ["New arrivals every week", "Service on WhatsApp", "Product reservations", "In-store pickup"],
-    es: ["Novedades cada semana", "Atención por WhatsApp", "Reserva de productos", "Retiro en la tienda"] },
+    es: ["Novedades cada semana", "Atención por WhatsApp", "Reserva de productos", "Retiro en la tienda"],
+    descPt: ["Sempre tem algo novo chegando: passe para conferir.", "Pergunte preço, tamanho e disponibilidade sem sair de casa.", "Viu e gostou? Reservamos para você buscar com calma.", "Compre pelo WhatsApp e retire na loja quando passar."],
+    descEn: ["There's always something new arriving — come take a look.", "Ask about price, size and availability from home.", "Saw something you like? We'll hold it for you.", "Buy on WhatsApp and pick up in store whenever you pass by."],
+    descEs: ["Siempre llega algo nuevo: pasa a verlo.", "Pregunta precio, talle y disponibilidad sin salir de casa.", "¿Viste algo que te gustó? Te lo reservamos.", "Compra por WhatsApp y retira en la tienda cuando pases."] },
 ];
 const GENERIC_SERVICES: Record<SiteLang, string[]> = {
   pt: ["Atendimento com hora marcada", "Agendamento pelo WhatsApp", "Orçamento sem compromisso", "Atendimento na sua região"],
@@ -135,8 +347,8 @@ const GENERIC_SERVICES: Record<SiteLang, string[]> = {
 };
 
 export function defaultServicesFor(niche: string, lang: SiteLang): string[] {
-  const n = niche.toLowerCase();
-  const hit = NICHE_SERVICES.find((g) => g.keys.some((k) => n.includes(k)));
+  const art = artFor(niche);
+  const hit = art ? NICHE_SERVICES.find((g) => g.id === art.id) : undefined;
   if (!hit) return GENERIC_SERVICES[lang];
   if (lang === "pt") return hit.pt;
   if (lang === "en") return hit.en;
@@ -144,37 +356,166 @@ export function defaultServicesFor(niche: string, lang: SiteLang): string[] {
   return GENERIC_SERVICES[lang];
 }
 
+/** Descrições honestas p/ serviços digitados pelo usuário: palavra-chave
+ * conhecida gera descrição concreta; senão, convite localizado p/ confirmar
+ * detalhes/valores no WhatsApp (nunca inventa preço, prazo ou resultado). */
+const DESC_KEYWORDS: { keys: string[]; pt: string; en: string; es: string }[] = [
+  { keys: ["barba", "beard"], pt: "Desenho e acabamento pensados para o formato do seu rosto.", en: "Shaping and finish designed around your face.", es: "Diseño y acabado pensados para tu rostro." },
+  { keys: ["corte", "cabelo", "haircut", "hair"], pt: "Corte feito sob medida para o seu estilo e tipo de fio.", en: "A cut tailored to your style and hair type.", es: "Corte a medida de tu estilo y tipo de cabello." },
+  { keys: ["escova", "blowout", "brushing"], pt: "Modelagem que valoriza o movimento e o brilho do cabelo.", en: "Styling that brings out movement and shine.", es: "Modelado que realza el movimiento y el brillo." },
+  { keys: ["coloracao", "mecha", "tintura", "color"], pt: "Cor aplicada com cuidado e tratamento para proteger os fios.", en: "Color applied with care, plus treatment to protect your hair.", es: "Color aplicado con cuidado y tratamiento para proteger el cabello." },
+  { keys: ["manicure", "pedicure", "unha", "nail"], pt: "Cuidado completo com cutícula, formato e esmaltação caprichada.", en: "Complete care: cuticle, shaping and a careful polish.", es: "Cuidado completo: cutícula, forma y esmaltado cuidadoso." },
+  { keys: ["sobrancelha", "eyebrow", "ceja"], pt: "Desenho que respeita a harmonia do seu rosto.", en: "A shape that respects your face's harmony.", es: "Diseño que respeta la armonía de tu rostro." },
+  { keys: ["banho", "bath", "bano"], pt: "Banho completo para voltar cheiroso, limpo e confortável.", en: "A full bath to come home fresh, clean and comfy.", es: "Baño completo para volver fresco, limpio y cómodo." },
+  { keys: ["tosa", "grooming"], pt: "Tosa caprichada, respeitando o pelo e o conforto do pet.", en: "Careful grooming that respects coat and comfort.", es: "Corte cuidadoso, respetando el pelaje y la comodidad." },
+  { keys: ["treino", "musculacao", "training", "workout", "funcional"], pt: "Treino orientado para o seu objetivo, com execução corrigida.", en: "Coached training for your goal, with form checked.", es: "Entrenamiento orientado a tu objetivo, con técnica corregida." },
+  { keys: ["aula", "class", "clase", "curso"], pt: "Aulas pensadas para você evoluir no seu ritmo.", en: "Classes designed for progress at your pace.", es: "Clases pensadas para avanzar a tu ritmo." },
+  { keys: ["consulta", "appointment", "cita"], pt: "Atendimento com hora marcada, sem espera desnecessária.", en: "A set appointment time, no unnecessary waiting.", es: "Atención con cita previa, sin esperas innecesarias." },
+  { keys: ["avaliacao", "assessment", "evaluacion"], pt: "Avaliação completa para montar o plano certo para você.", en: "A complete assessment to build the right plan for you.", es: "Evaluación completa para armar el plan correcto para ti." },
+  { keys: ["pizza", "hamburg", "lanche", "prato", "dish"], pt: "Preparado na hora do pedido, do jeitinho que você gosta.", en: "Made when you order, just the way you like it.", es: "Preparado al momento del pedido, como te gusta." },
+  { keys: ["entrega", "delivery", "retirada", "pickup"], pt: "Combine pelo WhatsApp o melhor jeito de receber.", en: "Arrange the best way to receive it on WhatsApp.", es: "Coordina por WhatsApp la mejor forma de recibirlo." },
+  { keys: ["orcamento", "quote", "presupuesto"], pt: "Peça seu orçamento sem compromisso pelo WhatsApp.", en: "Ask for a no-obligation quote on WhatsApp.", es: "Pide tu presupuesto sin compromiso por WhatsApp." },
+  { keys: ["limpeza", "cleaning", "limpieza"], pt: "Limpeza caprichada, feita com atenção aos detalhes.", en: "Thorough cleaning with attention to detail.", es: "Limpieza cuidadosa, con atención al detalle." },
+  { keys: ["massagem", "massage", "masaje"], pt: "Momento de relaxamento para soltar o corpo e a mente.", en: "A relaxing break to unwind body and mind.", es: "Un momento de relax para soltar cuerpo y mente." },
+];
+const GENERIC_DESC: Record<SiteLang, string[]> = {
+  pt: ["Feito com atenção aos detalhes. Chame no WhatsApp para confirmar horários e valores.",
+       "Atendimento cuidadoso, do começo ao fim. Pergunte os detalhes pelo WhatsApp.",
+       "Agende pelo WhatsApp e receba todas as informações antes do atendimento."],
+  en: ["Done with attention to detail. Message us on WhatsApp to confirm times and prices.",
+       "Careful service from start to finish. Ask for details on WhatsApp.",
+       "Book on WhatsApp and get all the information before your visit."],
+  es: ["Hecho con atención al detalle. Escríbenos por WhatsApp para confirmar horarios y precios.",
+       "Atención cuidadosa, de principio a fin. Pregunta los detalles por WhatsApp.",
+       "Reserva por WhatsApp y recibe toda la información antes de tu visita."],
+  fr: ["Réalisé avec soin et attention aux détails. Écrivez-nous sur WhatsApp pour confirmer horaires et tarifs.",
+       "Un service soigné, du début à la fin. Demandez les détails sur WhatsApp.",
+       "Réservez sur WhatsApp et recevez toutes les informations avant votre visite."],
+  de: ["Mit Liebe zum Detail ausgeführt. Schreiben Sie uns per WhatsApp für Zeiten und Preise.",
+       "Sorgfältiger Service von Anfang bis Ende. Fragen Sie per WhatsApp nach Details.",
+       "Buchen Sie per WhatsApp und erhalten Sie alle Informationen vor Ihrem Termin."],
+  it: ["Fatto con attenzione ai dettagli. Scrivici su WhatsApp per confermare orari e prezzi.",
+       "Servizio curato, dall'inizio alla fine. Chiedi i dettagli su WhatsApp.",
+       "Prenota su WhatsApp e ricevi tutte le informazioni prima della visita."],
+};
+
+/* Diferenciais concretos por nicho (pt/en/es); demais idiomas/genérico
+ * usam os diferenciais de SITE_STRINGS. */
+const NICHE_DIFFS: Record<string, { pt: [string, string][]; en: [string, string][]; es: [string, string][] }> = {
+  barbearia: {
+    pt: [["Hora marcada, sem fila", "Agende pelo WhatsApp e chegue na sua hora — nada de esperar na cadeira dos outros."], ["Acabamento na navalha", "Contorno limpo e finalização caprichada em todo corte e barba."], ["Estilo sob medida", "O corte é pensado para o seu rosto, seu fio e sua rotina."]],
+    en: [["Booked time, no queue", "Book on WhatsApp and arrive at your time — no waiting around."], ["Razor finish", "Clean edges and a careful finish on every cut and beard."], ["Style made for you", "Your cut is designed for your face, hair and routine."]],
+    es: [["Cita previa, sin fila", "Reserva por WhatsApp y llega a tu hora, sin esperar."], ["Acabado a navaja", "Contorno limpio y acabado cuidadoso en cada corte y barba."], ["Estilo a tu medida", "El corte se piensa para tu rostro, tu cabello y tu rutina."]] },
+  salao: {
+    pt: [["Cuidado com a saúde do fio", "Química e cor sempre acompanhadas de tratamento."], ["Horário reservado para você", "Agende pelo WhatsApp e seja atendida sem pressa."], ["Resultado que combina com você", "Corte e cor pensados para o seu rosto e seu estilo de vida."]],
+    en: [["Hair health first", "Color and chemical services always paired with treatment."], ["Your time, reserved", "Book on WhatsApp and enjoy unhurried care."], ["A look that suits you", "Cut and color designed for your face and lifestyle."]],
+    es: [["Cuidado de la salud del cabello", "Química y color siempre con tratamiento."], ["Horario reservado para ti", "Reserva por WhatsApp y atiéndete sin prisa."], ["Un resultado que combina contigo", "Corte y color pensados para tu rostro y tu estilo."]] },
+  academia: {
+    pt: [["Plano para o seu objetivo", "Treino montado para emagrecer, ganhar massa ou condicionar — sem receita genérica."], ["Acompanhamento no salão", "Execução corrigida para treinar seguro e evoluir de verdade."], ["Comece no seu nível", "Adaptação para iniciantes e desafio para quem já treina forte."]],
+    en: [["A plan for your goal", "Training built to lose fat, build muscle or get fit — no generic templates."], ["Coaching on the floor", "Form checked so you train safely and truly progress."], ["Start at your level", "Adaptations for beginners, challenge for the advanced."]],
+    es: [["Plan para tu objetivo", "Entrenamiento para bajar grasa, ganar músculo o condicionar, sin recetas genéricas."], ["Acompañamiento en sala", "Técnica corregida para entrenar seguro y progresar de verdad."], ["Empieza en tu nivel", "Adaptación para principiantes y desafío para avanzados."]] },
+  pet: {
+    pt: [["Carinho em cada banho", "Manuseio delicado para o pet se sentir seguro do começo ao fim."], ["Hora marcada", "Agende pelo WhatsApp e evite espera estressante para o seu pet."], ["Volta cheiroso e feliz", "Banho, tosa e cuidados com acabamento caprichado."]],
+    en: [["Gentle in every bath", "Careful handling so your pet feels safe from start to finish."], ["Booked times", "Book on WhatsApp and skip stressful waiting for your pet."], ["Home fresh and happy", "Bath, grooming and care with a careful finish."]],
+    es: [["Cariño en cada baño", "Manejo delicado para que tu mascota se sienta segura."], ["Cita previa", "Reserva por WhatsApp y evita esperas estresantes."], ["Vuelve fresco y feliz", "Baño, corte y cuidados con acabado cuidadoso."]] },
+  restaurante: {
+    pt: [["Feito na hora", "Seu pedido sai fresquinho, preparado quando você pede."], ["Peça pelo WhatsApp", "Cardápio, pedido e confirmação em poucos toques."], ["Sabor de comida de verdade", "Receitas caprichadas para o almoço e para o jantar."]],
+    en: [["Made fresh", "Your order comes out fresh, prepared when you ask."], ["Order on WhatsApp", "Menu, order and confirmation in a few taps."], ["Real food flavor", "Careful recipes for lunch and dinner."]],
+    es: [["Hecho al momento", "Tu pedido sale fresco, preparado cuando lo pides."], ["Pide por WhatsApp", "Menú, pedido y confirmación en pocos toques."], ["Sabor de comida de verdad", "Recetas cuidadosas para almuerzo y cena."]] },
+  saude: {
+    pt: [["Hora marcada de verdade", "Seu horário reservado, sem sala de espera cheia."], ["Plano claro desde o início", "Você entende o tratamento e cada próximo passo."], ["Acompanhamento próximo", "Retornos e dúvidas resolvidas também pelo WhatsApp."]],
+    en: [["Real appointment times", "Your slot reserved — no crowded waiting room."], ["A clear plan from day one", "You understand the treatment and every next step."], ["Close follow-up", "Check-ins and questions handled on WhatsApp too."]],
+    es: [["Citas puntuales de verdad", "Tu horario reservado, sin sala de espera llena."], ["Plan claro desde el inicio", "Entiendes el tratamiento y cada paso siguiente."], ["Seguimiento cercano", "Controles y dudas también por WhatsApp."]] },
+};
+
+/* Rótulos novos (fora de SITE_STRINGS) nos 6 idiomas. */
+interface ExtraStrings {
+  featured: string; bookThis: string; askWhats: string; byAppointment: string;
+  listedServices: string; localCare: string; explore: string; menu: string;
+  hoursSummary: string; waHello: (service: string) => string; waHelloGeneric: string;
+}
+const EXTRA: Record<SiteLang, ExtraStrings> = {
+  pt: { featured: "Destaque da casa", bookThis: "Agendar este serviço", askWhats: "Perguntar no WhatsApp", byAppointment: "Atendimento com hora marcada", listedServices: "serviços para você escolher", localCare: "perto de você", explore: "Explore", menu: "Menu", hoursSummary: "Horários", waHello: (s) => `Olá! Quero agendar: ${s}`, waHelloGeneric: "Olá! Vim pelo site e quero mais informações." },
+  en: { featured: "House favorite", bookThis: "Book this service", askWhats: "Ask on WhatsApp", byAppointment: "By appointment", listedServices: "services to choose from", localCare: "close to you", explore: "Explore", menu: "Menu", hoursSummary: "Hours", waHello: (s) => `Hi! I'd like to book: ${s}`, waHelloGeneric: "Hi! I found you through the website and would like more information." },
+  es: { featured: "Destacado de la casa", bookThis: "Reservar este servicio", askWhats: "Preguntar por WhatsApp", byAppointment: "Atención con cita previa", listedServices: "servicios para elegir", localCare: "cerca de ti", explore: "Explora", menu: "Menú", hoursSummary: "Horarios", waHello: (s) => `¡Hola! Quiero reservar: ${s}`, waHelloGeneric: "¡Hola! Vengo del sitio web y quiero más información." },
+  fr: { featured: "Le favori de la maison", bookThis: "Réserver ce service", askWhats: "Demander sur WhatsApp", byAppointment: "Sur rendez-vous", listedServices: "services au choix", localCare: "près de chez vous", explore: "Explorer", menu: "Menu", hoursSummary: "Horaires", waHello: (s) => `Bonjour ! Je souhaite réserver : ${s}`, waHelloGeneric: "Bonjour ! Je vous ai trouvé via le site et je souhaite plus d'informations." },
+  de: { featured: "Beliebt bei uns", bookThis: "Diese Leistung buchen", askWhats: "Per WhatsApp fragen", byAppointment: "Mit Termin", listedServices: "Leistungen zur Auswahl", localCare: "in Ihrer Nähe", explore: "Entdecken", menu: "Menü", hoursSummary: "Öffnungszeiten", waHello: (s) => `Hallo! Ich möchte buchen: ${s}`, waHelloGeneric: "Hallo! Ich habe Sie über die Website gefunden und hätte gern mehr Informationen." },
+  it: { featured: "Il preferito della casa", bookThis: "Prenota questo servizio", askWhats: "Chiedi su WhatsApp", byAppointment: "Su appuntamento", listedServices: "servizi tra cui scegliere", localCare: "vicino a te", explore: "Esplora", menu: "Menu", hoursSummary: "Orari", waHello: (s) => `Ciao! Vorrei prenotare: ${s}`, waHelloGeneric: "Ciao! Vi ho trovato tramite il sito e vorrei maggiori informazioni." },
+};
+
 const TAB_KEYS = ["inicio", "servicos", "sobre", "avaliacoes", "faq", "horarios", "contato"] as const;
 
 export function renderTemplateSite(templateId: TemplateId, data: TemplateSiteData): string {
   const p0 = PALETTES[templateId] ?? PALETTES["dark-premium"];
   const lang: SiteLang = data.lang ?? "pt";
   const t = SITE_STRINGS[lang];
+  const x = EXTRA[lang];
+  const niche = (data.niche || "").trim();
+  const art = artFor(niche);
+  const p: Palette = { ...p0 };
+
+  /* --- mistura template × nicho (template reconhecível, nicho afina) --- */
+  const templateDark = isDark(p0.bg);
+  let upper = false;
+  let tracking = "-.015em";
+  let pattern: Pattern = "none";
+  if (art) {
+    pattern = art.pattern;
+    upper = art.upper;
+    tracking = art.tracking;
+    if (templateId === "minimal") {
+      // Minimalista continua monocromático: nicho só mexe em tipo/raio/padrão.
+      p.headingFont = art.heading;
+      p.radius = art.id === "pet" ? "14px" : "8px";
+      upper = false;
+    } else if (templateId === "bold-color") {
+      // Colorido mantém laranja/roxo; nicho entra como segunda cor do gradiente.
+      p.ac2 = art.acDark;
+      p.headingFont = art.heading;
+      p.radius = art.radius;
+    } else {
+      if (templateDark) {
+        p.ac = art.acDark; p.ac2 = art.ac2Dark; p.onAc = art.onAcDark;
+        if (art.bgDark && (templateId === "dark-premium" || templateId === "luxury-gold")) {
+          p.bg = art.bgDark; p.surface = art.surfaceDark ?? p.surface;
+        }
+      } else {
+        p.ac = art.acLight; p.ac2 = art.ac2Light; p.onAc = art.onAcLight;
+      }
+      // luxury-gold mantém a serifada do template; demais seguem o nicho.
+      p.headingFont = templateId === "luxury-gold" ? SERIF : art.heading;
+      p.radius = templateId === "vibrant" ? "24px" : art.radius;
+      p.heroGrad = `radial-gradient(800px 470px at 90% -12%,${rgba(p.ac, templateDark ? 0.26 : 0.20)},transparent 62%),radial-gradient(600px 410px at -12% 24%,${rgba(p.ac2, templateDark ? 0.20 : 0.16)},transparent 62%)`;
+      p.border = templateDark ? rgba(p.ac, 0.20) : rgba(p.ac, 0.20);
+    }
+  }
+  /* --- cores do usuário vencem tudo --- */
   const bgOverride = validHex(data.colors?.bg);
   const acOverride = validHex(data.colors?.ac);
-  const p: Palette = { ...p0 };
   if (bgOverride) {
     p.bg = bgOverride;
     const dark = isDark(bgOverride);
     p.fg = dark ? "#f2f5f3" : "#161c19";
-    p.muted = dark ? "#a8b8ae" : "#57665c";
-    p.surface = dark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.04)";
-    p.border = dark ? "rgba(255,255,255,.12)" : "rgba(0,0,0,.12)";
-    p.heroGrad = `radial-gradient(720px 420px at 85% -10%,${p.ac}33,transparent 60%)`;
+    p.muted = dark ? "#aebdb4" : "#4d5c52";
+    p.surface = dark ? "rgba(255,255,255,.06)" : "rgba(0,0,0,.045)";
+    p.border = dark ? "rgba(255,255,255,.13)" : "rgba(0,0,0,.13)";
+    p.heroGrad = `radial-gradient(800px 470px at 90% -12%,${rgba(p.ac, 0.22)},transparent 62%)`;
   }
-  if (acOverride) { p.ac = acOverride; p.onAc = isDark(acOverride) ? "#ffffff" : "#101510"; }
+  if (acOverride) { p.ac = acOverride; p.ac2 = acOverride; p.onAc = isDark(acOverride) ? "#ffffff" : "#101510"; }
 
+  const dark = isDark(validHex(p.bg) ?? "#000000");
   const name = (data.name || "").trim() || "Sua empresa";
-  const niche = (data.niche || "").trim();
   const city = (data.city || "").trim();
   const uf = (data.uf || "").trim();
   const place = [city, uf].filter(Boolean).join(" / ");
   const digits = (data.whatsapp || "").replace(/\D/g, "");
   const wa = digits ? `https://wa.me/${digits}` : "";
+  const waLink = (msg: string) => (wa ? `${wa}?text=${encodeURIComponent(msg)}` : "");
   const headline = (data.headline || "").trim() || `${niche || name}${place ? ` · ${place}` : ""}`;
   const about = (data.about || "").trim();
-  const services = (data.services ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 8);
-  const serviceList = services.length ? services : defaultServicesFor(niche, lang);
+  const userServices = (data.services ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 8);
+  const usingDefaults = userServices.length === 0;
+  const serviceList = usingDefaults ? defaultServicesFor(niche, lang) : userServices;
   const hours = (data.hours ?? []).map((h) => h.trim()).filter(Boolean);
   const hourLines = hours.length ? hours : t.hoursDefault;
   const photos = (data.photos ?? []).filter((ph) => /^https:\/\//.test(ph.url)).slice(0, 6);
@@ -183,86 +524,304 @@ export function renderTemplateSite(templateId: TemplateId, data: TemplateSiteDat
   const year = new Date().getFullYear();
   const initial = esc(name.charAt(0).toUpperCase() || "S");
   const tabLabels = [t.tabs.home, t.tabs.services, t.tabs.about, t.tabs.reviews, t.tabs.faq, t.tabs.hours, t.tabs.contact];
+  const nicheIcon = art?.icon ?? "sparkles";
 
-  const waBtn = (label: string, cls = "btn") => (wa ? `<a class="${cls}" href="${wa}">${esc(label)}</a>` : "");
-  const img = (ph: TemplatePhoto, cls: string) =>
-    `<img class="${cls}" src="${esc(ph.url)}" alt="${esc(ph.alt || name)}" loading="lazy">`;
-  const attribution = [photos.some((ph) => ph.attribution) ? t.illustrativePhotos : "", data.attribution, ...photos.map((ph) => ph.attribution)].filter(Boolean).join(" · ");
+  const descriptionFor = (service: string, i: number): string => {
+    if (usingDefaults && art && (lang === "pt" || lang === "en" || lang === "es")) {
+      const hit = NICHE_SERVICES.find((g) => g.id === art.id);
+      const desc = hit ? (lang === "pt" ? hit.descPt : lang === "en" ? hit.descEn : hit.descEs)[i] : undefined;
+      if (desc) return desc;
+    }
+    const s = norm(service);
+    const kw = DESC_KEYWORDS.find((d) => d.keys.some((k) => s.includes(k)));
+    if (kw && (lang === "pt" || lang === "en" || lang === "es")) return kw[lang];
+    return GENERIC_DESC[lang][i % GENERIC_DESC[lang].length];
+  };
+
+  const diffs: [string, string][] = (() => {
+    const nd = art ? NICHE_DIFFS[art.id] : undefined;
+    if (nd && (lang === "pt" || lang === "en" || lang === "es")) return nd[lang];
+    return t.differentials;
+  })();
+  const diffIcons = ["calendar", nicheIcon, "pin"];
+
+  const patternCss =
+    pattern === "diag" ? `repeating-linear-gradient(115deg,${rgba(p.ac, dark ? 0.13 : 0.10)} 0 2px,transparent 2px 22px)` :
+    pattern === "dots" ? `radial-gradient(${rgba(p.ac, dark ? 0.30 : 0.22)} 1.6px,transparent 1.7px)` :
+    pattern === "grid" ? `linear-gradient(${rgba(p.ac, dark ? 0.14 : 0.10)} 1px,transparent 1px),linear-gradient(90deg,${rgba(p.ac, dark ? 0.14 : 0.10)} 1px,transparent 1px)` :
+    pattern === "rings" ? `repeating-radial-gradient(circle at 85% 15%,transparent 0 34px,${rgba(p.ac, dark ? 0.16 : 0.12)} 34px 35.5px)` :
+    "none";
+  const patternSize = pattern === "dots" ? "22px 22px" : pattern === "grid" ? "34px 34px" : "auto";
+  const headTransform = upper ? "uppercase" : "none";
+  const acSoft = rgba(p.ac, dark ? 0.14 : 0.10);
+  const acSofter = rgba(p.ac, dark ? 0.08 : 0.06);
 
   const css = `
 *{box-sizing:border-box}html{scroll-behavior:smooth}
-body{margin:0;font-family:${p.font};background:${p.bg};color:${p.fg};line-height:1.65;overflow-x:hidden;padding-bottom:84px}
+body{margin:0;font-family:${p.font};background:${p.bg};color:${p.fg};line-height:1.65;overflow-x:hidden;-webkit-font-smoothing:antialiased}
 ::selection{background:${p.ac};color:${p.onAc}}
+a:focus-visible,label:focus-visible,summary:focus-visible{outline:2.5px solid ${p.ac};outline-offset:3px;border-radius:6px}
+.ic{width:22px;height:22px;flex:0 0 auto}
 .tab-radio{position:absolute;opacity:0;pointer-events:none}
-header{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:12px;padding:12px 20px;background:${p.bg}f2;backdrop-filter:blur(14px);border-bottom:1px solid ${p.border}}
-.logo{width:42px;height:42px;flex:0 0 auto;display:grid;place-items:center;border-radius:12px;font-weight:900;font-size:1.15rem;color:${p.onAc};background:linear-gradient(135deg,${p.ac},${p.ac2})}
-.brand{min-width:0;flex:1}.brand b{display:block;font-size:1.02rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.brand small{color:${p.muted};font-size:.78rem}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:14px 28px;border-radius:${p.radius};background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};font-weight:800;text-decoration:none;box-shadow:${p.shadow};transition:transform .18s,box-shadow .18s}
-.btn:hover{transform:translateY(-2px)}
-.btn-small{min-height:42px;padding:9px 18px;font-size:.9rem}
-.btn-ghost{background:transparent;color:${p.fg};border:1.5px solid ${p.border};box-shadow:none}
-.tabbar{position:sticky;top:67px;z-index:29;display:flex;gap:8px;overflow-x:auto;padding:12px 16px;background:${p.bg}f2;backdrop-filter:blur(14px);border-bottom:1px solid ${p.border};scrollbar-width:none}
+header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px;padding:11px 20px;background:${rgba(validHex(p.bg) ?? "#000000", 0.88)};backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border-bottom:1px solid ${p.border}}
+.logo{width:44px;height:44px;flex:0 0 auto;display:grid;place-items:center;border-radius:calc(${p.radius} * .62);font-family:${p.headingFont};font-weight:900;font-size:1.25rem;color:${p.onAc};background:linear-gradient(135deg,${p.ac},${p.ac2});box-shadow:0 10px 24px -10px ${rgba(p.ac, 0.75)},inset 0 1px 0 rgba(255,255,255,.35)}
+.brand{min-width:0;flex:1}.brand b{display:block;font-size:1.04rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
+.brand small{color:${p.muted};font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:54px;padding:14px 30px;border-radius:${p.radius};background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};font-weight:850;font-size:1rem;text-decoration:none;box-shadow:0 16px 34px -14px ${rgba(p.ac, 0.8)},inset 0 1px 0 rgba(255,255,255,.3);transition:transform .18s,box-shadow .18s;cursor:pointer;text-align:center}
+.btn:hover{transform:translateY(-2px);box-shadow:0 22px 42px -14px ${rgba(p.ac, 0.9)},inset 0 1px 0 rgba(255,255,255,.3)}
+.btn:active{transform:translateY(0)}
+.btn .ic{width:20px;height:20px}
+.btn-small{min-height:44px;padding:10px 20px;font-size:.92rem}
+.btn-ghost{background:${acSofter};color:${p.fg};border:1.5px solid ${p.border};box-shadow:none}
+.btn-ghost:hover{border-color:${p.ac}}
+.btn-wa{background:linear-gradient(135deg,#2be07a,#12b76a);color:#04240f;box-shadow:0 16px 34px -14px rgba(18,183,106,.8)}
+.tabbar{position:sticky;top:67px;z-index:39;display:flex;gap:8px;overflow-x:auto;padding:11px 16px;background:${rgba(validHex(p.bg) ?? "#000000", 0.88)};backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border-bottom:1px solid ${p.border};scrollbar-width:none}
 .tabbar::-webkit-scrollbar{display:none}
-.tabbar label{flex:0 0 auto;cursor:pointer;padding:9px 18px;border-radius:999px;border:1.5px solid ${p.border};color:${p.muted};font-weight:700;font-size:.92rem;transition:all .18s}
-.tabbar label:hover{color:${p.fg};border-color:${p.ac}}
-${TAB_KEYS.map((k) => `#tab-${k}:checked ~ .tabbar label[for="tab-${k}"]{background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};border-color:transparent}`).join("\n")}
+.tabbar label{flex:0 0 auto;cursor:pointer;padding:9px 19px;border-radius:999px;border:1.5px solid ${p.border};color:${p.muted};font-weight:750;font-size:.92rem;transition:all .18s;background:${acSofter}}
+.tabbar label:hover{color:${p.fg};border-color:${p.ac};transform:translateY(-1px)}
+${TAB_KEYS.map((k) => `#tab-${k}:checked ~ .tabbar label[for="tab-${k}"]{background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};border-color:transparent;box-shadow:0 10px 24px -10px ${rgba(p.ac, 0.85)}}`).join("\n")}
 ${TAB_KEYS.map((k) => `#tab-${k}:focus-visible ~ .tabbar label[for="tab-${k}"]{outline:2.5px solid ${p.ac};outline-offset:2px}`).join("\n")}
-.panel{display:none;max-width:1080px;margin:0 auto;padding:44px 20px 64px;animation:fade .45s ease both}
+.panel{display:none;max-width:1120px;margin:0 auto;padding:40px 20px 72px;animation:fade .5s cubic-bezier(.22,.8,.32,1) both}
 ${TAB_KEYS.map((k) => `#tab-${k}:checked ~ main .panel-${k}{display:block}`).join("\n")}
-@keyframes fade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
-@media (prefers-reduced-motion:reduce){.panel{animation:none}.btn{transition:none}}
-.hero{position:relative;border-radius:calc(${p.radius} + 10px);padding:clamp(36px,7vw,72px) clamp(22px,5vw,56px);background:${p.heroGrad},${p.surface};border:1px solid ${p.border};box-shadow:${p.shadow};overflow:hidden}
-.eyebrow{text-transform:uppercase;letter-spacing:.16em;font-size:.76rem;font-weight:800;color:${p.ac}}
-h1{font-family:${p.headingFont};font-size:clamp(2.1rem,6vw,3.6rem);line-height:1.04;margin:.35em 0;font-weight:850}
-h2{font-family:${p.headingFont};font-size:clamp(1.6rem,4vw,2.3rem);line-height:1.15;margin:.3em 0 .5em;font-weight:800}
-.lead{font-size:1.08rem;color:${p.muted};max-width:620px}
-.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:24px}
-.chip{padding:6px 14px;border-radius:999px;border:1px solid ${p.border};font-size:.82rem;font-weight:700;color:${p.muted}}
-.hero-img{width:100%;height:clamp(220px,42vw,420px);object-fit:cover;border-radius:${p.radius};margin-top:30px;display:block}
-.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin-top:26px}
-.card{background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:26px;box-shadow:${p.shadow};transition:transform .18s,border-color .18s}
-.card:hover{transform:translateY(-4px);border-color:${p.ac}}
-.card .num{font-weight:900;color:${p.ac};font-size:.85rem;letter-spacing:.1em}
-.card h3{margin:.4em 0 .3em;font-size:1.08rem}
-.card p{margin:0;color:${p.muted};font-size:.95rem}
-.gallery{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));margin-top:22px}
-.gallery img{width:100%;height:220px;object-fit:cover;border-radius:${p.radius};display:block}
-.note{color:${p.muted};font-size:.85rem;margin-top:14px}
-.steps{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));margin-top:24px}
-details{background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:18px 22px;margin-top:12px}
-summary{cursor:pointer;font-weight:750;list-style:none}
+@keyframes fade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.17em;font-size:.74rem;font-weight:850;color:${p.ac}}
+.eyebrow::before{content:"";width:26px;height:2.5px;border-radius:2px;background:linear-gradient(90deg,${p.ac},${p.ac2})}
+h1{font-family:${p.headingFont};font-size:clamp(2.55rem,7.2vw,4.55rem);line-height:1.02;margin:.32em 0 .38em;font-weight:900;letter-spacing:${tracking};text-transform:${headTransform};text-wrap:balance}
+h2{font-family:${p.headingFont};font-size:clamp(1.85rem,4.6vw,2.7rem);line-height:1.12;margin:.28em 0 .45em;font-weight:850;letter-spacing:${tracking};text-transform:${headTransform};text-wrap:balance}
+h3{letter-spacing:-.01em}
+.lead{font-size:1.1rem;color:${p.muted};max-width:600px;margin:0}
+.section-head{margin-top:56px;max-width:680px}
+.hero{position:relative;border-radius:calc(${p.radius} + 14px);background:${p.heroGrad},${p.surface};border:1px solid ${p.border};box-shadow:${p.shadow};overflow:hidden;display:grid;grid-template-columns:1.08fr .92fr;min-height:520px}
+.hero::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:.55;pointer-events:none;mask-image:linear-gradient(100deg,transparent 30%,#000 95%);-webkit-mask-image:linear-gradient(100deg,transparent 30%,#000 95%)}
+.hero-copy{position:relative;padding:clamp(34px,6vw,64px) clamp(22px,5vw,56px);display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
+.hero-media{position:relative;min-height:320px;overflow:hidden}
+.hero-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.hero-media::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,${p.surface} 0%,transparent 34%),linear-gradient(0deg,rgba(0,0,0,.42),transparent 46%)}
+.hero-badge{position:absolute;left:18px;bottom:18px;z-index:2;display:inline-flex;align-items:center;gap:8px;padding:9px 16px;border-radius:999px;background:rgba(10,10,12,.62);color:#fff;font-weight:750;font-size:.86rem;backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.25)}
+.hero-badge .ic{width:17px;height:17px;color:${p.ac}}
+.hero-art{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(420px 320px at 70% 30%,${rgba(p.ac, dark ? 0.34 : 0.26)},transparent 65%),radial-gradient(360px 300px at 25% 85%,${rgba(p.ac2, dark ? 0.30 : 0.22)},transparent 65%)}
+.hero-art .big-initial{font-family:${p.headingFont};font-size:clamp(9rem,22vw,15rem);font-weight:900;line-height:1;color:transparent;background:linear-gradient(160deg,${p.ac},${p.ac2});-webkit-background-clip:text;background-clip:text;opacity:.92;filter:drop-shadow(0 24px 44px ${rgba(p.ac, 0.45)})}
+.hero-art .ring{position:absolute;border:1.5px solid ${rgba(p.ac, 0.4)};border-radius:50%}
+.hero-art .ring.r1{width:340px;height:340px}.hero-art .ring.r2{width:470px;height:470px;border-style:dashed;opacity:.55}
+.float-chip{position:absolute;z-index:2;display:inline-flex;align-items:center;gap:7px;max-width:78%;padding:9px 15px;border-radius:999px;background:${rgba(validHex(p.bg) ?? "#000000", 0.78)};border:1px solid ${p.border};font-weight:750;font-size:.83rem;backdrop-filter:blur(8px);box-shadow:${p.shadow};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.float-chip .ic{width:16px;height:16px;color:${p.ac}}
+.fc1{top:22px;left:20px}.fc2{bottom:24px;right:20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
+.chip{display:inline-flex;align-items:center;gap:7px;padding:7px 15px;border-radius:999px;border:1px solid ${p.border};background:${acSofter};font-size:.83rem;font-weight:750;color:${p.fg}}
+.chip .ic{width:15px;height:15px;color:${p.ac}}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.trust{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:24px;color:${p.muted};font-size:.9rem;font-weight:650}
+.trust span{display:inline-flex;align-items:center;gap:7px}
+.trust .ic{width:17px;height:17px;color:${p.ac}}
+.marquee{margin-top:22px;border-radius:calc(${p.radius} + 6px);border:1px solid ${p.border};background:linear-gradient(90deg,${acSoft},${acSofter});overflow:hidden;padding:15px 0;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.marquee-track{display:flex;gap:0;width:max-content;animation:scroll 30s linear infinite}
+.marquee:hover .marquee-track{animation-play-state:paused}
+.marquee-track span{display:inline-flex;align-items:center;gap:26px;padding-right:26px;font-family:${p.headingFont};font-weight:800;font-size:1.02rem;white-space:nowrap;text-transform:${headTransform};letter-spacing:${upper ? ".04em" : "0"}}
+.marquee-track i{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,${p.ac},${p.ac2});flex:0 0 auto}
+@keyframes scroll{to{transform:translateX(-50%)}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
+.stat{background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:22px 20px;text-align:center;box-shadow:${p.shadow};position:relative;overflow:hidden}
+.stat::before{content:"";position:absolute;inset:0 0 auto;height:3.5px;background:linear-gradient(90deg,${p.ac},${p.ac2})}
+.stat b{display:block;font-family:${p.headingFont};font-size:clamp(1.5rem,4vw,2.15rem);font-weight:900;line-height:1.1;color:${p.ac}}
+.stat span{color:${p.muted};font-size:.86rem;font-weight:650}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));margin-top:26px}
+.card{position:relative;background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:28px 26px;box-shadow:${p.shadow};transition:transform .2s,border-color .2s;display:flex;flex-direction:column;overflow:hidden}
+.card::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:0;transition:opacity .25s;pointer-events:none}
+.card:hover{transform:translateY(-5px);border-color:${rgba(p.ac, 0.65)}}
+.card:hover::before{opacity:.5}
+.card .icon-wrap{width:54px;height:54px;border-radius:calc(${p.radius} * .72);display:grid;place-items:center;color:${p.onAc};background:linear-gradient(135deg,${p.ac},${p.ac2});box-shadow:0 12px 26px -12px ${rgba(p.ac, 0.85)};margin-bottom:18px;position:relative}
+.card .icon-wrap .ic{width:26px;height:26px}
+.card .num{position:absolute;top:20px;right:24px;font-family:${p.headingFont};font-weight:900;color:${rgba(p.ac, 0.4)};font-size:1.05rem}
+.card h3{margin:0 0 .4em;font-size:1.14rem;line-height:1.32;position:relative}
+.card p{margin:0;color:${p.muted};font-size:.96rem;position:relative;flex:1}
+.card-link{margin-top:20px;display:inline-flex;align-items:center;gap:8px;font-weight:850;color:${p.ac};text-decoration:none;font-size:.95rem;position:relative;cursor:pointer}
+.card-link .ic{width:18px;height:18px;transition:transform .18s}
+.card-link:hover .ic{transform:translateX(4px)}
+.featured{position:relative;margin-top:26px;border-radius:calc(${p.radius} + 10px);padding:clamp(30px,5vw,48px);background:${p.heroGrad},linear-gradient(135deg,${acSoft},${acSofter});border:1.5px solid ${rgba(p.ac, 0.55)};box-shadow:${p.shadow};overflow:hidden;display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center}
+.featured::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:.6;pointer-events:none}
+.featured .icon-wrap{width:88px;height:88px;border-radius:calc(${p.radius} * .9);display:grid;place-items:center;color:${p.onAc};background:linear-gradient(135deg,${p.ac},${p.ac2});box-shadow:0 20px 40px -16px ${rgba(p.ac, 0.9)};position:relative}
+.featured .icon-wrap .ic{width:44px;height:44px}
+.featured-body{position:relative}
+.featured-tag{display:inline-flex;align-items:center;gap:7px;padding:5px 14px;border-radius:999px;background:${p.ac};color:${p.onAc};font-size:.74rem;font-weight:900;letter-spacing:.12em;text-transform:uppercase}
+.featured-tag .ic{width:14px;height:14px}
+.featured h3{font-family:${p.headingFont};font-size:clamp(1.55rem,3.6vw,2.2rem);margin:.45em 0 .3em;line-height:1.16;font-weight:850;text-transform:${headTransform};letter-spacing:${tracking}}
+.featured p{color:${p.muted};margin:0;max-width:560px;font-size:1.02rem}
+.featured .cta-row{margin-top:22px}
+.split{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:center;margin-top:10px}
+.split-media{position:relative;border-radius:calc(${p.radius} + 10px);overflow:hidden;min-height:360px;border:1px solid ${p.border};box-shadow:${p.shadow};background:${p.heroGrad},${p.surface}}
+.split-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+.steps{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:26px;counter-reset:step}
+.step{position:relative;background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:28px 26px;box-shadow:${p.shadow}}
+.step b{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-family:${p.headingFont};font-size:1.15rem;color:${p.onAc};background:linear-gradient(135deg,${p.ac},${p.ac2});margin-bottom:16px;box-shadow:0 12px 26px -12px ${rgba(p.ac, 0.85)}}
+.step h3{margin:0;font-size:1.05rem;line-height:1.45}
+.gallery{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,225px),1fr));margin-top:24px}
+.gallery figure{margin:0;border-radius:${p.radius};overflow:hidden;border:1px solid ${p.border};box-shadow:${p.shadow};position:relative}
+.gallery img{width:100%;height:235px;object-fit:cover;display:block;transition:transform .5s cubic-bezier(.22,.8,.32,1)}
+.gallery figure:hover img{transform:scale(1.07)}
+.gallery figure::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,${rgba(p.ac, 0.28)},transparent 55%);opacity:0;transition:opacity .3s;pointer-events:none}
+.gallery figure:hover::after{opacity:1}
+.note{color:${p.muted};font-size:.87rem;margin-top:14px}
+details{background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:20px 24px;margin-top:12px;box-shadow:${p.shadow};transition:border-color .2s}
+details[open]{border-color:${rgba(p.ac, 0.55)}}
+summary{cursor:pointer;font-weight:780;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:16px;font-size:1.02rem}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"+";float:right;color:${p.ac};font-weight:900}
-details[open] summary::after{content:"−"}
-details p{color:${p.muted};margin:.6em 0 0}
-.hours{max-width:560px;margin-top:22px}
-.hours div{display:flex;justify-content:space-between;gap:16px;padding:14px 4px;border-bottom:1px solid ${p.border};font-weight:600}
-.stars{color:${p.ac};font-size:1.5rem;letter-spacing:.2em}
-.contact-card{text-align:center;border-radius:calc(${p.radius} + 10px);padding:clamp(36px,7vw,64px) 24px;background:${p.heroGrad},${p.surface};border:1px solid ${p.border};box-shadow:${p.shadow}}
-.contact-card .lead{margin-inline:auto}
-footer{max-width:1080px;margin:0 auto;padding:28px 20px 10px;color:${p.muted};font-size:.88rem;border-top:1px solid ${p.border}}
-.float-wa{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:40;display:inline-flex;align-items:center;gap:8px;padding:14px 22px;border-radius:999px;background:#25d366;color:#06281a;font-weight:850;text-decoration:none;box-shadow:0 16px 36px -10px rgba(0,0,0,.55)}
-@media (max-width:640px){.panel{padding:30px 16px 52px}.btn{width:100%}.cta-row{flex-direction:column}.header-cta{display:none}.tabbar{top:67px}}
+summary::after{content:"+";flex:0 0 auto;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:${acSoft};color:${p.ac};font-weight:900;font-size:1.1rem;transition:transform .25s}
+details[open] summary::after{content:"−";transform:rotate(180deg)}
+details p{color:${p.muted};margin:.7em 0 0;max-width:760px}
+.hours-wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:20px;margin-top:26px;align-items:stretch}
+.hours-side{border-radius:calc(${p.radius} + 8px);padding:34px 30px;background:linear-gradient(150deg,${p.ac},${p.ac2});color:${p.onAc};box-shadow:${p.shadow};position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
+.hours-side::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:.35}
+.hours-side .ic{width:44px;height:44px;position:relative}
+.hours-side h3{font-family:${p.headingFont};font-size:1.55rem;margin:.5em 0 .3em;position:relative;text-transform:${headTransform}}
+.hours-side p{margin:0;opacity:.92;position:relative;font-weight:600}
+.hours-card{background:${p.surface};border:1px solid ${p.border};border-radius:calc(${p.radius} + 8px);padding:14px 28px;box-shadow:${p.shadow}}
+.hours-card div{display:flex;justify-content:space-between;gap:18px;padding:17px 2px;border-bottom:1px dashed ${p.border};font-weight:650;align-items:baseline}
+.hours-card div:last-child{border-bottom:none}
+.hours-card div span:last-child{color:${p.ac};font-weight:820;text-align:right}
+.stars{color:${p.ac};font-size:1.45rem;letter-spacing:.22em;line-height:1}
+.review-card .quote{font-size:1.06rem;color:${p.fg};margin:14px 0 18px;flex:1}
+.review-card .author{display:flex;align-items:center;gap:12px;font-weight:820}
+.review-card .author i{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-family:${p.headingFont};color:${p.onAc};background:linear-gradient(135deg,${p.ac},${p.ac2})}
+.reviews-invite{text-align:center;padding:clamp(38px,7vw,60px) 28px;background:${p.heroGrad},${p.surface}}
+.reviews-invite .stars{font-size:2.1rem}
+.reviews-invite h3{font-family:${p.headingFont};font-size:clamp(1.4rem,3.4vw,1.9rem);margin:.6em auto .35em;max-width:520px}
+.reviews-invite p{max-width:520px;margin:0 auto;flex:none}
+.reviews-invite .cta-row{justify-content:center}
+.contact-band{position:relative;text-align:center;border-radius:calc(${p.radius} + 14px);padding:clamp(42px,8vw,72px) 26px;background:linear-gradient(140deg,${p.ac},${p.ac2});color:${p.onAc};box-shadow:${p.shadow};overflow:hidden}
+.contact-band::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:.4}
+.contact-band .eyebrow{color:${p.onAc}}
+.contact-band .eyebrow::before{background:${p.onAc}}
+.contact-band h2{position:relative}
+.contact-band .lead{margin-inline:auto;color:${p.onAc};opacity:.94;position:relative;font-weight:600}
+.contact-band .cta-row{justify-content:center;position:relative}
+.contact-band .btn{background:${dark ? "#0c0f0d" : "#ffffff"};color:${dark ? "#ffffff" : "#14211a"};box-shadow:0 18px 38px -16px rgba(0,0,0,.55)}
+.contact-meta{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 28px;margin-top:26px;font-weight:750;position:relative}
+.contact-meta span{display:inline-flex;align-items:center;gap:8px}
+.contact-meta .ic{width:18px;height:18px}
+footer{border-top:1px solid ${p.border};background:${acSofter};margin-top:10px}
+.footer-inner{max-width:1120px;margin:0 auto;padding:52px 20px 30px;display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:36px}
+.footer-brand{display:flex;gap:14px;align-items:flex-start}
+.footer-brand b{font-family:${p.headingFont};font-size:1.2rem;display:block;line-height:1.3}
+.footer-brand p{color:${p.muted};margin:.45em 0 0;font-size:.93rem;max-width:340px}
+footer h4{margin:0 0 16px;font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;color:${p.ac}}
+.footer-nav{display:flex;flex-direction:column;gap:10px;align-items:flex-start}
+.footer-nav label{cursor:pointer;color:${p.muted};font-weight:680;transition:color .15s,transform .15s}
+.footer-nav label:hover{color:${p.fg};transform:translateX(3px)}
+.footer-info{display:flex;flex-direction:column;gap:12px;color:${p.muted};font-weight:640;font-size:.95rem}
+.footer-info span,.footer-info a{display:inline-flex;align-items:flex-start;gap:9px;color:${p.muted};text-decoration:none}
+.footer-info a:hover{color:${p.fg}}
+.footer-info .ic{width:18px;height:18px;color:${p.ac};margin-top:2px}
+.footer-bottom{max-width:1120px;margin:0 auto;padding:20px;border-top:1px solid ${p.border};color:${p.muted};font-size:.86rem;display:flex;flex-wrap:wrap;gap:6px 22px;justify-content:space-between}
+.float-wa{position:fixed;right:20px;bottom:calc(20px + env(safe-area-inset-bottom));z-index:50;display:inline-flex;align-items:center;gap:9px;padding:15px 24px;border-radius:999px;background:linear-gradient(135deg,#2be07a,#12b76a);color:#04240f;font-weight:880;text-decoration:none;box-shadow:0 18px 40px -12px rgba(0,0,0,.55);transition:transform .18s}
+.float-wa:hover{transform:translateY(-3px)}
+.float-wa .ic{width:21px;height:21px}
+.mobile-cta{display:none}
+@media (max-width:860px){
+  .hero{grid-template-columns:1fr;min-height:0}
+  .hero-media{min-height:300px;order:-1}
+  .hero-media::after{background:linear-gradient(0deg,${p.surface} 0%,transparent 40%),linear-gradient(0deg,rgba(0,0,0,.35),transparent 55%)}
+  .split{grid-template-columns:1fr}
+  .split-media{min-height:280px}
+  .hours-wrap{grid-template-columns:1fr}
+  .footer-inner{grid-template-columns:1fr 1fr}
+}
+@media (max-width:640px){
+  body{padding-bottom:calc(86px + env(safe-area-inset-bottom))}
+  .panel{padding:28px 16px 56px}
+  .header-cta{display:none}
+  .tabbar{top:67px;padding:10px 12px}
+  .hero-copy{padding:30px 22px 34px}
+  .hero-media{min-height:262px}
+  .cta-row{flex-direction:column;align-items:stretch;width:100%}
+  .cta-row .btn{width:100%}
+  .featured{grid-template-columns:1fr;gap:20px}
+  .featured .icon-wrap{width:68px;height:68px}
+  .featured .icon-wrap .ic{width:34px;height:34px}
+  .stats{grid-template-columns:1fr 1fr 1fr;gap:9px}
+  .stat{padding:16px 8px}
+  .stat span{font-size:.74rem}
+  .footer-inner{grid-template-columns:1fr;padding:42px 20px 24px}
+  .float-wa{display:none}
+  .mobile-cta{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:50;display:grid;grid-template-columns:1.35fr 1fr;gap:10px;padding:10px;border-radius:calc(${p.radius} + 8px);background:${rgba(validHex(p.bg) ?? "#000000", 0.9)};backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid ${p.border};box-shadow:0 22px 48px -16px rgba(0,0,0,.6)}
+  .mobile-cta a,.mobile-cta label{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:${p.radius};font-weight:870;text-decoration:none;cursor:pointer;text-align:center;font-size:.97rem}
+  .mobile-cta .mc-wa{background:linear-gradient(135deg,#2be07a,#12b76a);color:#04240f}
+  .mobile-cta .mc-services{background:${acSoft};color:${p.fg};border:1.5px solid ${rgba(p.ac, 0.5)}}
+  .mobile-cta .ic{width:20px;height:20px}
+}
+@media (prefers-reduced-motion:reduce){
+  .panel{animation:none}
+  .marquee-track{animation:none;flex-wrap:wrap;width:auto}
+  .btn,.card,.gallery img,.tabbar label,.float-wa{transition:none}
+  html{scroll-behavior:auto}
+}
 `.trim();
 
-  const serviceCards = serviceList.map((s, i) =>
-    `<article class="card"><span class="num">${String(i + 1).padStart(2, "0")}</span><h3>${esc(s)}</h3></article>`).join("");
-  const diffCards = t.differentials.map(([h, b]) =>
-    `<article class="card"><h3>${esc(h)}</h3><p>${esc(b)}</p></article>`).join("");
+  const waBtn = (label: string, cls = "btn btn-wa", msg = x.waHelloGeneric) =>
+    (wa ? `<a class="${cls}" href="${esc(waLink(msg))}">${icon("chat")}${esc(label)}</a>` : "");
+  const img = (ph: TemplatePhoto, cls = "") =>
+    `<img${cls ? ` class="${cls}"` : ""} src="${esc(ph.url)}" alt="${esc(ph.alt || name)}" loading="lazy">`;
+  const attribution = [photos.some((ph) => ph.attribution) ? t.illustrativePhotos : "", data.attribution, ...photos.map((ph) => ph.attribution)].filter(Boolean).join(" · ");
+
+  const serviceCard = (s: string, i: number) => `
+<article class="card">
+  <span class="num">${String(i + 1).padStart(2, "0")}</span>
+  <span class="icon-wrap">${icon(iconForService(s, art, i))}</span>
+  <h3>${esc(s)}</h3>
+  <p>${esc(descriptionFor(s, i))}</p>
+  ${wa ? `<a class="card-link" href="${esc(waLink(x.waHello(s)))}">${esc(x.bookThis)}${icon("chat")}</a>`
+       : `<label class="card-link" for="tab-contato">${esc(x.bookThis)}${icon("chat")}</label>`}
+</article>`;
+
+  const featuredCard = serviceList.length ? `
+<article class="featured">
+  <span class="icon-wrap">${icon(iconForService(serviceList[0], art, 0))}</span>
+  <div class="featured-body">
+    <span class="featured-tag">${icon("star")}${esc(x.featured)}</span>
+    <h3>${esc(serviceList[0])}</h3>
+    <p>${esc(descriptionFor(serviceList[0], 0))}</p>
+    <div class="cta-row">${wa ? waBtn(x.bookThis, "btn btn-wa", x.waHello(serviceList[0])) : `<label class="btn" for="tab-contato">${esc(x.bookThis)}</label>`}<label class="btn btn-ghost" for="tab-servicos">${esc(t.viewServices)}</label></div>
+  </div>
+</article>` : "";
+
+  const diffCards = diffs.map(([h, b], i) => `
+<article class="card">
+  <span class="icon-wrap">${icon(diffIcons[i % diffIcons.length])}</span>
+  <h3>${esc(h)}</h3><p>${esc(b)}</p>
+</article>`).join("");
+
   const stepCards = t.howItWorks.map((s, i) =>
-    `<article class="card"><span class="num">${i + 1}</span><h3>${esc(s)}</h3></article>`).join("");
+    `<article class="step"><b>${i + 1}</b><h3>${esc(s)}</h3></article>`).join("");
+
   const faqItems = t.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("");
+
   const hourRows = hourLines.map((h) => {
-    const parts = h.split(/\s+[—–-]\s+|\s*:\s*/);
+    const parts = h.split(/\s+[—–]\s+|\s+-\s+|\s*:\s*/);
     return parts.length > 1
       ? `<div><span>${esc(parts[0])}</span><span>${esc(parts.slice(1).join(" — "))}</span></div>`
       : `<div><span>${esc(h)}</span></div>`;
   }).join("");
+  const hoursSummary = hourLines[0] ?? "";
+
   const reviewsBody = (data.testimonials ?? []).length
-    ? `<div class="grid">${data.testimonials!.map((x) => `<article class="card"><div class="stars">★★★★★</div><p>“${esc(x.text)}”</p><h3>${esc(x.author)}</h3></article>`).join("")}</div>`
-    : `<div class="card" style="text-align:center;padding:44px 26px"><div class="stars">☆☆☆☆☆</div><h3>${esc(t.reviewsInvite)}</h3><p>${esc(t.reviewsInviteSub)}</p>${wa ? `<p style="margin-top:18px">${waBtn(t.chatWhatsApp)}</p>` : ""}</div>`;
+    ? `<div class="grid">${data.testimonials!.map((r) => `
+<article class="card review-card">
+  <div class="stars" aria-hidden="true">★★★★★</div>
+  <p class="quote">“${esc(r.text)}”</p>
+  <span class="author"><i>${esc((r.author || "?").charAt(0).toUpperCase())}</i>${esc(r.author)}</span>
+</article>`).join("")}</div>`
+    : `<div class="card reviews-invite">
+  <div class="stars" aria-hidden="true">☆☆☆☆☆</div>
+  <h3>${esc(t.reviewsInvite)}</h3>
+  <p>${esc(t.reviewsInviteSub)}</p>
+  ${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp)}</div>` : ""}
+</div>`;
+
+  const heroMedia = heroPhoto
+    ? `<div class="hero-media">${img(heroPhoto)}${place ? `<span class="hero-badge">${icon("pin")}${esc(place)}</span>` : ""}</div>`
+    : `<div class="hero-media" aria-hidden="true"><div class="hero-art"><span class="ring r2"></span><span class="ring r1"></span><span class="big-initial">${initial}</span></div>${serviceList[0] ? `<span class="float-chip fc1">${icon(iconForService(serviceList[0], art, 0))}${esc(serviceList[0])}</span>` : ""}${serviceList[1] ? `<span class="float-chip fc2">${icon(iconForService(serviceList[1], art, 1))}${esc(serviceList[1])}</span>` : ""}</div>`;
+
+  const aboutMedia = gallery[0] ?? heroPhoto;
+  const marqueeItems = serviceList.map((s) => `<span>${esc(s)}<i></i></span>`).join("");
 
   return `<!doctype html>
 <html lang="${htmlLangFor(lang)}">
@@ -278,38 +837,57 @@ ${TAB_KEYS.map((k, i) => `<input class="tab-radio" type="radio" name="viper-tab"
 <header>
 <span class="logo" aria-hidden="true">${initial}</span>
 <span class="brand"><b>${esc(name)}</b><small>${esc([niche, place].filter(Boolean).join(" · "))}</small></span>
-${wa ? `<span class="header-cta">${waBtn(t.bookWhatsApp, "btn btn-small")}</span>` : ""}
+${wa ? `<span class="header-cta">${waBtn(t.bookWhatsApp, "btn btn-small btn-wa")}</span>` : ""}
 </header>
-<nav class="tabbar" aria-label="Menu">
+<nav class="tabbar" aria-label="${esc(x.menu)}">
 ${TAB_KEYS.map((k, i) => `<label for="tab-${k}">${esc(tabLabels[i])}</label>`).join("\n")}
 </nav>
 <main>
 <section class="panel panel-inicio" id="inicio">
 <div class="hero">
+<div class="hero-copy">
 <span class="eyebrow">${esc([niche, place].filter(Boolean).join(" · ") || name)}</span>
 <h1>${esc(headline)}</h1>
-${about ? `<p class="lead">${esc(about)}</p>` : ""}
-<div class="cta-row">${waBtn(t.bookWhatsApp)}<label class="btn btn-ghost" for="tab-servicos" style="cursor:pointer">${esc(t.viewServices)}</label></div>
-<div class="chips">${[niche, place].filter(Boolean).map((c) => `<span class="chip">${esc(c)}</span>`).join("")}</div>
-${heroPhoto ? img(heroPhoto, "hero-img") : ""}
+${about ? `<p class="lead">${esc(about)}</p>` : `<p class="lead">${esc(t.servicesIntro)}</p>`}
+<div class="chips">${niche ? `<span class="chip">${icon(nicheIcon)}${esc(niche)}</span>` : ""}${place ? `<span class="chip">${icon("pin")}${esc(place)}</span>` : ""}<span class="chip">${icon("calendar")}${esc(x.byAppointment)}</span></div>
+<div class="cta-row">${waBtn(t.bookWhatsApp)}<label class="btn btn-ghost" for="tab-servicos">${esc(t.viewServices)}</label></div>
+<div class="trust"><span>${icon("check")}${esc(x.byAppointment)}</span>${place ? `<span>${icon("pin")}${esc(place)} — ${esc(x.localCare)}</span>` : ""}${wa ? `<span>${icon("chat")}WhatsApp</span>` : ""}</div>
 </div>
-<h2 style="margin-top:44px">${esc(t.differentialsTitle)}</h2>
+${heroMedia}
+</div>
+<div class="marquee" aria-hidden="true"><div class="marquee-track">${marqueeItems}${marqueeItems}</div></div>
+<div class="stats">
+<div class="stat"><b>${serviceList.length}</b><span>${esc(x.listedServices)}</span></div>
+<div class="stat"><b>${esc(place ? city : (niche || name))}</b><span>${esc(place ? x.localCare : x.byAppointment)}</span></div>
+<div class="stat"><b>${esc(wa ? "WhatsApp" : x.menu)}</b><span>${esc(wa ? x.askWhats : t.viewServices)}</span></div>
+</div>
+${featuredCard}
+<div class="section-head"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.differentialsTitle)}</h2></div>
 <div class="grid">${diffCards}</div>
+${gallery.length ? `<div class="section-head"><span class="eyebrow">${esc(t.tabs.about)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${gallery.map((ph) => `<figure>${img(ph)}</figure>`).join("")}</div>` : ""}
 </section>
 <section class="panel panel-servicos" id="servicos">
 <span class="eyebrow">${esc(t.tabs.services)}</span>
 <h2>${esc(t.ourServices)}</h2>
 <p class="lead">${esc(t.servicesIntro)}</p>
-<div class="grid">${serviceCards}</div>
+${featuredCard}
+${serviceList.length > 1 ? `<div class="grid">${serviceList.slice(1).map((s, i) => serviceCard(s, i + 1)).join("")}</div>` : ""}
 ${wa ? `<div class="cta-row">${waBtn(t.bookWhatsApp)}</div>` : ""}
 </section>
 <section class="panel panel-sobre" id="sobre">
+<div class="split">
+<div>
 <span class="eyebrow">${esc(t.tabs.about)}</span>
 <h2>${esc(t.aboutTitle)}</h2>
-${about ? `<p class="lead">${esc(about)}</p>` : `<p class="lead">${esc(name)}${place ? ` · ${esc(place)}` : ""}</p>`}
-<h2 style="margin-top:40px">${esc(t.howItWorksTitle)}</h2>
+${about ? `<p class="lead">${esc(about)}</p>` : `<p class="lead">${esc(name)}${niche ? ` — ${esc(niche)}` : ""}${place ? ` · ${esc(place)}` : ""}. ${esc(t.servicesIntro)}</p>`}
+<div class="chips">${niche ? `<span class="chip">${icon(nicheIcon)}${esc(niche)}</span>` : ""}${place ? `<span class="chip">${icon("pin")}${esc(place)}</span>` : ""}<span class="chip">${icon("calendar")}${esc(x.byAppointment)}</span></div>
+${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp)}</div>` : ""}
+</div>
+<div class="split-media">${aboutMedia ? img(aboutMedia) : `<div class="hero-art" aria-hidden="true"><span class="ring r2"></span><span class="ring r1"></span><span class="big-initial">${initial}</span></div>`}</div>
+</div>
+<div class="section-head"><span class="eyebrow">${esc(t.tabs.services)}</span><h2>${esc(t.howItWorksTitle)}</h2></div>
 <div class="steps">${stepCards}</div>
-${gallery.length ? `<h2 style="margin-top:40px">${esc(t.galleryTitle)}</h2><div class="gallery">${gallery.map((ph) => img(ph, "")).join("")}</div>` : ""}
+${gallery.length ? `<div class="section-head"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${gallery.map((ph) => `<figure>${img(ph)}</figure>`).join("")}</div>` : ""}
 </section>
 <section class="panel panel-avaliacoes" id="avaliacoes">
 <span class="eyebrow">${esc(t.tabs.reviews)}</span>
@@ -320,29 +898,36 @@ ${reviewsBody}
 <span class="eyebrow">${esc(t.tabs.faq)}</span>
 <h2>${esc(t.faqTitle)}</h2>
 ${faqItems}
+${wa ? `<div class="cta-row">${waBtn(x.askWhats)}</div>` : ""}
 </section>
 <section class="panel panel-horarios" id="horarios">
 <span class="eyebrow">${esc(t.tabs.hours)}</span>
 <h2>${esc(t.hoursTitle)}</h2>
-<div class="hours">${hourRows}</div>
-<p class="note">${esc(t.hoursNote)}</p>
-${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp)}</div>` : ""}
+<div class="hours-wrap">
+<div class="hours-side">${icon("clock")}<h3>${esc(x.hoursSummary)}</h3><p>${esc(t.hoursNote)}</p>${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp, "btn")}</div>` : ""}</div>
+<div class="hours-card">${hourRows}</div>
+</div>
 </section>
 <section class="panel panel-contato" id="contato">
-<div class="contact-card">
+<div class="contact-band">
 <span class="eyebrow">${esc(t.tabs.contact)}</span>
 <h2>${esc(t.contactTitle)}</h2>
 <p class="lead">${esc(t.contactSub)}</p>
-${place ? `<p class="note"><b>${esc(t.locationLabel)}:</b> ${esc(place)}</p>` : ""}
-${wa ? `<div class="cta-row" style="justify-content:center">${waBtn(t.bookWhatsApp)}</div>` : ""}
+<div class="contact-meta">${place ? `<span>${icon("pin")}${esc(t.locationLabel)}: ${esc(place)}</span>` : ""}${hoursSummary ? `<span>${icon("clock")}${esc(hoursSummary)}</span>` : ""}</div>
+${wa ? `<div class="cta-row">${waBtn(t.bookWhatsApp, "btn")}</div>` : ""}
 </div>
 </section>
 </main>
 <footer>
-<p>© ${year} ${esc(name)}${place ? ` · ${esc(place)}` : ""}. ${esc(t.footerNote)}</p>
-${attribution ? `<p>${esc(attribution)}</p>` : ""}
+<div class="footer-inner">
+<div class="footer-brand"><span class="logo" aria-hidden="true">${initial}</span><div><b>${esc(name)}</b><p>${esc([niche, place].filter(Boolean).join(" · ") || headline)}${about ? ` — ${esc(about)}` : ""}</p></div></div>
+<div><h4>${esc(x.explore)}</h4><nav class="footer-nav" aria-label="${esc(x.menu)}">${TAB_KEYS.map((k, i) => `<label for="tab-${k}">${esc(tabLabels[i])}</label>`).join("")}</nav></div>
+<div><h4>${esc(t.tabs.contact)}</h4><div class="footer-info">${place ? `<span>${icon("pin")}${esc(place)}</span>` : ""}${hoursSummary ? `<span>${icon("clock")}${esc(hoursSummary)}</span>` : ""}${wa ? `<a href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}${esc(t.chatWhatsApp)}</a>` : ""}<span>${icon("calendar")}${esc(x.byAppointment)}</span></div></div>
+</div>
+<div class="footer-bottom"><span>© ${year} ${esc(name)}${place ? ` · ${esc(place)}` : ""}. ${esc(t.footerNote)}</span>${attribution ? `<span>${esc(attribution)}</span>` : ""}</div>
 </footer>
-${wa ? `<a class="float-wa" href="${wa}">${esc(t.chatWhatsApp)}</a>` : ""}
+${wa ? `<a class="float-wa" href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}${esc(t.chatWhatsApp)}</a>` : ""}
+<div class="mobile-cta">${wa ? `<a class="mc-wa" href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}WhatsApp</a>` : `<label class="mc-wa" for="tab-contato">${icon("chat")}${esc(t.tabs.contact)}</label>`}<label class="mc-services" for="tab-servicos">${icon(nicheIcon)}${esc(t.tabs.services)}</label></div>
 </body>
 </html>`;
 }
