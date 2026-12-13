@@ -59,7 +59,7 @@ export default function PlanCheckout() {
   }
 
   return (
-    <div>
+    <div className="fade-up">
       <label className="plans-email-label" style={{ marginTop: 0 }}>
         Seu e-mail (o mesmo da cobrança na Sunize)
         <input
@@ -89,7 +89,7 @@ export default function PlanCheckout() {
               <li>VIPER Studio — criação de sites</li>
               <li>Central de Vendas e Metas</li>
             </ul>
-            <button className="btn plans-cta" onClick={() => select(p.id)} disabled={busy !== null}>
+            <button className="btn btn-shine plans-cta" onClick={() => select(p.id)} disabled={busy !== null}>
               {busy === p.id ? "Abrindo a Sunize…" : `Escolher ${p.name}`}
             </button>
           </article>
