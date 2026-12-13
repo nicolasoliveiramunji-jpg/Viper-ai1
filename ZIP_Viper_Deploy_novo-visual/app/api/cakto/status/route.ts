@@ -16,7 +16,6 @@ import { getCaktoOrder, hasCaktoApiCredentials } from "../../../../lib/cakto";
 import { findConfirmedCaktoPayment } from "../../../../lib/supabase-server";
 
 export const dynamic = "force-dynamic";
-export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {

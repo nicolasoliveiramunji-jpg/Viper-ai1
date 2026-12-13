@@ -15,7 +15,6 @@ import { getSunizeSubscription, getSunizeTransaction, hasSunizeApiCredentials } 
 import { findConfirmedSunizePayment } from "../../../../lib/supabase-server";
 
 export const dynamic = "force-dynamic";
-export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
 export async function GET(req: Request) {
