@@ -50,6 +50,19 @@ import { PLANS, type PlanId } from "./plans";
 const SUNIZE_API = "https://api.sunize.com.br/v2";
 const SUNIZE_PAY_HOST = "pay.sunize.com.br";
 
+export type SunizePlanId = PlanId;
+export const SUNIZE_RECURRING: PlanId[] = ["mensal", "trimestral", "anual"];
+
+/** Período de assinatura da API v2 da Sunize por plano. O Trimestral
+ *  NÃO tem período nativo na Sunize (API: SEMANAL/MENSAL/BIMESTRAL/
+ *  SEMESTRAL/ANUAL; Pix Automático: só semanal/mensal/anual) — ele só
+ *  existe como produto/link de checkout criado no painel. */
+export const SUNIZE_MEMBERSHIP_PERIOD: Record<string, string | null> = {
+  mensal: "MENSAL",
+  trimestral: null, // sem período trimestral na Sunize — só via link do painel
+  anual: "ANUAL",
+};
+
 function envVar(name: string): string | null {
   const v = process.env[name];
   if (!v || v.includes("SEU-") || v.includes("COLE-AQUI") || v.trim() === "") return null;
@@ -80,31 +93,8 @@ export function getSunizeCheckoutUrl(planId: PlanId): string | null {
 export function isSunizePlanConfigured(planId: PlanId): boolean {
   return !!getSunizeCheckoutUrl(planId);
 }
-
-/** Resposta da API v2 da Sunize para transação/assinatura (só os campos
- *  que o código usa — status, produto/oferta e valor, para identificar
- *  o plano sem `as any`). */
-export interface SunizeTransaction {
-  id?: string;
-  status?: string;
-  external_id?: string;
-  amount?: number;
-  payment_method?: string;
-  product?: { id?: string; short_id?: string };
-  Product?: { id?: string };
-  offer?: { id?: string };
-  checkout?: string;
-}
-export interface SunizeSubscription {
-  id?: string;
-  status?: string;
-  external_id?: string;
-  amount?: number;
-  payment_method?: string;
-  product?: { id?: string; short_id?: string };
-  Product?: { id?: string };
-  offer?: { id?: string };
-  checkout?: string;
+export function isSunizeConfigured(): boolean {
+  return PLANS.some((p) => isSunizePlanConfigured(p.id));
 }
 
 /** id do produto Sunize de um plano (opcional — ajuda a identificar o
@@ -197,15 +187,13 @@ async function sunizeApiGet(path: string): Promise<{ ok: boolean; status: number
 }
 
 /** GET /v2/transactions/:id — estado atual de uma transação avulsa. */
-export async function getSunizeTransaction(transactionId: string): Promise<{ ok: boolean; status: number; data: SunizeTransaction | null }> {
-  const res = await sunizeApiGet(`/transactions/${encodeURIComponent(transactionId)}`);
-  return { ok: res.ok, status: res.status, data: (res.data ?? null) as SunizeTransaction | null };
+export function getSunizeTransaction(transactionId: string) {
+  return sunizeApiGet(`/transactions/${encodeURIComponent(transactionId)}`);
 }
 
 /** GET /v2/subscriptions/:id — estado atual de uma assinatura. */
-export async function getSunizeSubscription(subscriptionId: string): Promise<{ ok: boolean; status: number; data: SunizeSubscription | null }> {
-  const res = await sunizeApiGet(`/subscriptions/${encodeURIComponent(subscriptionId)}`);
-  return { ok: res.ok, status: res.status, data: (res.data ?? null) as SunizeSubscription | null };
+export function getSunizeSubscription(subscriptionId: string) {
+  return sunizeApiGet(`/subscriptions/${encodeURIComponent(subscriptionId)}`);
 }
 
 /** POST /v2/subscriptions/:id/cancel — interrompe as próximas cobranças. */
