@@ -163,7 +163,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
         // cadastro são páginas separadas (/login, /cadastro) e também
         // abrem deslogados. Qualquer rota da plataforma sem sessão
         // continua indo para o login.
-        if (pathname === "/" || pathname === "/login" || pathname === "/cadastro") {
+        if (pathname === "/" || pathname === "/login" || pathname === "/cadastro" || pathname === "/teste") {
           setGate("allowed");
         } else {
           setGate("redirecting");

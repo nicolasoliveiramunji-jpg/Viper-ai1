@@ -35,6 +35,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (
     pathname === "/login" ||
     pathname === "/cadastro" ||
+    pathname === "/teste" ||
     pathname === "/privacidade" ||
     pathname === "/redefinir-senha" ||
     pathname.startsWith("/pagamento/")

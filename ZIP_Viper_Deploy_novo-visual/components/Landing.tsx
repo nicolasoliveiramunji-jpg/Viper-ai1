@@ -93,7 +93,7 @@ export default function Landing() {
               e você oferece direto no WhatsApp do dono — sem programar e sem aparecer.
             </p>
             <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link href="/cadastro" className="btn btn-shine inline-flex min-h-[56px] items-center justify-center px-7 text-base">
+              <Link href="/teste" className="btn btn-shine inline-flex min-h-[56px] items-center justify-center px-7 text-base">
                 🎁 Fazer teste grátis
               </Link>
               <a href="#como-funciona" className="btn-ghost inline-flex min-h-[56px] items-center justify-center px-7 text-base">
@@ -227,7 +227,7 @@ export default function Landing() {
               <b className="text-white"> 1 busca de empresas</b> e <b className="text-white">1 site com IA</b> sem pagar nada.
               Gostou? Aí você assina e usa sem limite.
             </p>
-            <Link href="/cadastro" className="btn btn-shine inline-flex min-h-[52px] shrink-0 items-center justify-center px-6">
+            <Link href="/teste" className="btn btn-shine inline-flex min-h-[52px] shrink-0 items-center justify-center px-6">
               🎁 Fazer teste grátis
             </Link>
           </div>
@@ -254,7 +254,7 @@ export default function Landing() {
                 <span className="text-sm text-zinc-400">{p.period}</span>
               </p>
               <p className="mt-2 min-h-[3.5rem] text-sm leading-relaxed text-zinc-400">{p.bestValueReason ?? p.tagline}</p>
-              <Link href="/cadastro" className={`${p.bestValue ? "btn btn-shine" : "btn-ghost"} mt-4 inline-flex min-h-[48px] w-full items-center justify-center px-5`}>
+              <Link href="/teste" className={`${p.bestValue ? "btn btn-shine" : "btn-ghost"} mt-4 inline-flex min-h-[48px] w-full items-center justify-center px-5`}>
                 Começar pelo teste grátis
               </Link>
             </article>
@@ -272,7 +272,7 @@ export default function Landing() {
             Crie a conta, teste a plataforma de verdade e só assine se fizer sentido pra você.
           </p>
           <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-            <Link href="/cadastro" className="btn btn-shine inline-flex min-h-[56px] items-center justify-center px-8 text-base">
+            <Link href="/teste" className="btn btn-shine inline-flex min-h-[56px] items-center justify-center px-8 text-base">
               🎁 Fazer teste grátis
             </Link>
             <Link href="/login" className="btn-ghost inline-flex min-h-[56px] items-center justify-center px-8 text-base">
