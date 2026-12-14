@@ -688,6 +688,366 @@ function normalizeForMatch(value: string): string {
 }
 
 /**
+ * Reparo automático do sistema MUITO animado (2026-12-14): a geração
+ * falhou 2x porque o portão reprovava o site inteiro quando o modelo
+ * esquecia itens da checklist de animação (keyframes, marquee duplo,
+ * stagger, glow...). Animação é acabamento que o SERVIDOR sabe
+ * entregar sozinho — não é motivo para matar a geração nem gastar
+ * retry pedindo ao modelo para copiar um bloco de CSS que já é
+ * canônico. Então, antes do portão, o servidor:
+ * 1. injeta o bloco canônico de animação (o mesmo do prompt, com
+ *    fallbacks de variável e os extras focus/reduced-motion/
+ *    overflow-x) no fim do único <style> — só quando falta algo;
+ *    site que já vem completo passa intacto;
+ * 2. aplica os hooks que faltam no HTML com transforms simples e
+ *    seguros (só acrescentam classe: reveal em cards/footer, glow
+ *    no primeiro card, float-badge em badge/chip, mesh no hero,
+ *    ken/zoom/img-wrap nas fotos, btn-primary no CTA de WhatsApp,
+ *    stagger .w + grad-text no h1) e, quando não há marquee,
+ *    insere o marquee duplo oposto no topo da aba Início com textos
+ *    reais do negócio (serviços/nicho/cidade/nome — nada inventado)
+ *    e um <hr class="divider"> antes do rodapé quando falta divisor.
+ * Segurança: o reparo roda DEPOIS da checagem de conteúdo proibido
+ * do HTML do modelo e o resultado é re-checado em
+ * validateGeneratedHtml; o bloco injetado é estático (sem script,
+ * sem iframe, sem handler on*, sem recurso externo) e os textos do
+ * marquee são escapados e
+ * filtrados contra as frases banidas. O bloco vai entre marcadores
+ * para o portão medir o CSS CORE (tamanho, sticky, @media, clamp,
+ * gradientes, sombra, radius, contraste, anti-genérico) só no CSS
+ * que o modelo escreveu — a injeção não mascara layout pobre; ela
+ * só garante a animação entregue. E os itens de animação do portão
+ * viraram não-bloqueantes (generatedHtmlAnimationIssues): mesmo se
+ * um hook não tiver onde encaixar numa estrutura estranha, a
+ * geração não morre pela checklist — o site sai com o bloco
+ * injetado + os hooks que couberam, ou seja, MUITO animado.
+ */
+const ANIMATION_REPAIR_START = "/*aurora-anim-repair*/";
+const ANIMATION_REPAIR_END = "/*/aurora-anim-repair*/";
+const ANIMATION_REPAIR_CSS = `${ANIMATION_REPAIR_START}
+@keyframes wordIn{from{opacity:0;transform:translateY(.55em) rotate(2deg)}}
+@keyframes revealUp{from{opacity:0;transform:translateY(30px) scale(.985)}}
+@keyframes meshDrift{to{transform:translate(4%,-3%) scale(1.12) rotate(4deg)}}
+@keyframes floatY{50%{transform:translateY(-9px)}}
+@keyframes marquee{to{transform:translateX(-50%)}}
+@keyframes bgFlow{to{background-position:200% 0}}
+@keyframes shimmer{to{background-position:200% 0}}
+@keyframes kenBurns{from{transform:scale(1.05)}to{transform:scale(1.16) translate(-1.5%,1.5%)}}
+@keyframes parallaxY{from{transform:translateY(-18px)}to{transform:translateY(18px)}}
+@keyframes panelIn{from{opacity:0;transform:translateY(18px) scale(.995)}}
+@keyframes ctaBounce{0%{opacity:0;transform:translateY(140%)}70%{transform:translateY(-6%)}}
+@keyframes wiggle{0%,88%,100%{transform:rotate(0)}90%{transform:rotate(-2deg)}93%{transform:rotate(2deg)}96%{transform:rotate(-1deg)}}
+@keyframes pulseRing{to{transform:scale(1.55);opacity:0}}
+@keyframes shineLoop{0%,55%{transform:translateX(-160%) skewX(-20deg)}85%,100%{transform:translateX(260%) skewX(-20deg)}}
+@keyframes scrollCue{70%{transform:translateY(12px);opacity:0}100%{opacity:0}}
+@keyframes tabPop{0%{transform:scale(.92)}60%{transform:scale(1.06)}}
+body{overflow-x:clip}
+a,label{transition:transform .3s ease,opacity .3s ease}
+:focus-visible{outline:2px solid var(--accent,#8a8a8a);outline-offset:3px}
+.w{display:inline-block;animation:wordIn .7s cubic-bezier(.22,.8,.32,1) both;animation-delay:calc(var(--i,0)*.09s)}
+.grad-text{background:linear-gradient(90deg,var(--accent,#8a8a8a),var(--accent-2,var(--accent,#8a8a8a)),var(--accent,#8a8a8a));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bgFlow 5s linear infinite}
+.glow{border:1px solid transparent;background:linear-gradient(var(--surface,var(--bg,#111)),var(--surface,var(--bg,#111))) padding-box,linear-gradient(120deg,var(--accent,#8a8a8a),var(--accent-2,var(--accent,#8a8a8a)),var(--accent,#8a8a8a)) border-box;background-size:auto,200% 200%;animation:bgFlow 6s linear infinite}
+.float-badge,.parallax{animation:floatY 6s ease-in-out infinite}
+.parallax{animation-duration:9s}
+.reveal{animation:revealUp .75s cubic-bezier(.22,.8,.32,1) both}
+@supports (animation-timeline:view()){.reveal{animation:revealUp linear both;animation-timeline:view();animation-range:entry 0% entry 55%}.parallax{animation:parallaxY linear both;animation-timeline:view();animation-range:entry 0% exit 100%}}
+.mesh{position:relative;overflow:hidden}
+.mesh::after{content:"";position:absolute;inset:-20%;opacity:.16;pointer-events:none;background:radial-gradient(40% 40% at 20% 20%,var(--accent,#8a8a8a),transparent),radial-gradient(40% 40% at 85% 30%,var(--accent-2,var(--accent,#8a8a8a)),transparent);animation:meshDrift 13s ease-in-out infinite alternate}
+.marquee{overflow:hidden;padding:.7rem 0;border-block:1px solid rgba(128,128,128,.35)}
+.marquee-track{display:flex;gap:2rem;width:max-content;animation:marquee 42s linear infinite}
+.marquee-track.rev{animation-direction:reverse}
+.marquee:hover .marquee-track{animation-play-state:paused}
+.marquee-track>span{white-space:nowrap;font-weight:700;letter-spacing:.08em;text-transform:uppercase;font-size:.85rem;opacity:.85}
+.ken,.zoom{overflow:hidden}
+.ken img,.ken .ken-media,img.ken{animation:kenBurns 14s ease-in-out infinite alternate}
+.zoom img,img.zoom{transition:transform .8s ease}
+.zoom:hover img,img.zoom:hover{transform:scale(1.07)}
+.card{transition:transform .35s ease,box-shadow .35s ease}
+.card:hover{transform:translateY(-6px) rotate(-.5deg) scale(1.015)}
+.panel{animation:panelIn .55s cubic-bezier(.22,.8,.32,1) both}
+details[open]>:not(summary){animation:panelIn .45s both}
+details summary::after{transition:transform .3s ease}
+details[open] summary::after{transform:rotate(45deg)}
+.cta-bar{animation:ctaBounce .8s cubic-bezier(.22,1.35,.36,1) .5s both}
+.cta-bar>*:first-child{animation:wiggle 5s ease-in-out 2.2s infinite}
+.btn-primary{position:relative;overflow:hidden}
+.btn-primary::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.4) 50%,transparent 65%);animation:shineLoop 3.8s ease-in-out infinite;pointer-events:none}
+.pulse{position:relative}
+.pulse::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--accent,#8a8a8a);animation:pulseRing 2.2s ease-out infinite;pointer-events:none}
+.scroll-cue{width:22px;height:34px;border:2px solid var(--muted,currentColor);border-radius:999px}
+.scroll-cue::after{content:"";display:block;width:5px;height:5px;margin:6px auto;border-radius:50%;background:var(--accent,#8a8a8a);animation:scrollCue 1.9s ease-in-out infinite}
+.divider{height:1px;border:0;background:linear-gradient(90deg,transparent,var(--accent,#8a8a8a),var(--accent-2,var(--accent,#8a8a8a)),transparent);background-size:200% 100%;animation:bgFlow 4s linear infinite}
+.img-wrap{background:linear-gradient(100deg,var(--surface,rgba(128,128,128,.18)) 40%,var(--surface-2,rgba(128,128,128,.32)) 50%,var(--surface,rgba(128,128,128,.18)) 60%);background-size:200% 100%;animation:shimmer 1.6s linear infinite}
+footer{animation:revealUp .75s cubic-bezier(.22,.8,.32,1) both}
+@media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}}
+${ANIMATION_REPAIR_END}`;
+
+/** Remove o bloco injetado pelo reparo (p/ medir o CSS do modelo). */
+function stripAnimationRepair(css: string): string {
+  return css.replace(
+    /\/\*aurora-anim-repair\*\/[\s\S]*?\/\*\/aurora-anim-repair\*\//g,
+    ""
+  );
+}
+
+function escapeHtmlText(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function tagHasClass(tag: string, cls: string): boolean {
+  const m = tag.match(/\bclass\s*=\s*["']([^"']*)["']/i);
+  return !!m && m[1].split(/\s+/).includes(cls);
+}
+
+/** Acrescenta classes a uma tag de abertura, sem tocar no resto. */
+function addClassToTag(tag: string, ...classes: string[]): string {
+  let out = tag;
+  for (const cls of classes) {
+    if (tagHasClass(out, cls)) continue;
+    if (/\bclass\s*=\s*["'][^"']*["']/i.test(out)) {
+      out = out.replace(
+        /\bclass\s*=\s*(["'])([^"']*)\1/i,
+        (_m, quote: string, existing: string) =>
+          `class=${quote}${existing.trim() ? `${existing.trim()} ` : ""}${cls}${quote}`
+      );
+    } else {
+      out = out.replace(/\s*\/?>$/, (ending) =>
+        ending.includes("/") ? ` class="${cls}"/>` : ` class="${cls}">`
+      );
+    }
+  }
+  return out;
+}
+
+/**
+ * Aplica o reparo de animação descrito acima. Devolve o HTML
+ * intacto quando ele já traz o sistema completo (ou quando não há
+ * exatamente um <style> onde injetar — aí o defeito é de estrutura
+ * e o portão core reprova como antes).
+ */
+export function repairGeneratedHtmlAnimation(
+  html: string,
+  input: AiGenerateInput
+): string {
+  const styleBlocks = html.match(/<style[\s>]/gi) ?? [];
+  const css = html.match(/<style[^>]*>([\s\S]*?)<\/style>/i)?.[1] ?? "";
+  if (styleBlocks.length !== 1 || !css) return html;
+  const needsRepair =
+    generatedHtmlAnimationIssues(html, input).length > 0 ||
+    !/:focus-visible\b/i.test(css) ||
+    !/prefers-reduced-motion[\s\S]{0,500}?(?:animation|transition)\s*:/i.test(css) ||
+    !/overflow-x\s*:\s*(?:hidden|clip)/i.test(css);
+  if (!needsRepair) return html;
+
+  // Presença de hooks é medida no corpo (sem o <style>, cujos
+  // seletores citam .glow/.mesh/etc. mesmo sem elemento nenhum).
+  const bodyHtml = html.replace(/<style[\s\S]*?<\/style>/i, "");
+  let out = html.replace(/<\/style>/i, `${ANIMATION_REPAIR_CSS}</style>`);
+
+  // Rodapé com reveal + divisor animado antes dele.
+  if (!/\b(?:divider|hairline|rule)\b/i.test(bodyHtml)) {
+    out = out.replace(
+      /<footer\b/i,
+      '<hr class="divider" aria-hidden="true"><footer'
+    );
+  }
+  out = out.replace(/<footer\b[^>]*>/i, (tag) => addClassToTag(tag, "reveal"));
+
+  // Reveal nos cards (até 8) e glow no primeiro card.
+  let revealCount = (bodyHtml.match(/class=["'][^"']*\breveal\b/gi) ?? []).length;
+  let articlesSeen = 0;
+  out = out.replace(/<article\b[^>]*>/gi, (tag) => {
+    articlesSeen += 1;
+    let next = tag;
+    if (!/\bclass\s*=/i.test(next)) next = addClassToTag(next, "card");
+    if (articlesSeen <= 8 && !tagHasClass(next, "reveal")) {
+      next = addClassToTag(next, "reveal");
+      revealCount += 1;
+    }
+    return next;
+  });
+  if (revealCount < 3) {
+    out = out.replace(/<h2\b[^>]*>/gi, (tag) => {
+      if (revealCount >= 3 || tagHasClass(tag, "reveal")) return tag;
+      revealCount += 1;
+      return addClassToTag(tag, "reveal");
+    });
+  }
+  if (!/\bglow\b/i.test(bodyHtml)) {
+    out = out.replace(/<article\b[^>]*>/i, (tag) => addClassToTag(tag, "glow"));
+  }
+
+  // Badge/chip flutuando e mesh vivo no hero (ou na aba Início).
+  if (!/float-badge/i.test(bodyHtml)) {
+    out = out.replace(
+      /<[a-z][^>]*\bclass=["'][^"']*\b(?:badge|chip|pill)\b[^"']*["'][^>]*>/i,
+      (tag) => addClassToTag(tag, "float-badge")
+    );
+  }
+  if (!/\bmesh\b/i.test(bodyHtml)) {
+    const heroTag = /<[a-z][^>]*\bclass=["'][^"']*\bhero\b[^"']*["'][^>]*>/i;
+    if (heroTag.test(out)) {
+      out = out.replace(heroTag, (tag) => addClassToTag(tag, "mesh"));
+    } else {
+      out = out.replace(
+        /<[a-z][^>]*\bid=["']inicio["'][^>]*>/i,
+        (tag) => addClassToTag(tag, "mesh")
+      );
+    }
+  }
+
+  // Fotos: shimmer atrás, zoom no hover e Ken Burns na primeira.
+  let imgsSeen = 0;
+  out = out.replace(/<img\b[^>]*>/gi, (tag) => {
+    imgsSeen += 1;
+    return imgsSeen === 1
+      ? addClassToTag(tag, "zoom", "img-wrap", "ken")
+      : addClassToTag(tag, "zoom", "img-wrap");
+  });
+
+  // Shine em loop no CTA principal (WhatsApp, ou label Contato).
+  if (!/\bbtn-primary\b/i.test(bodyHtml)) {
+    if (/<a\b[^>]*href=["']https:\/\/wa\.me\//i.test(out)) {
+      out = out.replace(
+        /<a\b[^>]*href=["']https:\/\/wa\.me\/[^>]*>/i,
+        (tag) => addClassToTag(tag, "btn-primary")
+      );
+    } else {
+      out = out.replace(
+        /<label\b[^>]*for=["']tab-contato["'][^>]*>/i,
+        (tag) => addClassToTag(tag, "btn-primary")
+      );
+    }
+  }
+
+  // h1: palavra de acento com grad-text + stagger por palavra.
+  out = out.replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/i, (h1) => {
+    const openTag = h1.match(/^<h1\b[^>]*>/i)?.[0] ?? "<h1>";
+    let inner = h1.match(/^<h1\b[^>]*>([\s\S]*?)<\/h1>$/i)?.[1] ?? "";
+    if (/<em\b/i.test(inner) && !/\bgrad-text\b/i.test(inner)) {
+      inner = inner.replace(/<em\b[^>]*>/i, (tag) =>
+        addClassToTag(tag, "grad-text")
+      );
+    }
+    const existingSpans = (inner.match(/<span\b/gi) ?? []).length;
+    if (existingSpans >= 2 && /--i\s*:/.test(inner)) {
+      return `${openTag}${inner}</h1>`;
+    }
+    let wordIndex = 0;
+    let wrapped = 0;
+    const wrapWords = (text: string, cls: string) =>
+      text.replace(/[^\s<]+/g, (word) => {
+        wrapped += 1;
+        const span = `<span class="${cls}" style="--i:${wordIndex}">${word}</span>`;
+        wordIndex += 1;
+        return span;
+      });
+    // Palavras fora do <em> viram .w; as do <em> só entram (como
+    // .w.grad-text, p/ o gradiente não quebrar) se o h1 for curto
+    // demais para o stagger aparecer.
+    let emDepth = 0;
+    const parts = inner.split(/(<[^>]+>)/g).map((part) => {
+      if (/^<\/?(em|i)\b/i.test(part)) {
+        emDepth += /^<\//.test(part) ? -1 : 1;
+        return part;
+      }
+      if (part.startsWith("<") || emDepth > 0) return part;
+      return wrapWords(part, "w");
+    });
+    inner = parts.join("");
+    if (wrapped + existingSpans < 2) {
+      emDepth = 0;
+      inner = inner
+        .split(/(<[^>]+>)/g)
+        .map((part) => {
+          if (/^<\/?(em|i)\b/i.test(part)) {
+            emDepth += /^<\//.test(part) ? -1 : 1;
+            return part;
+          }
+          if (part.startsWith("<") || emDepth === 0) return part;
+          return wrapWords(part, "w grad-text");
+        })
+        .join("");
+    }
+    return `${openTag}${inner}</h1>`;
+  });
+
+  // Marquee duplo oposto no topo da aba Início, só quando o modelo
+  // não trouxe faixa nenhuma (1 faixa dele fica como está: os itens
+  // de animação não bloqueiam mais, e 3 faixas seriam feias).
+  const marqueeEls = (
+    bodyHtml.match(/class=["'][^"']*(?:marquee|ticker)[^"']*["']/gi) ?? []
+  ).length;
+  if (marqueeEls < 2) {
+    const inicioTag = out.match(/<[a-z][^>]*\bid=["']inicio["'][^>]*>/i);
+    if (inicioTag?.index !== undefined) {
+      const insertAt = inicioTag.index + inicioTag[0].length;
+      // Sem foto de capa marcada, foto antes do marquee reprova no
+      // gate de lugares: se já há foto fornecida antes do ponto de
+      // inserção, não injeta (o marquee é nicety, não vale criar um
+      // defeito core que não existia).
+      const gatePhotos = (input.photos ?? []).slice(0, 12);
+      const gatePlaces = effectivePhotoPlaces(gatePhotos);
+      const gateHasPlaces = gatePhotos.some((ph) => isPhotoPlace(ph.place));
+      const photoBeforeInsert = gatePhotos.some((ph) => {
+        const idx = out.indexOf(ph.url);
+        return idx >= 0 && idx < insertAt;
+      });
+      if (!(gateHasPlaces && !gatePlaces.includes("hero") && photoBeforeInsert)) {
+        const cleanItem = (value?: string) =>
+          cleanLine(value).replace(/[<>]/g, "").slice(0, 60);
+        const usableItem = (value: string) =>
+          !!value &&
+          !BANNED_GENERIC_PHRASES.some((phrase) =>
+            value.toLowerCase().includes(phrase)
+          ) &&
+          !/lorem ipsum|placeholder|example\.com/i.test(value);
+        const dedupe = (items: string[]) =>
+          Array.from(new Set(items.filter(usableItem))).slice(0, 6);
+        let trackA = dedupe([
+          ...(input.services ?? []).map(cleanItem),
+          cleanItem(input.niche),
+          cleanItem(input.city),
+        ]);
+        if (trackA.length < 2) {
+          trackA = dedupe([
+            cleanItem(input.name),
+            cleanItem(input.niche) || "Agendamento",
+            cleanItem(input.city) || "Atendimento",
+          ]);
+        }
+        let trackB = dedupe([
+          cleanItem(input.name),
+          cleanItem(input.niche),
+          cleanItem(input.city),
+          ...trackA,
+        ]);
+        if (trackB.length < 2) trackB = trackA;
+        const group = (items: string[], hidden: boolean) =>
+          `<span${hidden ? ' aria-hidden="true"' : ""}>${items
+            .map((item) => `${escapeHtmlText(item)} ✦ `)
+            .join("")}</span>`;
+        const faixa = (items: string[], reverse: boolean) =>
+          `<div class="marquee" aria-hidden="true"><div class="marquee-track${
+            reverse ? " rev" : ""
+          }">${group(items, false)}${group(items, true)}</div></div>`;
+        out =
+          out.slice(0, insertAt) +
+          faixa(trackA, false) +
+          faixa(trackB, true) +
+          out.slice(insertAt);
+      }
+    }
+  }
+
+  return out;
+}
+
+/**
  * Portão de qualidade barato (regex/parse leve, sem DOM): impede
  * aceitar uma página pelada só porque ela é HTML válido. Confere a
  * estrutura E o acabamento que o prompt exige explicitamente — head/
@@ -722,9 +1082,24 @@ function normalizeForMatch(value: string): string {
  * com reverse = marquee duplo, glow por box-shadow accent animado,
  * Ken Burns em painel .ken quando não há foto); o contador honesto
  * NÃO é portão (pode não existir número honesto p/ animar).
+ * Desde 2026-12-14 os itens de animação são NÃO-BLOQUEANTES: eles
+ * vão para generatedHtmlAnimationIssues (diagnóstico/reparo) e nunca
+ * reprovam a geração — quem garante o MUITO animado é o reparo do
+ * servidor (repairGeneratedHtmlAnimation), não o retry. O que
+ * continua bloqueando é o core: estrutura/abas/seções, CSS
+ * substancial (medido SEM o bloco injetado pelo reparo, p/ a
+ * injeção não mascarar layout pobre), sticky/@media/clamp/
+ * gradientes/sombra/radius, contraste, fotos/lugares, WhatsApp,
+ * anti-genérico e conteúdo externo/proibido. :focus-visible,
+ * reduced-motion e overflow-x seguem bloqueantes porque o reparo
+ * os injeta sempre que faltam.
  */
-export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput): string[] {
+function collectGeneratedHtmlIssues(
+  html: string,
+  input: AiGenerateInput
+): { blocking: string[]; animation: string[] } {
   const issues: string[] = [];
+  const animationIssues: string[] = [];
   const lower = html.toLowerCase();
   if (!/<meta[^>]+name=["']viewport["'][^>]*>/i.test(html)) issues.push("faltou meta viewport");
   if (!/<title>[^<]{3,}<\/title>/i.test(html)) issues.push("faltou title");
@@ -739,7 +1114,10 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   const styleBlocks = html.match(/<style[\s>]/gi) ?? [];
   if (styleBlocks.length !== 1) issues.push("precisa de exatamente uma tag style");
   const css = html.match(/<style[^>]*>([\s\S]*?)<\/style>/i)?.[1] ?? "";
-  if (css.trim().length < 6_000) issues.push("CSS pobre demais para um site premium (mínimo 7 KB pedidos)");
+  // Core medido só no CSS do modelo: o bloco de animação injetado
+  // pelo reparo não conta p/ tamanho nem p/ acabamento de layout.
+  const cssCore = stripAnimationRepair(css);
+  if (cssCore.trim().length < 6_000) issues.push("CSS pobre demais para um site premium (mínimo 7 KB pedidos)");
   // Hierarquia e blocos de conteúdo.
   if (!/<h1[\s>]/i.test(html)) issues.push("faltou o h1 do hero");
   const subHeadings = html.match(/<h[23][\s>]/gi) ?? [];
@@ -779,19 +1157,21 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   }
   // Acabamento CSS exigido no prompt — cada item é barato de conferir
   // e o defeito volta no retry com o nome exato do que faltou.
-  if (!/position\s*:\s*(?:sticky|fixed)/i.test(css)) issues.push("faltou position sticky/fixed (header, tabbar e barra CTA)");
-  if (!/@media\b/i.test(css)) issues.push("faltou @media (responsivo max-width:768px)");
-  if (!/clamp\s*\(/i.test(css)) issues.push("faltou clamp() na tipografia/espaçamento fluido");
-  const gradients = css.match(/(?:linear|radial|conic)-gradient\s*\(/gi) ?? [];
+  if (!/position\s*:\s*(?:sticky|fixed)/i.test(cssCore)) issues.push("faltou position sticky/fixed (header, tabbar e barra CTA)");
+  if (!/@media\b/i.test(cssCore)) issues.push("faltou @media (responsivo max-width:768px)");
+  if (!/clamp\s*\(/i.test(cssCore)) issues.push("faltou clamp() na tipografia/espaçamento fluido");
+  const gradients = cssCore.match(/(?:linear|radial|conic)-gradient\s*\(/gi) ?? [];
   if (gradients.length < 2) issues.push("poucos gradientes (pelo menos 2: hero e faixa CTA/destaque)");
-  if (!/box-shadow\s*:/i.test(css)) issues.push("faltou box-shadow (profundidade dos cards/botões)");
-  if (!/border-radius\s*:/i.test(css)) issues.push("faltou border-radius coerente com o nicho");
-  if (!/transition\s*:/i.test(css)) issues.push("faltou transition (hover suave de cards/botões)");
-  if (!/@keyframes\b/i.test(css) && !/animation\s*:/i.test(css)) issues.push("faltou animação CSS (@keyframes de entrada/marquee)");
+  if (!/box-shadow\s*:/i.test(cssCore)) issues.push("faltou box-shadow (profundidade dos cards/botões)");
+  if (!/border-radius\s*:/i.test(cssCore)) issues.push("faltou border-radius coerente com o nicho");
+  if (!/transition\s*:/i.test(css)) animationIssues.push("faltou transition (hover suave de cards/botões)");
+  if (!/@keyframes\b/i.test(css) && !/animation\s*:/i.test(css)) animationIssues.push("faltou animação CSS (@keyframes de entrada/marquee)");
   // Sistema MUITO animado (nível Lovable, só CSS): cada riqueza do
-  // prompt é conferida, e o defeito em PT-BR já leva o snippet p/ o
-  // retry copiar. Tolerâncias no doc do portão (>=10/4/3 contra
-  // >=14/6/5 pedidos; nome canônico OU sinônimo/padrão equivalente).
+  // prompt é conferida, mas como item NÃO-BLOQUEANTE — quem entrega
+  // é o reparo do servidor (bloco injetado + hooks), e nenhum item
+  // daqui mata a geração nem gasta retry. Tolerâncias no doc do
+  // portão (>=10/4/3 contra >=14/6/5 pedidos; nome canônico OU
+  // sinônimo/padrão equivalente).
   const keyframeNames = new Set(
     Array.from(css.matchAll(/@keyframes\s+([a-zA-Z_][\w-]*)/g), (m) => m[1].toLowerCase())
   );
@@ -806,103 +1186,103 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
     });
   const infiniteLoops = (css.match(/\binfinite\b/gi) ?? []).length;
   if (keyframeNames.size < 10) {
-    issues.push(
+    animationIssues.push(
       `poucas animações nomeadas (${keyframeNames.size} @keyframes; copie o bloco do prompt — pelo menos 10 de wordIn,revealUp,meshDrift,floatY,marquee,bgFlow,kenBurns,parallaxY,panelIn,ctaBounce,wiggle,pulseRing,shineLoop,scrollCue,tabPop)`
     );
   }
   if (!/animation-timeline\s*:\s*view\s*\(/i.test(css)) {
-    issues.push(
+    animationIssues.push(
       "faltou reveal ao rolar: @supports (animation-timeline:view()){.reveal{animation:revealUp linear both;animation-timeline:view();animation-range:entry 0% entry 55%}} e fallback .reveal{animation:revealUp .75s both} fora do @supports"
     );
   }
   const revealUses = (html.match(/class=["'][^"']*\breveal\b/gi) ?? []).length;
   if (revealUses < 3 || !cssRuleHas(/\.reveal\b/i, /animation\s*:/i)) {
-    issues.push("reveal fraco: class=\"reveal\" em pelo menos 3 blocos (cards/faixas/footer) com .reveal{animation:revealUp .75s both} de fallback + view() no @supports");
+    animationIssues.push("reveal fraco: class=\"reveal\" em pelo menos 3 blocos (cards/faixas/footer) com .reveal{animation:revealUp .75s both} de fallback + view() no @supports");
   }
   const transitionCount = (css.match(/transition\s*:/gi) ?? []).length;
   if (transitionCount < 4) {
-    issues.push("poucas transitions (botão, card tilt, aba, imagem zoom e FAQ pedem pelo menos 4; ex.: .card{transition:transform .35s,box-shadow .35s})");
+    animationIssues.push("poucas transitions (botão, card tilt, aba, imagem zoom e FAQ pedem pelo menos 4; ex.: .card{transition:transform .35s,box-shadow .35s})");
   }
   if (!/:hover[^{}]*\{[^}]*transform\s*:/i.test(css)) {
-    issues.push("faltou hover com transform (elevação/tilt em card, shine/zoom em botão ou imagem)");
+    animationIssues.push("faltou hover com transform (elevação/tilt em card, shine/zoom em botão ou imagem)");
   }
   if (infiniteLoops < 3) {
-    issues.push(`poucos loops vivos (${infiniteLoops} infinite; marquee, float-badge, pulse, shine, divider e mesh pedem pelo menos 3)`);
+    animationIssues.push(`poucos loops vivos (${infiniteLoops} infinite; marquee, float-badge, pulse, shine, divider e mesh pedem pelo menos 3)`);
   }
   // Marquee duplo em sentidos opostos (>=3 elementos marquee/ticker:
   // 2 faixas + trilhas; reverse no CSS ou keyframe reverso).
   const marqueeEls = (html.match(/class=["'][^"']*(?:marquee|ticker)[^"']*["']/gi) ?? []).length;
   if (marqueeEls < 3 || !(cssHas(/animation-direction\s*:\s*reverse/i) || kf("marqueerev", "marquee-reverse", "tickerrev"))) {
-    issues.push("faltou marquee DUPLO em sentidos opostos: 2 faixas .marquee>.marquee-track (serviços ✦ numa, nicho/cidade ✦ na outra, cópias aria-hidden=\"true\") com .marquee-track{display:flex;width:max-content;animation:marquee 42s linear infinite}.marquee-track.rev{animation-direction:reverse}");
+    animationIssues.push("faltou marquee DUPLO em sentidos opostos: 2 faixas .marquee>.marquee-track (serviços ✦ numa, nicho/cidade ✦ na outra, cópias aria-hidden=\"true\") com .marquee-track{display:flex;width:max-content;animation:marquee 42s linear infinite}.marquee-track.rev{animation-direction:reverse}");
   }
   if (!(cssHas(/background-clip\s*:\s*text/i) && cssHas(/background-position/i))) {
-    issues.push("faltou texto-gradiente animado: .grad-text{background:linear-gradient(90deg,var(--accent),var(--accent-2),var(--accent));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bgFlow 5s linear infinite} no <em> do h1/h2");
+    animationIssues.push("faltou texto-gradiente animado: .grad-text{background:linear-gradient(90deg,var(--accent),var(--accent-2),var(--accent));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bgFlow 5s linear infinite} no <em> do h1/h2");
   }
   const glowOk =
     cssHas(/border-box|mask-composite/i) ||
     (htmlHas(/\bglow\b/) && cssRuleHas(/\.glow\b/i, /animation\s*:/i)) ||
     (cssHas(/box-shadow\s*:[^;}]*var\(--accent\)/i) && infiniteLoops > 0);
   if (!glowOk) {
-    issues.push("faltou borda glow animada: .glow{border:1px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(120deg,var(--accent),var(--accent-2),var(--accent)) border-box;background-size:auto,200% 200%;animation:bgFlow 6s linear infinite} no destaque/CTA final");
+    animationIssues.push("faltou borda glow animada: .glow{border:1px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(120deg,var(--accent),var(--accent-2),var(--accent)) border-box;background-size:auto,200% 200%;animation:bgFlow 6s linear infinite} no destaque/CTA final");
   }
   const h1InnerEarly = html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "";
   const h1Spans = (h1InnerEarly.match(/<span\b/gi) ?? []).length;
   const staggerVars = (html.match(/--i\s*:/g) ?? []).length;
   if (!((h1Spans >= 3 && (staggerVars >= 2 || kf("wordin", "word-in", "stagger"))) || (h1Spans >= 2 && kf("wordin")))) {
-    issues.push("h1 sem stagger por palavra: cada palavra em <span class=\"w\" style=\"--i:0\">…--i:1,2… com .w{display:inline-block;animation:wordIn .7s cubic-bezier(.22,.8,.32,1) both;animation-delay:calc(var(--i,0)*.09s)}");
+    animationIssues.push("h1 sem stagger por palavra: cada palavra em <span class=\"w\" style=\"--i:0\">…--i:1,2… com .w{display:inline-block;animation:wordIn .7s cubic-bezier(.22,.8,.32,1) both;animation-delay:calc(var(--i,0)*.09s)}");
   }
   if (!(kf("parallaxy", "parallax") || cssRuleHas(/\.parallax\b/i, /animation\s*:/i) || cssHas(/animation-timeline\s*:\s*scroll\s*\(/i))) {
-    issues.push("faltou parallax em camadas: .parallax nas formas/badge decorativo com @supports (animation-timeline:view()){.parallax{animation:parallaxY linear both;animation-timeline:view();animation-range:entry 0% exit 100%}} e fallback floatY lento");
+    animationIssues.push("faltou parallax em camadas: .parallax nas formas/badge decorativo com @supports (animation-timeline:view()){.parallax{animation:parallaxY linear both;animation-timeline:view();animation-range:entry 0% exit 100%}} e fallback floatY lento");
   }
   if (!(kf("floaty", "float", "floating") || cssRuleHas(/float/i, /animation\s*:[^;]*infinite/i))) {
-    issues.push("faltou badge/cartão flutuando: .float-badge{animation:floatY 6s ease-in-out infinite} nos badges/chips/cartão glass (delays diferentes)");
+    animationIssues.push("faltou badge/cartão flutuando: .float-badge{animation:floatY 6s ease-in-out infinite} nos badges/chips/cartão glass (delays diferentes)");
   }
   if (!(kf("meshdrift", "mesh") || cssRuleHas(/\.mesh\b/i, /animation\s*:/i) || cssRuleHas(/::(?:before|after)/i, /radial-gradient[\s\S]*animation\s*:/i))) {
-    issues.push("faltou mesh vivo no hero: .mesh::after com 2 radiais accent/accent-2 de baixa opacidade e animation:meshDrift 13s ease-in-out infinite alternate atrás do texto");
+    animationIssues.push("faltou mesh vivo no hero: .mesh::after com 2 radiais accent/accent-2 de baixa opacidade e animation:meshDrift 13s ease-in-out infinite alternate atrás do texto");
   }
   if (!(kf("panelin", "panel-in", "fadein", "fadeup") || cssRuleHas(/\.panel\b/i, /animation\s*:/i))) {
-    issues.push("troca de aba sem fade/slide: .panel{animation:panelIn .55s cubic-bezier(.22,.8,.32,1) both} (roda ao virar display:block)");
+    animationIssues.push("troca de aba sem fade/slide: .panel{animation:panelIn .55s cubic-bezier(.22,.8,.32,1) both} (roda ao virar display:block)");
   }
   if (!(kf("tabpop", "pop") || cssHas(/:checked[^{}]*\{[^}]*animation\s*:/i))) {
-    issues.push("aba ativa sem pop: label :checked com animation:tabPop .35s both (@keyframes tabPop{0%{transform:scale(.92)}60%{transform:scale(1.06)}})");
+    animationIssues.push("aba ativa sem pop: label :checked com animation:tabPop .35s both (@keyframes tabPop{0%{transform:scale(.92)}60%{transform:scale(1.06)}})");
   }
   if (!(cssHas(/details\s*\[\s*open\s*\]/i) || kf("faqin") || cssRuleHas(/summary/i, /transition\s*:/i))) {
-    issues.push("FAQ sem abertura suave: details[open]>:not(summary){animation:panelIn .45s both}details summary::after{transition:transform .3s}details[open] summary::after{transform:rotate(45deg)}");
+    animationIssues.push("FAQ sem abertura suave: details[open]>:not(summary){animation:panelIn .45s both}details summary::after{transition:transform .3s}details[open] summary::after{transform:rotate(45deg)}");
   }
   const bounceOk = kf("ctabounce", "bouncein", "bounce", "ctain");
   const wiggleOk = kf("wiggle", "shake", "balanco");
   if (!bounceOk || !wiggleOk) {
-    issues.push(`barra CTA móvel sem ${!bounceOk && !wiggleOk ? "bounce-in e wiggle" : !bounceOk ? "bounce-in" : "wiggle"}: .cta-bar{animation:ctaBounce .8s cubic-bezier(.22,1.35,.36,1) .5s both}.cta-bar>*:first-child{animation:wiggle 5s ease-in-out 2.2s infinite} + @keyframes ctaBounce/wiggle do bloco`);
+    animationIssues.push(`barra CTA móvel sem ${!bounceOk && !wiggleOk ? "bounce-in e wiggle" : !bounceOk ? "bounce-in" : "wiggle"}: .cta-bar{animation:ctaBounce .8s cubic-bezier(.22,1.35,.36,1) .5s both}.cta-bar>*:first-child{animation:wiggle 5s ease-in-out 2.2s infinite} + @keyframes ctaBounce/wiggle do bloco`);
   }
   const kenOk = kf("kenburns", "ken-burns", "kenburn") || cssRuleHas(/\.(?:ken|hero)\b/i, /animation\s*:[^;]*alternate/i);
   const zoomOk = cssRuleHas(/(?=.*img)(?=.*:hover)/i, /transform\s*:[^;]*scale\(/i);
   if (!kenOk || !zoomOk) {
-    issues.push(`imagem sem ${!kenOk && !zoomOk ? "Ken Burns e zoom no hover" : !kenOk ? "Ken Burns" : "zoom no hover"}: .ken{overflow:hidden}.ken img,.ken .ken-media{animation:kenBurns 14s ease-in-out infinite alternate} no hero (sem foto, no painel visual) e .zoom{overflow:hidden}.zoom img{transition:transform .8s}.zoom:hover img{transform:scale(1.07)}`);
+    animationIssues.push(`imagem sem ${!kenOk && !zoomOk ? "Ken Burns e zoom no hover" : !kenOk ? "Ken Burns" : "zoom no hover"}: .ken{overflow:hidden}.ken img,.ken .ken-media{animation:kenBurns 14s ease-in-out infinite alternate} no hero (sem foto, no painel visual) e .zoom{overflow:hidden}.zoom img{transition:transform .8s}.zoom:hover img{transform:scale(1.07)}`);
   }
   if (!(cssRuleHas(/:hover/i, /transform\s*:[^;]*rotate\(/i) || kf("tilt"))) {
-    issues.push("card sem tilt no hover: .card{transition:transform .35s,box-shadow .35s}.card:hover{transform:translateY(-6px) rotate(-.5deg) scale(1.015)}");
+    animationIssues.push("card sem tilt no hover: .card{transition:transform .35s,box-shadow .35s}.card:hover{transform:translateY(-6px) rotate(-.5deg) scale(1.015)}");
   }
   const footerTag = html.match(/<footer\b[^>]*>/i)?.[0] ?? "";
   if (!(/\breveal\b/i.test(footerTag) || kf("footerin") || cssRuleHas(/footer/i, /animation\s*:/i))) {
-    issues.push("rodapé sem reveal: <footer class=\"reveal\"> (reveal ao rolar + .divider animado no topo)");
+    animationIssues.push("rodapé sem reveal: <footer class=\"reveal\"> (reveal ao rolar + .divider animado no topo)");
   }
   if (!(kf("scrollcue", "cue") || htmlHas(/scroll-cue|scrollcue/i))) {
-    issues.push("faltou indicador de rolagem animado no hero: .scroll-cue{width:24px;height:38px;border:2px solid var(--muted);border-radius:999px}.scroll-cue::after{content:\"\";display:block;width:5px;height:5px;margin:7px auto;border-radius:50%;background:var(--accent);animation:scrollCue 1.9s ease-in-out infinite}");
+    animationIssues.push("faltou indicador de rolagem animado no hero: .scroll-cue{width:24px;height:38px;border:2px solid var(--muted);border-radius:999px}.scroll-cue::after{content:\"\";display:block;width:5px;height:5px;margin:7px auto;border-radius:50%;background:var(--accent);animation:scrollCue 1.9s ease-in-out infinite}");
   }
   const dividerOk =
     kf("dividerflow", "divider") ||
     (htmlHas(/\b(?:divider|hairline|rule)\b/i) &&
       (cssRuleHas(/\.(?:divider|hairline|rule)\b/i, /animation\s*:/i) || kf("bgflow", "bg-flow")));
   if (!dividerOk) {
-    issues.push("divisor sem animação: <hr class=\"divider\"> com .divider{height:1px;border:0;background:linear-gradient(90deg,transparent,var(--accent),var(--accent-2),transparent);background-size:200% 100%;animation:bgFlow 4s linear infinite}");
+    animationIssues.push("divisor sem animação: <hr class=\"divider\"> com .divider{height:1px;border:0;background:linear-gradient(90deg,transparent,var(--accent),var(--accent-2),transparent);background-size:200% 100%;animation:bgFlow 4s linear infinite}");
   }
   const shineOk = kf("shineloop", "shine") || cssRuleHas(/::after/i, /animation\s*:[^;]*infinite/i);
   const pulseOk = kf("pulsering", "pulse", "ctapulse") || htmlHas(/\bpulse\b/);
   if (!shineOk || !pulseOk) {
-    issues.push(`CTA sem ${!shineOk && !pulseOk ? "shine em loop e pulso" : !shineOk ? "shine em loop" : "pulso"}: .btn-primary{position:relative;overflow:hidden}.btn-primary::after{content:\"\";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,#ffffff59 50%,transparent 65%);animation:shineLoop 3.8s ease-in-out infinite;pointer-events:none} e .pulse::before{content:\"\";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--accent);animation:pulseRing 2.2s ease-out infinite} no flutuante/CTA final`);
+    animationIssues.push(`CTA sem ${!shineOk && !pulseOk ? "shine em loop e pulso" : !shineOk ? "shine em loop" : "pulso"}: .btn-primary{position:relative;overflow:hidden}.btn-primary::after{content:\"\";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,#ffffff59 50%,transparent 65%);animation:shineLoop 3.8s ease-in-out infinite;pointer-events:none} e .pulse::before{content:\"\";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--accent);animation:pulseRing 2.2s ease-out infinite} no flutuante/CTA final`);
   }
   if (!(kf("shimmer") || htmlHas(/\b(?:img-wrap|shimmer|skeleton)\b/i))) {
-    issues.push("foto sem shimmer de carregamento: .img-wrap{background:linear-gradient(100deg,var(--surface) 40%,var(--surface-2) 50%,var(--surface) 60%);background-size:200% 100%;animation:bgFlow 1.6s linear infinite} atrás das fotos/painéis");
+    animationIssues.push("foto sem shimmer de carregamento: .img-wrap{background:linear-gradient(100deg,var(--surface) 40%,var(--surface-2) 50%,var(--surface) 60%);background-size:200% 100%;animation:bgFlow 1.6s linear infinite} atrás das fotos/painéis");
   }
   if (!/:focus-visible\b/i.test(css)) issues.push("faltou :focus-visible visível");
   if (!/prefers-reduced-motion[\s\S]{0,500}?(?:animation|transition)\s*:/i.test(css)) {
@@ -912,10 +1292,10 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   // Contraste texto/fundo: --text/--bg em hex (o prompt exige hex
   // sólido justamente para isto); sem variáveis, tenta o body. Só
   // reprova quando os dois lados são parseáveis.
-  let bgColor = cssVarHex(css, "--bg");
-  let textColor = cssVarHex(css, "--text");
+  let bgColor = cssVarHex(cssCore, "--bg");
+  let textColor = cssVarHex(cssCore, "--text");
   if (!bgColor || !textColor) {
-    const bodyRule = css.match(/\bbody\s*\{([^}]*)\}/i)?.[1] ?? "";
+    const bodyRule = cssCore.match(/\bbody\s*\{([^}]*)\}/i)?.[1] ?? "";
     const bodyBg = bodyRule.match(/background(?:-color)?\s*:\s*(#[0-9a-fA-F]{3,6})\b/i)?.[1];
     const bodyFg = bodyRule.match(/(?:^|;)\s*color\s*:\s*(#[0-9a-fA-F]{3,6})\b/i)?.[1];
     bgColor = bgColor ?? (bodyBg ? parseHexColor(bodyBg) : null);
@@ -934,7 +1314,7 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   // Georgia como display: regra de título/hero ou font-family começando
   // em Georgia. (O prompt bane Georgia de vez; aqui só o uso display
   // reprova, para não punir menção inofensiva em fallback de corpo.)
-  const cssRules = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
+  const cssRules = Array.from(cssCore.matchAll(/([^{}]+)\{([^{}]*)\}/g), (m) => ({
     selector: m[1].trim().toLowerCase(),
     body: m[2],
   }));
@@ -948,16 +1328,16 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   if (georgiaDisplay) {
     issues.push("Georgia como fonte display (use condensada Avenir Next/Arial Narrow ou serifada editorial Iowan/Palatino, nunca Georgia)");
   }
-  if (/-webkit-text-stroke/i.test(css)) {
+  if (/-webkit-text-stroke/i.test(cssCore)) {
     issues.push("palavra watermark vazada atrás do hero (clichê proibido — profundidade vem de foto/mesh/sobreposição)");
   }
-  for (const m of Array.from(css.matchAll(/brightness\(\s*([0-9]*\.?[0-9]+)\s*\)/gi))) {
+  for (const m of Array.from(cssCore.matchAll(/brightness\(\s*([0-9]*\.?[0-9]+)\s*\)/gi))) {
     if (parseFloat(m[1]) < 0.85) {
       issues.push(`foto escurecida demais (brightness ${m[1]}; mínimo .9 — legibilidade só com scrim em gradiente localizado)`);
       break;
     }
   }
-  if (/#12100c\b|#17140f\b|#d4a017\b/i.test(css)) {
+  if (/#12100c\b|#17140f\b|#d4a017\b/i.test(cssCore)) {
     issues.push("paleta marrom-dourada lamacenta (#12100c/#17140f/#d4a017 proibidas — near-black neutro + âmbar pontual + creme)");
   }
   // h1: caixa mista + palavra itálica de acento.
@@ -978,7 +1358,7 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   }
   // Radius premium: --radius 20–28px quando declarado; card/hero/
   // destaque nunca abaixo de 12px; e algum radius grande de verdade.
-  const radiusVar = css.match(/--radius\s*:\s*([0-9]*\.?[0-9]+)px/i);
+  const radiusVar = cssCore.match(/--radius\s*:\s*([0-9]*\.?[0-9]+)px/i);
   if (radiusVar) {
     const rv = parseFloat(radiusVar[1]);
     if (rv < 20 || rv > 28) {
@@ -993,7 +1373,7 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   if (mainCardRadiusBad) {
     issues.push("card principal com border-radius abaixo de 12px (premium é 20–28px)");
   }
-  const radii = Array.from(css.matchAll(/border-radius\s*:\s*([0-9]*\.?[0-9]+)px/gi), (m) =>
+  const radii = Array.from(cssCore.matchAll(/border-radius\s*:\s*([0-9]*\.?[0-9]+)px/gi), (m) =>
     parseFloat(m[1])
   ).filter((v) => v < 100);
   if (radii.length > 0 && Math.max(...radii) < 18 && !radiusVar) {
@@ -1219,7 +1599,25 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
       issues.push(`produto sem preço precisa mostrar "${gbs.askPrice}" — nunca inventar preço`);
     }
   }
-  return issues;
+  return { blocking: issues, animation: animationIssues };
+}
+
+/**
+ * Defeitos BLOQUEANTES do portão de qualidade (core: estrutura,
+ * abas, CSS substancial, contraste, fotos, WhatsApp, anti-genérico,
+ * externo/proibido). Vazio = site aprovado p/ entrega.
+ */
+export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput): string[] {
+  return collectGeneratedHtmlIssues(html, input).blocking;
+}
+
+/**
+ * Itens da checklist MUITO animado que faltam no HTML — diagnóstico
+ * NÃO-BLOQUEANTE: alimenta o reparo do servidor e testes, nunca
+ * reprova a geração sozinho.
+ */
+export function generatedHtmlAnimationIssues(html: string, input: AiGenerateInput): string[] {
+  return collectGeneratedHtmlIssues(html, input).animation;
 }
 
 
@@ -1432,11 +1830,14 @@ function logAttempt(
 
 /**
  * Validação compartilhada da resposta de QUALQUER provedor (Gemini ou
- * OpenRouter): extração, teto de 1 MB, conteúdo proibido e portão de
- * qualidade — exatamente as mesmas regras para a reserva não virar
- * uma porta dos fundos de site pelado. Devolve o HTML aprovado ou o
- * defeito + a instrução de retry direcionada. HTML acima de 1 MB
- * lança direto, como sempre foi.
+ * OpenRouter): extração, teto de 1 MB, conteúdo proibido, reparo do
+ * sistema MUITO animado (bloco canônico + hooks, ver
+ * repairGeneratedHtmlAnimation) e portão de qualidade core —
+ * exatamente as mesmas regras para a reserva não virar uma porta dos
+ * fundos de site pelado. O conteúdo proibido é checado no HTML do
+ * modelo ANTES do reparo e de novo no HTML reparado. Devolve o HTML
+ * aprovado (já reparado) ou o defeito + a instrução de retry
+ * direcionada. HTML acima de 1 MB lança direto, como sempre foi.
  */
 type ValidationResult =
   | { html: string }
@@ -1474,7 +1875,27 @@ function validateGeneratedHtml(
       retryInstruction: RETRY_FORBIDDEN_INSTRUCTION,
     };
   }
-  const qualityIssues = generatedHtmlQualityIssues(html, input);
+  // Reparo de animação ANTES do portão: injeta o bloco canônico e
+  // os hooks que faltam p/ a geração não morrer na checklist de
+  // animação. O resultado passa de novo pela checagem de proibido
+  // (o bloco é estático e os textos do marquee são escapados, mas
+  // a regra de segurança não ganha exceção).
+  const repaired = repairGeneratedHtmlAnimation(html, input);
+  const forbiddenAfterRepair = forbiddenHtmlReason(repaired);
+  if (forbiddenAfterRepair) {
+    return {
+      error: new GeminiError(
+        "validation",
+        `A IA gerou um site com conteúdo proibido (${forbiddenAfterRepair}).`
+      ),
+      outcome: "validation:forbidden",
+      retryInstruction: RETRY_FORBIDDEN_INSTRUCTION,
+    };
+  }
+  if (Buffer.byteLength(repaired, "utf8") > MAX_GENERATED_HTML_BYTES) {
+    throw new GeminiError("validation", "O site gerado pela IA ficou grande demais (limite de 1 MB).");
+  }
+  const qualityIssues = generatedHtmlQualityIssues(repaired, input);
   if (qualityIssues.length > 0) {
     return {
       error: new GeminiError(
@@ -1485,10 +1906,10 @@ function validateGeneratedHtml(
       retryInstruction:
         finishReason === "MAX_TOKENS"
           ? RETRY_COMPACT_INSTRUCTION
-          : `ATENÇÃO: sua resposta anterior ficou abaixo do padrão premium: ${qualityIssues.join("; ")}. Gere novamente corrigindo exatamente esses pontos — nos itens de animação copie os snippets citados em cada defeito e aplique as classes (.w/.grad-text/.glow/.float-badge/.parallax/.ken/.zoom/.scroll-cue/.divider/.img-wrap/.cta-bar/.btn-primary/.pulse, footer.reveal, marquee duplo oposto) no HTML de verdade, sem script/iframe/on*/externo e sem cortar seções; encurte textos se precisar, nunca a animação — mantendo direção de arte rica e CSS substancial.`,
+          : `ATENÇÃO: sua resposta anterior ficou abaixo do padrão premium: ${qualityIssues.join("; ")}. Gere novamente corrigindo exatamente esses pontos, sem script/iframe/on*/externo e sem cortar seções; encurte textos se precisar, mantendo direção de arte rica, CSS substancial e o sistema MUITO animado do prompt.`,
     };
   }
-  return { html };
+  return { html: repaired };
 }
 
 /**

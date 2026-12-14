@@ -36,6 +36,91 @@ export function dailyRevenue(sales: Sale[], days = 14): { date: string; label: s
   }
   return out;
 }
+export type SalesPeriod = "dia" | "semana" | "mes" | "ano";
+export interface SalesBucket { key: string; label: string; fullLabel: string; value: number; count: number }
+export interface SalesSeries {
+  buckets: SalesBucket[];
+  /** Total da janela atual e da janela anterior de mesmo tamanho. */
+  total: number; prevTotal: number; count: number;
+  peak: SalesBucket | null;
+  /** Média por bucket (por dia/semana/mês/ano conforme o período). */
+  average: number;
+}
+const MONTHS_PT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const MONTHS_PT_FULL = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+/** Segunda-feira (00:00 local) da semana de `d`. */
+function mondayOf(d: Date): Date {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() - ((x.getDay() + 6) % 7));
+  return x;
+}
+/**
+ * Série de faturamento p/ o gráfico da AURORA Sales, só com vendas reais:
+ * dia = últimos 14 dias · semana = últimas 12 semanas (seg–dom) ·
+ * mes = últimos 12 meses · ano = últimos 5 anos.
+ * `prevTotal` é a janela imediatamente anterior, do mesmo tamanho,
+ * para a comparação honesta (nada é inventado: sem venda = zero).
+ */
+export function salesSeries(sales: Sale[], period: SalesPeriod, now = new Date()): SalesSeries {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  type Slot = { start: Date; key: string; label: string; fullLabel: string };
+  const slots: Slot[] = [];
+  let prevStart: Date, curStart: Date, curEnd: Date;
+  if (period === "dia") {
+    curEnd = new Date(today); curEnd.setDate(curEnd.getDate() + 1);
+    curStart = new Date(today); curStart.setDate(curStart.getDate() - 13);
+    prevStart = new Date(curStart); prevStart.setDate(prevStart.getDate() - 14);
+    for (let i = 0; i < 14; i++) {
+      const d = new Date(curStart); d.setDate(d.getDate() + i);
+      slots.push({ start: d, key: iso(d), label: `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`, fullLabel: d.toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" }).replace(/\./g, "") });
+    }
+  } else if (period === "semana") {
+    const mon = mondayOf(today);
+    curStart = new Date(mon); curStart.setDate(curStart.getDate() - 11 * 7);
+    curEnd = new Date(mon); curEnd.setDate(curEnd.getDate() + 7);
+    prevStart = new Date(curStart); prevStart.setDate(prevStart.getDate() - 12 * 7);
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(curStart); d.setDate(d.getDate() + i * 7);
+      const end = new Date(d); end.setDate(end.getDate() + 6);
+      const dm = (x: Date) => `${String(x.getDate()).padStart(2, "0")}/${String(x.getMonth() + 1).padStart(2, "0")}`;
+      slots.push({ start: d, key: iso(d), label: dm(d), fullLabel: `Semana de ${dm(d)} a ${dm(end)}` });
+    }
+  } else if (period === "mes") {
+    curStart = new Date(today.getFullYear(), today.getMonth() - 11, 1);
+    curEnd = new Date(today.getFullYear(), today.getMonth() + 1, 1);
+    prevStart = new Date(today.getFullYear(), today.getMonth() - 23, 1);
+    for (let i = 0; i < 12; i++) {
+      const d = new Date(curStart.getFullYear(), curStart.getMonth() + i, 1);
+      slots.push({ start: d, key: iso(d).slice(0, 7), label: MONTHS_PT[d.getMonth()], fullLabel: `${MONTHS_PT_FULL[d.getMonth()]} de ${d.getFullYear()}` });
+    }
+  } else {
+    curStart = new Date(today.getFullYear() - 4, 0, 1);
+    curEnd = new Date(today.getFullYear() + 1, 0, 1);
+    prevStart = new Date(today.getFullYear() - 9, 0, 1);
+    for (let i = 0; i < 5; i++) {
+      const d = new Date(curStart.getFullYear() + i, 0, 1);
+      slots.push({ start: d, key: String(d.getFullYear()), label: String(d.getFullYear()), fullLabel: `Ano de ${d.getFullYear()}` });
+    }
+  }
+  const buckets: SalesBucket[] = slots.map(s => ({ key: s.key, label: s.label, fullLabel: s.fullLabel, value: 0, count: 0 }));
+  let prevTotal = 0;
+  for (const s of sales) {
+    const [y, m, d] = (s.date || "").slice(0, 10).split("-").map(Number);
+    if (!y || !m || !d) continue;
+    const when = new Date(y, m - 1, d);
+    if (when >= prevStart && when < curStart) { prevTotal += s.amount || 0; continue; }
+    if (when < curStart || when >= curEnd) continue;
+    // Último slot cujo início é <= data da venda.
+    let idx = 0;
+    for (let i = 0; i < slots.length; i++) if (when >= slots[i].start) idx = i;
+    buckets[idx].value += s.amount || 0;
+    buckets[idx].count += 1;
+  }
+  const total = buckets.reduce((a, b) => a + b.value, 0);
+  const count = buckets.reduce((a, b) => a + b.count, 0);
+  const peak = buckets.reduce<SalesBucket | null>((best, b) => (b.value > 0 && (!best || b.value > best.value) ? b : best), null);
+  return { buckets, total, prevTotal, count, peak, average: buckets.length ? total / buckets.length : 0 };
+}
 export const fmtDateBr = (d: string) => d.split("-").reverse().join("/");
 /** "há 5 min", "há 2 h", "ontem"… a partir de uma data ISO. */
 export function timeAgo(iso: string): string {

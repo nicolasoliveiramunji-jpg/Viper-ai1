@@ -1327,3 +1327,78 @@ input:focus, select:focus, textarea:focus {
 @media (pointer: coarse) { .aurora-picker-panel { animation-duration: .3s; } }
 @media (prefers-reduced-motion: reduce) { .aurora-picker-panel, .aurora-picker-check { animation: none !important; } }
 }
+
+/* ---- AURORA Sales: gráfico estilo plataforma de trade ---- */
+@layer components {
+.sales-terminal {
+  background:
+    radial-gradient(120% 90% at 85% -10%, rgba(168,85,247,.16), transparent 55%),
+    radial-gradient(100% 80% at 0% 0%, rgba(34,211,238,.14), transparent 55%),
+    linear-gradient(180deg, #050d1f, #030816);
+  border: 1px solid rgba(56,189,248,.22);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.06), 0 24px 48px -28px rgba(0,0,0,.85), 0 0 42px -18px rgba(34,211,238,.55);
+}
+.sales-grid { stroke: rgba(148,184,230,.13); stroke-width: 1; }
+.sales-axis { fill: #7d97ba; font-weight: 600; }
+.sales-axis-on { fill: #a5f3fc; }
+.sales-guide { stroke: rgba(34,211,238,.45); stroke-width: 1; stroke-dasharray: 4 4; }
+.sales-area { animation: sales-area-in 1.1s ease .35s backwards; }
+@keyframes sales-area-in { from { opacity: 0; } to { opacity: 1; } }
+.sales-line {
+  fill: none; stroke: url(#sales-line-g); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 100; stroke-dashoffset: 100;
+  filter: drop-shadow(0 0 7px rgba(34,211,238,.75)) drop-shadow(0 6px 18px rgba(59,130,246,.45));
+  animation: chart-draw 1.35s cubic-bezier(.22,1,.36,1) .15s forwards;
+}
+.sales-line-zero { stroke-dasharray: 2.5 2.5; stroke-dashoffset: 0; stroke-width: 2.5; opacity: .75; animation: sales-zero-in .8s ease backwards; }
+@keyframes sales-zero-in { from { opacity: 0; } to { opacity: .75; } }
+.sales-dot { fill: #06142c; stroke: #22d3ee; stroke-width: 2.2; transform-box: fill-box; transform-origin: center; animation: chart-dot-in .45s var(--spring) backwards; transition: r .15s ease; pointer-events: none; }
+.sales-dot-peak { stroke: #e879f9; filter: drop-shadow(0 0 6px rgba(232,121,249,.8)); }
+.sales-dot-zero { stroke: rgba(125,211,252,.55); }
+.sales-halo { fill: rgba(34,211,238,.16); stroke: rgba(34,211,238,.4); stroke-width: 1; pointer-events: none; }
+.sales-live-ring { fill: none; stroke: rgba(34,211,238,.8); stroke-width: 1.6; transform-box: fill-box; transform-origin: center; animation: sales-live 1.9s ease-out infinite; pointer-events: none; }
+.sales-live-ring-2 { animation-delay: .95s; }
+@keyframes sales-live { 0% { transform: scale(.55); opacity: .95; } 100% { transform: scale(2.6); opacity: 0; } }
+.sales-peak-tag rect { fill: rgba(168,85,247,.22); stroke: rgba(232,121,249,.65); stroke-width: 1; }
+.sales-peak-tag text { fill: #f5d0fe; font-weight: 800; letter-spacing: .06em; }
+.sales-hit { cursor: pointer; outline: none; }
+.sales-tip {
+  position: absolute; z-index: 3; pointer-events: none; white-space: nowrap;
+  display: flex; flex-direction: column; gap: 1px; padding: 7px 11px; border-radius: 12px;
+  background: rgba(4,12,28,.94); border: 1px solid rgba(34,211,238,.5);
+  box-shadow: 0 14px 30px -12px rgba(0,0,0,.85), 0 0 22px -6px rgba(34,211,238,.65);
+  transition: left .22s cubic-bezier(.22,1,.36,1), top .22s cubic-bezier(.22,1,.36,1);
+}
+.sales-tip b { color: #a5f3fc; font-size: 15px; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sales-tip span { color: #9db1cc; font-size: 11px; font-weight: 600; }
+.sales-pct-up { color: #6ee7b7; background: rgba(16,185,129,.13); border: 1px solid rgba(52,211,153,.45); }
+.sales-pct-down { color: #fda4af; background: rgba(244,63,94,.12); border: 1px solid rgba(251,113,133,.45); }
+.sales-pct-flat { color: #9db1cc; background: rgba(148,184,230,.1); border: 1px solid rgba(148,184,230,.32); }
+html[data-theme="light"] .sales-terminal {
+  background:
+    radial-gradient(120% 90% at 85% -10%, rgba(168,85,247,.12), transparent 55%),
+    radial-gradient(100% 80% at 0% 0%, rgba(34,211,238,.14), transparent 55%),
+    linear-gradient(180deg, #ffffff, #eef5fd);
+  border-color: rgba(8,145,178,.3);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.9), 0 22px 40px -26px rgba(10,35,70,.35), 0 0 36px -18px rgba(8,145,178,.5);
+}
+html[data-theme="light"] .sales-grid { stroke: rgba(10,24,48,.12); }
+html[data-theme="light"] .sales-axis { fill: #576f8f; }
+html[data-theme="light"] .sales-axis-on { fill: #075e75; }
+html[data-theme="light"] .sales-dot { fill: #ffffff; }
+html[data-theme="light"] .sales-peak-tag rect { fill: rgba(168,85,247,.14); }
+html[data-theme="light"] .sales-peak-tag text { fill: #86198f; }
+html[data-theme="light"] .sales-pct-up { color: #047857; }
+html[data-theme="light"] .sales-pct-down { color: #be123c; }
+html[data-theme="light"] .sales-pct-flat { color: #47617f; }
+@media (prefers-reduced-motion: reduce) {
+  .sales-line, .sales-area, .sales-dot, .sales-live-ring, .sales-line-zero { animation: none !important; }
+  .sales-line { stroke-dashoffset: 0; }
+  .sales-live-ring { opacity: 0; }
+  .sales-tip { transition: none; }
+}
+.no-motion .sales-line, .no-motion .sales-area, .no-motion .sales-dot,
+.no-motion .sales-live-ring, .no-motion .sales-line-zero { animation: none !important; }
+.no-motion .sales-line { stroke-dashoffset: 0; }
+.no-motion .sales-live-ring { opacity: 0; }
+}
