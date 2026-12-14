@@ -573,9 +573,9 @@ export function buildAiPrompt(input: AiGenerateInput): string {
     `- Fundo em camadas, nunca cor chapada nem marrom/cinza lamacento: gradient-mesh SUTIL (2–3 radiais accent/accent-2 de baixa opacidade sobre --bg), padrão CSS finíssimo do nicho (listras diagonais, grade fina, pontos ou arcos) com opacidade baixa, formas ::before/::after e sombras tingidas em 2 camadas. PROIBIDO clichê de watermark: nada de palavra gigante vazada/-webkit-text-stroke atrás do hero ou de seção — profundidade vem de foto, mesh, hairlines, números editoriais e sobreposição de cartões.`,
     `- Ritmo visual: alterne superfícies entre seções (bg → surface → faixa accent → bg), sobreponha cartões com margem negativa onde fizer sentido, varie alinhamentos e larguras; cada seção tem eyebrow com linha, título forte e um elemento visual próprio. PROIBIDO layout genérico: tudo centrado em todas as seções, cards idênticos em grade uniforme sem nenhum destaque, seções brancas chapadas sem textura/gradiente, hero só com título+botão sobre cor lisa, grade de 3 colunas repetida em toda aba. Pelo menos uma seção assimétrica, um card em destaque maior que os outros e uma faixa de cor cheia por site.`,
     `- Ícones somente como SVG inline simples de traço (stroke="currentColor", stroke-width="1.8", fill="none", sem xmlns, sem imagem externa), dentro de chip circular/quadrado com fundo accent translúcido; reutilize classes. PROIBIDO emoji como ícone (nada de ✂️💅🏋️🐾 ou rosto) e proibido foto falsa${photos.length ? "; <img> SOMENTE com as URLs de foto fornecidas acima" : ", nunca <img>"}. Símbolos tipográficos discretos (★, ✦, —, →) são permitidos.`,
-    `- SISTEMA DE ANIMAÇÃO MUITO ANIMADO (obrigatório, nível Lovable, SÓ CSS, sem script/iframe/on*/externo; transform/opacity + background-position só em gradiente/divisor/shimmer/glow; pelo menos 14 dos 15 @keyframes abaixo, 6 transitions, 5 loops infinite): hero escalonado panelIn nth-child + palavras do h1 <span class="w" style="--i:N"> wordIn e <em class="grad-text">; .reveal view()+fallback em cards/fotos/FAQ/faixas e <footer class="reveal">; .mesh à deriva; .float-badge + .parallax; .ken Ken Burns (sem foto: painel) + .zoom hover; .glow destaque/CTA final/glass; marquee DUPLO oposto .rev; .panel panelIn + tabPop :checked; FAQ details[open] suave; .cta-bar ctaBounce+wiggle; .btn-primary shineLoop em loop + .pulse; .scroll-cue; <hr class="divider">; .img-wrap shimmer; tilt rotate no card; contador só de número honesto (@property --n+counter(), fallback texto). COPIE/ADAPTE este bloco enxuto (não corte p/ economizar — encurte textos): @keyframes wordIn{from{opacity:0;transform:translateY(.55em) rotate(2deg)}}@keyframes revealUp{from{opacity:0;transform:translateY(30px) scale(.985)}}@keyframes meshDrift{to{transform:translate(4%,-3%) scale(1.12) rotate(4deg)}}@keyframes floatY{50%{transform:translateY(-9px)}}@keyframes marquee{to{transform:translateX(-50%)}}@keyframes bgFlow{to{background-position:200% 0}}@keyframes kenBurns{from{transform:scale(1.05)}to{transform:scale(1.16) translate(-1.5%,1.5%)}}@keyframes parallaxY{from{transform:translateY(-18px)}to{transform:translateY(18px)}}@keyframes panelIn{from{opacity:0;transform:translateY(18px) scale(.995)}}@keyframes ctaBounce{0%{opacity:0;transform:translateY(140%)}70%{transform:translateY(-6%)}}@keyframes wiggle{0%,88%,100%{transform:rotate(0)}90%{transform:rotate(-2deg)}93%{transform:rotate(2deg)}96%{transform:rotate(-1deg)}}@keyframes pulseRing{to{transform:scale(1.55);opacity:0}}@keyframes shineLoop{0%,55%{transform:translateX(-160%) skewX(-20deg)}85%,100%{transform:translateX(260%) skewX(-20deg)}}@keyframes scrollCue{70%{transform:translateY(12px);opacity:0}100%{opacity:0}}@keyframes tabPop{0%{transform:scale(.92)}60%{transform:scale(1.06)}}.w{display:inline-block;animation:wordIn .7s both;animation-delay:calc(var(--i,0)*.09s)}.grad-text{background:linear-gradient(90deg,var(--accent),var(--accent-2),var(--accent));background-size:200% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:bgFlow 5s linear infinite}.glow{border:1px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,linear-gradient(120deg,var(--accent),var(--accent-2),var(--accent)) border-box;background-size:auto,200% 200%;animation:bgFlow 6s linear infinite}.float-badge,.parallax{animation:floatY 6s infinite}.parallax{animation-duration:9s}.reveal{animation:revealUp .75s both}@supports (animation-timeline:view()){.reveal{animation:revealUp linear both;animation-timeline:view();animation-range:entry 0% entry 55%}.parallax{animation:parallaxY linear both;animation-timeline:view();animation-range:entry 0% exit 100%}}.mesh{position:relative;overflow:hidden}.mesh::after{content:"";position:absolute;inset:-20%;opacity:.16;pointer-events:none;background:radial-gradient(40% 40% at 20% 20%,var(--accent),transparent),radial-gradient(40% 40% at 85% 30%,var(--accent-2),transparent);animation:meshDrift 13s infinite alternate}.marquee{overflow:hidden}.marquee-track{display:flex;gap:2rem;width:max-content;animation:marquee 42s linear infinite}.marquee-track.rev{animation-direction:reverse}.marquee:hover .marquee-track{animation-play-state:paused}.ken,.zoom{overflow:hidden}.ken img,.ken .ken-media{animation:kenBurns 14s infinite alternate}.zoom img{transition:transform .8s}.zoom:hover img{transform:scale(1.07)}.card{transition:transform .35s,box-shadow .35s}.card:hover{transform:translateY(-6px) rotate(-.5deg) scale(1.015)}.panel{animation:panelIn .55s both}details[open]>:not(summary){animation:panelIn .45s both}details summary::after{transition:transform .3s}details[open] summary::after{transform:rotate(45deg)}.cta-bar{animation:ctaBounce .8s .5s both}.cta-bar>*:first-child{animation:wiggle 5s 2.2s infinite}.btn-primary{position:relative;overflow:hidden}.btn-primary::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,#fff6 50%,transparent 65%);animation:shineLoop 3.8s infinite;pointer-events:none}.pulse{position:relative}.pulse::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid var(--accent);animation:pulseRing 2.2s infinite;pointer-events:none}.scroll-cue{width:22px;height:34px;border:2px solid var(--muted);border-radius:999px}.scroll-cue::after{content:"";display:block;width:5px;height:5px;margin:6px auto;border-radius:50%;background:var(--accent);animation:scrollCue 1.9s infinite}.divider{height:1px;border:0;background:linear-gradient(90deg,transparent,var(--accent),var(--accent-2),transparent);background-size:200% 100%;animation:bgFlow 4s linear infinite}.img-wrap{background:linear-gradient(100deg,var(--surface) 40%,var(--surface-2) 50%,var(--surface) 60%);background-size:200% 100%;animation:bgFlow 1.6s linear infinite} — aplique as classes no HTML de verdade; @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}} mostra tudo estático.`,
+    `- SISTEMA DE ANIMAÇÃO MUITO ANIMADO (nível Lovable, SÓ CSS): o SERVIDOR injeta automaticamente o bloco canônico de @keyframes/classes de animação depois da sua resposta — NÃO copie bloco de @keyframes nem regras .reveal/.marquee/.glow/etc. no seu CSS (isso estoura o orçamento de saída e não é conferido); seu trabalho é só APLICAR as classes-hook no HTML: palavras do h1 em <span class="w" style="--i:N"> com <em class="grad-text">; class="reveal" em cards/fotos/FAQ/faixas e <footer class="reveal">; .mesh no hero; .float-badge em badges/chips e .parallax em elemento decorativo; .ken+.zoom+.img-wrap nas fotos (sem foto: .ken no painel visual); .glow no destaque/CTA final; marquee DUPLO oposto (2 faixas .marquee>.marquee-track, 2ª .rev, cópias aria-hidden="true"); .panel em cada painel; .cta-bar na barra móvel; .btn-primary+.pulse nos CTAs principais; .scroll-cue no hero; <hr class="divider">; tilt já vem do servidor no .card. Sem script/iframe/on*/externo. @media (prefers-reduced-motion:reduce){*,::before,::after{animation:none!important;transition:none!important}} no seu CSS mostra tudo estático.`,
     `- Micro-detalhes obrigatórios (são o acabamento premium): eyebrow com linha de 32px antes do texto (flex + ::before), badges/pills para cidade/nicho/agendamento, divisores <hr class="divider"> animados (bgFlow), borda glow animada .glow no card destaque/CTA final/cartão glass, badges .float-badge, sombras tingidas (preto translúcido + toque da cor accent, em 2 camadas), ::selection na cor de destaque com texto --on-accent, :focus-visible com outline 2px accent + offset, scrollbar discreta se estilizar.`,
-    `- Orçamento de saída: HTML total entre 14 KB e ${shopOn || booking ? "28 KB (abas extras de Agendar/Loja pedem fôlego; reaproveite classes de card)" : "22 KB"} — densidade premium, não volume. CSS agressivamente compacto (classes reutilizáveis, variáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários, sem indentação), mas substancial: pelo menos 7 KB de CSS de verdade. Reaproveite a mesma classe de card/botão/chip em todas as abas em vez de repetir regras. Nenhuma seção de enchimento: cada bloco existe porque vende. Se precisar encurtar, encurte textos — nunca corte o bloco de animação, CSS, seções, responsividade ou fechamento de tags.`,
+    `- Orçamento de saída: HTML total entre 14 KB e ${shopOn || booking ? "28 KB (abas extras de Agendar/Loja pedem fôlego; reaproveite classes de card)" : "22 KB"} — densidade premium, não volume. CSS agressivamente compacto (classes reutilizáveis, variáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários, sem indentação), mas substancial: pelo menos 7 KB de CSS de verdade. Reaproveite a mesma classe de card/botão/chip em todas as abas em vez de repetir regras. Nenhuma seção de enchimento: cada bloco existe porque vende. Se precisar encurtar, encurte textos — nunca corte CSS, seções, responsividade ou fechamento de tags.`,
     ``,
     `LAYOUT EM ABAS (OBRIGATÓRIO — o site NÃO é uma página longa de rolagem; cada assunto é uma ABA que troca sem JavaScript):`,
     `MECANISMO EXATO DAS ABAS (CSS puro, sem script): logo após <body>, ${tabCount} inputs escondidos <input type="radio" name="viper-tab" id="tab-inicio" checked>, id="tab-servicos"${extraTabIds}, id="tab-sobre", id="tab-avaliacoes", id="tab-faq", id="tab-horarios", id="tab-contato" (classe que os esconde visualmente mas mantém foco); depois <header> fixo (sticky) com monograma + nome + botão WhatsApp compacto; depois a BARRA DE ABAS <nav class="tabbar"> sticky logo abaixo do header, com ${tabCount} <label for="tab-inicio">…</label> etc. na ordem Início, Serviços${extraTabLabels}, Sobre, Avaliações, Perguntas/FAQ, Horários, Contato (rótulos no idioma do site), rolável na horizontal no celular (overflow-x:auto, labels flex:none, sem quebra); depois <main> com ${tabCount} painéis <section class="panel panel-inicio" id="inicio">, panel-servicos id="servicos"${extraPanels}, panel-sobre id="sobre", panel-avaliacoes id="avaliacoes", panel-faq id="faq", panel-horarios id="horarios", panel-contato id="contato". CSS: .panel{display:none} e, para cada aba, #tab-servicos:checked ~ main .panel-servicos{display:block} (idem todas as ${tabCount}) e #tab-servicos:checked ~ .tabbar label[for="tab-servicos"]{aba ativa com cor de destaque}. Os inputs PRECISAM ser irmãos anteriores de header/nav/main para o seletor ~ funcionar. Rodapé, barra CTA móvel e botão flutuante ficam FORA dos painéis (sempre visíveis). POLIMENTO DA BARRA DE ABAS: header e tabbar sticky com backdrop-filter:blur(14px), fundo translúcido da cor --bg, borda inferior hairline; labels em pill (padding 10px 18px, radius 999px, peso 650, cor --muted, transition), aba ativa em pill accent com texto --on-accent e sombra discreta, hover sobe a cor para --text; no celular a barra rola na horizontal sem scrollbar visível, com respiro nas pontas e labels sem quebrar; foco do radio escondido aparece como outline no label correspondente (:focus-visible). Botões internos que levam a outra aba são <label for="tab-servicos"> estilizados como botão (âncora #servicos NÃO troca de aba).`,
@@ -613,7 +613,7 @@ export function buildAiPrompt(input: AiGenerateInput): string {
     `2. Todo o CSS vai dentro de UMA tag <style> no <head>. NÃO use <script> em hipótese alguma. NÃO use <iframe>. NÃO use manipuladores de evento (onclick, onload, onmouseover ou qualquer atributo on*). NÃO use links javascript:. NÃO use <meta http-equiv="refresh">. FAQ usa details/summary, sem JavaScript.`,
     `3. NÃO use fonte externa nem <link> externo (nada de Google Fonts ou CDN). URLs permitidas: o link exato do WhatsApp${photos.length || shopOn ? " e EXATAMENTE as URLs de foto fornecidas" + (shopOn ? " (incl. fotos de produto da loja)" : "") + " (em <img> com alt e object-fit:cover)" : "; nenhum <img>"}. O design é CSS puro + SVG inline simples: gradientes, padrões, cores, bordas, sombras e tipografia do sistema com caráter (Avenir Next/Arial Narrow condensado, Iowan Old Style/Palatino serifada editorial, Futura/Trebuchet — NUNCA Georgia como display).`,
     `4. A página é responsiva de verdade em 375px e no computador: sem overflow horizontal, nav compacta no celular, grades empilhando, botões de toque grandes e texto sempre legível.`,
-    `5. Antes de responder, confira silenciosamente CADA item (resposta fora disto é rejeitada e refeita): viewport + title + meta description presentes; exatamente um h1 em caixa mista com palavra <em> itálica serifada accent (sem text-transform:uppercase no h1, sem Georgia) e pelo menos 6 h2/h3 caixa mista; --radius 20–28px e nenhum card principal com radius abaixo de 12px; nenhuma cor #12100c/#17140f/#d4a017; nenhuma palavra watermark/-webkit-text-stroke; nenhum brightness abaixo de .9 em foto; pelo menos 4 <article class="card">; ${tabCount} inputs radio name="viper-tab" (tab-inicio…tab-contato${booking ? ", com tab-agendar" : ""}${shopOn ? ", com tab-loja" : ""}) + ${tabCount} labels + painéis #inicio #servicos${booking ? " #agendar" : ""}${shopOn ? " #loja" : ""} #sobre #avaliacoes #faq #horarios #contato com o CSS :checked ~ trocando os painéis; marquee, serviço em destaque, processo em 3 passos, faixa CTA, rodapé rico com o nome exato do negócio e barra CTA móvel presentes; CSS com position sticky/fixed, @media max-width:768px, clamp(), pelo menos 2 gradientes, box-shadow, border-radius, transition (pelo menos 6), @keyframes nomeados (pelo menos 14: wordIn, revealUp, meshDrift, floatY, marquee, bgFlow, kenBurns, parallaxY, panelIn, ctaBounce, wiggle, pulseRing, shineLoop, scrollCue, tabPop), loops infinite, view()+fallback .reveal, h1 .w --i + <em class="grad-text">, marquee DUPLO .rev, .glow/.float-badge/.parallax/.ken/.zoom/.scroll-cue/.divider/.img-wrap aplicados, .panel panelIn+tabPop, FAQ details[open], .cta-bar ctaBounce+wiggle, shineLoop+.pulse, footer.reveal, tilt rotate, :focus-visible, prefers-reduced-motion desligando tudo e overflow-x:hidden no body; --bg/--text/--accent/--on-accent em hex com contraste >= 4.5:1 nos pares texto/fundo e on-accent/accent; todos os botões de WhatsApp com o link exato aparecendo pelo menos 2 vezes (ou nenhum wa.me e pelo menos 2 labels para a aba Contato, se não houver número);${photosCheckNote} nenhuma frase banida, nenhum lorem ipsum/placeholder; nenhum preço, média de avaliação ou contagem inventada${booking ? "; aba Agendar com um card-link wa.me pré-preenchido por serviço, chips de dias/horários-guia e aviso de confirmação no WhatsApp (sem fingir reserva)" : ""}${shopOn ? "; aba Loja com todos os produtos, preço exato ou Consultar e botão de pedido wa.me pré-preenchido por produto" : ""}; nenhum recurso externo; </footer>, </body> e </html> fechados.`,
+    `5. Antes de responder, confira silenciosamente CADA item (resposta fora disto é rejeitada e refeita): viewport + title + meta description presentes; exatamente um h1 em caixa mista com palavra <em> itálica serifada accent (sem text-transform:uppercase no h1, sem Georgia) e pelo menos 6 h2/h3 caixa mista; --radius 20–28px e nenhum card principal com radius abaixo de 12px; nenhuma cor #12100c/#17140f/#d4a017; nenhuma palavra watermark/-webkit-text-stroke; nenhum brightness abaixo de .9 em foto; pelo menos 4 <article class="card">; ${tabCount} inputs radio name="viper-tab" (tab-inicio…tab-contato${booking ? ", com tab-agendar" : ""}${shopOn ? ", com tab-loja" : ""}) + ${tabCount} labels + painéis #inicio #servicos${booking ? " #agendar" : ""}${shopOn ? " #loja" : ""} #sobre #avaliacoes #faq #horarios #contato com o CSS :checked ~ trocando os painéis; marquee, serviço em destaque, processo em 3 passos, faixa CTA, rodapé rico com o nome exato do negócio e barra CTA móvel presentes; CSS com position sticky/fixed, @media max-width:768px, clamp(), pelo menos 2 gradientes, box-shadow, border-radius, hooks de animação aplicados (servidor injeta @keyframes/classes: h1 .w --i + <em class="grad-text">, marquee DUPLO .rev, .reveal/.mesh/.glow/.float-badge/.parallax/.ken/.zoom/.scroll-cue/.divider/.img-wrap/.btn-primary/.pulse/.cta-bar/.panel aplicados, footer.reveal), :focus-visible, prefers-reduced-motion desligando tudo e overflow-x:hidden no body; --bg/--text/--accent/--on-accent em hex com contraste >= 4.5:1 nos pares texto/fundo e on-accent/accent; todos os botões de WhatsApp com o link exato aparecendo pelo menos 2 vezes (ou nenhum wa.me e pelo menos 2 labels para a aba Contato, se não houver número);${photosCheckNote} nenhuma frase banida, nenhum lorem ipsum/placeholder; nenhum preço, média de avaliação ou contagem inventada${booking ? "; aba Agendar com um card-link wa.me pré-preenchido por serviço, chips de dias/horários-guia e aviso de confirmação no WhatsApp (sem fingir reserva)" : ""}${shopOn ? "; aba Loja com todos os produtos, preço exato ou Consultar e botão de pedido wa.me pré-preenchido por produto" : ""}; nenhum recurso externo; </footer>, </body> e </html> fechados.`,
     `6. Devolva SOMENTE o código HTML. Sem cercas de markdown (\`\`\`html), sem explicações antes ou depois, sem comentários sobre o que você fez.`,
   ].join("\n");
 }
@@ -621,7 +621,7 @@ export function buildAiPrompt(input: AiGenerateInput): string {
 const RETRY_FORBIDDEN_INSTRUCTION =
   "ATENÇÃO: sua resposta anterior continha conteúdo proibido — gere novamente SEM scripts, SEM iframes, SEM manipuladores de evento, SEM links javascript: e SEM meta refresh, apenas HTML + CSS inline. Mantenha o mesmo nível premium de design.";
 const RETRY_COMPACT_INSTRUCTION =
-  "ATENÇÃO: sua resposta anterior foi cortada (estourou o limite de saída) ou não trouxe um HTML completo. Gere novamente o site inteiro, MUITO mais compacto: HTML total de NO MÁXIMO 14 KB, CSS agressivamente compacto (classes reutilizáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários nem indentação, mas pelo menos 7 KB de CSS substancial — encurte textos e reaproveite classes em vez de cortar CSS), textos mais curtos e diretos, sem perder nenhuma seção obrigatória (todas as abas — 7 base + Agendar/Loja quando pedidas —, marquee, destaque, processo, faixa CTA, rodapé rico, barra CTA móvel), o sistema MUITO animado (copie o bloco enxuto do prompt: pelo menos 14 @keyframes — wordIn/panelIn/revealUp view()+fallback/meshDrift/floatY/marquee duplo oposto/bgFlow grad-text+glow+divider+shimmer/kenBurns/parallaxY/panelIn/ctaBounce+wiggle/pulseRing/shineLoop/scrollCue/tabPop — classes aplicadas incl. footer.reveal; corte texto, nunca animação), responsividade, contraste >= 4.5:1 nem acabamento visual. Termine obrigatoriamente com </footer></body></html>.";
+  "ATENÇÃO: sua resposta anterior foi cortada (estourou o limite de saída) ou não trouxe um HTML completo. Gere novamente o site inteiro, MUITO mais compacto: HTML total de NO MÁXIMO 14 KB, CSS agressivamente compacto (classes reutilizáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários nem indentação, mas pelo menos 7 KB de CSS substancial — encurte textos e reaproveite classes em vez de cortar CSS), textos mais curtos e diretos, sem perder nenhuma seção obrigatória (todas as abas — 7 base + Agendar/Loja quando pedidas —, marquee, destaque, processo, faixa CTA, rodapé rico, barra CTA móvel), os hooks de animação aplicados como classes (o servidor injeta os @keyframes — NÃO copie bloco de animação; só classes-hook (reveal/mesh/glow/float-badge/parallax/ken/zoom/img-wrap/btn-primary/pulse/scroll-cue/divider), h1 .w --i + <em class=\"grad-text\">, marquee duplo .rev, footer.reveal; corte texto, nunca seções), responsividade, contraste >= 4.5:1 nem acabamento visual. Termine obrigatoriamente com </footer></body></html>.";
 
 const BANNED_GENERIC_PHRASES = [
   "atendimento personalizado",
@@ -765,6 +765,8 @@ a,label{transition:transform .3s ease,opacity .3s ease}
 .card{transition:transform .35s ease,box-shadow .35s ease}
 .card:hover{transform:translateY(-6px) rotate(-.5deg) scale(1.015)}
 .panel{animation:panelIn .55s cubic-bezier(.22,.8,.32,1) both}
+.tabbar label,.tabs label{transition:transform .3s ease,background .3s ease,color .3s ease}
+.tabbar label:active,.tabs label:active{animation:tabPop .35s cubic-bezier(.22,.8,.32,1) both}
 details[open]>:not(summary){animation:panelIn .45s both}
 details summary::after{transition:transform .3s ease}
 details[open] summary::after{transform:rotate(45deg)}
@@ -924,6 +926,20 @@ export function repairGeneratedHtmlAnimation(
     }
   }
 
+  // Pulso no CTA principal, parallax num badge e scroll cue no hero.
+  if (!/\bpulse\b/i.test(bodyHtml)) {
+    out = out.replace(/<[a-z][^>]*\bclass=["'][^"']*\bbtn-primary\b[^"']*["'][^>]*>/i,
+      (tag) => addClassToTag(tag, "pulse"));
+  }
+  if (!/\bparallax\b/i.test(bodyHtml)) {
+    out = out.replace(/<[a-z][^>]*\bclass=["'][^"']*\bfloat-badge\b[^"']*["'][^>]*>/i,
+      (tag) => addClassToTag(tag, "parallax"));
+  }
+  if (!/scroll-cue/i.test(bodyHtml)) {
+    out = out.replace(/(<h1\b[\s\S]*?<\/h1>)/i,
+      '$1<div class="scroll-cue" aria-hidden="true"></div>');
+  }
+
   // h1: palavra de acento com grad-text + stagger por palavra.
   out = out.replace(/<h1\b[^>]*>[\s\S]*?<\/h1>/i, (h1) => {
     const openTag = h1.match(/^<h1\b[^>]*>/i)?.[0] ?? "<h1>";
@@ -976,13 +992,13 @@ export function repairGeneratedHtmlAnimation(
     return `${openTag}${inner}</h1>`;
   });
 
-  // Marquee duplo oposto no topo da aba Início, só quando o modelo
-  // não trouxe faixa nenhuma (1 faixa dele fica como está: os itens
-  // de animação não bloqueiam mais, e 3 faixas seriam feias).
+  // Marquee duplo oposto no topo da aba Início quando faltam faixas
+  // (0 faixas: injeta as duas; 1 faixa do modelo: injeta só a
+  // reversa p/ fechar o par sem virar 3 faixas).
   const marqueeEls = (
     bodyHtml.match(/class=["'][^"']*(?:marquee|ticker)[^"']*["']/gi) ?? []
   ).length;
-  if (marqueeEls < 2) {
+  if (marqueeEls < 4) {
     const inicioTag = out.match(/<[a-z][^>]*\bid=["']inicio["'][^>]*>/i);
     if (inicioTag?.index !== undefined) {
       const insertAt = inicioTag.index + inicioTag[0].length;
@@ -1037,8 +1053,7 @@ export function repairGeneratedHtmlAnimation(
           }">${group(items, false)}${group(items, true)}</div></div>`;
         out =
           out.slice(0, insertAt) +
-          faixa(trackA, false) +
-          faixa(trackB, true) +
+          (marqueeEls >= 2 ? faixa(trackB, true) : faixa(trackA, false) + faixa(trackB, true)) +
           out.slice(insertAt);
       }
     }
@@ -1187,7 +1202,7 @@ function collectGeneratedHtmlIssues(
   const infiniteLoops = (css.match(/\binfinite\b/gi) ?? []).length;
   if (keyframeNames.size < 10) {
     animationIssues.push(
-      `poucas animações nomeadas (${keyframeNames.size} @keyframes; copie o bloco do prompt — pelo menos 10 de wordIn,revealUp,meshDrift,floatY,marquee,bgFlow,kenBurns,parallaxY,panelIn,ctaBounce,wiggle,pulseRing,shineLoop,scrollCue,tabPop)`
+      `poucas animações nomeadas (${keyframeNames.size} @keyframes; servidor injeta o bloco — pelo menos 10 de wordIn,revealUp,meshDrift,floatY,marquee,bgFlow,kenBurns,parallaxY,panelIn,ctaBounce,wiggle,pulseRing,shineLoop,scrollCue,tabPop)`
     );
   }
   if (!/animation-timeline\s*:\s*view\s*\(/i.test(css)) {
@@ -1816,7 +1831,7 @@ function logAttempt(
   attempt: number,
   outcome: string,
   startedAt: number,
-  extra?: { status?: number; finishReason?: string }
+  extra?: { status?: number; finishReason?: string; reasonCodes?: string[] }
 ): void {
   console.info("[studio/generate] tentativa", {
     model,
@@ -1825,7 +1840,38 @@ function logAttempt(
     elapsedMs: Date.now() - startedAt,
     ...(extra?.status ? { status: extra.status } : {}),
     ...(extra?.finishReason ? { finishReason: extra.finishReason } : {}),
+    ...(extra?.reasonCodes?.length ? { reasonCodes: extra.reasonCodes } : {}),
   });
+}
+
+/**
+ * Códigos de motivo do portão p/ log do servidor: categorias fixas,
+ * sem texto do modelo/usuário (nada de nome de produto/serviço, HTML,
+ * prompt ou chave) — dá p/ diagnosticar a falha ao vivo pelos logs
+ * da Vercel sem vazar conteúdo.
+ */
+function qualityReasonCodes(issues: string[]): string[] {
+  const rules: [RegExp, string][] = [
+    [/meta viewport|title|meta description|lang deveria/, "head"],
+    [/exatamente uma tag style|CSS pobre/, "css-size"],
+    [/h1|h2\/h3|cards de/, "hierarchy"],
+    [/seção #|rodapé|estrutura de abas|rótulos das abas/, "tabs-sections"],
+    [/sticky|@media \(responsivo|clamp|gradientes|box-shadow|border-radius/, "layout-css"],
+    [/focus-visible|reduced-motion|overflow-x/, "a11y-css"],
+    [/contraste/, "contrast"],
+    [/Georgia|watermark|brightness|lamacenta|caixa alta|radius/, "art-direction"],
+    [/link externo|img|foto|focus da foto|object-position/, "photos"],
+    [/URL externa|frase genérica|lorem/, "content"],
+    [/WhatsApp|wa\.me|aba Contato/, "whatsapp"],
+    [/agendamento|Agendar|reserva|horários-guia/, "booking"],
+    [/loja|Loja|produtos|preço/, "shop"],
+  ];
+  const codes = new Set<string>();
+  for (const issue of issues) {
+    const hit = rules.find(([re]) => re.test(issue));
+    codes.add(hit ? hit[1] : "other");
+  }
+  return Array.from(codes).slice(0, 8);
 }
 
 /**
@@ -1841,7 +1887,7 @@ function logAttempt(
  */
 type ValidationResult =
   | { html: string }
-  | { error: GeminiError; outcome: string; retryInstruction: string };
+  | { error: GeminiError; outcome: string; retryInstruction: string; reasonCodes?: string[] };
 
 function validateGeneratedHtml(
   raw: string,
@@ -1859,6 +1905,7 @@ function validateGeneratedHtml(
       ),
       outcome: "validation:extract",
       retryInstruction: RETRY_COMPACT_INSTRUCTION,
+      reasonCodes: [finishReason === "MAX_TOKENS" ? "extract-max-tokens" : "extract-no-html"],
     };
   }
   if (Buffer.byteLength(html, "utf8") > MAX_GENERATED_HTML_BYTES) {
@@ -1873,6 +1920,7 @@ function validateGeneratedHtml(
       ),
       outcome: "validation:forbidden",
       retryInstruction: RETRY_FORBIDDEN_INSTRUCTION,
+      reasonCodes: ["forbidden"],
     };
   }
   // Reparo de animação ANTES do portão: injeta o bloco canônico e
@@ -1890,6 +1938,7 @@ function validateGeneratedHtml(
       ),
       outcome: "validation:forbidden",
       retryInstruction: RETRY_FORBIDDEN_INSTRUCTION,
+      reasonCodes: ["forbidden-after-repair"],
     };
   }
   if (Buffer.byteLength(repaired, "utf8") > MAX_GENERATED_HTML_BYTES) {
@@ -1903,10 +1952,11 @@ function validateGeneratedHtml(
         `A IA gerou um site abaixo do padrão (${qualityIssues.join("; ")}).`
       ),
       outcome: "validation:quality",
+      reasonCodes: qualityReasonCodes(qualityIssues),
       retryInstruction:
         finishReason === "MAX_TOKENS"
           ? RETRY_COMPACT_INSTRUCTION
-          : `ATENÇÃO: sua resposta anterior ficou abaixo do padrão premium: ${qualityIssues.join("; ")}. Gere novamente corrigindo exatamente esses pontos, sem script/iframe/on*/externo e sem cortar seções; encurte textos se precisar, mantendo direção de arte rica, CSS substancial e o sistema MUITO animado do prompt.`,
+          : `ATENÇÃO: sua resposta anterior ficou abaixo do padrão premium: ${qualityIssues.join("; ")}. Gere novamente corrigindo exatamente esses pontos, sem script/iframe/on*/externo e sem cortar seções; encurte textos se precisar, mantendo direção de arte rica e CSS substancial (animação: só aplique as classes-hook do prompt, o servidor injeta os @keyframes).`,
     };
   }
   return { html: repaired };
@@ -2036,7 +2086,7 @@ export async function generateSiteHtml(
       const validated = validateGeneratedHtml(raw, input, finishReason);
       if (!("html" in validated)) {
         lastError = validated.error;
-        logAttempt(model, attempt, validated.outcome, startedAt, { finishReason });
+        logAttempt(model, attempt, validated.outcome, startedAt, { finishReason, reasonCodes: validated.reasonCodes });
         retryInstruction = validated.retryInstruction;
         continue;
       }
@@ -2098,7 +2148,7 @@ export async function generateSiteHtml(
         const validated = validateGeneratedHtml(raw, input, finishReason);
         if (!("html" in validated)) {
           lastError = validated.error;
-          logAttempt(model, attempt, validated.outcome, startedAt, { finishReason });
+          logAttempt(model, attempt, validated.outcome, startedAt, { finishReason, reasonCodes: validated.reasonCodes });
           retryInstruction = validated.retryInstruction;
           // Último modelo planejado com defeito de conteúdo e tempo
           // de sobra: um retry direcionado no mesmo modelo.
