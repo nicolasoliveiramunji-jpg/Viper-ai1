@@ -6,7 +6,7 @@
 // cai no WhatsApp do restaurante. Modelos por nicho são EXEMPLOS
 // editáveis — preços para ajustar, nunca cardápio real de ninguém.
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import QRCode from "qrcode";
 import PageHeader from "../../components/ui/PageHeader";
 import EmptyState, { ErrorBox } from "../../components/ui/EmptyState";
@@ -20,6 +20,7 @@ import {
   menuFromTemplate,
   newMenuId,
   parsePriceBRL,
+  MENU_BADGES,
   MENU_TEMPLATES,
   MENU_THEMES,
   type MenuCategory,
@@ -62,6 +63,61 @@ function fileToResizedDataUrl(file: File, max = 900): Promise<string> {
 
 const labelCls = "mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400";
 
+const TEMPLATE_EMOJI: Record<string, string> = {
+  pizzaria: "🍕",
+  lanchonete: "🍔",
+  acai: "🍨",
+  restaurante: "🍽️",
+  cafeteria: "☕",
+  sushi: "🍣",
+};
+
+function blankItem(): MenuItem {
+  return { id: newMenuId("item"), name: "", description: "", price: 0, compareAtPrice: 0, badges: [], photoUrl: "", highlight: false };
+}
+
+/** Menus salvos antes dos campos novos (capa/promo/horários/badges…)
+ *  chegam sem eles — completa com padrões para o editor não quebrar. */
+function normalizeMenu(raw: MenuData): MenuData {
+  const m = (raw ?? {}) as Partial<MenuData>;
+  const categories = (Array.isArray(m.categories) ? m.categories : []).map((c) => ({
+    id: c.id || newMenuId("cat"),
+    name: c.name ?? "",
+    items: (Array.isArray(c.items) ? c.items : []).map((i) => ({
+      id: i.id || newMenuId("item"),
+      name: i.name ?? "",
+      description: i.description ?? "",
+      price: typeof i.price === "number" ? i.price : 0,
+      compareAtPrice: typeof i.compareAtPrice === "number" ? i.compareAtPrice : 0,
+      badges: Array.isArray(i.badges) ? i.badges.filter((b) => typeof b === "string") : [],
+      photoUrl: i.photoUrl ?? "",
+      highlight: i.highlight === true,
+    })),
+  }));
+  return {
+    name: m.name ?? "",
+    tagline: m.tagline ?? "",
+    whatsapp: m.whatsapp ?? "",
+    logoUrl: m.logoUrl ?? "",
+    coverUrl: m.coverUrl ?? "",
+    promoText: m.promoText ?? "",
+    hours: m.hours ?? "",
+    deliveryInfo: m.deliveryInfo ?? "",
+    address: m.address ?? "",
+    pixNote: m.pixNote === true,
+    theme: m.theme || MENU_THEMES[1].color,
+    categories: categories.length > 0 ? categories : emptyMenu().categories,
+  };
+}
+
+function escHtml(v: string): string {
+  return v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
+type DragPayload =
+  | { kind: "cat"; id: string }
+  | { kind: "item"; catId: string; id: string };
+
 export default function Digital() {
   const [menu, setMenu] = useState<MenuData>(() => emptyMenu());
   const [editId, setEditId] = useState<string | null>(null);
@@ -75,6 +131,9 @@ export default function Digital() {
   const [tableMissing, setTableMissing] = useState(false);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
+  const [drag, setDrag] = useState<DragPayload | null>(null);
+  const [dropKey, setDropKey] = useState<string | null>(null);
   const t = useToastState();
   const topRef = useRef<HTMLDivElement>(null);
 
@@ -108,7 +167,7 @@ export default function Digital() {
         .filter((c) => c.items.length > 0),
     };
     if (draft.categories.length === 0) {
-      draft.categories = [{ id: "x", name: "Mais pedidos", items: [{ id: "y", name: "Seu item aqui", description: "Descrição do prato", price: 29.9, photoUrl: "", highlight: true }] }];
+      draft.categories = [{ id: "x", name: "Mais pedidos", items: [{ id: "y", name: "Seu item aqui", description: "Descrição do prato", price: 29.9, compareAtPrice: 0, badges: [], photoUrl: "", highlight: true }] }];
     }
     return buildMenuHtml(draft);
   }, [menu]);
@@ -160,7 +219,13 @@ export default function Digital() {
   function applyTemplate(id: string) {
     const fromTemplate = menuFromTemplate(id);
     if (!fromTemplate) return;
-    setMenu((m) => ({ ...fromTemplate, name: m.name, whatsapp: m.whatsapp, logoUrl: m.logoUrl }));
+    setMenu((m) => ({
+      ...normalizeMenu(fromTemplate),
+      name: m.name, whatsapp: m.whatsapp, logoUrl: m.logoUrl, coverUrl: m.coverUrl,
+      promoText: m.promoText, hours: m.hours, deliveryInfo: m.deliveryInfo,
+      address: m.address, pixNote: m.pixNote,
+    }));
+    setCollapsed({});
     setEditId(null);
     setPublished(null);
     setQrDataUrl(null);
@@ -169,6 +234,7 @@ export default function Digital() {
 
   function newMenu() {
     setMenu(emptyMenu());
+    setCollapsed({});
     setEditId(null);
     setPublished(null);
     setQrDataUrl(null);
@@ -177,7 +243,8 @@ export default function Digital() {
   }
 
   function editMenu(row: MenuRow) {
-    setMenu(row.data);
+    setMenu(normalizeMenu(row.data));
+    setCollapsed({});
     setEditId(row.id);
     setPublished({ url: row.url });
     makeQr(row.url);
@@ -244,30 +311,145 @@ export default function Digital() {
     }
   }
 
-  async function printSheet() {
+  async function printSheet(kind: "a4" | "mesa") {
     if (!published) return;
     let qr = qrDataUrl;
     if (!qr) {
       try { qr = await QRCode.toDataURL(published.url, { width: 1000, margin: 2 }); } catch { qr = null; }
     }
     if (!qr) { t.show("Não consegui gerar o QR para imprimir.", "error"); return; }
-    const name = (menu.name || "Cardápio").replace(/</g, "&lt;");
+    const theme = /^#[0-9a-fA-F]{6}$/.test(menu.theme) ? menu.theme : "#d92b2b";
+    const name = escHtml(menu.name || "Cardápio");
+    const tagline = escHtml(menu.tagline || "");
+    const promo = escHtml(menu.promoText || "");
+    const hours = escHtml(menu.hours || "");
+    const delivery = escHtml(menu.deliveryInfo || "");
+    const address = escHtml(menu.address || "");
+    const url = escHtml(published.url);
+    const infoLines = [
+      hours ? `🕒 ${hours}` : "",
+      delivery ? `🛵 ${delivery}` : "",
+      address ? `📍 ${address}` : "",
+      menu.pixNote ? "💠 Aceita Pix" : "",
+    ].filter(Boolean);
+
+    const card = (big: boolean) => `
+    <div class="cut"><span class="scissors">✂</span>
+      <div class="card">
+        <div class="head">
+          <h1>${name}</h1>
+          ${tagline ? `<div class="tag">${tagline}</div>` : ""}
+          <div class="kind">Cardápio digital</div>
+        </div>
+        ${promo ? `<div class="promo">${promo}</div>` : ""}
+        <div class="qrwrap"><img src="${qr}" alt="QR Code do cardápio"></div>
+        <div class="cta">Aponte a câmera e veja o cardápio</div>
+        <div class="wa">💬 Peça pelo WhatsApp</div>
+        ${infoLines.length ? `<div class="info">${infoLines.join("<br>")}</div>` : ""}
+        ${big ? `<div class="url">${url}</div>` : ""}
+      </div>
+    </div>`;
+
     const html = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="utf-8"><title>QR Code — ${name}</title>
-<style>@page{size:A4;margin:18mm}body{font-family:system-ui,sans-serif;text-align:center;color:#111;padding:24px}
-h1{font-size:42px;margin:0 0 6px}.sub{font-size:20px;color:#444;margin-bottom:28px}
-img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px}
-.url{font-size:14px;color:#666;margin-top:10px;word-break:break-all}
-.box{border:3px solid ${menu.theme};border-radius:28px;padding:36px 24px;max-width:560px;margin:0 auto}</style></head>
-<body><div class="box"><h1>${name}</h1><div class="sub">Cardápio digital</div>
-<img src="${qr}" alt="QR Code do cardápio">
-<div class="cta">Aponte a câmera e veja o cardápio</div>
-<div class="url">${published.url}</div></div>
+<style>@page{size:A4;margin:14mm}*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;text-align:center;color:#111;margin:0;padding:${kind === "a4" ? "12px" : "4px"}}
+.sheet{display:${kind === "a4" ? "block" : "grid"};${kind === "mesa" ? "grid-template-columns:1fr 1fr;gap:18px" : ""}}
+.cut{position:relative;border:2px dashed #b9b9b9;border-radius:30px;padding:10px;${kind === "a4" ? "max-width:580px;margin:0 auto" : ""}}
+.scissors{position:absolute;top:-13px;left:22px;background:#fff;padding:0 6px;font-size:16px;color:#888}
+.card{border-radius:24px;overflow:hidden;border:1px solid #e5e5e5;padding-bottom:22px}
+.head{background:linear-gradient(135deg,${theme},${theme}b3 55%,#101828);color:#fff;padding:${kind === "a4" ? "34px 24px 26px" : "20px 14px 16px"}}
+h1{font-size:${kind === "a4" ? "42px" : "26px"};margin:0;line-height:1.1}
+.tag{font-size:${kind === "a4" ? "18px" : "14px"};opacity:.92;margin-top:6px}
+.kind{display:inline-block;margin-top:12px;background:rgba(255,255,255,.2);border:1px solid rgba(255,255,255,.5);padding:5px 14px;border-radius:999px;font-size:${kind === "a4" ? "14px" : "12px"};font-weight:700}
+.promo{background:#fff7e0;color:#8a5a00;font-weight:800;font-size:${kind === "a4" ? "20px" : "15px"};padding:12px 16px}
+.qrwrap{padding:${kind === "a4" ? "28px 0 6px" : "16px 0 2px"}}
+img{width:${kind === "a4" ? "340px" : "205px"};height:${kind === "a4" ? "340px" : "205px"}}
+.cta{font-size:${kind === "a4" ? "27px" : "18px"};font-weight:800;margin-top:14px;padding:0 14px}
+.wa{display:inline-block;background:#22c55e;color:#fff;font-weight:800;font-size:${kind === "a4" ? "19px" : "15px"};padding:10px 22px;border-radius:999px;margin-top:14px}
+.info{font-size:${kind === "a4" ? "17px" : "13px"};color:#444;line-height:1.65;margin-top:16px;padding:0 16px}
+.url{font-size:13px;color:#777;margin:14px 0 22px;word-break:break-all;padding:0 18px}
+</style></head>
+<body><div class="sheet">${kind === "a4" ? card(true) : card(false) + card(false)}</div>
 <script>window.onload=function(){window.print()}<\/script></body></html>`;
     const blob = new Blob([html], { type: "text/html" });
     const blobUrl = URL.createObjectURL(blob);
     const win = window.open(blobUrl, "_blank");
     if (!win) t.show("O navegador bloqueou a janela de impressão — baixe o QR em PNG e imprima.", "error");
     setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  }
+
+  /* Arrastar para reordenar (desktop): a alça ⠿ inicia o arrasto e o
+     card inteiro vira a imagem arrastada; as setas ↑↓ seguem no mobile. */
+  function startDrag(e: DragEvent<HTMLElement>, payload: DragPayload) {
+    setDrag(payload);
+    e.dataTransfer.effectAllowed = "move";
+    try { e.dataTransfer.setData("text/plain", payload.id); } catch { /* alguns navegadores exigem */ }
+    const card = (e.currentTarget as HTMLElement).closest("[data-drag-card]");
+    if (card) e.dataTransfer.setDragImage(card as HTMLElement, 28, 24);
+  }
+  function endDrag() { setDrag(null); setDropKey(null); }
+  function dropPosition(e: DragEvent<HTMLElement>): "before" | "after" {
+    const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    return e.clientY < rect.top + rect.height / 2 ? "before" : "after";
+  }
+  function overCategory(e: DragEvent<HTMLElement>, catId: string) {
+    if (!drag || drag.kind !== "cat" || drag.id === catId) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = "move";
+    setDropKey(`cat:${catId}:${dropPosition(e)}`);
+  }
+  function dropOnCategory(e: DragEvent<HTMLElement>, catId: string) {
+    if (!drag || drag.kind !== "cat" || drag.id === catId) return;
+    e.preventDefault();
+    const pos = dropPosition(e);
+    const fromId = drag.id;
+    setMenu((m) => {
+      const cats = [...m.categories];
+      const from = cats.findIndex((c) => c.id === fromId);
+      if (from < 0) return m;
+      const [moved] = cats.splice(from, 1);
+      let to = cats.findIndex((c) => c.id === catId);
+      if (to < 0) return m;
+      if (pos === "after") to += 1;
+      cats.splice(to, 0, moved);
+      return { ...m, categories: cats };
+    });
+    endDrag();
+  }
+  function overItem(e: DragEvent<HTMLElement>, catId: string, itemId: string) {
+    if (!drag || drag.kind !== "item" || drag.id === itemId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = "move";
+    setDropKey(`item:${catId}:${itemId}:${dropPosition(e)}`);
+  }
+  function dropOnItem(e: DragEvent<HTMLElement>, targetCatId: string, targetItemId: string) {
+    if (!drag || drag.kind !== "item" || drag.id === targetItemId) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const pos = dropPosition(e);
+    const { catId: fromCatId, id: fromId } = drag;
+    setMenu((m) => {
+      const source = m.categories.find((c) => c.id === fromCatId);
+      const moved = source?.items.find((i) => i.id === fromId);
+      if (!source || !moved) return m;
+      const categories = m.categories.map((c) => {
+        const items = c.items.filter((i) => i.id !== fromId);
+        if (c.id !== targetCatId) return { ...c, items };
+        let to = items.findIndex((i) => i.id === targetItemId);
+        if (to < 0) to = items.length;
+        else if (pos === "after") to += 1;
+        items.splice(to, 0, moved);
+        return { ...c, items };
+      });
+      return { ...m, categories };
+    });
+    endDrag();
+  }
+  function dropIndicator(key: string): string {
+    if (dropKey === `${key}:before`) return " shadow-[0_-3px_0_0_#22d3ee]";
+    if (dropKey === `${key}:after`) return " shadow-[0_3px_0_0_#22d3ee]";
+    return "";
   }
 
   async function removeMenu(row: MenuRow) {
@@ -311,12 +493,27 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
           WhatsApp do dono. Sem mensalidade de aplicativo de delivery, sem papel plastificado desatualizado:
           mudou o preço, você republica e o <b className="text-zinc-200">mesmo QR continua valendo</b>.
         </p>
-        <div className="flex flex-wrap gap-2 mt-4">
-          {MENU_TEMPLATES.map((tpl) => (
-            <button key={tpl.id} type="button" className="chip" onClick={() => applyTemplate(tpl.id)}>
-              Modelo: {tpl.label}
-            </button>
-          ))}
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 mt-4">
+          {MENU_TEMPLATES.map((tpl) => {
+            const count = tpl.categories.reduce((acc, [, items]) => acc + items.length, 0);
+            return (
+              <button
+                key={tpl.id} type="button" onClick={() => applyTemplate(tpl.id)}
+                className="group text-left rounded-2xl border border-white/10 bg-white/[.03] p-4 min-h-[104px] transition hover:border-cyan-300/50 hover:bg-cyan-400/[.06] active:scale-[.98]"
+                aria-label={`Usar modelo de exemplo: ${tpl.label}`}
+              >
+                <span className="flex items-start justify-between gap-2">
+                  <span className="text-3xl leading-none" aria-hidden="true">{TEMPLATE_EMOJI[tpl.id] ?? "🍽️"}</span>
+                  <span className="w-4 h-4 rounded-full border border-white/30 shrink-0 mt-0.5" style={{ background: tpl.theme }} aria-hidden="true" />
+                </span>
+                <span className="block font-bold text-sm mt-2.5 leading-tight">{tpl.label}</span>
+                <span className="block text-xs text-zinc-400 mt-1">
+                  {tpl.categories.length} categorias · {count} itens de exemplo
+                </span>
+                <span className="block text-xs font-bold text-cyan-300 mt-2">Usar este modelo →</span>
+              </button>
+            );
+          })}
         </div>
         <div className="flex flex-wrap gap-1.5 mt-4" aria-hidden="true">
           {["📱 Link público", "🔳 QR Code p/ imprimir", "💬 Pedido no WhatsApp", "♻️ Mesmo QR ao republicar"].map(f => (
@@ -341,6 +538,27 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
               <label className="sm:col-span-2"><span className={labelCls}>Frase de destaque (opcional)</span>
                 <input value={menu.tagline} onChange={(e) => patchMenu({ tagline: e.target.value })} placeholder="Ex.: Pizza artesanal saindo do forno" maxLength={140} />
               </label>
+              <label className="sm:col-span-2"><span className={labelCls}>🎉 Banner de promoção (opcional)</span>
+                <input value={menu.promoText} onChange={(e) => patchMenu({ promoText: e.target.value })} placeholder="Ex.: 🔥 Terça em dobro: 2 pizzas pelo preço de 1" maxLength={120} />
+              </label>
+              <label><span className={labelCls}>🕒 Horários (opcional)</span>
+                <input value={menu.hours} onChange={(e) => patchMenu({ hours: e.target.value })} placeholder="Ex.: Seg a Dom, 18h às 23h" maxLength={120} />
+              </label>
+              <label><span className={labelCls}>🛵 Entrega (opcional)</span>
+                <input value={menu.deliveryInfo} onChange={(e) => patchMenu({ deliveryInfo: e.target.value })} placeholder="Ex.: Entrega grátis acima de R$ 50" maxLength={160} />
+              </label>
+              <label className="sm:col-span-2"><span className={labelCls}>📍 Endereço (opcional)</span>
+                <input value={menu.address} onChange={(e) => patchMenu({ address: e.target.value })} placeholder="Ex.: Rua das Flores, 123 — Centro" maxLength={160} />
+              </label>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <button
+                type="button" className="chip !min-h-[44px] !px-4 !text-sm font-bold" aria-pressed={menu.pixNote}
+                onClick={() => patchMenu({ pixNote: !menu.pixNote })}
+              >
+                💠 Aceita Pix {menu.pixNote ? "✓" : ""}
+              </button>
+              <span className="hint">Ligado, o cardápio e o QR impresso avisam que aceita Pix.</span>
             </div>
             <div className="mt-4">
               <span className={labelCls}>Cor do cardápio</span>
@@ -369,20 +587,47 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
                 </label>
               </div>
             </div>
-            <div className="mt-4 flex flex-wrap items-center gap-3">
-              {menu.logoUrl
-                ? <img src={menu.logoUrl} alt="Logo" className="w-14 h-14 rounded-2xl object-cover border border-white/10" />
-                : <span className="w-14 h-14 grid place-items-center rounded-2xl border-2 border-dashed border-cyan-300/50 bg-cyan-400/[.06] text-xl" aria-hidden="true">📸</span>}
-              <label className="btn-ghost cursor-pointer text-sm">
-                {uploadingKey === "logo" ? "Enviando…" : menu.logoUrl ? "Trocar logo/foto" : "📸 Coloque uma foto aqui — logo/capa (opcional)"}
-                <input
-                  type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
-                  onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f, (url) => patchMenu({ logoUrl: url }), "logo"); e.target.value = ""; }}
-                />
-              </label>
-              {menu.logoUrl && (
-                <button type="button" className="btn-ghost !py-1.5 !px-3 !text-xs" onClick={() => patchMenu({ logoUrl: "" })}>Remover logo</button>
-              )}
+            <div className="mt-5 grid sm:grid-cols-[1fr_auto] gap-4 items-start">
+              <div>
+                <span className={labelCls}>Foto de capa (opcional)</span>
+                {menu.coverUrl
+                  ? <img src={menu.coverUrl} alt="Capa do cardápio" className="w-full h-32 rounded-2xl object-cover border border-white/10" />
+                  : (
+                    <span className="w-full h-32 grid place-items-center rounded-2xl border-2 border-dashed border-cyan-300/50 bg-cyan-400/[.06] text-center px-4">
+                      <span className="text-sm text-zinc-300">📸 Coloque uma foto aqui — capa do cardápio</span>
+                    </span>
+                  )}
+                <div className="flex flex-wrap gap-2 mt-2.5">
+                  <label className="btn-ghost cursor-pointer text-sm">
+                    {uploadingKey === "cover" ? "Enviando…" : menu.coverUrl ? "Trocar capa" : "Enviar foto de capa"}
+                    <input
+                      type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f, (url) => patchMenu({ coverUrl: url }), "cover"); e.target.value = ""; }}
+                    />
+                  </label>
+                  {menu.coverUrl && (
+                    <button type="button" className="btn-ghost !text-xs" onClick={() => patchMenu({ coverUrl: "" })}>Remover capa</button>
+                  )}
+                </div>
+              </div>
+              <div>
+                <span className={labelCls}>Logo (opcional)</span>
+                <div className="flex sm:flex-col flex-wrap items-center gap-3">
+                  {menu.logoUrl
+                    ? <img src={menu.logoUrl} alt="Logo" className="w-20 h-20 rounded-2xl object-cover border border-white/10" />
+                    : <span className="w-20 h-20 grid place-items-center rounded-2xl border-2 border-dashed border-cyan-300/50 bg-cyan-400/[.06] text-2xl" aria-hidden="true">📸</span>}
+                  <label className="btn-ghost cursor-pointer text-sm">
+                    {uploadingKey === "logo" ? "Enviando…" : menu.logoUrl ? "Trocar logo" : "📸 Coloque uma foto aqui — logo"}
+                    <input
+                      type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
+                      onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f, (url) => patchMenu({ logoUrl: url }), "logo"); e.target.value = ""; }}
+                    />
+                  </label>
+                  {menu.logoUrl && (
+                    <button type="button" className="btn-ghost !text-xs" onClick={() => patchMenu({ logoUrl: "" })}>Remover logo</button>
+                  )}
+                </div>
+              </div>
             </div>
           </section>
 
@@ -392,10 +637,30 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
               <h2 className="section-title mt-1.5">Categorias e itens</h2></div>
               <span className="text-xs text-zinc-500">{totalItems} {totalItems === 1 ? "item" : "itens"} · {menu.categories.length} {menu.categories.length === 1 ? "categoria" : "categorias"}</span>
             </div>
+            <p className="hint mb-4 hidden sm:block">Arraste pela alça <b className="text-zinc-300">⠿</b> para reordenar categorias e itens (item pode mudar de categoria). No celular, use as setas ↑↓ e recolha categorias longas com ▾.</p>
+            <p className="hint mb-4 sm:hidden">Use as setas ↑↓ para reordenar e recolha categorias longas com ▾.</p>
             <div className="space-y-5">
               {menu.categories.map((cat, catIndex) => (
-                <div key={cat.id} className="rounded-2xl border border-white/10 p-4 space-y-3">
+                <div
+                  key={cat.id} data-drag-card
+                  onDragOver={(e) => overCategory(e, cat.id)}
+                  onDrop={(e) => dropOnCategory(e, cat.id)}
+                  className={`rounded-2xl border border-white/10 p-4 space-y-3 transition${dropIndicator(`cat:${cat.id}`)}${drag?.kind === "cat" && drag.id === cat.id ? " opacity-50" : ""}`}
+                >
                   <div className="flex flex-wrap items-center gap-2">
+                    <span
+                      draggable
+                      onDragStart={(e) => startDrag(e, { kind: "cat", id: cat.id })}
+                      onDragEnd={endDrag}
+                      className="hidden sm:grid place-items-center w-9 min-h-[44px] cursor-grab active:cursor-grabbing text-zinc-500 hover:text-cyan-300 select-none text-lg"
+                      title="Arraste para reordenar a categoria" aria-hidden="true"
+                    >⠿</span>
+                    <button
+                      type="button" className="btn-ghost !px-3 !text-sm min-w-[44px]"
+                      aria-expanded={!collapsed[cat.id]}
+                      aria-label={collapsed[cat.id] ? `Expandir categoria ${cat.name}` : `Recolher categoria ${cat.name}`}
+                      onClick={() => setCollapsed((c) => ({ ...c, [cat.id]: !c[cat.id] }))}
+                    >{collapsed[cat.id] ? "▸" : "▾"}</button>
                     <input
                       value={cat.name}
                       onChange={(e) => patchCategory(cat.id, { name: e.target.value })}
@@ -404,17 +669,34 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
                       className="flex-1 min-w-[160px] font-bold"
                       aria-label="Nome da categoria"
                     />
-                    <button type="button" className="btn-ghost !py-1.5 !px-2.5 !text-xs" disabled={catIndex === 0}
+                    <button type="button" className="btn-ghost !px-2.5 !text-sm min-w-[44px]" disabled={catIndex === 0}
                       onClick={() => patchMenu({ categories: move(menu.categories, catIndex, -1) })} aria-label="Subir categoria">↑</button>
-                    <button type="button" className="btn-ghost !py-1.5 !px-2.5 !text-xs" disabled={catIndex === menu.categories.length - 1}
+                    <button type="button" className="btn-ghost !px-2.5 !text-sm min-w-[44px]" disabled={catIndex === menu.categories.length - 1}
                       onClick={() => patchMenu({ categories: move(menu.categories, catIndex, 1) })} aria-label="Descer categoria">↓</button>
-                    <button type="button" className="btn-ghost !py-1.5 !px-3 !text-xs text-red-300" disabled={menu.categories.length === 1}
+                    <button type="button" className="btn-ghost !px-3 !text-xs text-red-300" disabled={menu.categories.length === 1}
                       onClick={() => patchMenu({ categories: menu.categories.filter((c) => c.id !== cat.id) })}>Apagar categoria</button>
                   </div>
 
+                  {collapsed[cat.id] ? (
+                    <p className="hint px-1">
+                      {cat.items.length} {cat.items.length === 1 ? "item recolhido" : "itens recolhidos"} — toque em ▸ para editar.
+                    </p>
+                  ) : (<>
                   {cat.items.map((item, itemIndex) => (
-                    <div key={item.id} className="rounded-xl border border-white/5 bg-white/[.02] p-3 space-y-2">
+                    <div
+                      key={item.id} data-drag-card
+                      onDragOver={(e) => overItem(e, cat.id, item.id)}
+                      onDrop={(e) => dropOnItem(e, cat.id, item.id)}
+                      className={`rounded-xl border border-white/5 bg-white/[.02] p-3 space-y-2.5 transition${dropIndicator(`item:${cat.id}:${item.id}`)}${drag?.kind === "item" && drag.id === item.id ? " opacity-50" : ""}`}
+                    >
                       <div className="flex flex-wrap gap-2">
+                        <span
+                          draggable
+                          onDragStart={(e) => startDrag(e, { kind: "item", catId: cat.id, id: item.id })}
+                          onDragEnd={endDrag}
+                          className="hidden sm:grid place-items-center w-8 min-h-[44px] cursor-grab active:cursor-grabbing text-zinc-500 hover:text-cyan-300 select-none text-lg"
+                          title="Arraste para reordenar o item" aria-hidden="true"
+                        >⠿</span>
                         <input
                           value={item.name}
                           onChange={(e) => patchItem(cat.id, item.id, { name: e.target.value })}
@@ -431,8 +713,20 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
                           }}
                           placeholder="Preço (ex.: 49,90)"
                           inputMode="decimal"
-                          className="!w-32"
+                          className="!w-28"
                           aria-label="Preço do item"
+                        />
+                        <input
+                          value={item.compareAtPrice > 0 ? String(item.compareAtPrice).replace(".", ",") : ""}
+                          onChange={(e) => {
+                            const n = parsePriceBRL(e.target.value);
+                            patchItem(cat.id, item.id, { compareAtPrice: Number.isFinite(n) && n > 0 ? n : 0 });
+                          }}
+                          placeholder="De (preço antigo)"
+                          inputMode="decimal"
+                          className="!w-36"
+                          aria-label="Preço antigo (de) do item, opcional"
+                          title="Preço antigo riscado — preencha só se estiver em promoção de verdade"
                         />
                       </div>
                       <input
@@ -442,11 +736,27 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
                         maxLength={240}
                         aria-label="Descrição do item"
                       />
+                      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Selos do item">
+                        {MENU_BADGES.map((b) => {
+                          const active = (item.badges ?? []).includes(b.id);
+                          return (
+                            <button
+                              key={b.id} type="button" className="chip !min-h-[44px] !text-xs font-bold"
+                              aria-pressed={active}
+                              onClick={() => patchItem(cat.id, item.id, {
+                                badges: active ? item.badges.filter((x) => x !== b.id) : [...(item.badges ?? []), b.id],
+                              })}
+                            >
+                              {b.emoji} {b.label}{active ? " ✓" : ""}
+                            </button>
+                          );
+                        })}
+                      </div>
                       <div className="flex flex-wrap items-center gap-2">
                         {item.photoUrl
                           ? <img src={item.photoUrl} alt="" className="w-10 h-10 rounded-lg object-cover border border-white/10" />
                           : <span className="w-10 h-10 grid place-items-center rounded-lg border-2 border-dashed border-cyan-300/50 bg-cyan-400/[.06]" aria-hidden="true">📸</span>}
-                        <label className="btn-ghost cursor-pointer !py-1.5 !px-3 !text-xs">
+                        <label className="btn-ghost cursor-pointer !px-3 !text-xs">
                           {uploadingKey === item.id ? "Enviando…" : item.photoUrl ? "Trocar foto" : "📸 Coloque uma foto aqui"}
                           <input
                             type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
@@ -454,40 +764,53 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
                           />
                         </label>
                         {item.photoUrl && (
-                          <button type="button" className="btn-ghost !py-1.5 !px-2.5 !text-xs" onClick={() => patchItem(cat.id, item.id, { photoUrl: "" })}>Remover foto</button>
+                          <button type="button" className="btn-ghost !px-2.5 !text-xs" onClick={() => patchItem(cat.id, item.id, { photoUrl: "" })}>Remover foto</button>
                         )}
                         <button
-                          type="button" className="chip" aria-pressed={item.highlight}
+                          type="button" className="chip !min-h-[44px] font-bold" aria-pressed={item.highlight}
                           onClick={() => patchItem(cat.id, item.id, { highlight: !item.highlight })}
                         >
                           ★ Destaque
                         </button>
                         <span className="ml-auto flex gap-1.5">
-                          <button type="button" className="btn-ghost !py-1.5 !px-2.5 !text-xs" disabled={itemIndex === 0}
+                          <button type="button" className="btn-ghost !px-2.5 !text-sm min-w-[44px]" disabled={itemIndex === 0}
                             onClick={() => patchCategory(cat.id, { items: move(cat.items, itemIndex, -1) })} aria-label="Subir item">↑</button>
-                          <button type="button" className="btn-ghost !py-1.5 !px-2.5 !text-xs" disabled={itemIndex === cat.items.length - 1}
+                          <button type="button" className="btn-ghost !px-2.5 !text-sm min-w-[44px]" disabled={itemIndex === cat.items.length - 1}
                             onClick={() => patchCategory(cat.id, { items: move(cat.items, itemIndex, 1) })} aria-label="Descer item">↓</button>
-                          <button type="button" className="btn-ghost !py-1.5 !px-3 !text-xs text-red-300"
+                          <button type="button" className="btn-ghost !px-3 !text-xs text-red-300"
                             onClick={() => patchCategory(cat.id, { items: cat.items.filter((i) => i.id !== item.id) })}>Apagar</button>
                         </span>
                       </div>
-                      {item.price > 0 && <p className="text-xs text-zinc-500">No cardápio: <b className="text-zinc-300">{formatBRL(item.price)}</b></p>}
+                      {item.price > 0 && (
+                        <p className="text-xs text-zinc-500">
+                          No cardápio:{" "}
+                          {item.compareAtPrice > item.price && (
+                            <><s>{formatBRL(item.compareAtPrice)}</s>{" "}
+                            <span className="badge badge-amber mr-1">-{Math.round((1 - item.price / item.compareAtPrice) * 100)}%</span></>
+                          )}
+                          <b className="text-zinc-300">{formatBRL(item.price)}</b>
+                          {item.compareAtPrice > 0 && item.compareAtPrice <= item.price && (
+                            <span className="text-amber-300"> · o preço antigo precisa ser maior que o atual para riscar</span>
+                          )}
+                        </p>
+                      )}
                     </div>
                   ))}
 
                   <button
                     type="button" className="btn-ghost text-sm"
-                    onClick={() => patchCategory(cat.id, { items: [...cat.items, { id: newMenuId("item"), name: "", description: "", price: 0, photoUrl: "", highlight: false }] })}
+                    onClick={() => patchCategory(cat.id, { items: [...cat.items, blankItem()] })}
                   >
                     + Adicionar item em {cat.name || "categoria"}
                   </button>
+                  </>)}
                 </div>
               ))}
             </div>
             <button
               type="button" className="btn-ghost mt-4"
               disabled={menu.categories.length >= 12}
-              onClick={() => patchMenu({ categories: [...menu.categories, { id: newMenuId("cat"), name: "Nova categoria", items: [{ id: newMenuId("item"), name: "", description: "", price: 0, photoUrl: "", highlight: false }] }] })}
+              onClick={() => patchMenu({ categories: [...menu.categories, { id: newMenuId("cat"), name: "Nova categoria", items: [blankItem()] }] })}
             >
               + Adicionar categoria
             </button>
@@ -521,9 +844,14 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
                     <div className="flex flex-wrap justify-center sm:justify-start gap-2 mt-4">
                       <button type="button" className="btn-ghost text-sm" onClick={() => copyLink(published.url)}>Copiar link</button>
                       <button type="button" className="btn-ghost text-sm" onClick={downloadQr}>Baixar QR (PNG)</button>
-                      <button type="button" className="btn text-sm" onClick={printSheet}>Imprimir folha A4</button>
+                      <button type="button" className="btn text-sm" onClick={() => printSheet("a4")}>Imprimir folha A4</button>
+                      <button type="button" className="btn-ghost text-sm" onClick={() => printSheet("mesa")}>Cartão de mesa (2 por folha)</button>
                     </div>
-                    <p className="hint mt-3">A folha A4 sai com o nome do restaurante, o QR grande e “Aponte a câmera e veja o cardápio”.</p>
+                    <p className="hint mt-3">
+                      A folha A4 sai com cabeçalho na cor do cardápio, QR grande, “Peça pelo WhatsApp”
+                      {menu.promoText ? ", a promoção" : ""}{menu.hours ? ", os horários" : ""}{menu.pixNote ? " e o aviso de Pix" : ""},
+                      com guia de corte tracejado. O cartão de mesa imprime 2 por folha A4 para colar em cada mesa.
+                    </p>
                   </div>
                 </div>
               </div>
@@ -532,14 +860,25 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
         </div>
 
         <aside className="lg:sticky lg:top-5" aria-label="Prévia no celular">
-          <div className="mx-auto w-[320px] max-w-full rounded-[2.2rem] border border-white/15 bg-black p-2 shadow-[0_30px_60px_-30px_rgba(0,0,0,.9)]">
-            <div className="rounded-[1.8rem] overflow-hidden bg-[#faf7f2]">
-              <iframe
-                title="Prévia do cardápio"
-                srcDoc={previewHtml}
-                sandbox=""
-                className="w-full h-[600px] block border-0"
-              />
+          <div className="relative mx-auto w-[320px] max-w-full">
+            <div
+              aria-hidden="true"
+              className="absolute -inset-3 rounded-[3rem] opacity-60 blur-2xl animate-pulse pointer-events-none"
+              style={{ background: `linear-gradient(150deg, ${menu.theme}66, transparent 55%, #22d3ee44)` }}
+            />
+            <span aria-hidden="true" className="absolute -right-[3px] top-28 w-[3px] h-16 rounded bg-zinc-600" />
+            <span aria-hidden="true" className="absolute -left-[3px] top-24 w-[3px] h-10 rounded bg-zinc-600" />
+            <span aria-hidden="true" className="absolute -left-[3px] top-36 w-[3px] h-10 rounded bg-zinc-600" />
+            <div className="relative rounded-[2.4rem] border border-white/20 bg-black p-2.5 shadow-[0_40px_70px_-28px_rgba(0,0,0,.95)] ring-1 ring-white/10">
+              <div className="relative rounded-[1.95rem] overflow-hidden bg-[#faf7f2]">
+                <span aria-hidden="true" className="absolute left-1/2 top-2 z-10 h-[22px] w-24 -translate-x-1/2 rounded-full bg-black shadow-inner" />
+                <iframe
+                  title="Prévia do cardápio"
+                  srcDoc={previewHtml}
+                  sandbox=""
+                  className="w-full h-[600px] block border-0"
+                />
+              </div>
             </div>
           </div>
           <p className="hint text-center mt-3"><span className="badge badge-green mr-1.5"><span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" aria-hidden="true" /> Ao vivo</span>É exatamente assim que o cliente vê ao apontar a câmera.</p>
@@ -568,12 +907,27 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
         )}
         {history.map((row) => {
           const items = row.data?.categories?.reduce((acc, c) => acc + (c.items?.length ?? 0), 0) ?? 0;
+          const cats = row.data?.categories?.length ?? 0;
+          const thumb = row.data?.coverUrl || row.data?.logoUrl || "";
           return (
             <article key={row.id} className="card p-4 sm:p-5 hover-lift">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                <h3 className="font-bold text-base leading-tight break-words">{row.name}</h3>
-                <span className="badge badge-green">No ar</span>
-                <span className="badge badge-gray">{items} {items === 1 ? "item" : "itens"}</span>
+              <div className="flex items-start gap-3">
+                {thumb && <img src={thumb} alt="" className="w-14 h-14 rounded-2xl object-cover border border-white/10 shrink-0" />}
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+                    <h3 className="font-bold text-base leading-tight break-words">{row.name}</h3>
+                    <span className="badge badge-green">No ar</span>
+                    <span className="badge badge-gray">{cats} {cats === 1 ? "categoria" : "categorias"}</span>
+                    <span className="badge badge-gray">{items} {items === 1 ? "item" : "itens"}</span>
+                    {row.data?.pixNote && <span className="badge badge-green">💠 Aceita Pix</span>}
+                  </div>
+                  {(row.data?.promoText || row.data?.hours) && (
+                    <div className="flex flex-wrap gap-1.5 mt-2">
+                      {row.data?.promoText && <span className="badge badge-amber max-w-full truncate">🎉 {row.data.promoText}</span>}
+                      {row.data?.hours && <span className="badge badge-gray max-w-full truncate">🕒 {row.data.hours}</span>}
+                    </div>
+                  )}
+                </div>
               </div>
               <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-sm text-cyan-200 break-all underline mt-1 inline-block">
                 {row.url}
@@ -583,7 +937,7 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
                 <button type="button" className="btn-ghost text-sm" onClick={() => copyLink(row.url)}>Copiar link</button>
                 <a className="btn-ghost text-sm" href={row.url} target="_blank" rel="noopener noreferrer">Abrir cardápio ↗</a>
                 <button
-                  type="button" className="btn-ghost !py-1.5 !px-3 !text-xs text-red-300 ml-auto"
+                  type="button" className="btn-ghost !px-3 !text-xs text-red-300 ml-auto"
                   disabled={deletingId === row.id} onClick={() => removeMenu(row)}
                 >
                   {deletingId === row.id ? "Apagando…" : "Apagar"}
@@ -597,6 +951,20 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
       <p className="hint text-center px-1">
         Dica de venda: monte o cardápio com os itens reais do restaurante antes de abordar — mostrar pronto vende muito mais que prometer.
       </p>
+      <div className="h-16 md:hidden" aria-hidden="true" />
+      <div className="fixed left-3 right-3 bottom-[5.75rem] z-20 md:hidden">
+        <div className="aurora-solid flex items-center gap-3 rounded-3xl border border-cyan-300/30 px-4 py-2.5 shadow-[0_18px_40px_-12px_rgba(0,0,0,.9)]">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold truncate">{menu.name.trim() || "Cardápio sem nome"}</p>
+            <p className="text-xs text-zinc-400 truncate">
+              {totalItems} {totalItems === 1 ? "item" : "itens"}{editId ? " · republica no mesmo link/QR" : ""}
+            </p>
+          </div>
+          <button type="button" className="btn btn-shine shrink-0 !px-5" onClick={publish} disabled={publishing}>
+            {publishing ? "Publicando…" : editId ? "Republicar" : "Publicar + QR"}
+          </button>
+        </div>
+      </div>
       <Toast toast={t.toast} onClose={t.close} />
     </div>
   );

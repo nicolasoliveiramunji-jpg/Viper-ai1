@@ -144,8 +144,21 @@ export function rewriteWhatsAppLinks(html: string, path: string): string {
     }
     return `/api/stats/wa?slug=${slug}&amp;to=${digits}${text ? `&amp;text=${encodeURIComponent(text)}` : ""}`;
   };
-  // wa.me/<numero>[?text=...]
+  // Formulário de pedido do cardápio (<form method="get"
+  // action="https://wa.me/<num>"> com textarea name="text"): um GET
+  // de formulário SUBSTITUI a query da action pelos campos, então
+  // slug/to na URL se perderiam. Reescreve a action p/ o redirector
+  // e injeta slug/to como campos ocultos — conta e redireciona igual.
   let out = html.replace(
+    /(<form\b[^>]*?\baction=)(["'])https?:\/\/wa\.me\/(\+?[\d\s()-]{8,20})\2([^>]*>)/gi,
+    (whole, pre: string, quote: string, num: string, rest: string) => {
+      const digits = num.replace(/\D/g, "");
+      if (!isValidWaNumber(digits)) return whole;
+      return `${pre}${quote}/api/stats/wa${quote}${rest}<input type="hidden" name="slug" value="${path}"><input type="hidden" name="to" value="${digits}">`;
+    }
+  );
+  // wa.me/<numero>[?text=...]
+  out = out.replace(
     /https?:\/\/wa\.me\/(\+?[\d\s()-]{8,20})(?:\?text=([^"'<>\s]*))?/gi,
     (whole, num: string, text?: string) => build(num, text) ?? whole
   );
