@@ -80,27 +80,30 @@ export default function Landing() {
       </header>
 
       {/* HERO */}
-      <section className="relative overflow-hidden">
+      <section className="landing-hero relative overflow-hidden">
         <div className="pointer-events-none absolute inset-0" aria-hidden="true" style={{ background: "radial-gradient(900px 520px at 85% -10%, rgba(34,211,238,.18), transparent 62%), radial-gradient(760px 560px at -10% 30%, rgba(168,85,247,.16), transparent 62%), radial-gradient(640px 420px at 55% 115%, rgba(37,99,235,.14), transparent 65%)" }} />
+        <span className="landing-orb landing-orb-a" aria-hidden="true" />
+        <span className="landing-orb landing-orb-b" aria-hidden="true" />
+        <span className="landing-orb landing-orb-c" aria-hidden="true" />
         <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 pb-16 pt-12 sm:px-6 md:pb-24 md:pt-20 lg:grid-cols-[1.05fr_.95fr]">
           <div>
-            <p className="eyebrow">Prospecção + sites com IA</p>
-            <h1 className="mt-4 text-4xl font-black leading-[1.05] tracking-tight text-white sm:text-5xl lg:text-6xl">
+            <p className="landing-rise inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-xs font-bold text-emerald-200"><span className="landing-live-dot" /> Teste grátis liberado · sem cadastro pra ver a prévia</p>
+            <h1 className="landing-rise mt-5 text-[2.6rem] sm:text-5xl lg:text-6xl font-black leading-[1.02] tracking-tight text-white" style={{ animationDelay: ".08s" }}>
               Empresa sem site tá <span className="grad-text">perdendo cliente</span>. Você vende a solução.
             </h1>
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-zinc-300 sm:text-lg">
+            <p className="landing-rise mt-5 max-w-xl text-base leading-relaxed text-zinc-300 sm:text-lg">
               A AURORA AI encontra empresas reais sem site, a IA cria o site profissional em minutos
               e você oferece direto no WhatsApp do dono — sem programar e sem aparecer.
             </p>
-            <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:items-center">
-              <Link href="/teste" className="btn btn-shine inline-flex min-h-[56px] items-center justify-center px-7 text-base">
-                🎁 Fazer teste grátis
+            <div className="landing-rise mt-7 flex flex-col gap-3 sm:flex-row sm:items-center" style={{ animationDelay: ".16s" }}>
+              <Link href="/teste" className="btn btn-shine landing-cta-glow inline-flex min-h-[60px] w-full items-center justify-center px-7 text-lg sm:w-auto">
+                🎁 Fazer teste grátis agora
               </Link>
               <a href="#como-funciona" className="btn-ghost inline-flex min-h-[56px] items-center justify-center px-7 text-base">
                 Ver como funciona ↓
               </a>
             </div>
-            <div className="mt-5 flex flex-wrap gap-1.5">
+            <div className="landing-rise mt-5 flex flex-wrap gap-1.5" style={{ animationDelay: ".24s" }}>
               <span className="badge badge-green">🔎 1 busca de empresas grátis</span>
               <span className="badge badge-green">✨ 1 site com IA grátis</span>
               <span className="badge badge-gray">Sem cartão no teste</span>
@@ -111,7 +114,7 @@ export default function Landing() {
           </div>
 
           {/* Mock da plataforma (CSS, sem imagem externa) */}
-          <div className="relative mx-auto w-full max-w-md lg:max-w-none" aria-hidden="true">
+          <div className="landing-mock relative mx-auto w-full max-w-md lg:max-w-none" aria-hidden="true">
             <div className="card card-premium hero-band p-5 sm:p-6">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-bold uppercase tracking-wider text-zinc-400">🔎 AURORA Hunter · Fortaleza/CE</p>
@@ -123,7 +126,7 @@ export default function Landing() {
                   ["Salão Beleza Pura", "Sem site", 88],
                   ["Academia Força Total", "Sem site", 85],
                 ].map(([name, tag, score]) => (
-                  <div key={name as string} className="flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/25 px-3.5 py-3">
+                  <div key={name as string} className="relative flex items-center gap-3 rounded-2xl border border-white/[0.07] bg-black/25 px-3.5 py-3 pb-4">
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-bold text-white">{name}</p>
                       <span className="badge badge-green mt-1">{tag}</span>
@@ -132,6 +135,7 @@ export default function Landing() {
                       <p className="mono text-lg font-black text-cyan-300">{score}</p>
                       <p className="text-[10px] uppercase tracking-wider text-zinc-500">Lead Score</p>
                     </div>
+                    <div className="landing-score-bar absolute inset-x-3.5 bottom-1.5"><span style={{ width: `${score}%` }} /></div>
                   </div>
                 ))}
               </div>
@@ -147,6 +151,15 @@ export default function Landing() {
           </div>
         </div>
       </section>
+
+      <div className="landing-marquee border-y border-white/[0.06] bg-white/[0.02] py-3" aria-hidden="true">
+        <div className="landing-marquee-track">
+          {["💈 Barbearia","💅 Salão de beleza","🏋️ Academia","🐾 Pet shop","🍕 Pizzaria","🍔 Lanchonete","🦷 Odontologia","🔧 Oficina","💈 Barbearia","💅 Salão de beleza","🏋️ Academia","🐾 Pet shop","🍕 Pizzaria","🍔 Lanchonete","🦷 Odontologia","🔧 Oficina"].map((n, i) => (
+            <span key={i} className="shrink-0 rounded-full border border-white/[0.08] bg-black/25 px-4 py-1.5 text-sm font-bold text-zinc-300">{n} <span className="text-emerald-300">· sem site</span></span>
+          ))}
+        </div>
+      </div>
+      <Link href="/teste" className="btn btn-shine landing-cta-glow landing-sticky-cta inline-flex min-h-[56px] items-center justify-center text-base">🎁 Fazer teste grátis</Link>
 
       {/* O QUE SOMOS */}
       <section id="o-que-somos" className="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20" data-reveal>

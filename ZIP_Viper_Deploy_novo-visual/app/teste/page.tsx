@@ -70,9 +70,12 @@ export default function TestePage() {
             <iframe title="Prévia do site" srcDoc={html} sandbox="" className="h-[70vh] w-full bg-white" />
           </div>
           <div className="card space-y-3 p-5 text-center">
-            <h2 className="text-xl font-black text-white">Gostou? 😍</h2>
+            <h2 className="text-xl font-black text-white">Sua prévia está pronta</h2>
             <p className="text-zinc-300">Cadastra grátis pra publicar esse site, buscar empresas sem site e vender.</p>
-            <Link href="/cadastro" className="btn btn-shine inline-flex min-h-[52px] items-center justify-center px-8">Se cadastrar grátis</Link>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              <Link href="/cadastro" className="btn btn-shine inline-flex min-h-[52px] items-center justify-center px-8">Se cadastrar grátis</Link>
+              <Link href="/login" className="inline-flex min-h-[52px] items-center justify-center rounded-full border border-cyan-400/40 px-8 font-bold text-cyan-200">Entrar</Link>
+            </div>
           </div>
         </div>
       )}
