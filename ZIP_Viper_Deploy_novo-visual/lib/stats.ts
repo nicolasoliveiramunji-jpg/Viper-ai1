@@ -49,3 +49,121 @@ export function timeAgo(iso: string): string {
   const d = Math.floor(h / 24);
   return d === 1 ? "ontem" : d < 30 ? `há ${d} dias` : new Date(t).toLocaleDateString("pt-BR");
 }
+
+/* =====================================================================
+ * AURORA Analytics — estatísticas de sites/cardápios publicados.
+ * Contagem leve e sem dados pessoais: só agregados diários por página
+ * (visitas + cliques no WhatsApp). Nenhum IP, user-agent ou cookie é
+ * gravado — ver app/api/stats/_server.ts e a migration
+ * ~/workspace/aurora-stats-migration.sql.
+ * Este bloco é PURO (sem imports de servidor): lib/stats.ts também é
+ * importado por páginas cliente (vendas/metas), então nada de service
+ * role aqui. A parte de servidor vive em app/api/stats/_server.ts.
+ * ===================================================================== */
+
+export type SiteStatKind = "view" | "whatsapp";
+
+/** Linha do dashboard (GET /api/stats/summary). */
+export interface SiteStatRow {
+  /** Nome do arquivo publicado (ex.: "bronze-...-....html") — chave única. */
+  path: string;
+  title: string;
+  kind: "site" | "menu";
+  url: string | null;
+  views: number;
+  whatsappClicks: number;
+  /** whatsappClicks / views em % (0 quando não houve visita). */
+  conversion: number;
+}
+
+export interface SiteStatsSummary {
+  days: number;
+  /** true quando a tabela de estatísticas ainda não existe no Supabase. */
+  tableMissing: boolean;
+  totals: { views: number; whatsappClicks: number; conversion: number; pages: number };
+  rows: SiteStatRow[];
+  /** Série diária (mais antigo → hoje) para o gráfico de barras. */
+  series: { date: string; label: string; views: number; whatsappClicks: number }[];
+}
+
+/** Caminhos de objeto do bucket `sites`: slug-stamp-rand.html (lib/sites.ts). */
+export const SAFE_SITE_PATH = /^[a-z0-9][a-z0-9-]{0,120}\.html$/;
+export const isSafeSitePath = (p: unknown): p is string =>
+  typeof p === "string" && SAFE_SITE_PATH.test(p);
+
+/** Extrai o path publicado de uma URL /sites/<path> (ou devolve null). */
+export function pathFromSiteUrl(url: unknown): string | null {
+  if (typeof url !== "string") return null;
+  const m = url.match(/\/sites\/([a-z0-9][a-z0-9-]{0,120}\.html)(?:[?#]|$)/i);
+  return m ? m[1].toLowerCase() : null;
+}
+
+/** Título legível a partir do path: tira stamp/rand finais e capitaliza. */
+export function prettifySitePath(path: string): string {
+  const base = path.replace(/\.html$/i, "").replace(/^cardapio-/, "");
+  const words = base.split("-").filter(Boolean);
+  // Remove os 2 últimos segmentos (stamp base36 + rand) quando parecem gerados.
+  const trimmed =
+    words.length > 2 && /^[a-z0-9]{6,}$/.test(words[words.length - 2]) && /^[a-z0-9]{4,8}$/.test(words[words.length - 1])
+      ? words.slice(0, -2)
+      : words;
+  const title = trimmed.join(" ").trim();
+  return title ? title.charAt(0).toUpperCase() + title.slice(1) : "Site publicado";
+}
+
+/** Conversão visitas → WhatsApp em % com 1 casa (0 sem visitas). */
+export const conversionPct = (views: number, clicks: number): number =>
+  views > 0 ? Math.round((clicks / views) * 1000) / 10 : 0;
+
+/** Teto do texto pré-preenchido do WhatsApp (anti-abuso no redirector). */
+export const WA_TEXT_MAX = 1000;
+/** Número válido p/ wa.me: só dígitos, 8–15 (E.164 sem o +). */
+export const isValidWaNumber = (n: unknown): n is string =>
+  typeof n === "string" && /^\d{8,15}$/.test(n);
+
+/**
+ * Reescreve os links de WhatsApp do HTML publicado para o redirector
+ * contador /api/stats/wa?slug=<path>&to=<numero>&text=<texto>, que
+ * conta o clique e faz 302 para o wa.me original (mesmo número/texto).
+ * Cobre wa.me/<num>?text=, api.whatsapp.com/send?phone=&text= e
+ * whatsapp://send?phone=&text=, com & ou &amp; no href.
+ * Idempotente: links já reescritos não casam com os padrões e ficam
+ * como estão. Número inválido → link original intocado (nunca quebra
+ * o botão do cliente). Sem JS: é só troca de href.
+ */
+export function rewriteWhatsAppLinks(html: string, path: string): string {
+  if (!html || !isSafeSitePath(path)) return html;
+  const slug = encodeURIComponent(path);
+  const build = (to: string, rawText: string | undefined): string | null => {
+    const digits = to.replace(/\D/g, "");
+    if (!isValidWaNumber(digits)) return null;
+    let text = "";
+    if (rawText) {
+      try { text = decodeURIComponent(rawText.replace(/\+/g, " ")); } catch { text = rawText; }
+      text = text.slice(0, WA_TEXT_MAX);
+    }
+    return `/api/stats/wa?slug=${slug}&amp;to=${digits}${text ? `&amp;text=${encodeURIComponent(text)}` : ""}`;
+  };
+  // wa.me/<numero>[?text=...]
+  let out = html.replace(
+    /https?:\/\/wa\.me\/(\+?[\d\s()-]{8,20})(?:\?text=([^"'<>\s]*))?/gi,
+    (whole, num: string, text?: string) => build(num, text) ?? whole
+  );
+  // api.whatsapp.com/send?phone=<num>[&text=...] (ordem phone/text varia)
+  out = out.replace(
+    /https?:\/\/api\.whatsapp\.com\/send\?([^"'<>\s]*)/gi,
+    (whole, qs: string) => {
+      const params = new URLSearchParams(qs.replace(/&amp;/g, "&"));
+      return build(params.get("phone") ?? "", params.get("text") ?? undefined) ?? whole;
+    }
+  );
+  // whatsapp://send?phone=<num>[&text=...]
+  out = out.replace(
+    /whatsapp:\/\/send\?([^"'<>\s]*)/gi,
+    (whole, qs: string) => {
+      const params = new URLSearchParams(qs.replace(/&amp;/g, "&"));
+      return build(params.get("phone") ?? "", params.get("text") ?? undefined) ?? whole;
+    }
+  );
+  return out;
+}

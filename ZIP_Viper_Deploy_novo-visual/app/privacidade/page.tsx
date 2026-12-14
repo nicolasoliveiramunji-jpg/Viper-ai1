@@ -85,8 +85,8 @@ export default function Privacidade() {
           ["Compartilhamento", "Não vendemos seus dados"],
           ["Exclusão", "Peça pelo e-mail de suporte"],
         ].map(([t, d], i) => (
-          <div key={t} className="card hover-lift p-4 animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
-            <p className="font-bold leading-snug">{t}</p>
+          <div key={t} className="card hover-lift p-4 min-w-0 animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
+            <p className="mono text-xs font-bold text-cyan-400" aria-hidden="true">{String(i + 1).padStart(2, "0")}</p><p className="font-bold leading-snug mt-1">{t}</p>
             <p className="hint mt-0.5">{d}</p>
           </div>
         ))}
@@ -95,7 +95,7 @@ export default function Privacidade() {
       <section className="space-y-4" aria-label="Política de Privacidade">
         {SECTIONS.map((s, i) => (
           <article key={s.title} className="card card-premium p-5 sm:p-6 fade-up" style={{ animationDelay: `${i * 40}ms` }}>
-            <h2 className="section-title">{s.title}</h2>
+            <p className="eyebrow">{String(i + 1).padStart(2, "0")} · Privacidade</p><h2 className="section-title mt-1">{s.title}</h2>
             {s.body.map((p) => (
               <p key={p.slice(0, 32)} className="text-sm text-zinc-300 leading-relaxed mt-2">
                 {p}
@@ -112,7 +112,7 @@ export default function Privacidade() {
           Para qualquer assunto sobre esta política, sobre os seus dados ou para pedir a exclusão da sua conta, escreva para o e-mail de suporte:
         </p>
         <p className="mt-3">
-          <a href="mailto:nicolasoliveiramunji@gmail.com" className="font-bold text-emerald-300 underline underline-offset-4 break-all">
+          <a href="mailto:nicolasoliveiramunji@gmail.com" className="font-bold text-cyan-300 underline underline-offset-4 break-all inline-flex min-h-[44px] items-center hover:text-cyan-200">
             nicolasoliveiramunji@gmail.com
           </a>
         </p>

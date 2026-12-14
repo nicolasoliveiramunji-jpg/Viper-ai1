@@ -586,21 +586,21 @@ export default function Leads() {
   const selectedPublishedUrl = selectedSites[0]?.url ?? "";
 
   return (
-    <div className="space-y-4 sm:space-y-6">
+    <div className="space-y-4 sm:space-y-6 page-enter">
       <PageHeader
         eyebrow="AURORA Leads · Base de contatos"
         title="AURORA Leads"
         description="Priorize pelo score, filtre a base e execute o próximo contato sem sair da lista."
         actions={leads.length > 0 ? (
           <>
-            <button type="button" onClick={exportCsv} disabled={!rows.length} className="btn-ghost min-h-[44px] !px-3.5 text-sm">
+            <button type="button" onClick={exportCsv} disabled={!rows.length} className="btn-ghost min-h-[44px] px-3.5 text-sm">
               ↓ Exportar CSV
             </button>
             <button
               type="button"
               onClick={() => { setSelectMode((value) => !value); setChecked(new Set()); }}
               aria-pressed={selectMode}
-              className={`${selectMode ? "btn" : "btn-ghost"} min-h-[44px] !px-3.5 text-sm`}
+              className={`${selectMode ? "btn" : "btn-ghost"} min-h-[44px] px-3.5 text-sm`}
             >
               {selectMode ? "Sair da seleção" : "Selecionar"}
             </button>
@@ -609,9 +609,9 @@ export default function Leads() {
       />
 
       {leadNotice && (
-        <div className="state-box state-error !py-3 !flex-row !items-center justify-between gap-3 text-left" role="alert">
+        <div className="state-box state-error flex-row flex-wrap items-center justify-between gap-3 px-4 py-3 text-left anim-slide-up" role="alert">
           <p className="text-sm text-zinc-300">{leadNotice}</p>
-          <button type="button" className="btn-ghost min-h-[44px] !py-1.5 text-sm shrink-0" onClick={() => setLeadNotice(null)}>Fechar</button>
+          <button type="button" className="btn-ghost px-4 text-sm shrink-0" onClick={() => setLeadNotice(null)}>Fechar</button>
         </div>
       )}
 
@@ -633,7 +633,7 @@ export default function Leads() {
                 key={stat.label}
                 type="button"
                 onClick={stat.action}
-                className="card stat-card min-w-0 p-3.5 sm:p-4 text-left animate-rise hover-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60"
+                className="card stat-card min-w-0 p-3.5 sm:p-4 text-left animate-rise hover-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
                 style={{ animationDelay: `${index * 55}ms` }}
                 aria-label={`Filtrar: ${stat.label}`}
               >
@@ -658,7 +658,7 @@ export default function Leads() {
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Buscar por nome, nicho, cidade ou telefone…"
-                  className="!mt-0 min-h-[48px] !rounded-xl !px-4 !text-[15px]"
+                  className="mt-0 min-h-[48px] rounded-xl px-4 text-[15px]"
                 />
               </label>
               <div className="flex gap-2.5">
@@ -667,7 +667,7 @@ export default function Leads() {
                   <select
                     value={sort}
                     onChange={(e) => setSort(e.target.value as SortKey)}
-                    className="!mt-0 min-h-[48px] !rounded-xl cursor-pointer"
+                    className="mt-0 min-h-[48px] rounded-xl cursor-pointer"
                     aria-label="Ordenar leads"
                   >
                     <option value="score">Maior score</option>
@@ -679,7 +679,7 @@ export default function Leads() {
                   type="button"
                   onClick={() => setFiltersOpen((value) => !value)}
                   aria-expanded={filtersOpen}
-                  className="btn-ghost min-h-[48px] shrink-0 !rounded-xl !px-3.5 text-sm md:hidden"
+                  className="btn-ghost min-h-[48px] shrink-0 rounded-xl px-3.5 text-sm md:hidden"
                 >
                   Filtros{activeFilterCount ? ` (${activeFilterCount})` : ""} {filtersOpen ? "▴" : "▾"}
                 </button>
@@ -693,13 +693,13 @@ export default function Leads() {
                   type="button"
                   onClick={filter.action}
                   aria-pressed={filter.active}
-                  className="chip min-h-[40px] shrink-0 !px-3.5 font-bold"
+                  className="chip min-h-[44px] shrink-0 px-3.5 font-bold"
                 >
                   {filter.label}
                 </button>
               ))}
               {filtersActive && (
-                <button type="button" onClick={clearFilters} className="chip min-h-[40px] shrink-0 !px-3.5 font-bold !text-red-200">
+                <button type="button" onClick={clearFilters} className="chip min-h-[44px] shrink-0 px-3.5 font-bold text-red-200">
                   Limpar tudo ✕
                 </button>
               )}
@@ -708,7 +708,7 @@ export default function Leads() {
             <div className={`${filtersOpen ? "grid" : "hidden"} mt-3 grid-cols-2 gap-2.5 border-t border-white/[0.07] pt-3.5 md:grid md:grid-cols-3 xl:grid-cols-6`}>
               <label>
                 <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Nicho</span>
-                <select value={nicheFilter} onChange={(e) => setNicheFilter(e.target.value)} className="!mt-0 min-h-[46px] cursor-pointer">
+                <select value={nicheFilter} onChange={(e) => setNicheFilter(e.target.value)} className="mt-0 min-h-[46px] cursor-pointer">
                   <option value="">Todos</option>
                   {ALL_NICHES.map((niche) => <option key={niche} value={niche}>{niche}</option>)}
                   <option value="__other__">Outro / não sei</option>
@@ -716,27 +716,27 @@ export default function Leads() {
               </label>
               <label>
                 <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Cidade</span>
-                <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="!mt-0 min-h-[46px] cursor-pointer">
+                <select value={cityFilter} onChange={(e) => setCityFilter(e.target.value)} className="mt-0 min-h-[46px] cursor-pointer">
                   <option value="">Todas</option>
                   {cities.map((city) => <option key={city} value={city}>{city}</option>)}
                 </select>
               </label>
               <label>
                 <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Score</span>
-                <select value={scoreFilter} onChange={(e) => setScoreFilter(e.target.value)} className="!mt-0 min-h-[46px] cursor-pointer">
+                <select value={scoreFilter} onChange={(e) => setScoreFilter(e.target.value)} className="mt-0 min-h-[46px] cursor-pointer">
                   {SCORE_FILTERS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                 </select>
               </label>
               <label>
                 <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Etapa</span>
-                <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className="!mt-0 min-h-[46px] cursor-pointer">
+                <select value={stageFilter} onChange={(e) => setStageFilter(e.target.value)} className="mt-0 min-h-[46px] cursor-pointer">
                   <option value="">Todas</option>
                   {STAGES.map(([stage]) => <option key={stage} value={stage}>{stage}</option>)}
                 </select>
               </label>
               <label>
                 <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Site</span>
-                <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value as SiteFilter)} className="!mt-0 min-h-[46px] cursor-pointer">
+                <select value={siteFilter} onChange={(e) => setSiteFilter(e.target.value as SiteFilter)} className="mt-0 min-h-[46px] cursor-pointer">
                   <option value="">Todos</option>
                   <option value="com">Com site</option>
                   <option value="sem">Sem site</option>
@@ -744,7 +744,7 @@ export default function Leads() {
               </label>
               <label>
                 <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-500">WhatsApp</span>
-                <select value={whatsappFilter} onChange={(e) => setWhatsappFilter(e.target.value as WhatsappFilter)} className="!mt-0 min-h-[46px] cursor-pointer">
+                <select value={whatsappFilter} onChange={(e) => setWhatsappFilter(e.target.value as WhatsappFilter)} className="mt-0 min-h-[46px] cursor-pointer">
                   <option value="">Todos</option>
                   <option value="com">Com WhatsApp</option>
                   <option value="sem">Sem WhatsApp</option>
@@ -765,25 +765,24 @@ export default function Leads() {
 
           {selectMode && (
             <section
-              className="sticky top-[4.35rem] z-30 rounded-2xl border border-emerald-400/30 p-3 shadow-[0_20px_44px_-20px_rgba(0,0,0,.95),0_0_30px_-14px_rgba(34,211,238,.55)]"
-              style={{ background: "#07100b" }}
+              className="aurora-solid sticky top-[4.35rem] z-30 rounded-2xl border border-cyan-400/35 p-3 shadow-pop anim-slide-up"
               aria-label="Ações em massa"
             >
               <div className="flex flex-wrap items-center gap-2">
                 <b className="mr-1 text-sm text-white tabular-nums">{checked.size} selecionado{checked.size === 1 ? "" : "s"}</b>
-                <button type="button" onClick={toggleVisible} disabled={!rows.length} className="btn-ghost min-h-[44px] !px-3 text-sm">
+                <button type="button" onClick={toggleVisible} disabled={!rows.length} className="btn-ghost min-h-[44px] px-3 text-sm">
                   {allVisibleChecked ? "Desmarcar visíveis" : "Selecionar visíveis"}
                 </button>
-                <button type="button" onClick={() => setChecked(new Set())} disabled={!checked.size} className="btn-ghost min-h-[44px] !px-3 text-sm">
+                <button type="button" onClick={() => setChecked(new Set())} disabled={!checked.size} className="btn-ghost min-h-[44px] px-3 text-sm">
                   Limpar
                 </button>
                 <label className="min-w-[170px] flex-1 sm:max-w-56">
                   <span className="sr-only">Etapa para os selecionados</span>
-                  <select value={bulkStage} onChange={(e) => setBulkStage(e.target.value)} className="!mt-0 min-h-[44px] cursor-pointer" aria-label="Etapa para os selecionados">
+                  <select value={bulkStage} onChange={(e) => setBulkStage(e.target.value)} className="mt-0 min-h-[44px] cursor-pointer" aria-label="Etapa para os selecionados">
                     {STAGES.map(([stage]) => <option key={stage} value={stage}>{stage}</option>)}
                   </select>
                 </label>
-                <button type="button" onClick={applyBulkStage} disabled={!checked.size || busyAction !== null} className="btn min-h-[44px] !px-3.5 text-sm">
+                <button type="button" onClick={applyBulkStage} disabled={!checked.size || busyAction !== null} className="btn min-h-[44px] px-3.5 text-sm">
                   {busyAction === "bulk-stage" ? "Movendo…" : "Mudar etapa"}
                 </button>
                 <button
@@ -793,7 +792,7 @@ export default function Leads() {
                     ids: Array.from(checked),
                     label: `${checked.size} ${checked.size === 1 ? "lead selecionado" : "leads selecionados"}`,
                   })}
-                  className="btn-danger min-h-[44px] !px-3.5 text-sm"
+                  className="btn-danger min-h-[44px] px-3.5 text-sm"
                 >
                   Excluir selecionados
                 </button>
@@ -821,7 +820,7 @@ export default function Leads() {
                 return (
                   <article
                     key={lead.id}
-                    className={`card relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${checked.has(lead.id) ? "!border-emerald-400/60" : ""}`}
+                    className={`card relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
                     style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
                   >
                     <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: color }} aria-hidden="true" />
@@ -832,7 +831,7 @@ export default function Leads() {
                             type="checkbox"
                             checked={checked.has(lead.id)}
                             onChange={() => toggleChecked(lead.id)}
-                            className="h-5 w-5 accent-emerald-400"
+                            className="h-5 w-5 accent-cyan-400"
                           />
                         </label>
                       )}
@@ -848,7 +847,7 @@ export default function Leads() {
                           <button
                             type="button"
                             onClick={() => setSelectedId(lead.id)}
-                            className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400/60 rounded-lg"
+                            className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg"
                             aria-label={`Ver detalhe de ${lead.name}`}
                           >
                             <span className="block break-words text-[16px] font-bold leading-snug tracking-tight text-white">{lead.name}</span>
@@ -873,18 +872,18 @@ export default function Leads() {
                             {scoreLabel(lead.score)}
                           </span>
                           {publishedUrl ? (
-                            <a href={externalUrl(publishedUrl)} target="_blank" rel="noopener noreferrer" className="badge badge-green min-h-[28px]">✓ Site online ↗</a>
+                            <a href={externalUrl(publishedUrl)} target="_blank" rel="noopener noreferrer" className="badge badge-green min-h-[32px] px-2.5">✓ Site online ↗</a>
                           ) : lead.has_published_site ? (
                             <span className="badge badge-green">✓ Site online</span>
                           ) : lead.hasSite ? (
                             <span className="badge badge-green">✓ Site criado</span>
                           ) : lead.website ? (
-                            <a href={externalUrl(lead.website)} target="_blank" rel="noopener noreferrer" className="badge badge-gray min-h-[28px]">Site atual ↗</a>
+                            <a href={externalUrl(lead.website)} target="_blank" rel="noopener noreferrer" className="badge badge-gray min-h-[32px] px-2.5">Site atual ↗</a>
                           ) : (
                             <span className="badge badge-amber">Sem site</span>
                           )}
                           {followUp && (
-                            <span className={`badge ${followUp.tone === "red" ? "!border-red-400/40 !bg-red-500/10 !text-red-200" : followUp.tone === "amber" ? "badge-amber" : "badge-gray"}`}>
+                            <span className={`badge ${followUp.tone === "red" ? "border-red-400/40 bg-red-500/10 text-red-200" : followUp.tone === "amber" ? "badge-amber" : "badge-gray"}`}>
                               ◷ {followUp.label}
                             </span>
                           )}
@@ -913,7 +912,7 @@ export default function Leads() {
                           href={`https://wa.me/${wa}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="contact-btn contact-wpp min-h-[44px] flex-1 justify-center whitespace-nowrap !px-3 text-sm"
+                          className="contact-btn contact-wpp min-h-[44px] flex-1 justify-center whitespace-nowrap px-3 text-sm"
                         >
                           WhatsApp
                         </a>
@@ -921,7 +920,7 @@ export default function Leads() {
                       {lead.phone && (
                         <a
                           href={`tel:+${waDigits(lead.phone)}`}
-                          className="contact-btn contact-tel min-h-[44px] flex-1 justify-center whitespace-nowrap !px-3 text-sm"
+                          className="contact-btn contact-tel min-h-[44px] flex-1 justify-center whitespace-nowrap px-3 text-sm"
                         >
                           Ligar
                         </a>
@@ -930,21 +929,21 @@ export default function Leads() {
                         <button
                           type="button"
                           onClick={() => void copyPhone(lead)}
-                          className="btn-ghost min-h-[44px] flex-1 !px-3 text-sm"
+                          className="btn-ghost min-h-[44px] flex-1 px-3 text-sm"
                         >
                           Copiar telefone
                         </button>
                       )}
                       <Link
                         href={`/studio?lead=${lead.id}`}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-emerald-400/50 bg-emerald-500/10 px-3 text-sm font-bold text-emerald-300 transition hover:border-emerald-400/70 hover:bg-emerald-500/20 active:scale-[.98]"
+                        className="inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-cyan-400/50 bg-cyan-500/10 px-3 text-sm font-bold text-[#a5f3fc] transition hover:border-cyan-400/70 hover:bg-cyan-500/20 active:scale-[.98]"
                       >
                         ✦ Criar site
                       </Link>
                       <button
                         type="button"
                         onClick={() => setSelectedId(lead.id)}
-                        className="btn-ghost min-h-[44px] flex-1 !px-3 text-sm"
+                        className="btn-ghost min-h-[44px] flex-1 px-3 text-sm"
                       >
                         Opções
                       </button>
@@ -1041,7 +1040,7 @@ export default function Leads() {
               <p className="hint mt-2">Criar site abre o Studio com os dados deste lead já preenchidos.</p>
             </section>
 
-            <section className="rounded-2xl border border-white/[0.08] bg-black/25 p-4">
+            <section className="rounded-2xl border border-white/[0.08] bg-black/25 p-4 sm:p-5">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div>
                   <h3 className="section-title">Etapa no funil</h3>
@@ -1053,7 +1052,7 @@ export default function Leads() {
                     value={selected.stage}
                     disabled={busyAction !== null}
                     onChange={(e) => void changeStage(selected, e.target.value)}
-                    className="!mt-0 min-h-[48px] cursor-pointer"
+                    className="mt-0 min-h-[48px] cursor-pointer"
                     aria-label={`Mudar etapa de ${selected.name}`}
                   >
                     {STAGES.map(([stage]) => <option key={stage} value={stage}>{stage}</option>)}
@@ -1062,65 +1061,65 @@ export default function Leads() {
               </div>
             </section>
 
-            <div className="divider !my-0" aria-hidden="true" />
+            <div className="divider my-0" aria-hidden="true" />
 
             <section>
               <h3 className="section-title mb-3">Por que esse score?</h3>
               <ul className="space-y-1">
                 {detail.hasStoredReasons && (
-                  <li className="list-row !items-start !gap-2.5 !px-2.5 !py-2 text-sm leading-relaxed text-zinc-300">
+                  <li className="list-row items-start gap-2.5 px-2.5 py-2 text-sm leading-relaxed text-zinc-300">
                     <span className="shrink-0 text-zinc-500">•</span>
                     <span><b className="text-zinc-100">35 · Base</b> — todo lead começa com 35 pontos</span>
                   </li>
                 )}
                 {detail.reasons.map((reason, index) => (
-                  <li key={index} className="list-row !items-start !gap-2.5 !px-2.5 !py-2 text-sm leading-relaxed text-zinc-300">
-                    <span className={`shrink-0 ${detail.hasStoredReasons ? "text-emerald-400" : "text-zinc-500"}`}>
+                  <li key={index} className="list-row items-start gap-2.5 px-2.5 py-2 text-sm leading-relaxed text-zinc-300">
+                    <span className={`shrink-0 ${detail.hasStoredReasons ? "text-[#22d3ee]" : "text-zinc-500"}`}>
                       {detail.hasStoredReasons ? "✓" : "•"}
                     </span>
                     <span>{reason}</span>
                   </li>
                 ))}
-                <li className="list-row justify-between !gap-2.5 border-t border-white/10 !px-2.5 !py-2 text-sm">
+                <li className="list-row justify-between gap-2.5 border-t border-white/10 px-2.5 py-2 text-sm">
                   <span className="font-bold text-zinc-100">Total</span>
-                  <b className="mono text-base text-emerald-400">{detail.score}</b>
+                  <b className="mono text-base text-[#22d3ee]">{detail.score}</b>
                 </li>
               </ul>
             </section>
 
-            <div className="divider !my-0" aria-hidden="true" />
+            <div className="divider my-0" aria-hidden="true" />
 
             <section>
               <h3 className="section-title mb-3">Dados e verificação</h3>
               <div className="grid gap-2.5 text-sm sm:grid-cols-2">
                 {sameNumber ? (
-                  <div className="rounded-xl border border-white/10 bg-black/30 p-3.5">
+                  <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-3.5 transition-colors hover:border-cyan-400/30">
                     <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">WhatsApp / Telefone</div>
                     <b className="mt-1 block break-words leading-snug">{selected.whatsapp ?? selected.phone ?? "—"}</b>
                   </div>
                 ) : (
                   <>
-                    <div className="rounded-xl border border-white/10 bg-black/30 p-3.5">
+                    <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-3.5 transition-colors hover:border-cyan-400/30">
                       <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">Telefone</div>
                       <b className="mt-1 block break-words leading-snug">{selected.phone ?? "—"}</b>
                     </div>
-                    <div className="rounded-xl border border-white/10 bg-black/30 p-3.5">
+                    <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-3.5 transition-colors hover:border-cyan-400/30">
                       <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">WhatsApp</div>
                       <b className="mt-1 block break-words leading-snug">{selected.whatsapp ?? "—"}</b>
                     </div>
                   </>
                 )}
-                <div className="rounded-xl border border-white/10 bg-black/30 p-3.5">
+                <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-3.5 transition-colors hover:border-cyan-400/30">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">Instagram</div>
                   {instagramUrl(selected.instagram) ? (
-                    <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="mt-1 block break-words font-bold leading-snug text-emerald-300 hover:text-emerald-200">
+                    <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="mt-1 block break-words font-bold leading-snug text-[#a5f3fc] hover:opacity-80">
                       {selected.instagram} ↗
                     </a>
                   ) : (
                     <b className="mt-1 block break-words leading-snug">{selected.instagram ?? "—"}</b>
                   )}
                 </div>
-                <div className="rounded-xl border border-white/10 bg-black/30 p-3.5">
+                <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-3.5 transition-colors hover:border-cyan-400/30">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">Avaliação</div>
                   <b className="mt-1 block leading-snug">
                     {typeof selected.rating === "number"
@@ -1128,10 +1127,10 @@ export default function Leads() {
                       : "—"}
                   </b>
                 </div>
-                <div className="rounded-xl border border-white/10 bg-black/30 p-3.5 sm:col-span-2">
+                <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-3.5 transition-colors hover:border-cyan-400/30 sm:col-span-2">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">Site atual da empresa</div>
                   {selected.website ? (
-                    <a href={externalUrl(selected.website)} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all font-bold leading-snug text-emerald-300 hover:text-emerald-200">
+                    <a href={externalUrl(selected.website)} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all font-bold leading-snug text-[#a5f3fc] hover:opacity-80">
                       {selected.website} ↗
                     </a>
                   ) : (
@@ -1155,8 +1154,8 @@ export default function Leads() {
                     : "Sem site atual cadastrado para verificar."}
                 </p>
                 {verify.status === "done" && (
-                  <div className="mt-2.5 space-y-1 rounded-xl border border-emerald-400/30 bg-emerald-500/10 p-3.5 text-sm">
-                    <p className="font-bold text-emerald-300">
+                  <div className="mt-2.5 space-y-1 rounded-xl border border-cyan-400/30 bg-cyan-500/10 p-3.5 text-sm">
+                    <p className="font-bold text-[#a5f3fc]">
                       ✓ Verificado{verify.verifiedAt ? ` · ${new Date(verify.verifiedAt).toLocaleDateString("pt-BR")}` : ""}
                     </p>
                     <p className="text-zinc-300">
@@ -1172,7 +1171,7 @@ export default function Leads() {
               </div>
             </section>
 
-            <div className="divider !my-0" aria-hidden="true" />
+            <div className="divider my-0" aria-hidden="true" />
 
             <section className="grid gap-5 md:grid-cols-2">
               <div>
@@ -1185,7 +1184,7 @@ export default function Leads() {
                   aria-label={`Anotações de ${selected.name}`}
                 />
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <button type="button" className="btn min-h-[44px] !px-4 text-sm" onClick={saveNotes} disabled={savingNotes}>
+                  <button type="button" className="btn min-h-[44px] px-4 text-sm" onClick={saveNotes} disabled={savingNotes}>
                     {savingNotes ? "Salvando…" : "Salvar anotação"}
                   </button>
                   {notesMsg && <span className="text-xs text-zinc-400">{notesMsg}</span>}
@@ -1206,7 +1205,7 @@ export default function Leads() {
                 </label>
                 <p className="hint mt-1.5">Quando a data chegar, o lead entra nos follow-ups de hoje.</p>
                 <div className="mt-2 flex flex-wrap items-center gap-2">
-                  <button type="button" className="btn min-h-[44px] !px-4 text-sm" onClick={saveContact} disabled={savingContact}>
+                  <button type="button" className="btn min-h-[44px] px-4 text-sm" onClick={saveContact} disabled={savingContact}>
                     {savingContact ? "Salvando…" : "Salvar lembrete"}
                   </button>
                   {contactDraft && (
@@ -1219,7 +1218,7 @@ export default function Leads() {
               </div>
             </section>
 
-            <div className="divider !my-0" aria-hidden="true" />
+            <div className="divider my-0" aria-hidden="true" />
 
             <section>
               <h3 className="section-title mb-3">Site publicado</h3>
@@ -1231,7 +1230,7 @@ export default function Leads() {
                       href={externalUrl(site.url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex min-h-[52px] items-center justify-between gap-2 rounded-xl border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-3 text-sm font-bold text-emerald-300 transition hover:bg-emerald-500/20"
+                      className="flex min-h-[52px] items-center justify-between gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-3 text-sm font-bold text-[#a5f3fc] transition hover:bg-cyan-500/20"
                     >
                       <span className="shrink-0">Ver site online ↗</span>
                       <span className="min-w-0 truncate text-xs font-normal text-zinc-400">{site.url}</span>
@@ -1250,7 +1249,7 @@ export default function Leads() {
             <section className="rounded-2xl border border-red-400/25 bg-red-500/[0.05] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="section-title !text-red-100">Excluir lead</h3>
+                  <h3 className="section-title text-red-100">Excluir lead</h3>
                   <p className="hint mt-1">Remove este lead da sua base. Essa ação pede confirmação.</p>
                 </div>
                 <button

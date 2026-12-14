@@ -15,6 +15,8 @@ import { ensureOwnProfile } from "../../lib/profile";
 import { withTimeout, SLOW_NETWORK_MSG } from "../../lib/timeout";
 import Toast, { type ToastData } from "../../components/Toast";
 import { PLANS, type PlanId } from "../../lib/plans";
+import PageHeader from "../../components/ui/PageHeader";
+import EmptyState from "../../components/ui/EmptyState";
 
 type UserStatus = "pending" | "active" | "blocked";
 type PlanStatus = "active" | "expired" | "none";
@@ -356,9 +358,9 @@ export default function Admin() {
     return (
       <div className="page-enter flex justify-center px-1 py-6">
         <div className="card card-premium p-6 sm:p-8 w-full max-w-lg fade-up">
-          <div className="state-box state-error !border-red-500/30">
+          <div className="state-box state-error border-red-500/30">
             <div className="state-icon" aria-hidden="true">!</div>
-            <p className="eyebrow !justify-center">CONFIGURAÇÃO FALTANDO</p>
+            <p className="eyebrow justify-center">CONFIGURAÇÃO FALTANDO</p>
             <h1 className="text-2xl font-black">Painel do Dono</h1>
             <p className="text-sm text-zinc-300 leading-relaxed">O Supabase não está configurado neste ambiente, então o painel administrativo não pode verificar quem é dono. Configure NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY (veja o README) e recarregue.</p>
           </div>
@@ -373,7 +375,7 @@ export default function Admin() {
         <div className="card card-premium p-6 sm:p-8 w-full max-w-lg fade-up">
           <div className="state-box">
             <div className="state-icon" aria-hidden="true">→</div>
-            <p className="eyebrow !justify-center">ÁREA RESTRITA</p>
+            <p className="eyebrow justify-center">ÁREA RESTRITA</p>
             <h1 className="text-2xl font-black">Painel do Dono</h1>
             <p className="text-sm text-zinc-300 leading-relaxed">Área só para o dono. Faça login para continuar — o acesso é verificado no servidor pela função (role) do seu usuário no Supabase.</p>
             <Link href="/login" className="btn btn-shine">Ir para o login</Link>
@@ -387,9 +389,9 @@ export default function Admin() {
     return (
       <div className="page-enter flex justify-center px-1 py-6">
         <div className="card card-premium p-6 sm:p-8 w-full max-w-lg fade-up">
-          <div className="state-box state-error !border-red-500/30">
+          <div className="state-box state-error border-red-500/30">
             <div className="state-icon" aria-hidden="true">✕</div>
-            <p className="eyebrow !justify-center">ACESSO NEGADO</p>
+            <p className="eyebrow justify-center">ACESSO NEGADO</p>
             <h1 className="text-2xl font-black">Acesso restrito</h1>
             <p className="text-sm text-zinc-300 leading-relaxed">{denyMsg} Esta área é só para o dono (role <code>owner</code> na tabela <code>profiles</code> do Supabase). Se você é o dono, verifique a role do seu usuário no Supabase.</p>
             <Link href="/" className="btn-ghost">Voltar para a Central</Link>
@@ -421,34 +423,34 @@ export default function Admin() {
       <>
         {u.role === "owner" ? (
           <span className="inline-flex items-center gap-1.5 text-xs text-zinc-500">
-            <span className="icon-chip !w-6 !h-6 !text-[11px]" aria-hidden="true">◆</span>
+            <span className="icon-chip w-6 h-6 text-[11px]" aria-hidden="true">◆</span>
             Conta do dono
           </span>
         ) : (
           <div className="flex flex-wrap gap-1.5 items-center">
             {u.status === "pending" && (
               <>
-                <button className="btn btn-shine !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "approve")}>Aprovar</button>
-                <button className="btn-danger !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "reject")}>Recusar</button>
+                <button className="btn btn-shine py-1.5 px-3 text-xs" disabled={busy} onClick={() => doAction(u, "approve")}>Aprovar</button>
+                <button className="btn-danger py-1.5 px-3 text-xs" disabled={busy} onClick={() => doAction(u, "reject")}>Recusar</button>
               </>
             )}
             {u.status === "active" && (
-              <button className="btn-danger !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "block")}>Bloquear</button>
+              <button className="btn-danger py-1.5 px-3 text-xs" disabled={busy} onClick={() => doAction(u, "block")}>Bloquear</button>
             )}
             {u.status === "blocked" && (
-              <button className="btn btn-shine !py-1.5 !px-3 text-xs" disabled={busy} onClick={() => doAction(u, "unblock")}>Desbloquear</button>
+              <button className="btn btn-shine py-1.5 px-3 text-xs" disabled={busy} onClick={() => doAction(u, "unblock")}>Desbloquear</button>
             )}
             <select
               aria-label={`Trocar plano de ${u.email ?? u.name ?? "usuário"}`}
               value={pick}
               disabled={busy}
               onChange={(e) => setPlanPick({ ...planPick, [u.id]: e.target.value as PlanId })}
-              style={{ width: "auto", marginTop: 0, padding: ".4rem .5rem", fontSize: ".8rem" }}
+              style={{ width: "auto", marginTop: 0, padding: ".4rem .5rem", fontSize: ".8rem", minHeight: "44px" }}
             >
               {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               {!u.plan && <option value="" disabled>Escolher plano…</option>}
             </select>
-            <button className="btn-ghost !py-1.5 !px-3 text-xs" disabled={busy || !pick || pick === u.plan} onClick={() => { if (pick) void doAction(u, "set_plan", pick); }}>Aplicar plano</button>
+            <button className="btn-ghost py-1.5 px-3 text-xs" disabled={busy || !pick || pick === u.plan} onClick={() => { if (pick) void doAction(u, "set_plan", pick); }}>Aplicar plano</button>
           </div>
         )}
       </>
@@ -464,9 +466,9 @@ export default function Admin() {
           style={{ border: "2px solid rgba(255,90,90,.7)", background: "rgba(255,60,60,.10)", boxShadow: "0 0 32px -8px rgba(255,60,60,.45)" }}
         >
           <div className="flex items-start gap-3">
-            <span className="icon-chip !w-10 !h-10 shrink-0 !text-lg !text-red-300 !border-red-500/40 !bg-red-500/10" aria-hidden="true">⛔</span>
+            <span className="icon-chip w-10 h-10 shrink-0 text-lg text-red-300 border-red-500/40 bg-red-500/10" aria-hidden="true">⛔</span>
             <div className="min-w-0">
-              <p className="eyebrow !text-red-300">AÇÃO NECESSÁRIA — NADA SERÁ APROVADO ATÉ CORRIGIR</p>
+              <p className="eyebrow text-red-300">AÇÃO NECESSÁRIA — NADA SERÁ APROVADO ATÉ CORRIGIR</p>
               <p className="font-black text-lg leading-snug text-red-300 mt-1">APROVAÇÃO IMPOSSÍVEL NO MOMENTO — CHAVE DE SERVIÇO INVÁLIDA</p>
             </div>
           </div>
@@ -479,46 +481,43 @@ export default function Admin() {
             Para corrigir: Supabase → Settings → API Keys → copie a chave <b>service_role</b> (secret) → Vercel → projeto viperai → Settings → Environment Variables → <b>SUPABASE_SERVICE_ROLE_KEY</b> → cole e salve → Deployments → Redeploy. Depois volte aqui e clique em “Recarregar lista”.
           </p>
           <div className="flex flex-wrap gap-2 pt-1">
-            <button className="btn !py-2" onClick={testHealth} disabled={healthBusy}>{healthBusy ? "Testando…" : "Testar conexão com o banco"}</button>
-            <button className="btn-ghost !py-2" onClick={() => { void loadUsers(); void loadAudit(); }} disabled={loading}>{loading ? "Carregando…" : "Recarregar lista"}</button>
+            <button className="btn py-2" onClick={testHealth} disabled={healthBusy}>{healthBusy ? "Testando…" : "Testar conexão com o banco"}</button>
+            <button className="btn-ghost py-2" onClick={() => { void loadUsers(); void loadAudit(); }} disabled={loading}>{loading ? "Carregando…" : "Recarregar lista"}</button>
           </div>
         </div>
       )}
 
-      <header className="card card-premium p-5 sm:p-6 space-y-4 fade-up">
-        <div className="flex items-start gap-3">
-          <span className="icon-chip !w-11 !h-11 shrink-0 !text-xl" aria-hidden="true">◆</span>
-          <div className="min-w-0">
-            <p className="eyebrow">ADMINISTRAÇÃO · ACESSO RESTRITO AO DONO</p>
-            <h1 className="text-2xl sm:text-3xl font-black leading-tight mt-1">Painel do Dono</h1>
-            <p className="text-sm text-zinc-400 mt-1 leading-relaxed">Gerencie clientes, planos e aprovações. Toda ação é verificada no servidor e registrada no histórico de auditoria.</p>
-            {myEmail && (
-              <p className="text-xs text-zinc-500 mt-2 flex flex-wrap items-center gap-2">
-                <span className="avatar avatar-sm" aria-hidden="true">{(myEmail[0] ?? "?").toUpperCase()}</span>
-                <span className="min-w-0">Logado como <b className="text-zinc-300 break-all">{myEmail}</b> (dono) — as aprovações valem para os outros usuários, nunca para a sua própria conta.</span>
-              </p>
-            )}
+      <PageHeader
+        eyebrow="Administração · Acesso restrito ao dono"
+        title="Painel do Dono"
+        description="Gerencie clientes, planos e aprovações. Toda ação é verificada no servidor e registrada no histórico de auditoria."
+        actions={
+          <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Ações do painel">
+            <button className="btn-ghost" onClick={testHealth} disabled={healthBusy}>{healthBusy ? "Testando…" : "Testar conexão"}</button>
+            <button className="btn-ghost" onClick={() => { void loadUsers(); void loadAudit(); }} disabled={loading}>{loading ? "Carregando…" : "Recarregar lista"}</button>
+            <Link href="/config" className="btn-ghost">Gerenciar planos</Link>
+            <Link href="/central" className="btn-ghost">Central de Vendas</Link>
+            <button className="btn-ghost" onClick={checkExpiry} disabled={checkingExpiry}>{checkingExpiry ? "Conferindo…" : "Verificar expirações"}</button>
           </div>
-        </div>
-        <div className="divider" aria-hidden="true" />
-        <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Ações do painel">
-          <button className="btn-ghost" onClick={testHealth} disabled={healthBusy}>{healthBusy ? "Testando…" : "Testar conexão"}</button>
-          <button className="btn-ghost" onClick={() => { void loadUsers(); void loadAudit(); }} disabled={loading}>{loading ? "Carregando…" : "Recarregar lista"}</button>
-          <Link href="/config" className="btn-ghost">Gerenciar planos</Link>
-          <Link href="/central" className="btn-ghost">Central de Vendas</Link>
-          <button className="btn-ghost" onClick={checkExpiry} disabled={checkingExpiry}>{checkingExpiry ? "Conferindo…" : "Verificar expirações"}</button>
-        </div>
-      </header>
+        }
+      />
+      {myEmail && (
+        <p className="card list-row px-4 py-3 text-xs text-zinc-500 fade-up">
+          <span className="avatar avatar-sm shrink-0" aria-hidden="true">{(myEmail[0] ?? "?").toUpperCase()}</span>
+          <span className="min-w-0">Logado como <b className="text-zinc-300 break-all">{myEmail}</b> (dono) — as aprovações valem para os outros usuários, nunca para a sua própria conta.</span>
+          <span className="badge badge-green shrink-0 ml-auto">DONO</span>
+        </p>
+      )}
 
-      {expiryMsg && <p className="text-sm text-emerald-300 card !border-emerald-500/40 p-3 fade-up" role="status">{expiryMsg}</p>}
-      {error && <p className="text-sm text-red-300 card !border-red-500/40 p-3 fade-up" role="alert">{error}</p>}
+      {expiryMsg && <p className="text-sm text-cyan-200 card border-cyan-500/40 bg-cyan-500/10 p-3 fade-up" role="status">{expiryMsg}</p>}
+      {error && <p className="text-sm text-red-300 card border-red-500/40 p-3 fade-up" role="alert">{error}</p>}
       {health && (
-        <p className="text-sm card p-3 fade-up" role="status" style={{ color: health.ok ? "#a5f3fc" : "#ffb4b4", borderColor: health.ok ? "rgba(34,211,238,.4)" : "rgba(255,80,80,.4)" }}>
+        <p className={`text-sm card p-3 fade-up ${health.ok ? "text-cyan-200 border-cyan-500/40 bg-cyan-500/10" : "text-red-300 border-red-500/40 bg-red-500/10"}`} role="status">
           {health.ok ? "✅ " : "❌ "}{health.message}
         </p>
       )}
       {health?.rlsCheck === "warning" && health.rlsOffTables && health.rlsOffTables.length > 0 && (
-        <p className="text-sm card p-3 fade-up" role="alert" style={{ color: "#ffd479", borderColor: "rgba(255,190,60,.5)" }}>
+        <p className="text-sm card p-3 fade-up text-amber-300 border-amber-400/50 bg-amber-400/10" role="alert">
           ⚠️ RLS desligado ou sem políticas nas tabelas: {health.rlsOffTables.join(", ")}. Sem RLS, os dados dessas tabelas podem ficar expostos — revise as políticas no Supabase.
         </p>
       )}
@@ -527,7 +526,7 @@ export default function Admin() {
         {statCards.map(([label, value, desc, tone], i) => (
           <div
             key={label}
-            className={`card stat-card hover-lift p-4 anim-slide-up ${tone === "attention" ? "!border-amber-400/50" : tone === "danger" ? "!border-red-500/40" : ""}`}
+            className={`card stat-card hover-lift p-4 anim-slide-up ${tone === "attention" ? "border-amber-400/50" : tone === "danger" ? "border-red-500/40" : ""}`}
             style={{
               animationDelay: `${i * 50}ms`,
               ...(tone === "attention" ? { background: "rgba(255,190,60,.06)", boxShadow: "0 0 28px -10px rgba(255,190,60,.45)" } : {}),
@@ -538,7 +537,7 @@ export default function Admin() {
               {tone === "attention" && <span className="badge badge-amber shrink-0">Decisão</span>}
               {tone === "danger" && Number(value) > 0 && <span className="badge border-red-500/40 bg-red-500/10 text-red-300 shrink-0">Atenção</span>}
             </div>
-            <div className={`mono text-3xl font-bold mt-1 ${tone === "attention" ? "text-amber-300" : tone === "danger" ? "text-red-300" : "text-emerald-400"}`}>{value}</div>
+            <div className={`mono text-3xl font-bold mt-1 ${tone === "attention" ? "text-amber-300" : tone === "danger" ? "text-red-300" : "text-cyan-400"}`}>{value}</div>
             <div className="text-[11px] text-zinc-500 mt-1 leading-snug">{desc}</div>
           </div>
         ))}
@@ -551,8 +550,8 @@ export default function Admin() {
             A API devolveu {Array.isArray(rawUsers.users) ? rawUsers.users.length : 0} usuário(s) · total {stats?.total ?? "—"} · pendentes {stats?.pending ?? "—"} · ativos {stats?.active ?? "—"} · bloqueados {stats?.blocked ?? "—"} · chave de serviço inválida: {serviceKeyInvalid ? "sim" : "não"} · papel da chave: {rawUsers.serviceKeyRole ?? "—"} · e-mails indisponíveis: {rawUsers.emailsUnavailable ? "sim" : "não"}
           </p>
           <details>
-            <summary className="text-sm text-emerald-300 cursor-pointer">Ver resposta bruta da API</summary>
-            <pre className="text-xs whitespace-pre-wrap break-all mt-2">{JSON.stringify(rawUsers, null, 2)}</pre>
+            <summary className="text-sm text-cyan-300 cursor-pointer flex min-h-[44px] items-center">Ver resposta bruta da API</summary>
+            <pre className="text-xs whitespace-pre-wrap break-all mt-2 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-black/30 p-3">{JSON.stringify(rawUsers, null, 2)}</pre>
           </details>
         </section>
       )}
@@ -572,7 +571,7 @@ export default function Admin() {
             Pesquisar por nome ou e-mail
             <input type="text" placeholder="Ex.: maria@email.com" value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
-          <label>
+          <label className="flex-1 min-w-[10rem]">
             Status
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
               <option value="all">Todos os status</option>
@@ -581,26 +580,22 @@ export default function Admin() {
               <option value="blocked">Bloqueados</option>
             </select>
           </label>
-          <label>
+          <label className="flex-1 min-w-[10rem]">
             Plano
             <select value={planFilter} onChange={(e) => setPlanFilter(e.target.value)}>
               <option value="all">Todos os planos</option>
               {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
-          <button className="btn-ghost" onClick={() => { setSearch(""); setStatusFilter("all"); setPlanFilter("all"); }}>Limpar filtros</button>
+          <button className="btn-ghost w-full sm:w-auto" onClick={() => { setSearch(""); setStatusFilter("all"); setPlanFilter("all"); }}>Limpar filtros</button>
         </div>
 
         {loading ? (
-          <div className="space-y-2" aria-label="Carregando usuários">
+          <div className="space-y-2" role="status" aria-label="Carregando usuários">
             {[0, 1, 2].map((i) => <div key={i} className="skeleton h-12 w-full" />)}
           </div>
         ) : users.length === 0 ? (
-          <div className="state-box">
-            <div className="state-icon" aria-hidden="true">○</div>
-            <p className="font-bold">Nenhum usuário encontrado</p>
-            <p className="text-sm text-zinc-400">{serviceKeyInvalid ? "Corrija a chave de serviço no aviso acima e clique em “Recarregar lista”." : "Ajuste a busca ou os filtros — ou aguarde o primeiro cadastro."}</p>
-          </div>
+          <EmptyState title="Nenhum usuário encontrado" description={serviceKeyInvalid ? "Corrija a chave de serviço no aviso acima e clique em “Recarregar lista”." : "Ajuste a busca ou os filtros — ou aguarde o primeiro cadastro."} />
         ) : (
           <>
           <div className="tbl-wrap hidden md:block -mx-1">
@@ -680,16 +675,13 @@ export default function Admin() {
         </div>
         {auditWarning && <p className="text-sm text-amber-300">{auditWarning}</p>}
         {audit.length === 0 ? (
-          <div className="state-box">
-            <div className="state-icon" aria-hidden="true">≡</div>
-            <p className="text-sm text-zinc-400">Nenhuma ação administrativa registrada ainda.</p>
-          </div>
+          <EmptyState title="Histórico vazio" description="Nenhuma ação administrativa registrada ainda." />
         ) : (
           <ul className="text-sm max-h-80 overflow-y-auto">
             {audit.map((a) => (
-              <li key={a.id} className="list-row flex-wrap !items-baseline gap-x-3 gap-y-0.5 border-b border-white/5 pb-2.5 mb-2.5 last:border-0 last:mb-0 last:pb-0">
+              <li key={a.id} className="list-row flex-wrap items-baseline gap-x-3 gap-y-1 border-b border-white/5 px-2 pb-2.5 mb-2.5 last:border-0 last:mb-0 last:pb-0">
                 <span className="text-zinc-500 text-xs mono shrink-0">{fmtDate(a.created_at)}</span>
-                <b className="text-white">{ACTION_LABEL[a.action] ?? a.action}</b>
+                <b className="text-white break-words min-w-0">{ACTION_LABEL[a.action] ?? a.action}</b>
                 <span className="text-zinc-400 break-all">{a.target_email ?? a.target_name ?? (a.target_user_id ? `usuário ${a.target_user_id.slice(0, 8)}…` : "")}</span>
                 {a.details && typeof a.details === "object" && (a.details as any).previousPlan && (
                   <span className="badge badge-gray">plano anterior: {String((a.details as any).previousPlan)}</span>

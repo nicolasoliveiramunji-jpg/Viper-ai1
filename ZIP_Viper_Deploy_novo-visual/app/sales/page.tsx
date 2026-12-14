@@ -12,7 +12,7 @@ export default function Sales() {
   const { data: sales, loading, error, reload } = useLoad<Sale[]>(listSales, []);
   const t = totals(sales);
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 page-enter">
       <PageHeader eyebrow="AURORA Sales · Consulta" title="AURORA Sales" description={<>Consulte as vendas e o faturamento. Para registrar uma nova venda, use a <b className="text-zinc-200">Central de Vendas</b>.</>} />
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="animate-rise hover-lift [&>div]:h-full" style={{ animationDelay: "0ms" }}>
@@ -29,7 +29,7 @@ export default function Sales() {
         </div>
       </div>
       {loading && !sales.length ? <SkeletonList rows={3} /> : error ? <ErrorBox message={error} onRetry={reload} /> : sales.length === 0 ? <EmptyState title="Nenhuma venda registrada ainda" description="As vendas registradas na Central de Vendas aparecem aqui." action={<Link href="/central" className="btn">Ir para a Central de Vendas</Link>} /> : (<>
-        <div className="card p-5 fade-up-1">
+        <div className="card card-premium hero-band p-5 fade-up-1">
           <div className="flex items-start justify-between gap-3 mb-3">
             <div className="min-w-0">
               <p className="eyebrow">Receita</p>
@@ -46,13 +46,13 @@ export default function Sales() {
           </div>
           <div className="divider mx-4 sm:mx-5" aria-hidden="true" />
           <div className="divide-y divide-white/5">{[...sales].reverse().map((s, i) => (
-            <div key={s.id ?? i} className="list-row flex items-center gap-3 !px-4 sm:!px-5 !py-3.5 animate-rise" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-              <span className="avatar avatar-sm grid shrink-0 place-items-center rounded-full !ring-1 ring-emerald-400/25" aria-hidden="true">{(s.client || "?").trim().charAt(0).toUpperCase()}</span>
+            <div key={s.id ?? i} className="list-row flex items-center gap-3 px-4 sm:px-5 py-3.5 animate-rise" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+              <span className="avatar avatar-sm shrink-0 ring-1 ring-cyan-400/25" aria-hidden="true">{(s.client || "?").trim().charAt(0).toUpperCase()}</span>
               <span className="min-w-0 flex-1">
                 <b className="block truncate">{s.client}</b>
                 <span className="block text-xs text-zinc-500 mt-0.5">{fmtDateBr(s.date)}</span>
               </span>
-              <b className="mono text-emerald-400 shrink-0 text-[15px]">{brl(s.amount)}</b>
+              <b className="mono text-cyan-400 shrink-0 text-[15px]">{brl(s.amount)}</b>
             </div>
           ))}</div>
         </div>

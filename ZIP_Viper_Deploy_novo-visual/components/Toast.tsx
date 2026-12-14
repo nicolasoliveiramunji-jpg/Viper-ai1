@@ -28,7 +28,7 @@ export default function Toast({ toast, onClose }: { toast: ToastData | null; onC
     >
       <span aria-hidden className="toast-icon">{icon}</span>
       <p className="toast-msg">{toast.message}</p>
-      <button onClick={onClose} aria-label="Fechar notificação" className="toast-close">×</button>
+      <button onClick={onClose} aria-label="Fechar notificação" className="toast-close grid min-h-[44px] min-w-[44px] -mr-2 place-items-center rounded-xl">×</button>
     </div>
   );
 }

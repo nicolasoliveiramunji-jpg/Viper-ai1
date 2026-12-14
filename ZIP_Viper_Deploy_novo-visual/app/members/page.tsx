@@ -4,6 +4,8 @@
 // para usuário comum). Busca por nome, cards em grade, claro/escuro.
 import { useEffect, useMemo, useState } from "react";
 import Avatar from "../../components/Avatar";
+import PageHeader from "../../components/ui/PageHeader";
+import EmptyState, { ErrorBox } from "../../components/ui/EmptyState";
 import { getSupabase } from "../../lib/supabase";
 
 interface Member {
@@ -75,16 +77,14 @@ export default function MembersPage() {
 
   return (
     <div className="page-enter space-y-5">
-      <header>
-        <span className="eyebrow">Comunidade</span>
-        <h1 className="section-title mt-1">AURORA Members</h1>
-        <p className="lead mt-1 text-sm">
-          Quem está dentro da plataforma. {members ? `${members.length} ${members.length === 1 ? "membro" : "membros"}.` : ""}
-          {viewerIsOwner ? " Como dono, você vê todos, inclusive aguardando aprovação." : ""}
-        </p>
-      </header>
+      <PageHeader
+        eyebrow="Comunidade · AURORA Members"
+        title="AURORA Members"
+        description={<>Quem está dentro da plataforma. {members ? `${members.length} ${members.length === 1 ? "membro" : "membros"}.` : ""}{viewerIsOwner ? " Como dono, você vê todos, inclusive aguardando aprovação." : ""}</>}
+        actions={members ? <span className="badge badge-green">{members.length} {members.length === 1 ? "membro" : "membros"}</span> : undefined}
+      />
 
-      <label className="block max-w-md">
+      <label className="block w-full max-w-md">
         <span className="sr-only">Buscar membro pelo nome</span>
         <input
           type="text"
@@ -95,12 +95,9 @@ export default function MembersPage() {
       </label>
 
       {error ? (
-        <div className="state-box p-6 text-center" role="alert">
-          <p className="font-bold">Não deu pra carregar</p>
-          <p className="hint mt-1 text-sm">{error}</p>
-        </div>
+        <ErrorBox message={error} />
       ) : members === null ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Carregando membros">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="status" aria-label="Carregando membros">
           {[0, 1, 2].map((i) => (
             <div key={i} className="card p-5">
               <div className="skeleton h-14 w-14 rounded-full" />
@@ -110,20 +107,17 @@ export default function MembersPage() {
           ))}
         </div>
       ) : filtered.length === 0 ? (
-        <div className="state-box p-6 text-center">
-          <p className="font-bold">Nenhum membro encontrado</p>
-          <p className="hint mt-1 text-sm">Tenta outro nome na busca.</p>
-        </div>
+        <EmptyState title="Nenhum membro encontrado" description="Tenta outro nome na busca." action={query ? <button type="button" className="btn-ghost" onClick={() => setQuery("")}>Limpar busca</button> : undefined} />
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {filtered.map((m) => (
-            <article key={m.id} className="card hover-lift p-5">
+            <article key={m.id} className="card hover-lift p-5 min-w-0 animate-rise">
               <div className="flex items-center gap-3.5">
                 <Avatar name={m.name} src={m.avatarUrl} size={56} />
                 <div className="min-w-0">
                   <h2 className="truncate font-bold leading-snug">
                     {m.name}
-                    {m.isYou && <span className="text-emerald-300"> (você)</span>}
+                    {m.isYou && <span className="text-cyan-300"> (você)</span>}
                   </h2>
                   <p className="hint text-xs">{sinceLabel(m.memberSince)}</p>
                 </div>

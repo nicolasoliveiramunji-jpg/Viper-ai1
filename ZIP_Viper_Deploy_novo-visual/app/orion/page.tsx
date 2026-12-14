@@ -173,7 +173,8 @@ export default function Orion() {
 
       {showHistory && (
         <section className="card card-premium p-4 sm:p-5 fade-up" aria-label="Histórico de conversas">
-          <h2 className="section-title mb-3">Suas conversas</h2>
+          <span className="eyebrow">Histórico neste navegador</span>
+          <h2 className="section-title mb-3 mt-1.5">Suas conversas</h2>
           {conversations.filter((c) => c.messages.length > 0).length === 0 ? (
             <p className="hint">Nenhuma conversa ainda — faça a primeira pergunta aqui embaixo.</p>
           ) : (
@@ -198,18 +199,19 @@ export default function Orion() {
         </section>
       )}
 
-      <section className="card card-premium p-4 sm:p-6" aria-label="Conversa com o ORION AI">
+      <section className="card card-premium p-4 sm:p-6 fade-up-1" aria-label="Conversa com o ORION AI">
         {messages.length === 0 && !sending && (
           <div className="py-6 text-center space-y-4">
-            <div className="mx-auto w-16 h-16 rounded-3xl grid place-items-center bg-emerald-400/10 border border-emerald-400/30" aria-hidden="true">
-              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="text-emerald-300">
+            <div className="mx-auto w-16 h-16 rounded-3xl grid place-items-center border border-cyan-300/30 shadow-[0_0_36px_-10px_rgba(34,211,238,.7)]" style={{ background: "linear-gradient(135deg,rgba(34,211,238,.16),rgba(167,139,250,.16))" }} aria-hidden="true">
+              <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" className="text-cyan-300">
                 <path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4z" />
                 <path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
                 <path d="M5 16l.6 1.5L7 18l-1.4.6L5 20l-.6-1.4L3 18l1.4-.5z" />
               </svg>
             </div>
             <div>
-              <h2 className="section-title text-xl">E aí, o que você quer resolver hoje?</h2>
+              <span className="eyebrow">ORION AI</span>
+              <h2 className="section-title text-xl mt-1.5">E aí, o que você quer resolver hoje?</h2>
               <p className="hint mt-1">Toque numa sugestão ou escreva sua pergunta.</p>
             </div>
             <div className="flex flex-wrap justify-center gap-2 max-w-2xl mx-auto">
@@ -226,20 +228,21 @@ export default function Orion() {
           {messages.map((m, i) => (
             <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
               <div
+                style={m.role === "user" ? { background: "linear-gradient(135deg,#22d3ee,#a78bfa)" } : undefined}
                 className={`max-w-[88%] sm:max-w-[75%] rounded-3xl px-4 py-3 text-[15px] leading-relaxed whitespace-pre-wrap break-words ${
                   m.role === "user"
-                    ? "bg-emerald-500 text-emerald-950 font-medium rounded-br-lg"
+                    ? "text-[#081226] font-medium rounded-br-lg shadow-[0_14px_30px_-14px_rgba(34,211,238,.8)]"
                     : "bg-white/[.04] border border-white/10 rounded-bl-lg"
                 }`}
               >
                 {m.role === "assistant" && (
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1.5">ORION AI</span>
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-cyan-300 mb-1.5">ORION AI</span>
                 )}
                 {m.content}
                 {m.role === "assistant" && (
                   <button
                     type="button"
-                    className="block mt-2.5 text-xs font-bold text-emerald-300 hover:text-emerald-200"
+                    className="block mt-2.5 text-xs font-bold text-cyan-300 hover:text-cyan-200"
                     onClick={() => copyAnswer(m.content)}
                   >
                     Copiar resposta
@@ -252,10 +255,10 @@ export default function Orion() {
           {sending && (
             <div className="flex justify-start" role="status" aria-label="ORION AI está pensando">
               <div className="rounded-3xl rounded-bl-lg px-4 py-3.5 bg-white/[.04] border border-white/10">
-                <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1.5">ORION AI</span>
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-cyan-300 mb-1.5">ORION AI</span>
                 <span className="flex gap-1.5" aria-hidden="true">
                   {[0, 1, 2].map((d) => (
-                    <span key={d} className="w-2 h-2 rounded-full bg-emerald-400 animate-bounce" style={{ animationDelay: `${d * 160}ms` }} />
+                    <span key={d} className="w-2 h-2 rounded-full bg-cyan-400 animate-bounce" style={{ animationDelay: `${d * 160}ms` }} />
                   ))}
                 </span>
               </div>

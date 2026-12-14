@@ -11,7 +11,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../../components/ui/PageHeader";
-import EmptyState, { ErrorBox } from "../../components/ui/EmptyState";
+import EmptyState, { ErrorBox, SkeletonList } from "../../components/ui/EmptyState";
 import Toast from "../../components/Toast";
 import { useToastState } from "../../components/ui/useToastState";
 import { NICHE_GROUPS } from "../../lib/niches";
@@ -233,7 +233,7 @@ export default function Grupos() {
   const clearFilters = () => { setNiche(""); setState(""); setCity(""); setNeighborhood(""); setHotCold(""); setPlatform("all"); };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 page-enter">
       <PageHeader
         eyebrow="AURORA Grupos · Divulgação"
         title="Grupos"
@@ -282,8 +282,8 @@ export default function Grupos() {
           </label>
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
-          <button className="btn btn-shine anim-glow !px-7" onClick={searchWeb} disabled={webSearching || !niche}>{webSearching ? "Buscando…" : "Buscar grupos na web"}</button>
-          <button type="button" className="btn-ghost" onClick={clearFilters}>Limpar filtros</button>
+          <button className="btn btn-shine anim-glow w-full px-7 max-sm:py-3.5 max-sm:text-base sm:w-auto" onClick={searchWeb} disabled={webSearching || !niche}>{webSearching ? "Buscando…" : "Buscar grupos na web"}</button>
+          <button type="button" className="btn-ghost flex-1 sm:flex-none" onClick={clearFilters}>Limpar filtros</button>
         </div>
         <p className="hint mt-4">A busca na web procura links de convite públicos (WhatsApp, Telegram, Facebook). Como os buscadores quase não indexam convites, o resultado mais comum é nenhum grupo — use o diretório salvo como fonte principal.</p>
       </section>
@@ -298,16 +298,16 @@ export default function Grupos() {
                 <p className="hint mt-0.5">Achou um grupo fora daqui? Cole o convite direto e guarde no diretório — é assim que ele cresce.</p>
               </div>
             </div>
-            <button type="button" className="btn-ghost !py-1.5 !px-3 shrink-0" onClick={() => setShowAdd(false)}>Fechar</button>
+            <button type="button" className="btn-ghost shrink-0 px-4 text-sm" onClick={() => setShowAdd(false)}>Fechar</button>
           </div>
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
             <label className="sm:col-span-2 md:col-span-1"><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Nome do grupo</span>
-              <input value={addName} onChange={(e) => setAddName(e.target.value)} placeholder="Ex.: Barbearias de Fortaleza" maxLength={120} />
+              <input className="input" value={addName} onChange={(e) => setAddName(e.target.value)} placeholder="Ex.: Barbearias de Fortaleza" maxLength={120} />
             </label>
             <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Link de convite</span>
-              <input value={addInviteUrl} onChange={(e) => setAddInviteUrl(e.target.value)} placeholder="chat.whatsapp.com/… · t.me/… · facebook.com/groups/…" inputMode="url" />
+              <input className="input" value={addInviteUrl} onChange={(e) => setAddInviteUrl(e.target.value)} placeholder="chat.whatsapp.com/… · t.me/… · facebook.com/groups/…" inputMode="url" />
               {addInviteUrl.trim() !== "" && (
-                <span className={`block text-xs mt-1.5 leading-snug ${addPlatform ? "text-emerald-300" : "text-amber-300"}`}>
+                <span className={`block text-xs mt-1.5 leading-snug ${addPlatform ? "text-[#a5f3fc]" : "text-amber-300"}`}>
                   {addPlatform ? `Link válido — plataforma: ${addPlatform}.` : "Esse link não é um convite direto de grupo. Cole o link de convite (chat.whatsapp.com/…, t.me/… ou facebook.com/groups/…)."}
                 </span>
               )}
@@ -340,11 +340,11 @@ export default function Grupos() {
               <span className="block text-xs text-zinc-500 mt-1.5 leading-snug">Classificação é sua: marque quente/frio pelo que você viu no grupo, nunca pelo achismo.</span>
             </label>
             <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Observações</span>
-              <input value={addNotes} onChange={(e) => setAddNotes(e.target.value)} placeholder="Ex.: grupo grande, fala de preços…" maxLength={500} />
+              <input className="input" value={addNotes} onChange={(e) => setAddNotes(e.target.value)} placeholder="Ex.: grupo grande, fala de preços…" maxLength={500} />
             </label>
           </div>
           <div className="mt-5">
-            <button className="btn btn-shine px-7" onClick={submitAdd} disabled={addSaving || !addPlatform || !addName.trim() || !addCity}>{addSaving ? "Salvando…" : "Salvar no diretório"}</button>
+            <button className="btn btn-shine w-full px-7 sm:w-auto" onClick={submitAdd} disabled={addSaving || !addPlatform || !addName.trim() || !addCity}>{addSaving ? "Salvando…" : "Salvar no diretório"}</button>
           </div>
         </section>
       )}
@@ -352,7 +352,7 @@ export default function Grupos() {
       {webSearching && (
         <div className="space-y-3 fade-up" role="status" aria-label="Buscando grupos na web">
           <div className="flex items-center gap-2 px-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+            <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" aria-hidden="true" />
             <span className="text-sm text-zinc-400">Buscando grupos de {niche || "todos os nichos"} em {city || state || "todo o Brasil"}…</span>
           </div>
           {[0, 1].map((i) => <div key={i} className="card p-4 sm:p-5 space-y-3"><div className="skeleton h-5 w-2/3" /><div className="skeleton h-4 w-1/2" /><div className="skeleton h-9 w-full" /></div>)}
@@ -370,7 +370,7 @@ export default function Grupos() {
       {webSearched && !webSearching && !webError && (
         <section className="space-y-3 fade-up-1" aria-label="Grupos encontrados na web">
           <div className="flex flex-wrap items-center gap-2 px-1">
-            <span className="text-sm text-zinc-300"><b className="mono text-emerald-400">{webResults.length}</b> {webResults.length === 1 ? "grupo encontrado" : "grupos encontrados"} na web</span>
+            <span className="text-sm text-zinc-300"><b className="mono text-[#22d3ee]">{webResults.length}</b> {webResults.length === 1 ? "grupo encontrado" : "grupos encontrados"} na web</span>
             <span className="badge badge-gray">Fonte: busca na web (Bing)</span>
           </div>
           {webNote && <p className="hint px-1 leading-relaxed">{webNote}</p>}
@@ -387,14 +387,14 @@ export default function Grupos() {
             return (
               <article key={norm} className="card p-4 sm:p-5 animate-rise hover-lift" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                  <h3 className="font-bold text-base leading-tight break-words">{r.name}</h3>
+                  <h3 className="min-w-0 font-bold text-base leading-tight break-words">{r.name}</h3>
                   <span className={`badge ${PLATFORM_BADGE[r.platform]}`}>{r.platform}</span>
                   <span className="badge badge-gray">Sem classificação</span>
                 </div>
                 <p className="text-sm text-zinc-400 mt-1 break-words">{r.niche}{loc ? ` · ${loc}` : ""}</p>
                 {r.snippet && <p className="text-sm text-zinc-500 mt-2 leading-relaxed break-words">{r.snippet}</p>}
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-4 pt-4 border-t border-white/5">
-                  <a className="btn-ghost text-center sm:text-left" href={r.inviteUrl} target="_blank" rel="noopener noreferrer">Abrir grupo ↗</a>
+                  <a className="btn-ghost w-full sm:w-auto" href={r.inviteUrl} target="_blank" rel="noopener noreferrer">Abrir grupo ↗</a>
                   <button type="button" className={`${isSaved ? "btn-ghost" : "btn"} w-full sm:w-auto sm:ml-auto shrink-0`} disabled={isSaved || savingUrl === r.inviteUrl} onClick={() => saveWebResult(r)}>
                     {isSaved ? "No diretório ✓" : savingUrl === r.inviteUrl ? "Salvando…" : "Salvar no diretório"}
                   </button>
@@ -408,16 +408,17 @@ export default function Grupos() {
 
 
       <section className="card card-premium p-5 sm:p-6" aria-label="Mensagens prontas de divulgação">
-        <h2 className="section-title">Mensagens prontas pra divulgar</h2>
+        <p className="eyebrow">Divulgação</p>
+        <h2 className="section-title mt-1">Mensagens prontas pra divulgar</h2>
         <p className="hint mt-1 mb-4">Escolha um modelo, ajuste o texto e copie. Só divulgue em grupos que permitem — e peça permissão ao admin quando tiver dúvida. Nada de spam.</p>
         <div className="flex flex-wrap gap-2 mb-3">
           {PITCH_TEMPLATES.map((tpl, i) => (
-            <button key={tpl.label} type="button" className="chip" aria-pressed={pitch === i}
+            <button key={tpl.label} type="button" className="chip min-h-[44px] px-3.5 font-semibold" aria-pressed={pitch === i}
               onClick={() => { setPitch(i); setPitchText(tpl.text); }}>{tpl.label}</button>
           ))}
         </div>
-        <textarea value={pitchText || PITCH_TEMPLATES[pitch].text} onChange={(e) => setPitchText(e.target.value)} rows={5} aria-label="Mensagem de divulgação editável" />
-        <button type="button" className="btn mt-3" onClick={async () => {
+        <textarea className="mt-0 leading-relaxed" value={pitchText || PITCH_TEMPLATES[pitch].text} onChange={(e) => setPitchText(e.target.value)} rows={5} aria-label="Mensagem de divulgação editável" />
+        <button type="button" className="btn mt-3 w-full sm:w-auto" onClick={async () => {
           try { await navigator.clipboard.writeText(pitchText || PITCH_TEMPLATES[pitch].text); t.show("Mensagem copiada ✓"); }
           catch { t.show("Não consegui copiar — selecione o texto manualmente.", "error"); }
         }}>Copiar mensagem</button>
@@ -426,16 +427,14 @@ export default function Grupos() {
       <section className="space-y-3" aria-label="Meus grupos salvos">
         <div className="flex flex-wrap items-center gap-2 px-1">
           <h2 className="section-title">Meus grupos salvos</h2>
-          <span className="text-sm text-zinc-300"><b className="mono text-emerald-400">{filteredSaved.length}</b> de {saved.length}</span>
+          <span className="text-sm text-zinc-300"><b className="mono text-[#22d3ee]">{filteredSaved.length}</b> de {saved.length}</span>
           <span className={`badge ${savedSource === "supabase" ? "badge-green" : "badge-gray"}`}>{savedSource === "supabase" ? "Salvo no Supabase" : "Só neste navegador"}</span>
         </div>
-        <input value={savedQuery} onChange={(e) => setSavedQuery(e.target.value)} placeholder="Buscar nos meus grupos (nome, nicho, cidade…)" aria-label="Buscar nos grupos salvos" />
+        <input className="input mt-0 min-h-[48px] rounded-xl px-4 text-[15px]" value={savedQuery} onChange={(e) => setSavedQuery(e.target.value)} placeholder="Buscar nos meus grupos (nome, nicho, cidade…)" aria-label="Buscar nos grupos salvos" />
         {tableMissing && (
           <p className="hint px-1 leading-relaxed">A tabela <span className="mono text-zinc-300">saved_groups</span> ainda não existe no Supabase — os grupos estão guardados só neste navegador. Crie a tabela (o SQL está com o JUBILEU) para sincronizar o diretório na conta.</p>
         )}
-        {savedLoading && (
-          <div className="space-y-3" role="status" aria-label="Carregando diretório">{[0, 1].map((i) => <div key={i} className="skeleton h-20 w-full" />)}</div>
-        )}
+        {savedLoading && <SkeletonList rows={2} />}
         {!savedLoading && savedError && (
           <div className="fade-up-1"><ErrorBox message={savedError} onRetry={loadSaved} /></div>
         )}
@@ -443,30 +442,30 @@ export default function Grupos() {
           <EmptyState title="Seu diretório está vazio" description="Nenhum grupo salvo ainda. Busque na web e salve os que encontrar, ou adicione manualmente um grupo que você já conhece." action={<button type="button" className="btn" onClick={openAddForm}>+ Adicionar grupo</button>} />
         )}
         {!savedLoading && !savedError && saved.length > 0 && filteredSaved.length === 0 && (
-          <EmptyState title="Nenhum grupo salvo com esses filtros" description="Mude o nicho, a cidade ou o local, ou limpe os filtros para ver o diretório inteiro." action={<button type="button" className="btn-ghost" onClick={clearFilters}>Limpar filtros</button>} />
+          <EmptyState title="Nenhum grupo salvo com esses filtros" description="Mude o nicho, a cidade ou o local, ou limpe os filtros para ver o diretório inteiro." action={<button type="button" className="btn-ghost flex-1 sm:flex-none" onClick={clearFilters}>Limpar filtros</button>} />
         )}
         {filteredSaved.map((g, i) => (
           <article key={g.id} className="card p-4 sm:p-5 animate-rise hover-lift" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-              <h3 className="font-bold text-base leading-tight break-words">{g.name}</h3>
+              <h3 className="min-w-0 font-bold text-base leading-tight break-words">{g.name}</h3>
               <span className={`badge ${PLATFORM_BADGE[g.platform]}`}>{g.platform}</span>
               <span className={`badge ${g.hotCold === "quente" ? "badge-green" : g.hotCold === "frio" ? "badge-amber" : "badge-gray"}`}>{hotColdLabel(g.hotCold)}</span>
             </div>
             <p className="text-sm text-zinc-400 mt-1 break-words">{g.niche} · {g.city}{g.state ? `/${g.state}` : ""}{g.neighborhood && g.neighborhood !== "Não informado" ? ` · ${g.neighborhood}` : ""}</p>
             {g.notes && <p className="text-sm text-zinc-500 mt-2 leading-relaxed break-words">{g.notes}</p>}
             <div className="flex flex-col sm:flex-row sm:items-center gap-3 mt-4 pt-4 border-t border-white/5">
-              <a className="btn-ghost text-center sm:text-left" href={g.inviteUrl} target="_blank" rel="noopener noreferrer">Abrir grupo ↗</a>
-              <button type="button" className="btn-ghost text-sm" onClick={async () => { try { await navigator.clipboard.writeText(g.inviteUrl); t.show("Link do grupo copiado ✓"); } catch { t.show("Não consegui copiar o link.", "error"); } }}>Copiar link</button>
+              <a className="btn-ghost w-full sm:w-auto" href={g.inviteUrl} target="_blank" rel="noopener noreferrer">Abrir grupo ↗</a>
+              <button type="button" className="btn-ghost flex-1 text-sm sm:flex-none" onClick={async () => { try { await navigator.clipboard.writeText(g.inviteUrl); t.show("Link do grupo copiado ✓"); } catch { t.show("Não consegui copiar o link.", "error"); } }}>Copiar link</button>
               <div className="flex flex-wrap items-center gap-2 sm:ml-auto">
                 <label className="flex items-center gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500">Classificar:</span>
-                  <select className="!w-auto !py-1.5 !px-2 !text-xs" value={g.hotCold} disabled={updatingId === g.id} onChange={(e) => changeHotCold(g, e.target.value as HotCold)}>
+                  <select className="mt-0 min-h-[44px] w-auto cursor-pointer px-2.5 text-sm" value={g.hotCold} disabled={updatingId === g.id} onChange={(e) => changeHotCold(g, e.target.value as HotCold)}>
                     <option value="">Sem classificação</option>
                     <option value="quente">Quente</option>
                     <option value="frio">Frio</option>
                   </select>
                 </label>
-                <button type="button" className="btn-ghost !py-1.5 !px-3 !text-xs text-red-300" disabled={deletingId === g.id} onClick={() => removeGroup(g)}>{deletingId === g.id ? "Removendo…" : "Remover"}</button>
+                <button type="button" className="btn-danger px-3.5 text-sm" disabled={deletingId === g.id} onClick={() => removeGroup(g)}>{deletingId === g.id ? "Removendo…" : "Remover"}</button>
               </div>
             </div>
           </article>

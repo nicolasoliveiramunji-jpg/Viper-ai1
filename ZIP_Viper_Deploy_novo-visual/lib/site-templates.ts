@@ -38,6 +38,62 @@ export interface TemplateSiteData {
   colors?: { bg?: string; ac?: string };
   attribution?: string;
   testimonials?: { text: string; author: string }[];
+  /** Agendamento pelo WhatsApp (aba Agendar). Sem JS no site: cada
+   * serviço é um link wa.me pré-preenchido e o cliente completa
+   * dia/horário na conversa — nunca finge reserva confirmada. */
+  booking?: BookingConfig;
+  /** Loja no site (aba Loja): produtos com pedido pelo WhatsApp. */
+  shop?: ShopConfig;
+}
+
+/** Config do agendamento (viaja na requisição de geração; sem tabela). */
+export interface BookingConfig {
+  enabled: boolean;
+  /** Duração/intervalo de cada horário (min): 30, 45, 60 ou 90. */
+  slotMinutes?: number;
+  /** Antecedência máxima p/ agendar (dias): 7, 15 ou 30. */
+  advanceDays?: number;
+  /** Janela de horários exibida nos chips (hora cheia 0–23). */
+  openHour?: number;
+  closeHour?: number;
+  /** Dias de atendimento: 1=segunda … 7=domingo. Vazio = seg–sáb. */
+  days?: number[];
+}
+
+export interface ShopProduct {
+  name: string;
+  /** Preço como o dono digitou (ex.: "R$ 49,90"). Vazio = "Consultar"
+   * — preço nunca é inventado. */
+  price?: string;
+  description?: string;
+  /** Foto do produto (URL https do hub de fotos/upload). */
+  photoUrl?: string;
+}
+
+export interface ShopConfig {
+  enabled: boolean;
+  products?: ShopProduct[];
+}
+
+/** Limite de produtos da loja do site. */
+export const MAX_SHOP_PRODUCTS = 24;
+
+/** Horários-guia (chips) a partir da janela + intervalo configurados. */
+export function bookingSlots(cfg: BookingConfig): string[] {
+  const step = [30, 45, 60, 90].includes(cfg.slotMinutes ?? 0) ? cfg.slotMinutes! : 60;
+  const open = Math.min(23, Math.max(0, Math.floor(cfg.openHour ?? 9)));
+  const close = Math.min(24, Math.max(open + 1, Math.floor(cfg.closeHour ?? 18)));
+  const out: string[] = [];
+  for (let m = open * 60; m < close * 60 && out.length < 24; m += step) {
+    out.push(`${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`);
+  }
+  return out;
+}
+
+/** Dias de atendimento válidos (1=seg…7=dom); padrão seg–sáb. */
+export function bookingDays(cfg: BookingConfig): number[] {
+  const days = Array.from(new Set((cfg.days ?? []).filter((d) => Number.isInteger(d) && d >= 1 && d <= 7))).sort((a, b) => a - b);
+  return days.length ? days : [1, 2, 3, 4, 5, 6];
 }
 
 interface Palette {
@@ -448,7 +504,107 @@ const EXTRA: Record<SiteLang, ExtraStrings> = {
   it: { teamTitle: "Team e ambiente", featured: "Il preferito della casa", bookThis: "Prenota questo servizio", askWhats: "Chiedi su WhatsApp", byAppointment: "Su appuntamento", listedServices: "servizi tra cui scegliere", localCare: "vicino a te", explore: "Esplora", menu: "Menu", hoursSummary: "Orari", waHello: (s) => `Ciao! Vorrei prenotare: ${s}`, waHelloGeneric: "Ciao! Vi ho trovato tramite il sito e vorrei maggiori informazioni." },
 };
 
-const TAB_KEYS = ["inicio", "servicos", "sobre", "avaliacoes", "faq", "horarios", "contato"] as const;
+/* Rótulos de Agendamento + Loja nos 6 idiomas (local: site-i18n é de
+ * outro dono; a IA recebe os mesmos textos via lib/ai-generate). */
+export interface BookingShopStrings {
+  bookTab: string; shopTab: string;
+  bookTitle: string; bookIntro: string; chooseService: string;
+  openDays: string; timeGuide: string; advance: (days: number) => string;
+  confirmNote: string; bookCta: string;
+  waBook: (service: string) => string;
+  shopTitle: string; shopIntro: string; orderCta: string; askPrice: string;
+  waOrder: (product: string, price?: string) => string;
+  productsCount: string; dayNames: string[]; // seg..dom
+}
+export const BOOKING_SHOP_STRINGS: Record<SiteLang, BookingShopStrings> = {
+  pt: {
+    bookTab: "Agendar", shopTab: "Loja",
+    bookTitle: "Agende seu horário", bookIntro: "Escolha o serviço, toque em agendar e complete o dia e o horário que você prefere na conversa do WhatsApp.",
+    chooseService: "Escolha o serviço", openDays: "Dias de atendimento", timeGuide: "Horários de atendimento",
+    advance: (d) => `Agende com até ${d} dias de antecedência`,
+    confirmNote: "O horário só fica reservado depois que a empresa confirmar no WhatsApp.",
+    bookCta: "Agendar pelo WhatsApp",
+    waBook: (svc) => `Olá! Quero agendar: ${svc}. Meu dia e horário de preferência: `,
+    shopTitle: "Nossa loja", shopIntro: "Escolha um produto e peça pelo WhatsApp — confirmamos disponibilidade e entrega na conversa.",
+    orderCta: "Pedir no WhatsApp", askPrice: "Consultar",
+    waOrder: (prod, price) => `Olá! Quero pedir: ${prod}${price ? ` (${price})` : ""}. Ainda está disponível?`,
+    productsCount: "produtos na loja",
+    dayNames: ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"],
+  },
+  en: {
+    bookTab: "Book", shopTab: "Shop",
+    bookTitle: "Book your appointment", bookIntro: "Pick a service, tap to book, and add your preferred day and time in the WhatsApp chat.",
+    chooseService: "Choose a service", openDays: "Open days", timeGuide: "Appointment times",
+    advance: (d) => `Book up to ${d} days ahead`,
+    confirmNote: "Your slot is only reserved once we confirm it on WhatsApp.",
+    bookCta: "Book on WhatsApp",
+    waBook: (svc) => `Hi! I'd like to book: ${svc}. My preferred day and time: `,
+    shopTitle: "Our shop", shopIntro: "Pick a product and order on WhatsApp — we'll confirm availability and delivery in the chat.",
+    orderCta: "Order on WhatsApp", askPrice: "Ask for price",
+    waOrder: (prod, price) => `Hi! I'd like to order: ${prod}${price ? ` (${price})` : ""}. Is it still available?`,
+    productsCount: "products in the shop",
+    dayNames: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  },
+  es: {
+    bookTab: "Reservar", shopTab: "Tienda",
+    bookTitle: "Reserva tu horario", bookIntro: "Elige el servicio, toca reservar y completa el día y la hora que prefieres en la conversación de WhatsApp.",
+    chooseService: "Elige el servicio", openDays: "Días de atención", timeGuide: "Horarios de atención",
+    advance: (d) => `Reserva con hasta ${d} días de anticipación`,
+    confirmNote: "El horario solo queda reservado cuando la empresa lo confirma por WhatsApp.",
+    bookCta: "Reservar por WhatsApp",
+    waBook: (svc) => `¡Hola! Quiero reservar: ${svc}. Mi día y hora de preferencia: `,
+    shopTitle: "Nuestra tienda", shopIntro: "Elige un producto y pídelo por WhatsApp: confirmamos disponibilidad y entrega en la conversación.",
+    orderCta: "Pedir por WhatsApp", askPrice: "Consultar",
+    waOrder: (prod, price) => `¡Hola! Quiero pedir: ${prod}${price ? ` (${price})` : ""}. ¿Sigue disponible?`,
+    productsCount: "productos en la tienda",
+    dayNames: ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"],
+  },
+  fr: {
+    bookTab: "Réserver", shopTab: "Boutique",
+    bookTitle: "Réservez votre créneau", bookIntro: "Choisissez le service, touchez réserver et indiquez votre jour et horaire préférés dans la conversation WhatsApp.",
+    chooseService: "Choisissez le service", openDays: "Jours d'ouverture", timeGuide: "Horaires de rendez-vous",
+    advance: (d) => `Réservez jusqu'à ${d} jours à l'avance`,
+    confirmNote: "Le créneau n'est réservé qu'après confirmation de l'entreprise sur WhatsApp.",
+    bookCta: "Réserver sur WhatsApp",
+    waBook: (svc) => `Bonjour ! Je souhaite réserver : ${svc}. Mon jour et horaire préférés : `,
+    shopTitle: "Notre boutique", shopIntro: "Choisissez un produit et commandez sur WhatsApp — nous confirmerons la disponibilité et la livraison dans la conversation.",
+    orderCta: "Commander sur WhatsApp", askPrice: "Prix sur demande",
+    waOrder: (prod, price) => `Bonjour ! Je souhaite commander : ${prod}${price ? ` (${price})` : ""}. Est-ce encore disponible ?`,
+    productsCount: "produits en boutique",
+    dayNames: ["Lun", "Mar", "Mer", "Jeu", "Ven", "Sam", "Dim"],
+  },
+  de: {
+    bookTab: "Termin", shopTab: "Shop",
+    bookTitle: "Termin buchen", bookIntro: "Leistung wählen, auf Buchen tippen und Wunschtag und -zeit im WhatsApp-Chat ergänzen.",
+    chooseService: "Leistung wählen", openDays: "Öffnungstage", timeGuide: "Terminzeiten",
+    advance: (d) => `Bis zu ${d} Tage im Voraus buchen`,
+    confirmNote: "Der Termin ist erst reserviert, wenn wir ihn per WhatsApp bestätigen.",
+    bookCta: "Per WhatsApp buchen",
+    waBook: (svc) => `Hallo! Ich möchte buchen: ${svc}. Mein Wunschtag und meine Wunschzeit: `,
+    shopTitle: "Unser Shop", shopIntro: "Produkt wählen und per WhatsApp bestellen — Verfügbarkeit und Lieferung bestätigen wir im Chat.",
+    orderCta: "Per WhatsApp bestellen", askPrice: "Preis anfragen",
+    waOrder: (prod, price) => `Hallo! Ich möchte bestellen: ${prod}${price ? ` (${price})` : ""}. Ist es noch verfügbar?`,
+    productsCount: "Produkte im Shop",
+    dayNames: ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"],
+  },
+  it: {
+    bookTab: "Prenota", shopTab: "Negozio",
+    bookTitle: "Prenota il tuo orario", bookIntro: "Scegli il servizio, tocca prenota e completa giorno e orario preferiti nella chat WhatsApp.",
+    chooseService: "Scegli il servizio", openDays: "Giorni di apertura", timeGuide: "Orari degli appuntamenti",
+    advance: (d) => `Prenota fino a ${d} giorni prima`,
+    confirmNote: "L'orario è riservato solo dopo la conferma dell'azienda su WhatsApp.",
+    bookCta: "Prenota su WhatsApp",
+    waBook: (svc) => `Ciao! Vorrei prenotare: ${svc}. Il mio giorno e orario preferiti: `,
+    shopTitle: "Il nostro negozio", shopIntro: "Scegli un prodotto e ordinalo su WhatsApp: confermeremo disponibilità e consegna in chat.",
+    orderCta: "Ordina su WhatsApp", askPrice: "Prezzo su richiesta",
+    waOrder: (prod, price) => `Ciao! Vorrei ordinare: ${prod}${price ? ` (${price})` : ""}. È ancora disponibile?`,
+    productsCount: "prodotti nel negozio",
+    dayNames: ["Lun", "Mar", "Mer", "Gio", "Ven", "Sab", "Dom"],
+  },
+};
+
+const BASE_TAB_KEYS = ["inicio", "servicos", "sobre", "avaliacoes", "faq", "horarios", "contato"] as const;
+type TabKey = (typeof BASE_TAB_KEYS)[number] | "agendar" | "loja";
 
 export function renderTemplateSite(templateId: TemplateId, data: TemplateSiteData): string {
   const p0 = PALETTES[templateId] ?? PALETTES["dark-premium"];
@@ -561,7 +717,31 @@ export function renderTemplateSite(templateId: TemplateId, data: TemplateSiteDat
   }
   const year = new Date().getFullYear();
   const initial = esc(name.charAt(0).toUpperCase() || "S");
-  const tabLabels = [t.tabs.home, t.tabs.services, t.tabs.about, t.tabs.reviews, t.tabs.faq, t.tabs.hours, t.tabs.contact];
+  /* Agendamento/Loja: abas extras logo após Serviços, só quando o dono
+   * ligou no Studio (loja exige pelo menos 1 produto com nome). */
+  const bs = BOOKING_SHOP_STRINGS[lang];
+  const booking = data.booking?.enabled ? data.booking : undefined;
+  const shopProducts = (data.shop?.enabled ? (data.shop.products ?? []) : [])
+    .map((prod) => ({
+      name: (prod.name || "").trim().slice(0, 90),
+      price: (prod.price || "").trim().slice(0, 30),
+      description: (prod.description || "").trim().slice(0, 220),
+      photoUrl: /^https:\/\//.test(prod.photoUrl || "") ? prod.photoUrl! : "",
+    }))
+    .filter((prod) => prod.name)
+    .slice(0, MAX_SHOP_PRODUCTS);
+  const shopOn = shopProducts.length > 0;
+  const tabKeys: TabKey[] = [
+    "inicio", "servicos",
+    ...(booking ? (["agendar"] as TabKey[]) : []),
+    ...(shopOn ? (["loja"] as TabKey[]) : []),
+    "sobre", "avaliacoes", "faq", "horarios", "contato",
+  ];
+  const tabLabelOf: Record<TabKey, string> = {
+    inicio: t.tabs.home, servicos: t.tabs.services, agendar: bs.bookTab, loja: bs.shopTab,
+    sobre: t.tabs.about, avaliacoes: t.tabs.reviews, faq: t.tabs.faq, horarios: t.tabs.hours, contato: t.tabs.contact,
+  };
+  const tabLabels = tabKeys.map((k) => tabLabelOf[k]);
   const nicheIcon = art?.icon ?? "sparkles";
 
   const descriptionFor = (service: string, i: number): string => {
@@ -620,13 +800,13 @@ header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px
 .tabbar::-webkit-scrollbar{display:none}
 .tabbar label{flex:0 0 auto;cursor:pointer;padding:9px 19px;border-radius:999px;border:1.5px solid ${p.border};color:${p.muted};font-weight:750;font-size:.92rem;transition:all .18s;background:${acSofter}}
 .tabbar label:hover{color:${p.fg};border-color:${p.ac};transform:translateY(-1px)}
-${TAB_KEYS.map((k) => `#tab-${k}:checked ~ .tabbar label[for="tab-${k}"]{background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};border-color:transparent;box-shadow:0 10px 24px -10px ${rgba(p.ac, 0.85)};animation:tabPop .38s cubic-bezier(.22,.8,.32,1)}}`).join("\n")}
-${TAB_KEYS.map((k) => `#tab-${k}:focus-visible ~ .tabbar label[for="tab-${k}"]{outline:2.5px solid ${p.ac};outline-offset:2px}`).join("\n")}
+${tabKeys.map((k) => `#tab-${k}:checked ~ .tabbar label[for="tab-${k}"]{background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};border-color:transparent;box-shadow:0 10px 24px -10px ${rgba(p.ac, 0.85)};animation:tabPop .38s cubic-bezier(.22,.8,.32,1)}}`).join("\n")}
+${tabKeys.map((k) => `#tab-${k}:focus-visible ~ .tabbar label[for="tab-${k}"]{outline:2.5px solid ${p.ac};outline-offset:2px}`).join("\n")}
 .panel{display:none;max-width:1160px;margin:0 auto;padding:44px 20px 80px;animation:fade .55s cubic-bezier(.22,.8,.32,1) both}
 .panel>*{animation:rise .7s cubic-bezier(.22,.8,.32,1) both}
 .panel>*:nth-child(2){animation-delay:.06s}.panel>*:nth-child(3){animation-delay:.12s}.panel>*:nth-child(4){animation-delay:.18s}.panel>*:nth-child(5){animation-delay:.24s}.panel>*:nth-child(n+6){animation-delay:.3s}
 @keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
-${TAB_KEYS.map((k) => `#tab-${k}:checked ~ main .panel-${k}{display:block}`).join("\n")}
+${tabKeys.map((k) => `#tab-${k}:checked ~ main .panel-${k}{display:block}`).join("\n")}
 @keyframes fade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.17em;font-size:.74rem;font-weight:850;color:${p.ac}}
 .eyebrow::before{content:"";width:26px;height:2.5px;border-radius:2px;background:linear-gradient(90deg,${p.ac},${p.ac2})}
@@ -876,6 +1056,46 @@ footer h4{margin:0 0 16px;font-size:.78rem;letter-spacing:.16em;text-transform:u
   .mobile-cta .ic{width:20px;height:20px}
 }
 
+/* Agendamento + Loja (abas extras, CSS puro, sem JS) */
+.book-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));margin-top:26px}
+.book-card{padding:26px 24px}
+.book-card .dur{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:5px 12px;border-radius:999px;background:${acSoft};color:${p.fg};font-size:.78rem;font-weight:800}
+.book-card .dur .ic{width:14px;height:14px;color:${p.ac}}
+.book-card .card-link{margin-top:auto;padding-top:18px}
+.book-meta{margin-top:26px;border-radius:calc(${p.radius} + 8px);background:${p.heroGrad},${p.surface};border:1px solid ${p.border};box-shadow:${p.shadow};padding:clamp(24px,4vw,36px);position:relative;overflow:hidden}
+.book-meta::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:.4;pointer-events:none}
+.book-meta>*{position:relative}
+.book-meta h3{margin:0 0 12px;font-size:.8rem;letter-spacing:.16em;text-transform:uppercase;color:${p.ac};display:flex;align-items:center;gap:8px}
+.book-meta h3 .ic{width:17px;height:17px}
+.day-chips,.slot-chips{display:flex;flex-wrap:wrap;gap:8px}
+.day-chip{padding:8px 16px;border-radius:999px;border:1.5px solid ${rgba(p.ac, 0.55)};background:${acSofter};font-weight:800;font-size:.9rem}
+.day-chip.off{border-color:${p.border};color:${p.muted};opacity:.55;text-decoration:line-through}
+.slot-chip{padding:8px 15px;border-radius:14px;border:1px solid ${p.border};background:${p.surface};font-weight:750;font-size:.92rem;font-variant-numeric:tabular-nums;transition:transform .2s,border-color .2s}
+.slot-chip:hover{transform:translateY(-2px);border-color:${p.ac}}
+.book-note{display:flex;gap:10px;align-items:flex-start;margin-top:20px;padding:15px 18px;border-radius:${p.radius};background:${acSofter};border:1px dashed ${rgba(p.ac, 0.55)};color:${p.muted};font-size:.93rem;font-weight:650}
+.book-note .ic{width:19px;height:19px;color:${p.ac};margin-top:2px}
+.shop-grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));margin-top:26px}
+.product-card{padding:0}
+.product-media{position:relative;aspect-ratio:4/3;overflow:hidden;background:linear-gradient(100deg,${p.surface} 40%,${acSoft} 50%,${p.surface} 60%);background-size:200% 100%;animation:shimmer 1.7s linear infinite}
+.product-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.06) contrast(1.03);transition:transform .7s cubic-bezier(.22,.8,.32,1)}
+.product-card:hover .product-media img{transform:scale(1.08)}
+.product-art{position:absolute;inset:0;display:grid;place-items:center;background:radial-gradient(300px 220px at 75% 20%,${rgba(p.ac, dark ? 0.32 : 0.24)},transparent 65%),radial-gradient(260px 200px at 15% 90%,${rgba(p.ac2, dark ? 0.28 : 0.20)},transparent 65%)}
+.product-art .ic{width:64px;height:64px;color:${p.ac};opacity:.85}
+.product-price{position:absolute;left:14px;bottom:14px;z-index:2;padding:7px 15px;border-radius:999px;background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};font-weight:900;font-size:.95rem;box-shadow:0 12px 26px -12px rgba(0,0,0,.55)}
+.product-price.ask{background:${rgba(validHex(p.bg) ?? "#000000", 0.78)};color:${p.fg};border:1px solid ${p.border};backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.product-body{padding:20px 22px 22px;display:flex;flex-direction:column;flex:1;position:relative}
+.product-body h3{margin:0 0 .35em;font-size:1.08rem;line-height:1.32}
+.product-body p{margin:0;color:${p.muted};font-size:.93rem;flex:1}
+.product-body .row-cta{margin-top:16px;justify-content:center}
+@media (max-width:640px){
+  .shop-grid{grid-template-columns:1fr 1fr;gap:10px}
+  .product-body{padding:14px 14px 16px}
+  .product-body h3{font-size:.98rem}
+  .product-body p{font-size:.85rem}
+  .product-body .row-cta{padding:11px 10px;font-size:.85rem}
+  .book-grid{grid-template-columns:1fr}
+}
+
 /* ===== Sistema de animação (CSS puro, transform/opacity) =====
    Reveal ao rolar via animation-timeline:view() onde há suporte;
    sem suporte, entrada escalonada por tempo ao abrir a aba. */
@@ -1049,6 +1269,62 @@ details[open] p{animation:fadeSlide .4s ease both}
   ${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp)}</div>` : ""}
 </div>`;
 
+
+  /* Aba Agendar: serviços (mesma lista) como cards-link wa.me com o
+   * serviço já escrito; dia/horário o cliente completa na conversa.
+   * Chips de dia/horário são GUIA visual (sem JS não há como montar a
+   * mensagem) e o aviso deixa claro que só reserva após confirmação. */
+  const advanceDays = [7, 15, 30].includes(booking?.advanceDays ?? 0) ? booking!.advanceDays! : 15;
+  const slotMinutes = [30, 45, 60, 90].includes(booking?.slotMinutes ?? 0) ? booking!.slotMinutes! : 60;
+  const bookingPanel = booking ? `
+<section class="panel panel-agendar" id="agendar">
+<span class="eyebrow">${esc(bs.bookTab)}</span>
+<h2>${esc(bs.bookTitle)}</h2>
+<p class="lead">${esc(bs.bookIntro)}</p>
+<div class="section-head reveal"><span class="eyebrow">${esc(bs.chooseService)}</span></div>
+<div class="book-grid">${serviceList.map((svc, i) => `
+<article class="card book-card reveal">
+  <span class="icon-wrap">${icon(iconForService(svc, art, i))}</span>
+  <span class="num">${String(i + 1).padStart(2, "0")}</span>
+  <h3>${esc(svc)}</h3>
+  <p>${esc(descriptionFor(svc, i))}</p>
+  <span class="dur">${icon("clock")}${slotMinutes} min</span>
+  ${wa ? `<a class="card-link" href="${esc(waLink(bs.waBook(svc)))}">${esc(bs.bookCta)}${icon("chat")}</a>`
+       : `<label class="card-link" for="tab-contato">${esc(bs.bookCta)}${icon("chat")}</label>`}
+</article>`).join("")}</div>
+<div class="book-meta reveal">
+  <h3>${icon("calendar")}${esc(bs.openDays)}</h3>
+  <div class="day-chips">${bs.dayNames.map((d, i) => `<span class="day-chip${bookingDays(booking).includes(i + 1) ? "" : " off"}">${esc(d)}</span>`).join("")}</div>
+  <h3 style="margin-top:22px">${icon("clock")}${esc(bs.timeGuide)}</h3>
+  <div class="slot-chips">${bookingSlots(booking).map((slot) => `<span class="slot-chip">${slot}</span>`).join("")}</div>
+  <div class="chips"><span class="chip">${icon("calendar")}${esc(bs.advance(advanceDays))}</span>${hoursSummary ? `<span class="chip">${icon("clock")}${esc(hoursSummary)}</span>` : ""}</div>
+  <p class="book-note">${icon("shield")}<span>${esc(bs.confirmNote)}</span></p>
+  ${wa ? `<div class="cta-row">${waBtn(bs.bookCta, "btn btn-wa", bs.waBook(serviceList[0] ?? bs.bookTab))}</div>` : ""}
+</div>
+</section>` : "";
+
+  /* Aba Loja: produtos do dono; preço vazio = "Consultar" (nunca
+   * inventado); pedido cai no WhatsApp com produto + preço escritos. */
+  const shopPanel = shopOn ? `
+<section class="panel panel-loja" id="loja">
+<span class="eyebrow">${esc(bs.shopTab)}</span>
+<h2>${esc(bs.shopTitle)}</h2>
+<p class="lead">${esc(bs.shopIntro)}</p>
+<div class="shop-grid">${shopProducts.map((prod) => `
+<article class="card product-card reveal">
+  <div class="product-media">${prod.photoUrl
+    ? `<img src="${esc(prod.photoUrl)}" alt="${esc(prod.name)}" loading="lazy">`
+    : `<span class="product-art" aria-hidden="true">${icon("bag")}</span>`}<span class="product-price${prod.price ? "" : " ask"}">${esc(prod.price || bs.askPrice)}</span></div>
+  <div class="product-body">
+    <h3>${esc(prod.name)}</h3>
+    ${prod.description ? `<p>${esc(prod.description)}</p>` : `<p></p>`}
+    ${wa ? `<a class="row-cta" href="${esc(waLink(bs.waOrder(prod.name, prod.price || undefined)))}">${esc(bs.orderCta)}${icon("chat")}</a>`
+         : `<label class="row-cta" for="tab-contato">${esc(bs.orderCta)}${icon("chat")}</label>`}
+  </div>
+</article>`).join("")}</div>
+${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp)}</div>` : ""}
+</section>` : "";
+
   const glassCard = serviceList[0] ? `<div class="glass-card"><small>${esc(x.featured)}</small><b>${esc(serviceList[0])}</b>${wa ? `<a href="${esc(waLink(x.waHello(serviceList[0])))}">${esc(x.bookThis)}${icon("chat")}</a>` : `<label for="tab-contato">${esc(x.bookThis)}${icon("chat")}</label>`}</div>` : "";
   const heroMedia = heroPhoto
     ? `<div class="hero-media">${img(heroPhoto, "", true)}${place ? `<span class="hero-badge">${icon("pin")}${esc(place)}</span>` : ""}${glassCard}</div>`
@@ -1069,14 +1345,14 @@ details[open] p{animation:fadeSlide .4s ease both}
 <style>${css}</style>
 </head>
 <body>
-${TAB_KEYS.map((k, i) => `<input class="tab-radio" type="radio" name="viper-tab" id="tab-${k}"${i === 0 ? " checked" : ""}>`).join("\n")}
+${tabKeys.map((k, i) => `<input class="tab-radio" type="radio" name="viper-tab" id="tab-${k}"${i === 0 ? " checked" : ""}>`).join("\n")}
 <header>
 <span class="logo" aria-hidden="true">${initial}</span>
 <span class="brand"><b>${esc(name)}</b><small>${esc([niche, place].filter(Boolean).join(" · "))}</small></span>
 ${wa ? `<span class="header-cta">${waBtn(t.bookWhatsApp, "btn btn-small btn-wa")}</span>` : ""}
 </header>
 <nav class="tabbar" aria-label="${esc(x.menu)}">
-${TAB_KEYS.map((k, i) => `<label for="tab-${k}">${esc(tabLabels[i])}</label>`).join("\n")}
+${tabKeys.map((k, i) => `<label for="tab-${k}">${esc(tabLabels[i])}</label>`).join("\n")}
 </nav>
 <main>
 <section class="panel panel-inicio" id="inicio">
@@ -1085,7 +1361,7 @@ ${TAB_KEYS.map((k, i) => `<label for="tab-${k}">${esc(tabLabels[i])}</label>`).j
 <span class="eyebrow">${esc([niche, place].filter(Boolean).join(" · ") || name)}</span>
 <h1>${accentHeadline(headline)}</h1>
 ${about ? `<p class="lead">${esc(about)}</p>` : `<p class="lead">${esc(t.servicesIntro)}</p>`}
-<div class="cta-row">${waBtn(t.bookWhatsApp)}<label class="btn btn-ghost" for="tab-servicos">${esc(t.viewServices)}</label></div>
+<div class="cta-row">${waBtn(t.bookWhatsApp)}${booking ? `<label class="btn btn-ghost" for="tab-agendar">${esc(bs.bookTab)}</label>` : `<label class="btn btn-ghost" for="tab-servicos">${esc(t.viewServices)}</label>`}</div>
 <div class="meta-row">${place ? `<span>${icon("pin")}${esc(place)}</span>` : ""}<span>${icon("calendar")}${esc(x.byAppointment)}</span>${serviceList[0] ? `<span>${icon(iconForService(serviceList[0], art, 0))}${esc(serviceList[0])}</span>` : ""}${wa ? `<span>${icon("chat")}WhatsApp</span>` : ""}</div>
 </div>
 ${heroMedia}
@@ -1095,7 +1371,7 @@ ${heroMedia}
 <div class="stats">
 <div class="stat reveal"><b class="count" style="--target:${serviceList.length}" aria-label="${serviceList.length}"><span>${serviceList.length}</span></b><span>${esc(x.listedServices)}</span></div>
 <div class="stat reveal"><b>${esc(place ? city : (niche || name))}</b><span>${esc(place ? x.localCare : x.byAppointment)}</span></div>
-<div class="stat reveal"><b>${esc(wa ? "WhatsApp" : x.menu)}</b><span>${esc(wa ? x.askWhats : t.viewServices)}</span></div>
+${shopOn ? `<div class="stat reveal"><b class="count" style="--target:${shopProducts.length}" aria-label="${shopProducts.length}"><span>${shopProducts.length}</span></b><span>${esc(bs.productsCount)}</span></div>` : `<div class="stat reveal"><b>${esc(wa ? "WhatsApp" : x.menu)}</b><span>${esc(wa ? x.askWhats : t.viewServices)}</span></div>`}
 </div>
 ${featuredCard}
 <div class="section-head reveal"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.differentialsTitle)}</h2></div>
@@ -1111,6 +1387,7 @@ ${serviceList.length > 1 ? `<div class="service-list">${serviceList.slice(1).map
 ${servicesStrip}
 ${wa ? `<div class="cta-row">${waBtn(t.bookWhatsApp)}</div>` : ""}
 </section>
+${bookingPanel}${shopPanel}
 <section class="panel panel-sobre" id="sobre">
 <div class="split">
 <div>
@@ -1160,13 +1437,13 @@ ${wa ? `<div class="cta-row">${waBtn(t.bookWhatsApp, "btn")}</div>` : ""}
 <footer>
 <div class="footer-inner">
 <div class="footer-brand"><span class="logo" aria-hidden="true">${initial}</span><div><b>${esc(name)}</b><p>${esc([niche, place].filter(Boolean).join(" · ") || headline)}${about ? ` — ${esc(about)}` : ""}</p></div></div>
-<div><h4>${esc(x.explore)}</h4><nav class="footer-nav" aria-label="${esc(x.menu)}">${TAB_KEYS.map((k, i) => `<label for="tab-${k}">${esc(tabLabels[i])}</label>`).join("")}</nav></div>
+<div><h4>${esc(x.explore)}</h4><nav class="footer-nav" aria-label="${esc(x.menu)}">${tabKeys.map((k, i) => `<label for="tab-${k}">${esc(tabLabels[i])}</label>`).join("")}</nav></div>
 <div><h4>${esc(t.tabs.contact)}</h4><div class="footer-info">${place ? `<span>${icon("pin")}${esc(place)}</span>` : ""}${hoursSummary ? `<span>${icon("clock")}${esc(hoursSummary)}</span>` : ""}${wa ? `<a href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}${esc(t.chatWhatsApp)}</a>` : ""}<span>${icon("calendar")}${esc(x.byAppointment)}</span></div></div>
 </div>
 <div class="footer-bottom"><span>© ${year} ${esc(name)}${place ? ` · ${esc(place)}` : ""}. ${esc(t.footerNote)}</span>${attribution ? `<span>${esc(attribution)}</span>` : ""}</div>
 </footer>
 ${wa ? `<a class="float-wa" href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}${esc(t.chatWhatsApp)}</a>` : ""}
-<div class="mobile-cta">${wa ? `<a class="mc-wa" href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}WhatsApp</a>` : `<label class="mc-wa" for="tab-contato">${icon("chat")}${esc(t.tabs.contact)}</label>`}<label class="mc-services" for="tab-servicos">${icon(nicheIcon)}${esc(t.tabs.services)}</label></div>
+<div class="mobile-cta">${wa ? `<a class="mc-wa" href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}WhatsApp</a>` : `<label class="mc-wa" for="tab-contato">${icon("chat")}${esc(t.tabs.contact)}</label>`}${booking ? `<label class="mc-services" for="tab-agendar">${icon("calendar")}${esc(bs.bookTab)}</label>` : shopOn ? `<label class="mc-services" for="tab-loja">${icon("bag")}${esc(bs.shopTab)}</label>` : `<label class="mc-services" for="tab-servicos">${icon(nicheIcon)}${esc(t.tabs.services)}</label>`}</div>
 </body>
 </html>`;
 }

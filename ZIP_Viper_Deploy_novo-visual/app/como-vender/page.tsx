@@ -111,8 +111,8 @@ export default function ComoVender() {
           ["Fechar", "Pix + Central de Vendas"],
           ["Acompanhar", "CRM e follow-up"],
         ].map(([t, d], i) => (
-          <div key={t} className="card hover-lift p-4 animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
-            <b className="mono text-emerald-400 text-lg">{i + 1}</b>
+          <div key={t} className="card hover-lift p-4 min-w-0 animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
+            <b className="mono text-cyan-400 text-lg">{i + 1}</b>
             <p className="font-bold mt-1 leading-snug">{t}</p>
             <p className="hint mt-0.5">{d}</p>
           </div>
@@ -123,12 +123,12 @@ export default function ComoVender() {
         {STEPS.map((s, i) => (
           <article key={s.n} className="card card-premium p-5 sm:p-6 fade-up" style={{ animationDelay: `${i * 40}ms` }}>
             <div className="flex items-start gap-3">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-emerald-400/15 border border-emerald-400/40 text-emerald-300 font-black" aria-hidden="true">{s.n}</span>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-400/20 via-blue-600/15 to-purple-500/20 border border-cyan-400/40 text-cyan-300 font-black" aria-hidden="true">{s.n}</span>
               <div className="min-w-0">
                 <h2 className="section-title">{s.title}</h2>
                 <p className="text-sm text-zinc-300 leading-relaxed mt-2">{s.body}</p>
-                <p className="text-sm mt-3 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] px-3.5 py-2.5 leading-relaxed">
-                  <b className="text-emerald-300">Dica: </b>{s.tip}
+                <p className="text-sm mt-3 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.06] px-3.5 py-2.5 leading-relaxed">
+                  <b className="text-cyan-300">Dica: </b>{s.tip}
                 </p>
               </div>
             </div>
@@ -143,7 +143,7 @@ export default function ComoVender() {
         <blockquote className="mt-4 whitespace-pre-wrap rounded-2xl border border-white/10 bg-black/40 px-4 py-3.5 text-sm leading-relaxed text-zinc-200">
           {SCRIPT}
         </blockquote>
-        <button className="btn btn-ghost mt-3 no-print" onClick={copyScript}>
+        <button className="btn-ghost mt-3 no-print" onClick={copyScript}>
           {copied ? "Copiado! ✓" : "Copiar script"}
         </button>
       </section>
@@ -175,7 +175,7 @@ export default function ComoVender() {
             ["Módulo 5", "Plataforma AURORA AI"],
           ].map(([m, t]) => (
             <li key={m} className="list-row border border-white/10 bg-white/[0.02]">
-              <span className="min-w-0"><b className="text-emerald-300">{m} · </b><span className="text-sm text-zinc-200">{t}</span><span className="block text-xs text-zinc-400 mt-0.5">3 aulas em vídeo</span></span>
+              <span className="min-w-0"><b className="text-cyan-300">{m} · </b><span className="text-sm text-zinc-200">{t}</span><span className="block text-xs text-zinc-400 mt-0.5">3 aulas em vídeo</span></span>
             </li>
           ))}
         </ul>

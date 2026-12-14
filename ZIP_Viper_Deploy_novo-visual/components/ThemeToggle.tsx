@@ -66,7 +66,7 @@ export default function ThemeToggle({ variant = "icon" }: { variant?: "icon" | "
       { id: "auto", label: "Automático", icon: null },
     ];
     return (
-      <div className="seg" role="group" aria-label="Tema da plataforma">
+      <div className="seg max-w-full overflow-x-auto" role="group" aria-label="Tema da plataforma">
         {options.map((o) => {
           const active = o.id === "auto" ? isAuto : !isAuto && theme === o.id;
           return (
@@ -76,7 +76,7 @@ export default function ThemeToggle({ variant = "icon" }: { variant?: "icon" | "
               aria-pressed={active}
               title={o.id === "auto" ? "Segue o tema do aparelho" : `Tema ${o.label.toLowerCase()}`}
               onClick={() => (o.id === "auto" ? setThemeAuto() : setTheme(o.id))}
-              className="inline-flex items-center gap-1.5 min-h-[40px]"
+              className="inline-flex items-center gap-1.5 min-h-[44px]"
             >
               {o.icon}
               {o.label}
@@ -94,7 +94,7 @@ export default function ThemeToggle({ variant = "icon" }: { variant?: "icon" | "
       aria-label={next === "light" ? "Ativar modo claro" : "Ativar modo escuro"}
       aria-pressed={theme === "light"}
       title={next === "light" ? "Modo claro" : "Modo escuro"}
-      className="theme-toggle topbar-icon-btn !px-2.5 shrink-0"
+      className="theme-toggle topbar-icon-btn min-h-[44px] px-2.5 shrink-0"
     >
       <span className="theme-toggle-icon" aria-hidden="true">
         {next === "light" ? <SunIcon /> : <MoonIcon />}

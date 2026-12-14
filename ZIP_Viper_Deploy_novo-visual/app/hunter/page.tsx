@@ -384,7 +384,7 @@ export default function Hunter() {
     const wa = validWhatsapp(r);
     const isSaved = saved.includes(r.id);
     const phone = r.phone || r.whatsapp;
-    const base = "min-h-[44px] flex-1 justify-center whitespace-nowrap !px-3 text-sm";
+    const base = "min-h-[44px] flex-1 justify-center whitespace-nowrap px-3 text-sm";
     return (
       <div className="flex flex-wrap gap-2">
         {wa && <a className={`contact-btn contact-wpp ${base}`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
@@ -407,7 +407,7 @@ export default function Hunter() {
           <span className={`badge ${hasRating(r) ? "badge-amber" : "badge-gray"}`}>{hasRating(r) ? "Com avaliação" : "Sem avaliação"}</span>
           {validWhatsapp(r) && <span className="badge badge-green">WhatsApp válido</span>}
           {r.hasWhatsappButton === false && <span className="badge badge-green">Sem botão de WhatsApp</span>}
-          {r.instagram && <span className="badge badge-gray">{r.instagram}</span>}
+          {r.instagram && <span className="badge badge-gray max-w-full break-all whitespace-normal text-left">{r.instagram}</span>}
         </div>
         <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-zinc-400">
           <span className="break-all">{phone ? `☎ ${phone}` : "Telefone não informado"}</span>
@@ -424,20 +424,20 @@ export default function Hunter() {
   function scoreDetails(s: { score: number; reasons: string[] }) {
     return (
       <details className="mt-3 rounded-xl border border-white/[0.07] bg-black/25 px-3 py-2.5">
-        <summary className="flex min-h-[32px] cursor-pointer select-none items-center gap-2 text-xs font-semibold text-zinc-400 hover:text-emerald-300">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-400/70" aria-hidden="true" />Por que esse score?
+        <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center gap-2 [&::-webkit-details-marker]:hidden text-xs font-semibold text-zinc-400 hover:text-cyan-600">
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400/70" aria-hidden="true" />Por que esse score?
         </summary>
         <ul className="mt-2 space-y-1 text-xs leading-relaxed text-zinc-400">
           <li><b className="text-zinc-200">35 · Base</b> — todo lead começa com 35 pontos</li>
           {s.reasons.map((reason, i) => <li key={i}>{reason}</li>)}
-          <li className="mt-1.5 flex items-center justify-between border-t border-white/[0.07] pt-1.5"><span className="font-bold text-zinc-200">Total</span><b className="mono text-sm text-emerald-400">{s.score}</b></li>
+          <li className="mt-1.5 flex items-center justify-between border-t border-white/[0.07] pt-1.5"><span className="font-bold text-zinc-200">Total</span><b className="mono text-sm text-[#22d3ee]">{s.score}</b></li>
         </ul>
       </details>
     );
   }
 
   return (
-    <div className="space-y-4 sm:space-y-5">
+    <div className="space-y-4 sm:space-y-5 page-enter">
       <PageHeader eyebrow="AURORA Hunter · Prospecção" title="AURORA Hunter" description="Encontre empresas reais, veja quem tem mais chance de virar cliente e salve os melhores leads. Telefone, site e avaliação só aparecem quando a fonte informa — confirme antes de ligar." />
 
       <div className="grid lg:grid-cols-[1fr_auto] gap-4 items-start">
@@ -499,13 +499,13 @@ export default function Hunter() {
             <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Raio</span><Picker value={radius} onChange={setRadius} options={radiusOptions} searchable={false} ariaLabel="Raio" /></div>
           </div>
           <div className="mt-5">
-            <button className="btn btn-shine anim-glow w-full sm:w-auto px-7 max-sm:!py-3.5 max-sm:text-base" onClick={() => search()} disabled={searching}>{searching ? "Buscando…" : "Buscar empresas"}</button>
+            <button className="btn btn-shine anim-glow w-full sm:w-auto px-7 max-sm:py-3.5 max-sm:text-base" onClick={() => search()} disabled={searching}>{searching ? "Buscando…" : "Buscar empresas"}</button>
           </div>
           <div className="divider my-4" aria-hidden="true" />
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mr-1">Populares:</span>
             {POPULAR_NICHES.map(n => (
-              <button key={n} type="button" className="chip max-sm:!px-3.5 max-sm:!py-2" aria-pressed={niche === n} onClick={() => setNiche(n)}>{n}</button>
+              <button key={n} type="button" className="chip max-sm:px-3.5 max-sm:py-2" aria-pressed={niche === n} onClick={() => setNiche(n)}>{n}</button>
             ))}
           </div>
           <p className="hint mt-4">{searchContext && results.length ? `Última busca: ${searchContext.niche} em ${searchContext.city || searchContext.state}${searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""}, raio de ${searchContext.radius}.` : "Escolha o nicho e a região e toque em Buscar empresas."}</p>
@@ -533,7 +533,7 @@ export default function Hunter() {
           </div>
           <div className="flex flex-wrap gap-2">
             {savedSearches.map(s => (
-              <button key={s.id} type="button" className="chip max-sm:!px-3.5 max-sm:!py-2 max-w-full break-words text-left" disabled={searching} onClick={() => search({ niche: s.niche, city: s.city, state: s.state ?? "", country: s.country })}>
+              <button key={s.id} type="button" className="chip max-sm:px-3.5 max-sm:py-2 max-w-full break-words text-left" disabled={searching} onClick={() => search({ niche: s.niche, city: s.city, state: s.state ?? "", country: s.country })}>
                 {s.niche} · {[s.city || s.state, s.country && s.country !== "Brasil" ? s.country : ""].filter(Boolean).join(", ")}{s.count ? ` (${s.count})` : ""}
               </button>
             ))}
@@ -544,7 +544,7 @@ export default function Hunter() {
       {searching && (
         <div className="space-y-3 fade-up" role="status" aria-label="Buscando empresas">
           <div className="flex items-center gap-2 px-1">
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
+            <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" aria-hidden="true" />
             <span className="text-sm text-zinc-400">Buscando empresas em {place}…</span>
           </div>
           {[0, 1, 2].map(i => (
@@ -581,7 +581,7 @@ export default function Hunter() {
             </div>
             <button
               type="button"
-              className={`${selectMode ? "btn" : "btn-ghost"} min-h-[44px] shrink-0 !px-3.5 text-sm`}
+              className={`${selectMode ? "btn" : "btn-ghost"} min-h-[44px] shrink-0 px-3.5 text-sm`}
               aria-pressed={selectMode}
               onClick={() => { setSelectMode(v => !v); setSelected(new Set()); }}
             >
@@ -603,7 +603,7 @@ export default function Hunter() {
                 type="button"
                 onClick={stat.action}
                 aria-pressed={stat.active}
-                className={`min-w-0 rounded-2xl border p-3 text-left transition active:scale-[.98] ${stat.active ? "border-emerald-400/60 bg-emerald-400/[0.09]" : "border-white/[0.08] bg-black/25 hover:border-emerald-400/30"}`}
+                className={`min-w-0 rounded-2xl border p-3 text-left transition active:scale-[.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 ${stat.active ? "border-cyan-400/60 bg-cyan-400/[0.09] shadow-[0_0_24px_-10px_rgba(34,211,238,.7)]" : "border-white/[0.08] bg-black/25 hover:border-cyan-400/30"}`}
               >
                 <span className="block truncate text-[11px] font-bold uppercase tracking-[0.07em] text-zinc-400">{stat.label}</span>
                 <b className="mono mt-1 block text-[26px] leading-none text-white">{stat.value}</b>
@@ -613,11 +613,11 @@ export default function Hunter() {
           </div>
 
           <details className="mt-3 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-2.5">
-            <summary className="flex min-h-[40px] cursor-pointer select-none items-center justify-between gap-3 text-sm font-bold text-zinc-200">
-              <span>ⓘ Informações: como entender o score e os filtros</span><span className="text-emerald-300">Abrir</span>
+            <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between [&::-webkit-details-marker]:hidden gap-3 text-sm font-bold text-zinc-200">
+              <span>ⓘ Informações: como entender o score e os filtros</span><span className="text-[#a5f3fc]">Abrir</span>
             </summary>
             <div className="grid gap-3 border-t border-white/[0.07] pt-3 text-[13px] leading-relaxed text-zinc-400 sm:grid-cols-2">
-              <p><b className="text-zinc-100">Lead Score (0–100):</b> quanto maior, maior a chance de a empresa precisar de um site e valer o contato. <b className="text-emerald-300">80+</b> excelente · <b className="text-amber-300">60–79</b> boa · <b className="text-zinc-200">40–59</b> moderada · abaixo de 40, prioridade menor.</p>
+              <p><b className="text-zinc-100">Lead Score (0–100):</b> quanto maior, maior a chance de a empresa precisar de um site e valer o contato. <b className="text-[#a5f3fc]">80+</b> excelente · <b className="text-amber-300">60–79</b> boa · <b className="text-zinc-200">40–59</b> moderada · abaixo de 40, prioridade menor.</p>
               <p><b className="text-zinc-100">Sem site</b> mostra quem ainda não tem site identificado. <b className="text-zinc-100">Com telefone</b> mostra quem dá para contatar agora. <b className="text-zinc-100">Com avaliação</b> mostra só quem tem nota/avaliações conhecidas; “sem avaliação” significa dado desconhecido, não empresa ruim.</p>
               <p>Os filtros se somam: por exemplo, <b className="text-zinc-100">Sem site + Com telefone + Score 60+</b> deixa só empresas sem site, contatáveis e com boa oportunidade.</p>
               <p>{source === "foursquare" ? "Fonte: Foursquare." : "Fonte: © OpenStreetMap contributors."} Telefone, site e avaliação só aparecem quando a fonte informa. Confira os dados antes de ligar ou mandar mensagem.</p>
@@ -628,9 +628,9 @@ export default function Hunter() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-white">Escolha o que quer ver</h3>
-              <p className="hint mt-0.5"><b className="text-emerald-300">{rows.length}</b> de {results.length} empresas com os filtros atuais{activeFilterCount ? ` · ${activeFilterCount} filtro${activeFilterCount > 1 ? "s" : ""} ativo${activeFilterCount > 1 ? "s" : ""}` : ""}</p>
+              <p className="hint mt-0.5"><b className="text-[#a5f3fc]">{rows.length}</b> de {results.length} empresas com os filtros atuais{activeFilterCount ? ` · ${activeFilterCount} filtro${activeFilterCount > 1 ? "s" : ""} ativo${activeFilterCount > 1 ? "s" : ""}` : ""}</p>
             </div>
-            {activeFilterCount > 0 && <button type="button" className="btn-ghost min-h-[44px] !px-3.5 text-sm" onClick={clearResultFilters}>Limpar filtros ✕</button>}
+            {activeFilterCount > 0 && <button type="button" className="btn-ghost min-h-[44px] px-3.5 text-sm" onClick={clearResultFilters}>Limpar filtros ✕</button>}
           </div>
 
           <div className="mt-3 grid gap-3 lg:grid-cols-3">
@@ -655,7 +655,7 @@ export default function Hunter() {
                     <button
                       key={value}
                       type="button"
-                      className="chip min-h-[42px] flex-1 whitespace-nowrap !px-3 font-bold"
+                      className="chip min-h-[44px] flex-1 justify-center whitespace-nowrap px-3 font-bold"
                       aria-pressed={group.value === value}
                       onClick={() => group.set(value)}
                     >
@@ -670,7 +670,7 @@ export default function Hunter() {
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <button
               type="button"
-              className="chip min-h-[48px] !rounded-xl !px-3.5 text-left font-bold"
+              className="chip min-h-[48px] rounded-xl px-3.5 text-left font-bold"
               aria-pressed={whatsappOnly}
               onClick={() => setWhatsappOnly(v => !v)}
             >
@@ -678,7 +678,7 @@ export default function Hunter() {
             </button>
             <label>
               <span className="sr-only">Lead Score mínimo</span>
-              <select value={minScore} onChange={e => setMinScore(Number(e.target.value))} className="!mt-0 min-h-[48px] cursor-pointer !rounded-xl" aria-label="Lead Score mínimo">
+              <select value={minScore} onChange={e => setMinScore(Number(e.target.value))} className="mt-0 min-h-[48px] cursor-pointer rounded-xl" aria-label="Lead Score mínimo">
                 <option value={0}>Score: todos</option>
                 <option value={40}>Score: 40 ou mais</option>
                 <option value={60}>Score: 60 ou mais</option>
@@ -687,7 +687,7 @@ export default function Hunter() {
             </label>
             <label>
               <span className="sr-only">Ordenar resultados</span>
-              <select value={sort} onChange={e => setSort(e.target.value as SortKey)} className="!mt-0 min-h-[48px] cursor-pointer !rounded-xl" aria-label="Ordenar resultados">
+              <select value={sort} onChange={e => setSort(e.target.value as SortKey)} className="mt-0 min-h-[48px] cursor-pointer rounded-xl" aria-label="Ordenar resultados">
                 {SORTS.map(([k, l]) => <option key={k} value={k}>Ordenar: {l}</option>)}
               </select>
             </label>
@@ -708,21 +708,21 @@ export default function Hunter() {
               {topRows.map(({ r, s }, i) => (
                 <article
                   key={r.id}
-                  className={`relative overflow-hidden rounded-2xl border p-4 animate-rise hover-lift ${i === 0 ? "border-emerald-400/50 bg-emerald-400/[0.06] shadow-[0_0_34px_-12px_rgba(34,211,238,.65)]" : "border-white/10 bg-black/30"} ${selected.has(r.id) ? "!border-emerald-300" : ""}`}
+                  className={`relative overflow-hidden rounded-2xl border p-4 animate-rise hover-lift ${i === 0 ? "border-cyan-400/50 bg-cyan-400/[0.06] shadow-[0_0_34px_-12px_rgba(34,211,238,.65)]" : "border-white/10 bg-black/30"} ${selected.has(r.id) ? "border-cyan-300" : ""}`}
                   style={{ animationDelay: `${i * 60}ms` }}
                 >
                   <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />
                   <div className="flex items-start gap-3">
                     {selectMode && (
                       <label className="grid min-h-[44px] min-w-[34px] cursor-pointer place-items-center" aria-label={`Selecionar ${r.name}`}>
-                        <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-emerald-400" />
+                        <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-cyan-400" />
                       </label>
                     )}
                     <ScoreRing score={s.score} size={62} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-start justify-between gap-2">
                         <b className="break-words text-[16px] leading-snug text-white">{r.name}</b>
-                        <span className={`mono shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold ${i === 0 ? "border-emerald-300/50 bg-emerald-400/15 text-emerald-200" : "border-white/10 bg-white/[0.04] text-zinc-300"}`}>#{i + 1}</span>
+                        <span className={`mono shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold ${i === 0 ? "border-cyan-300/50 bg-cyan-400/15 text-[#a5f3fc]" : "border-white/10 bg-white/[0.04] text-zinc-300"}`}>#{i + 1}</span>
                       </div>
                       <span className="mt-1 block break-words text-[13px] text-zinc-400">{locationOf(r)}</span>
                       <span className={`badge mt-2 ${s.score >= 80 ? "badge-green" : s.score >= 60 ? "badge-amber" : "badge-gray"}`}>{s.label}</span>
@@ -746,12 +746,12 @@ export default function Hunter() {
         </div>
 
         {selectMode && (
-          <section className="sticky top-[4.35rem] z-30 rounded-2xl border border-emerald-400/30 p-3 shadow-[0_20px_44px_-20px_rgba(0,0,0,.95),0_0_30px_-14px_rgba(34,211,238,.55)]" style={{ background: "#07100b" }} aria-label="Salvar empresas selecionadas">
+          <section className="aurora-solid sticky top-[4.35rem] z-30 rounded-2xl border border-cyan-400/35 p-3 shadow-pop anim-slide-up" aria-label="Salvar empresas selecionadas">
             <div className="flex flex-wrap items-center gap-2">
               <b className="mr-1 text-sm text-white tabular-nums">{selected.size} selecionada{selected.size === 1 ? "" : "s"}</b>
               <button
                 type="button"
-                className="btn-ghost min-h-[44px] !px-3 text-sm"
+                className="btn-ghost min-h-[44px] px-3 text-sm"
                 disabled={!visibleRows.length || bulkSaving}
                 onClick={() => setSelected(current => {
                   const next = new Set(current);
@@ -762,8 +762,8 @@ export default function Hunter() {
               >
                 {allVisibleSelected ? "Desmarcar visíveis" : "Selecionar visíveis"}
               </button>
-              <button type="button" className="btn-ghost min-h-[44px] !px-3 text-sm" disabled={!selected.size || bulkSaving} onClick={() => setSelected(new Set())}>Limpar</button>
-              <button type="button" className="btn min-h-[44px] flex-1 !px-4 text-sm sm:flex-none" disabled={!selected.size || bulkSaving} onClick={() => void saveSelected()}>
+              <button type="button" className="btn-ghost min-h-[44px] px-3 text-sm" disabled={!selected.size || bulkSaving} onClick={() => setSelected(new Set())}>Limpar</button>
+              <button type="button" className="btn min-h-[44px] flex-1 px-4 text-sm sm:flex-none" disabled={!selected.size || bulkSaving} onClick={() => void saveSelected()}>
                 {bulkSaving ? "Salvando…" : `Salvar selecionados (${selected.size})`}
               </button>
             </div>
@@ -778,14 +778,14 @@ export default function Hunter() {
           {visibleRows.map(({ r, s }, i) => (
             <article
               key={r.id}
-              className={`card relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${selected.has(r.id) ? "!border-emerald-400/60" : ""}`}
+              className={`card relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
               style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
             >
               <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />
               <div className="flex items-start gap-3 sm:gap-4">
                 {selectMode && (
                   <label className="grid min-h-[44px] min-w-[34px] cursor-pointer place-items-center" aria-label={`Selecionar ${r.name}`}>
-                    <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-emerald-400" />
+                    <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-cyan-400" />
                   </label>
                 )}
                 <ScoreRing score={s.score} size={68} />
@@ -808,7 +808,7 @@ export default function Hunter() {
         {rows.length > visibleCount && (
           <div className="flex flex-col items-center gap-2 pt-1">
             <p className="hint">Mostrando {visibleCount} de {rows.length} empresas com os filtros atuais</p>
-            <button type="button" className="btn-ghost min-h-[48px] !px-5" onClick={() => setVisibleCount(v => v + PAGE_SIZE)}>Ver mais empresas ({rows.length - visibleCount} restantes)</button>
+            <button type="button" className="btn-ghost min-h-[48px] px-5" onClick={() => setVisibleCount(v => v + PAGE_SIZE)}>Ver mais empresas ({rows.length - visibleCount} restantes)</button>
           </div>
         )}
       </>)}

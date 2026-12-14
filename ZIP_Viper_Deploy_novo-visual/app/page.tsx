@@ -66,9 +66,9 @@ export default function Home() {
   return (
     <div className="space-y-5">
       {error && (
-        <div className="state-box state-error !py-3" role="alert">
+        <div className="state-box state-error flex-row flex-wrap items-center justify-between gap-3 px-4 py-3 text-left anim-slide-up" role="alert">
           <p className="text-sm text-zinc-300">{error}</p>
-          <button type="button" className="btn-ghost !py-2" onClick={reload}>Tentar de novo</button>
+          <button type="button" className="btn-ghost shrink-0 px-4 text-sm" onClick={reload}>Tentar de novo</button>
         </div>
       )}
       <section className="card card-premium hero-band glow p-6 md:p-8 grid md:grid-cols-[1fr_auto] gap-6 md:gap-10 items-center overflow-hidden fade-up" aria-label="Central de comando">
@@ -79,8 +79,8 @@ export default function Home() {
           <h1 className="mt-2"><span className="grad-text">Central de comando</span></h1>
           <p className="text-zinc-300 mt-3 max-w-md leading-relaxed">Aqui você acompanha empresas encontradas, leads, sites publicados e faturamento — e começa a próxima prospecção.</p>
           <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 mt-6">
-            <Link href="/hunter" className="btn btn-shine anim-glow text-base !px-7 !py-3.5 w-full sm:w-auto text-center shadow-[0_0_34px_-6px_rgba(34,211,238,.7)]">Iniciar prospecção</Link>
-            <Link href="/central" className="btn-ghost w-full sm:w-auto text-center !py-3.5">Registrar venda</Link>
+            <Link href="/hunter" className="btn btn-shine anim-glow text-base px-7 py-3.5 w-full sm:w-auto">Iniciar prospecção</Link>
+            <Link href="/central" className="btn-ghost w-full sm:w-auto text-center py-3.5">Registrar venda</Link>
           </div>
         </div>
         <div className="mx-auto w-full max-w-[240px] md:max-w-[260px] grid place-items-center float-slow"><Radar size={240} blips={blips} /><p className="hint mt-1 text-center">{blips.length ? `${blips.length} lead${blips.length > 1 ? "s" : ""} no radar` : "Salve leads para vê-los no radar"}</p></div>
@@ -114,19 +114,19 @@ export default function Home() {
               <h2 className="section-title">Oportunidades em destaque</h2>
               <p className="hint mt-0.5">Seus leads salvos com o maior Lead Score — comece por eles.</p>
             </div>
-            <Link href="/crm" className="btn-ghost !py-2 text-sm">Abrir funil no CRM →</Link>
+            <Link href="/crm" className="btn-ghost px-4 text-sm">Abrir funil no CRM →</Link>
           </div>
           <div className="divider my-4" aria-hidden="true" />
           <div className="grid md:grid-cols-3 gap-3">
             {topLeads.map((l, i) => { const wa = mobileWa(l.whatsapp); return (
-              <article key={l.id} className="rounded-2xl border border-white/10 bg-black/30 p-4 flex gap-3 items-start animate-rise hover-lift" style={{ animationDelay: `${i * 60}ms` }}>
+              <article key={l.id} className="rounded-2xl border border-white/10 bg-black/30 p-4 flex gap-3 items-start animate-rise hover-lift transition-colors hover:border-cyan-400/35" style={{ animationDelay: `${i * 60}ms` }}>
                 <ScoreRing score={l.score as number} size={58} />
                 <div className="min-w-0 flex-1">
                   <b className="block break-words leading-snug text-sm">{l.name}</b>
                   <span className="block text-xs text-zinc-400 break-words mt-0.5">{[l.niche, l.city].filter(Boolean).join(" · ")}</span>
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {wa && <a className="contact-btn contact-wpp !py-1 !px-2.5 !text-xs" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
-                    <Link href="/crm" className="contact-btn contact-tel !py-1 !px-2.5 !text-xs">Ver no CRM</Link>
+                    {wa && <a className="contact-btn contact-wpp min-h-[40px] px-3 text-xs" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+                    <Link href="/crm" className="contact-btn contact-tel min-h-[40px] px-3 text-xs">Ver no CRM</Link>
                   </div>
                 </div>
               </article>); })}
@@ -147,7 +147,7 @@ export default function Home() {
           <ul className="space-y-1">
             {followUps.map(l => { const due = dueDate(l.next_contact_at); const late = daysLate(due); return (
               <li key={l.id}>
-                <Link href={`/leads?lead=${l.id}`} className="list-row">
+                <Link href={`/leads?lead=${l.id}`} className="list-row min-h-[52px]">
                   <span className={`badge shrink-0 ${late > 0 ? "badge-amber" : "badge-green"}`}>{late > 0 ? `Atrasado ${late} dia${late > 1 ? "s" : ""}` : "Hoje"}</span>
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold leading-snug break-words">{l.name}</span>
@@ -163,15 +163,15 @@ export default function Home() {
       <section className="grid lg:grid-cols-[1.5fr_1fr] gap-3 fade-up-2">
         <div className="card p-5 md:p-6">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4"><div><h2 className="section-title">Faturamento</h2><p className="hint mt-0.5">Últimos 14 dias, a partir das vendas registradas.</p></div>
-            <div className="flex flex-wrap gap-2 text-xs text-zinc-400"><span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2">Hoje<b className="block mono text-sm text-emerald-300 mt-0.5">{brl(t.hoje)}</b></span><span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2">7 dias<b className="block mono text-sm text-emerald-300 mt-0.5">{brl(t.semana)}</b></span><span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2">Mês<b className="block mono text-sm text-emerald-300 mt-0.5">{brl(t.mes)}</b></span></div></div>
+            <div className="flex flex-wrap gap-2 text-xs text-zinc-400"><span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2">Hoje<b className="block mono text-sm text-[#a5f3fc] mt-0.5">{brl(t.hoje)}</b></span><span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2">7 dias<b className="block mono text-sm text-[#a5f3fc] mt-0.5">{brl(t.semana)}</b></span><span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2">Mês<b className="block mono text-sm text-[#a5f3fc] mt-0.5">{brl(t.mes)}</b></span></div></div>
           <RevenueChart data={dailyRevenue(sales, 14)} />
         </div>
         <div className="card p-5 md:p-6">
           <div className="flex items-center gap-2"><span className="pulse-dot" aria-hidden="true" /><h2 className="section-title">Atividade recente</h2><span className="text-[11px] text-zinc-500 ml-auto">tempo real</span></div>
-          <div className="divider !my-3" aria-hidden="true" />
+          <div className="divider my-3" aria-hidden="true" />
           {activity.length === 0 ? <EmptyState title="Nada por aqui ainda" description="Suas buscas, leads e vendas aparecem aqui assim que você começar." /> : (
             <ul className="space-y-1">{activity.map(a => (
-              <li key={a.id} className="list-row"><span className={`badge ${KIND_CLASS[a.kind]} mt-0.5 shrink-0`}>{KIND_LABEL[a.kind]}</span>
+              <li key={a.id} className="list-row items-start"><span className={`badge ${KIND_CLASS[a.kind]} mt-0.5 shrink-0`}>{KIND_LABEL[a.kind]}</span>
                 <div className="min-w-0 flex-1"><div className="text-sm font-semibold leading-snug break-words">{a.title}</div><div className="text-xs text-zinc-500 break-words mt-0.5">{a.detail} · {timeAgo(a.at)}</div></div></li>))}
             </ul>)}
         </div>
@@ -180,19 +180,19 @@ export default function Home() {
       <section className="grid md:grid-cols-[1.2fr_1fr] gap-3 fade-up-3">
         <div className="card p-5 md:p-6 hover-lift">
           <h2 className="section-title">Primeiros passos</h2>
-          <div className="divider !my-3" aria-hidden="true" />
+          <div className="divider my-3" aria-hidden="true" />
           <ul className="space-y-1">{steps.map(([s, h, done]) => (
-            <li key={s}><Link href={h} className="list-row">
-              <span className={`grid place-items-center w-6 h-6 shrink-0 rounded-full text-xs ${done ? "bg-emerald-400 text-black" : "border border-zinc-600 text-transparent"}`} aria-hidden="true">✓</span>
+            <li key={s}><Link href={h} className="list-row min-h-[48px]">
+              <span className={`grid place-items-center w-6 h-6 shrink-0 rounded-full text-xs font-black ${done ? "bg-gradient-to-br from-cyan-400 to-purple-500 text-white" : "border border-zinc-600 text-transparent"}`} aria-hidden="true">✓</span>
               <span className={done ? "text-zinc-500 line-through" : ""}>{s}</span></Link></li>))}
           </ul>
         </div>
         <div className="card p-5 md:p-6 text-sm hover-lift">
           <h2 className="section-title">Atalhos</h2>
-          <div className="divider !my-3" aria-hidden="true" />
+          <div className="divider my-3" aria-hidden="true" />
           <div className="space-y-1">
           {[["Hunter", "/hunter", "Buscar empresas sem site"], ["Sales", "/sales", "Consultar vendas"], ["Studio", "/studio", "Criar sites com IA"], ["CRM", "/crm", "Funil de 7 etapas"]].map(([s, h, d]) => (
-            <Link key={h} href={h} className="list-row justify-between"><b className="shrink-0">{s}</b><span className="text-zinc-400 text-right min-w-0">{d}</span><span className="text-zinc-600 shrink-0" aria-hidden="true">→</span></Link>))}
+            <Link key={h} href={h} className="list-row min-h-[48px] justify-between"><b className="shrink-0">{s}</b><span className="text-zinc-400 text-right min-w-0">{d}</span><span className="text-zinc-600 shrink-0" aria-hidden="true">→</span></Link>))}
           </div>
         </div>
       </section>

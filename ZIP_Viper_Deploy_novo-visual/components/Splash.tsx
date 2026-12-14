@@ -77,7 +77,7 @@ export default function Splash() {
           </div>
         </div>
         <div className="splash-word">
-          AURORA<span className="splash-word-ai">.ai</span>
+          <span className="grad-text">AURORA</span><span className="splash-word-ai">.ai</span>
         </div>
         <p className="splash-slogan fade-up-1">Encontre. Pontue. Venda. Publique.</p>
         <div className="splash-bar fade-up-2" aria-hidden="true">

@@ -7,6 +7,13 @@ module.exports = {
         // "emerald" e "viper" agora apontam para o ciano neon da marca: todas as páginas antigas herdam o novo visual
         emerald: { 300: "#a5f3fc", 400: "#22d3ee", 500: "#06b6d4", 600: "#0891b2" },
         viper: { 400: "#22d3ee", 500: "#06b6d4", 600: "#0891b2" },
+        aurora: { bg: "#020617", panel: "#071426", panel2: "#0a1830", cyan: "#22d3ee", blue: "#2563eb", purple: "#a855f7", ash: "#8ba3c4" },
+      },
+      borderRadius: { card: "20px", "card-lg": "24px", btn: "13px" },
+      boxShadow: {
+        card: "inset 0 1px 0 rgba(255,255,255,.06), 0 22px 44px -26px rgba(0,0,0,.85)",
+        pop: "0 28px 56px -20px rgba(0,0,0,.9), 0 0 40px -14px rgba(34,211,238,.35)",
+        glow: "0 10px 30px -10px rgba(37,99,235,.65)",
       },
       fontFamily: {
         display: ["var(--font-display)", "system-ui", "sans-serif"],

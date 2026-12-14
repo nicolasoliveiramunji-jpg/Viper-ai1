@@ -303,7 +303,8 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
       />
 
       <section className="card card-premium p-5 sm:p-6 fade-up" aria-label="Quer fazer cardápios digitais para vender?">
-        <h2 className="section-title text-xl">Quer fazer cardápios digitais para vender?</h2>
+        <span className="eyebrow">Produto para vender</span>
+        <h2 className="section-title text-xl mt-1.5">Quer fazer cardápios digitais para vender?</h2>
         <p className="text-sm text-zinc-400 mt-2 leading-relaxed max-w-3xl">
           Restaurante, lanchonete, pizzaria, açaí, marmita — todo lugar que vende comida precisa de cardápio.
           Você monta aqui em minutos, entrega o <b className="text-zinc-200">link + QR Code impresso</b> e o pedido cai no
@@ -317,13 +318,19 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
             </button>
           ))}
         </div>
+        <div className="flex flex-wrap gap-1.5 mt-4" aria-hidden="true">
+          {["📱 Link público", "🔳 QR Code p/ imprimir", "💬 Pedido no WhatsApp", "♻️ Mesmo QR ao republicar"].map(f => (
+            <span key={f} className="chip">{f}</span>
+          ))}
+        </div>
         <p className="hint mt-3">Os modelos vêm com itens e preços de <b>exemplo</b> — ajuste tudo com os dados reais do cliente antes de entregar.</p>
       </section>
 
       <div className="grid lg:grid-cols-[1fr_380px] gap-5 items-start">
         <div className="space-y-5 min-w-0">
           <section className="card card-premium p-5 sm:p-6" aria-label="Dados do restaurante">
-            <h2 className="section-title mb-4">1 · Restaurante</h2>
+            <span className="eyebrow">Etapa 1 de 3</span>
+            <h2 className="section-title mb-4 mt-1.5">Restaurante</h2>
             <div className="grid sm:grid-cols-2 gap-4">
               <label><span className={labelCls}>Nome do restaurante</span>
                 <input value={menu.name} onChange={(e) => patchMenu({ name: e.target.value })} placeholder="Ex.: Pizzaria do Zé" maxLength={80} />
@@ -381,7 +388,8 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
 
           <section className="card card-premium p-5 sm:p-6" aria-label="Categorias e itens">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-              <h2 className="section-title">2 · Categorias e itens</h2>
+              <div className="min-w-0"><span className="eyebrow">Etapa 2 de 3</span>
+              <h2 className="section-title mt-1.5">Categorias e itens</h2></div>
               <span className="text-xs text-zinc-500">{totalItems} {totalItems === 1 ? "item" : "itens"} · {menu.categories.length} {menu.categories.length === 1 ? "categoria" : "categorias"}</span>
             </div>
             <div className="space-y-5">
@@ -486,7 +494,8 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
           </section>
 
           <section className="card card-premium p-5 sm:p-6" aria-label="Publicar e QR Code">
-            <h2 className="section-title mb-2">3 · Publicar e gerar o QR Code</h2>
+            <span className="eyebrow">Etapa 3 de 3</span>
+            <h2 className="section-title mb-2 mt-1.5">Publicar e gerar o QR Code</h2>
             <p className="hint mb-4">
               {editId
                 ? "Você está editando um cardápio já publicado: republicar atualiza o conteúdo mantendo o mesmo link e o mesmo QR Code impresso."
@@ -498,14 +507,14 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
             </button>
 
             {published && (
-              <div className="mt-5 rounded-2xl border border-emerald-400/30 bg-emerald-400/5 p-4 sm:p-5">
+              <div className="mt-5 rounded-2xl border border-cyan-400/30 bg-cyan-400/5 p-4 sm:p-5">
                 <div className="flex flex-col sm:flex-row gap-5 items-center">
                   {qrDataUrl && (
                     <img src={qrDataUrl} alt="QR Code do cardápio" className="w-44 h-44 rounded-2xl bg-white p-2 shrink-0" />
                   )}
                   <div className="min-w-0 text-center sm:text-left">
                     <p className="font-bold">Cardápio no ar ✓</p>
-                    <a href={published.url} target="_blank" rel="noopener noreferrer" className="text-sm text-emerald-300 break-all underline">
+                    <a href={published.url} target="_blank" rel="noopener noreferrer" className="text-sm text-cyan-200 break-all underline">
                       {published.url}
                     </a>
                     {published.warning && <p className="hint mt-2 leading-relaxed">{published.warning}</p>}
@@ -533,14 +542,15 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
               />
             </div>
           </div>
-          <p className="hint text-center mt-3">Prévia ao vivo — é exatamente assim que o cliente vê ao apontar a câmera.</p>
+          <p className="hint text-center mt-3"><span className="badge badge-green mr-1.5"><span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" aria-hidden="true" /> Ao vivo</span>É exatamente assim que o cliente vê ao apontar a câmera.</p>
         </aside>
       </div>
 
       <section className="space-y-3" aria-label="Meus cardápios">
         <div className="flex flex-wrap items-center gap-2 px-1">
+          <span className="icon-chip" aria-hidden="true">🔳</span>
           <h2 className="section-title">Meus cardápios</h2>
-          <span className="text-sm text-zinc-300"><b className="mono text-emerald-400">{history.length}</b></span>
+          <span className="text-sm text-zinc-300"><b className="mono text-cyan-400">{history.length}</b></span>
         </div>
         {tableMissing && (
           <p className="hint px-1 leading-relaxed">
@@ -565,7 +575,7 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
                 <span className="badge badge-green">No ar</span>
                 <span className="badge badge-gray">{items} {items === 1 ? "item" : "itens"}</span>
               </div>
-              <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-sm text-emerald-300 break-all underline mt-1 inline-block">
+              <a href={row.url} target="_blank" rel="noopener noreferrer" className="text-sm text-cyan-200 break-all underline mt-1 inline-block">
                 {row.url}
               </a>
               <div className="flex flex-wrap gap-2 mt-4 pt-4 border-t border-white/5">

@@ -20,6 +20,7 @@ import { NextResponse } from "next/server";
 import { getSupabase } from "../../../../lib/supabase";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { forbiddenHtmlReason, isUuid, SITES_BUCKET, SITES_NOT_CONFIGURED_MSG, slugifySiteName } from "../../../../lib/sites";
+import { rewriteWhatsAppLinks } from "../../../../lib/stats";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -164,7 +165,13 @@ export async function POST(req: Request) {
   const rand = Math.random().toString(36).slice(2, 8);
   const path = `${slugifySiteName(name)}-${stamp}-${rand}.html`;
 
-  const { error: uploadError } = await sb.storage.from(SITES_BUCKET).upload(path, Buffer.from(html, "utf8"), {
+  // AURORA Analytics: links wa.me viram /api/stats/wa?slug=<path>&to=…
+  // (conta o clique e redireciona p/ o mesmo wa.me). A rota que serve
+  // a página também reescreve (sites antigos/cardápios), então isto é
+  // a primeira camada — o HTML guardado já nasce contando.
+  const publishHtml = rewriteWhatsAppLinks(html, path);
+
+  const { error: uploadError } = await sb.storage.from(SITES_BUCKET).upload(path, Buffer.from(publishHtml, "utf8"), {
     contentType: "text/html; charset=utf-8",
     upsert: false,
   });

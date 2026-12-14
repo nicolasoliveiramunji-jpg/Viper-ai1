@@ -108,7 +108,7 @@ export default function NotificationsBell() {
         onClick={openMenu}
         aria-label={`Notificações${unread.length > 0 ? `, ${unread.length} não lidas` : ""}`}
         aria-expanded={open}
-        className={`topbar-icon-btn${open ? " topbar-icon-btn-on" : ""}`}
+        className={`topbar-icon-btn min-h-[44px] min-w-[44px]${open ? " topbar-icon-btn-on" : ""}`}
       >
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -119,19 +119,19 @@ export default function NotificationsBell() {
       {open && (
         <div className="notif-panel anim-pop" role="menu" aria-label="Notificações">
           <div className="notif-head">
-            <b>Notificações</b>
+            <span className="min-w-0"><span className="eyebrow">Sua conta</span><b className="block mt-0.5">Notificações</b></span>
             <span className="text-xs text-zinc-400">{unread.length > 0 ? `${unread.length} não lida${unread.length > 1 ? "s" : ""}` : "Tudo lido"}</span>
           </div>
           {visible.length === 0 ? (
-            <p className="notif-empty">{muted ? "Notificações desativadas em Configurações." : "Nenhuma notificação. Novas atividades da sua conta aparecem aqui."}</p>
+            <p className="notif-empty state-box m-3 p-4">{muted ? "Notificações desativadas em Configurações." : "Nenhuma notificação. Novas atividades da sua conta aparecem aqui."}</p>
           ) : (
             <ul className="notif-list">
               {visible.map((n) => (
                 <li key={n.id} className={`notif-item${read.includes(n.id) ? "" : " notif-unread"}`}>
                   <div className="notif-dot" aria-hidden="true" />
                   <div className="min-w-0">
-                    <div className="notif-title">{n.title}</div>
-                    <div className="notif-body">{n.body}</div>
+                    <div className="notif-title break-words">{n.title}</div>
+                    <div className="notif-body break-words">{n.body}</div>
                     <div className="notif-time">{n.time}</div>
                   </div>
                 </li>
@@ -139,8 +139,8 @@ export default function NotificationsBell() {
             </ul>
           )}
           <div className="notif-foot">
-            <button type="button" onClick={markAllRead} className="notif-action">Marcar todas como lidas</button>
-            <button type="button" onClick={clearAll} className="notif-action">Limpar</button>
+            <button type="button" onClick={markAllRead} className="notif-action min-h-[44px] px-2">Marcar todas como lidas</button>
+            <button type="button" onClick={clearAll} className="notif-action min-h-[44px] px-2">Limpar</button>
           </div>
         </div>
       )}

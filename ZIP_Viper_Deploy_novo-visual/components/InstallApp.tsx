@@ -77,8 +77,8 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
   if (installed) {
     if (variant === "section") {
       return (
-        <div className="rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-3 fade-up">
-          <p className="font-bold text-emerald-300 flex items-center gap-2"><span className="icon-chip !w-6 !h-6 !rounded-md text-xs" aria-hidden="true">✓</span>App já instalado neste aparelho</p>
+        <div className="rounded-2xl border border-cyan-500/40 bg-gradient-to-r from-cyan-500/10 via-blue-600/10 to-purple-500/10 px-4 py-3 fade-up">
+          <p className="font-bold text-cyan-300 flex items-center gap-2"><span className="icon-chip w-6 h-6 rounded-md text-xs" aria-hidden="true">✓</span>App já instalado neste aparelho</p>
           <p className="text-sm text-zinc-400 mt-1">A AURORA AI abre em tela cheia, sem a barra do navegador, como um app normal.</p>
         </div>
       );
@@ -113,8 +113,8 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
         aria-label="Instalar a AURORA AI no celular"
         className={
           variant === "section"
-            ? "btn btn-shine w-full justify-center !py-3 text-base inline-flex items-center gap-2"
-            : "btn-ghost !py-2 text-sm inline-flex items-center gap-1.5 shrink-0"
+            ? "btn btn-shine w-full justify-center py-3 text-base inline-flex items-center gap-2"
+            : "btn-ghost py-2 text-sm inline-flex items-center gap-1.5 shrink-0"
         }
         title="Instalar a AURORA AI no celular"
       >
@@ -138,13 +138,13 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
       {helpOpen && (
         <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Como instalar a AURORA AI">
           <button type="button" aria-label="Fechar" onClick={() => setHelpOpen(false)} className="absolute inset-0 bg-black/80" />
-          <div className="card card-premium relative w-full max-w-md !p-5" style={{ animation: "modal-in .28s cubic-bezier(.22,1,.36,1) both" }}>
+          <div className="card card-premium hero-band relative w-full max-w-md p-5 max-h-[calc(100dvh-2rem)] overflow-y-auto" style={{ animation: "modal-in .28s cubic-bezier(.22,1,.36,1) both" }}>
             <div className="flex items-start justify-between gap-3">
               <div>
                 <p className="eyebrow">AURORA AI no celular</p>
                 <h2 className="text-lg font-bold text-white mt-1">Instalar o app</h2>
               </div>
-              <button type="button" onClick={() => setHelpOpen(false)} aria-label="Fechar" className="text-zinc-500 hover:text-white text-xl leading-none px-1">✕</button>
+              <button type="button" onClick={() => setHelpOpen(false)} aria-label="Fechar" className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl text-zinc-500 transition hover:bg-white/5 hover:text-white text-xl leading-none">✕</button>
             </div>
             <div className="mt-3 space-y-3 text-sm text-zinc-300">
               <p>

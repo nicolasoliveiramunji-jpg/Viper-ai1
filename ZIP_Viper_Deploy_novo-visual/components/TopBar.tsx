@@ -84,9 +84,9 @@ export default function TopBar() {
   // sem blur, o título/cards apareciam nítidos ATRAVÉS da barra ao rolar
   // (parecia sobreposição). Desktop mantém o vidro fosco.
   return (
-    <header className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-white/5 sticky top-0 bg-[#020617] md:bg-[#020617]/85 md:backdrop-blur-xl z-10 min-w-0 shadow-[0_10px_36px_-18px_rgba(0,0,0,.9)]">
+    <header className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-white/5 aurora-solid sticky top-0 z-10 min-w-0 shadow-[0_10px_36px_-18px_rgba(0,0,0,.9)]">
       <button type="button" onClick={openMobileMenu} aria-label="Abrir menu" className="md:hidden shrink-0 w-9 h-9 grid place-items-center rounded-xl border border-white/10 text-zinc-200 text-lg leading-none transition hover:bg-white/5 active:scale-95">☰</button>
-      <Link href="/" className="font-display font-bold tracking-tight md:hidden shrink-0">AURORA<span className="text-emerald-400">.ai</span></Link>
+      <Link href="/" className="font-display font-bold tracking-tight md:hidden shrink-0">AURORA<span className="bg-gradient-to-r from-cyan-300 to-purple-400 bg-clip-text text-transparent">.ai</span></Link>
       <div ref={boxRef} className="relative max-w-md w-full hidden sm:block">
         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
@@ -122,13 +122,13 @@ export default function TopBar() {
         <MusicToggle />
         <NotificationsBell />
         <AccountMenu />
-        <Link href="/central" className="btn btn-shine anim-glow !py-2 text-sm hidden sm:inline-block shrink-0">+ Registrar venda</Link>
+        <Link href="/central" className="btn btn-shine anim-glow !py-2 text-sm hidden sm:inline-flex shrink-0">+ Registrar venda</Link>
         {loggedIn ? (
           /* MOBILE ONLY: "Sair" some da TopBar abaixo de md (continua no menu
              ☰ do celular) para a barra caber em 360px. Desktop intacto. */
-          <button type="button" onClick={logout} className="btn-ghost !py-2 text-sm shrink-0 hidden md:inline-block">Sair</button>
+          <button type="button" onClick={logout} className="btn-ghost !py-2 text-sm shrink-0 hidden md:inline-flex">Sair</button>
         ) : (
-          <Link href="/login" className="btn-ghost !py-2 text-sm shrink-0 hidden md:inline-block">Entrar</Link>
+          <Link href="/login" className="btn-ghost !py-2 text-sm shrink-0 hidden md:inline-flex">Entrar</Link>
         )}
       </div>
     </header>

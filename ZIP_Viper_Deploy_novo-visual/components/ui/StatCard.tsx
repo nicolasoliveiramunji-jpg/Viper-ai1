@@ -17,7 +17,7 @@ export default function StatCard({ label, value, format, detail, icon, accent = 
         {icon && <span className="stat-ic" aria-hidden="true">{icon}</span>}
         <div className="text-xs text-zinc-400 truncate">{label}</div>
       </div>
-      <div className="text-lg sm:text-xl md:text-2xl font-bold text-emerald-400 mt-2 leading-tight break-words">
+      <div className="font-display text-lg sm:text-xl md:text-2xl font-bold text-cyan-300 mt-2 leading-tight break-words">
         <AnimatedNumber value={value} format={format} />
       </div>
       {detail && <div className="text-[11px] text-zinc-500 mt-1 leading-snug">{detail}</div>}

@@ -12,7 +12,7 @@ export default function PagamentoPendente() {
         <div className="splash-mark" style={{ width: "3rem", height: "3rem" }}>
           <AuroraMark size={26} glow />
         </div>
-        <p className="mt-2.5 text-[.68rem] font-extrabold tracking-[.28em] text-zinc-500">AURORA.AI · RETORNO DO PAGAMENTO</p>
+        <p className="eyebrow mt-3 justify-center">AURORA.AI · Retorno do pagamento</p>
       </header>
       <div className="fade-up-1">
         <PaymentReturn outcome="pending" />

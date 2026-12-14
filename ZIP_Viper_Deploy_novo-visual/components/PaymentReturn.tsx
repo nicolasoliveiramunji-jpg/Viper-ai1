@@ -167,17 +167,17 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
   const icon = stateIcon[state];
   const iconError = state === "error" || (state === "no_id" && outcome === "failure");
   return (
-    <div className="card card-premium p-6 max-w-md mx-auto space-y-3 page-enter fade-up">
+    <div className="card card-premium hero-band p-5 sm:p-6 max-w-md mx-auto space-y-3 page-enter fade-up">
       <div className="flex items-center gap-3">
         <div className={iconError ? "state-error" : undefined}><div className={icon.cls} aria-hidden="true">{icon.glyph}</div></div>
-        <h1 className="text-2xl font-black">{titles[outcome]}</h1>
+        <div className="min-w-0"><p className="eyebrow">Pagamento · {gatewayLabel}</p><h1 className="text-2xl font-black leading-tight mt-1 break-words">{titles[outcome]}</h1></div>
       </div>
-      {state === "checking" && <p className="text-sm text-zinc-300 flex items-center gap-2"><span className="pulse-dot" aria-hidden="true" />Conferindo seu pagamento direto na {gatewayLabel}… aguarde.</p>}
+      {state === "checking" && (<div role="status" aria-label="Conferindo pagamento" className="space-y-3"><p className="text-sm text-zinc-300 flex items-center gap-2"><span className="pulse-dot" aria-hidden="true" />Conferindo seu pagamento direto na {gatewayLabel}… aguarde.</p><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-2/3" aria-hidden="true" /><div className="skeleton h-11 w-full" aria-hidden="true" /></div>)}
       {state === "confirmed" && (
         <>
           <p className="text-sm text-zinc-300">Pagamento confirmado! {detail}</p>
           <p className="text-sm text-zinc-300">Seu plano <b>{planId}</b> foi confirmado. Ele passa a valer no seu perfil — se você entrar com a conta que pagou, ele já aparece em Configurações &gt; Assinatura e Planos.</p>
-          <div className="flex gap-2"><Link className="btn btn-shine" href="/login">Entrar / criar conta</Link><Link className="btn-ghost" href="/">Ir para a plataforma</Link></div>
+          <div className="flex flex-wrap gap-2"><Link className="btn btn-shine flex-1 sm:flex-none" href="/login">Entrar / criar conta</Link><Link className="btn-ghost flex-1 sm:flex-none" href="/">Ir para a plataforma</Link></div>
         </>
       )}
       {state === "not_confirmed" && (

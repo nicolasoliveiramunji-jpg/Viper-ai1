@@ -315,7 +315,13 @@ export default function Shop() {
         description="Cole seu link de afiliado, suba a foto do produto e gere o vídeo vertical de divulgação com narração e legendas, pronto para baixar e postar."
       />
 
-      <div className="card p-4 border-l-4 !border-l-amber-400/70" role="note">
+      <div className="flex flex-wrap gap-1.5 fade-up" aria-hidden="true">
+        {["🎬 Vídeo vertical 9:16", "🎙️ Narração + legendas", "👤 Pessoa usando o produto", "📝 Legenda pronta"].map(f => (
+          <span key={f} className="chip">{f}</span>
+        ))}
+      </div>
+
+      <div className="card p-4 border-l-4 !border-l-amber-400/70 fade-up" role="note">
         <p className="text-sm text-zinc-300 leading-relaxed">
           <strong className="text-amber-300">Antes de tudo:</strong> para ganhar comissão no TikTok Shop você precisa ter{" "}
           <strong>18 anos ou mais</strong>, identidade verificada e conta de afiliado aprovada no app do TikTok. O Aurora
@@ -328,8 +334,12 @@ export default function Shop() {
         <ErrorBox message="O AURORA Shop ainda não foi configurado pelo dono (tabela/bucket de vídeos). Assim que ele liberar, a geração funciona aqui." />
       )}
 
-      <section className="card p-5 space-y-4" aria-label="Gerar vídeo de divulgação">
-        <h2 className="font-bold text-lg">Gerar vídeo do produto</h2>
+      <section className="card card-premium p-5 sm:p-6 space-y-4 fade-up-1" aria-label="Gerar vídeo de divulgação">
+        <div>
+          <span className="eyebrow">Novo vídeo</span>
+          <h2 className="section-title mt-1.5">Gerar vídeo do produto</h2>
+          <p className="hint mt-1">Link de afiliado + foto + nome e preço — o resto a AURORA monta.</p>
+        </div>
 
         <div>
           <label htmlFor="shop-link">Seu link de afiliado do TikTok Shop</label>
@@ -413,7 +423,7 @@ export default function Shop() {
           </button>
         </div>
 
-        <div className="card p-4 space-y-2 border-l-4 !border-l-emerald-400/70">
+        <div className="card p-4 space-y-2 border-l-4 !border-l-cyan-400/70">
           <label>Tem vídeo da pessoa vestindo/usando o produto? Sobe aqui (opcional)</label>
           <input
             ref={videoFileRef}
@@ -541,7 +551,7 @@ export default function Shop() {
 
         {error && <ErrorBox message={error} onRetry={generate} />}
 
-        <button type="button" className="btn w-full min-h-[54px] text-base disabled:opacity-50" disabled={!canGenerate} onClick={generate}>
+        <button type="button" className="btn btn-shine anim-glow w-full min-h-[54px] text-base disabled:opacity-50" disabled={!canGenerate} onClick={generate}>
           {generating
             ? ["Buscando vídeo de pessoa usando…", "Gravando a narração…", "Editando o vídeo…"][genStep] +
               " pode levar até 2 minutos"
@@ -591,8 +601,11 @@ export default function Shop() {
       </section>
 
       {result && (
-        <section className="card p-5 space-y-4" aria-label="Vídeo gerado">
-          <h2 className="font-bold text-lg">Seu vídeo está pronto</h2>
+        <section className="card card-premium p-5 sm:p-6 space-y-4 fade-up" aria-label="Vídeo gerado">
+          <div>
+            <span className="eyebrow">Pronto para postar</span>
+            <h2 className="section-title mt-1.5">Seu vídeo está pronto</h2>
+          </div>
           <div className="flex flex-col sm:flex-row gap-5">
             <video
               src={result.video_url}
@@ -639,7 +652,11 @@ export default function Shop() {
       )}
 
       <section className="space-y-3" aria-label="Meus vídeos gerados">
-        <h2 className="font-bold text-lg">Meus vídeos</h2>
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          <span className="icon-chip" aria-hidden="true">🎬</span>
+          <h2 className="section-title">Meus vídeos</h2>
+          {videos.length > 0 && <span className="badge badge-green">{videos.length}</span>}
+        </div>
         {historyLoading ? (
           <p className="text-sm text-zinc-400">Carregando seus vídeos…</p>
         ) : historyError ? (
@@ -652,7 +669,7 @@ export default function Shop() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {videos.map((v) => (
-              <article key={v.id} className="card p-4 flex gap-4">
+              <article key={v.id} className="card p-4 flex gap-4 hover-lift">
                 <video src={v.video_url} controls playsInline preload="metadata" className="w-[90px] aspect-[9/16] rounded-xl bg-black shrink-0" />
                 <div className="min-w-0 flex-1 space-y-1.5">
                   <h3 className="font-bold truncate">{v.product_name}</h3>

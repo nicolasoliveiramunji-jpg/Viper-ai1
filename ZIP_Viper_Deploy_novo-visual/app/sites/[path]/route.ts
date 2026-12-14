@@ -23,6 +23,8 @@
 // text/plain no storage — esperado; ele também renderiza por aqui.
 import { getServiceSupabase } from "../../../lib/supabase-server";
 import { SITES_BUCKET } from "../../../lib/sites";
+import { rewriteWhatsAppLinks } from "../../../lib/stats";
+import { recordSiteStat } from "../../api/stats/_server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -38,7 +40,7 @@ function plain(text: string, status: number): Response {
   return new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
 }
 
-export async function GET(_req: Request, { params }: { params: { path: string } }) {
+export async function GET(req: Request, { params }: { params: { path: string } }) {
   const path = params?.path ?? "";
   if (!SAFE_PATH.test(path)) {
     return plain("Site não encontrado.", 404);
@@ -57,13 +59,24 @@ export async function GET(_req: Request, { params }: { params: { path: string } 
   } catch {
     return plain("Não foi possível carregar o site agora.", 502);
   }
-  return new Response(html, {
+  // AURORA Analytics (2026-12-14): conta a visita no servidor, sem
+  // dados pessoais e sem bloquear a resposta (fire-and-forget, com
+  // dedupe/tetos em app/api/stats/_server.ts). E reescreve os links
+  // wa.me para o redirector contador /api/stats/wa — rede de
+  // segurança para sites publicados antes da contagem e cardápios do
+  // AURORA Digital (publicados por outra rota): contam cliques sem
+  // precisar republicar. Idempotente p/ quem já foi reescrito na
+  // publicação. Só troca href; nenhum script entra na página.
+  if (req.method === "GET") recordSiteStat(path, "view", req);
+  return new Response(rewriteWhatsAppLinks(html, path), {
     status: 200,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Content-Security-Policy": CSP,
       "X-Content-Type-Options": "nosniff",
-      "Cache-Control": "public, max-age=3600",
+      // Sem cache longo: cada visita precisa chegar aqui p/ ser
+      // contada (antes max-age=3600 escondia visitas repetidas).
+      "Cache-Control": "public, max-age=0, must-revalidate",
     },
   });
 }

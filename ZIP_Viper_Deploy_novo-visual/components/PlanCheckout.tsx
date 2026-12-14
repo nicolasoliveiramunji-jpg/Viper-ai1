@@ -60,7 +60,8 @@ export default function PlanCheckout() {
 
   return (
     <div className="fade-up">
-      <label className="plans-email-label" style={{ marginTop: 0 }}>
+      <p className="eyebrow mb-3">Planos · Sunize</p>
+      <label className="plans-email-label w-full max-w-md" style={{ marginTop: 0 }}>
         Seu e-mail (o mesmo da cobrança na Sunize)
         <input
           type="email"
@@ -72,9 +73,9 @@ export default function PlanCheckout() {
         />
       </label>
 
-      <div className="plans-grid">
+      <div className="plans-grid max-[479px]:grid-cols-1">
         {PLANS.map((p, i) => (
-          <article key={p.id} className={`plans-card${p.bestValue ? " plans-card-best" : ""} animate-rise`} style={{ animationDelay: `${i * 70}ms` }}>
+          <article key={p.id} className={`plans-card${p.bestValue ? " plans-card-best" : ""} min-w-0 animate-rise`} style={{ animationDelay: `${i * 70}ms` }}>
             {p.bestValue && <span className="plans-badge">Melhor valor</span>}
             <h2 className="plans-name">{p.name}</h2>
             <div className="plans-price">

@@ -25,17 +25,17 @@ type Drag = { id: string; x: number; y: number; w: number; dx: number; dy: numbe
 function LeadCard({ l, onGrip, onMove, dragging }: { l: LeadRec; onGrip?: (e: React.PointerEvent) => void; onMove?: (stage: string) => void; dragging?: boolean }) {
   const wa = mobileWa(l.whatsapp);
   return (
-    <div data-card data-dragging={dragging ? "true" : "false"} className="kanban-card hover-lift rounded-xl bg-black/40 border border-white/10 p-3 text-sm transition-all hover:shadow-[0_10px_28px_-12px_rgba(34,211,238,0.35)]">
+    <div data-card data-dragging={dragging ? "true" : "false"} className="kanban-card hover-lift rounded-2xl bg-black/40 border border-white/10 p-3 text-sm transition-all hover:border-cyan-400/35 hover:shadow-[0_10px_28px_-12px_rgba(34,211,238,0.35)]">
       <div className="flex items-start gap-2">
-        {onGrip && <span className="drag-grip shrink-0 text-base leading-none" onPointerDown={onGrip} role="button" aria-label={`Arrastar ${l.name}`} title="Arraste para outra etapa">⠿</span>}
+        {onGrip && <span className="drag-grip -m-1 grid min-h-[44px] min-w-[36px] shrink-0 place-items-center text-base leading-none" onPointerDown={onGrip} role="button" aria-label={`Arrastar ${l.name}`} title="Arraste para outra etapa">⠿</span>}
         <div className="min-w-0 flex-1"><b className="block leading-snug break-words">{l.name}</b><span className="block mt-0.5 text-xs text-zinc-500 break-words">{[l.niche, l.city].filter(Boolean).join(" · ")}</span></div>
         {typeof l.score === "number" && <ScoreRing score={l.score} size={44} label={false} />}
       </div>
       {(wa || l.phone) && <div className="flex gap-1.5 mt-2.5 pt-2.5 border-t border-white/5 flex-wrap">
-        {wa && <a className="contact-btn contact-wpp !py-1 !px-2.5 !text-xs" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
-        {l.phone && <a className="contact-btn contact-tel !py-1 !px-2.5 !text-xs" href={`tel:+${waDigits(l.phone)}`}>Ligar</a>}
+        {wa && <a className="contact-btn contact-wpp min-h-[40px] px-3 text-xs" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+        {l.phone && <a className="contact-btn contact-tel min-h-[40px] px-3 text-xs" href={`tel:+${waDigits(l.phone)}`}>Ligar</a>}
       </div>}
-      {onMove && <select aria-label={`Mover ${l.name} para outra etapa`} className="!mt-2.5 !py-1.5 !text-xs w-full cursor-pointer" value={l.stage} onChange={e => onMove(e.target.value)}>{STAGES.map(([s]) => <option key={s}>{s}</option>)}</select>}
+      {onMove && <select aria-label={`Mover ${l.name} para outra etapa`} className="mt-2.5 min-h-[44px] text-sm w-full cursor-pointer" value={l.stage} onChange={e => onMove(e.target.value)}>{STAGES.map(([s]) => <option key={s}>{s}</option>)}</select>}
     </div>
   );
 }
@@ -154,7 +154,7 @@ export default function Crm() {
               </div>
               <div className="text-right shrink-0">
                 <div className="text-xs text-zinc-400">Taxa de fechamento</div>
-                <div className="mono text-2xl font-bold text-emerald-400">{rate === null ? "—" : `${rate}%`}</div>
+                <div className="mono text-2xl font-bold text-[#22d3ee]">{rate === null ? "—" : `${rate}%`}</div>
                 <div className="text-[11px] text-zinc-500">{closed ? `${won} de ${closed} finalizados` : "nenhum lead finalizado ainda"}</div>
                 {rate !== null && <div className="funnel-track mt-1.5 w-24 ml-auto" aria-hidden="true"><span className="funnel-seg" style={{ width: `${rate}%`, background: "#22d3ee" }} /></div>}
               </div>
@@ -166,7 +166,7 @@ export default function Crm() {
               </div>
               <div className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 min-w-0">
                 <div className="text-[11px] text-zinc-500 truncate">Conquistados</div>
-                <div className="mono text-xl font-bold text-emerald-400">{won}</div>
+                <div className="mono text-xl font-bold text-[#22d3ee]">{won}</div>
               </div>
               <div className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 min-w-0">
                 <div className="text-[11px] text-zinc-500 truncate">Perdidos</div>
@@ -179,7 +179,7 @@ export default function Crm() {
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-1 mt-2.5">
               {STAGES.map(([s, c]) => { const n = leads.filter(l => l.stage === s).length; return (
-                <span key={s} className="list-row !py-1.5 !px-2 text-[11px] text-zinc-400 min-w-0"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: c }} /><span className="truncate">{s}</span><b className="text-zinc-200 mono ml-auto shrink-0">{n}</b></span>); })}
+                <span key={s} className="list-row py-1.5 px-2 text-[11px] text-zinc-400 min-w-0"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: c }} /><span className="truncate">{s}</span><b className="text-zinc-200 mono ml-auto shrink-0">{n}</b></span>); })}
             </div>
           </section>
         );
@@ -191,29 +191,29 @@ export default function Crm() {
         {/* Seletor de etapas — só no mobile (md:hidden). Desktop usa o quadro inteiro. */}
         <div className="md:hidden fade-up-1" aria-label="Ir para uma etapa">
           <div className="flex items-center gap-2">
-            <button type="button" aria-label="Etapa anterior" disabled={activeStage === 0} onClick={() => goToStage(activeStage - 1)} className="shrink-0 w-8 h-8 rounded-full border border-white/10 bg-black/40 text-lg leading-none text-zinc-200 disabled:opacity-30">‹</button>
+            <button type="button" aria-label="Etapa anterior" disabled={activeStage === 0} onClick={() => goToStage(activeStage - 1)} className="shrink-0 grid w-11 h-11 place-items-center rounded-full border border-white/10 bg-black/40 text-lg leading-none text-zinc-200 transition active:scale-95 disabled:opacity-30">‹</button>
             <div className="flex gap-1.5 overflow-x-auto flex-1 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {STAGES.map(([s, c], i) => {
                 const n = leads.filter(l => l.stage === s).length;
                 const active = i === activeStage;
                 return (
-                  <button key={s} type="button" onClick={() => goToStage(i)} aria-pressed={active} className="shrink-0 rounded-full border px-2.5 py-1.5 text-xs whitespace-nowrap flex items-center gap-1.5" style={active ? { borderColor: c, background: c + "26", color: "#fff" } : { borderColor: "rgba(255,255,255,0.1)", color: "#a1a1aa" }}>
+                  <button key={s} type="button" onClick={() => goToStage(i)} aria-pressed={active} className="shrink-0 min-h-[44px] rounded-full border px-3 text-xs font-semibold whitespace-nowrap flex items-center gap-1.5 transition active:scale-95" style={active ? { borderColor: c, background: c + "26", color: "var(--text)" } : { borderColor: "rgba(148,184,230,0.25)", color: "var(--ash)" }}>
                     <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{ background: c }} aria-hidden="true" /><span className="truncate max-w-[110px]">{s}</span><b className="mono">{n}</b>
                   </button>);
               })}
             </div>
-            <button type="button" aria-label="Próxima etapa" disabled={activeStage === STAGES.length - 1} onClick={() => goToStage(activeStage + 1)} className="shrink-0 w-8 h-8 rounded-full border border-white/10 bg-black/40 text-lg leading-none text-zinc-200 disabled:opacity-30">›</button>
+            <button type="button" aria-label="Próxima etapa" disabled={activeStage === STAGES.length - 1} onClick={() => goToStage(activeStage + 1)} className="shrink-0 grid w-11 h-11 place-items-center rounded-full border border-white/10 bg-black/40 text-lg leading-none text-zinc-200 transition active:scale-95 disabled:opacity-30">›</button>
           </div>
           <p className="text-[11px] text-zinc-500 mt-1.5 text-center">Etapa {activeStage + 1} de {STAGES.length} · arraste o card pelo ⠿ ou use o seletor no card para trocar de etapa</p>
         </div>
         <div ref={scroller} onScroll={onBoardScroll} className="flex gap-3 overflow-x-auto pb-3 snap-x -mx-4 px-4 sm:mx-0 sm:px-0 fade-up-1">{STAGES.map(([s, c], ci) => {
           const col = leads.filter(l => l.stage === s);
           return (
-            <div key={s} ref={el => { colRefs.current[ci] = el; }} data-stage={s} data-over={over === s ? "true" : "false"} className="card kanban-col p-3 min-w-[248px] w-[82vw] max-w-[300px] sm:min-w-[240px] sm:w-[240px] sm:max-w-none snap-start !transform-none self-start animate-rise" style={{ borderTop: `2px solid ${c}`, animationDelay: `${ci * 60}ms` }}>
+            <div key={s} ref={el => { colRefs.current[ci] = el; }} data-stage={s} data-over={over === s ? "true" : "false"} className="card kanban-col p-3 min-w-[248px] w-[82vw] max-w-[300px] sm:min-w-[240px] sm:w-[240px] sm:max-w-none snap-start transform-none self-start animate-rise" style={{ borderTop: `2px solid ${c}`, animationDelay: `${ci * 60}ms` }}>
               <div className="flex justify-between items-center gap-2 pb-2.5 mb-2.5 border-b border-white/5"><span className="font-bold text-sm flex items-center gap-2 min-w-0"><span className="w-2 h-2 rounded-full shrink-0" style={{ background: c, boxShadow: `0 0 10px ${c}` }} aria-hidden="true" /><span className="truncate">{s}</span></span><span className="mono text-xs rounded-full px-2 py-0.5 font-bold shrink-0" style={{ background: c + "26", color: c }}>{col.length}</span></div>
               <div className="space-y-2 min-h-[72px]">
                 {col.map(l => <LeadCard key={l.id} l={l} dragging={drag?.id === l.id} onGrip={e => startDrag(e, l)} onMove={st => moveLead(l.id, st)} />)}
-                {col.length === 0 && <div className="rounded-xl border border-dashed border-white/10 bg-black/20 text-xs text-zinc-500 text-center py-6 px-2 transition-colors select-none">＋ Solte um lead aqui</div>}
+                {col.length === 0 && <div className="rounded-2xl border border-dashed border-cyan-400/20 bg-black/20 text-xs text-zinc-500 text-center py-6 px-2 transition-colors select-none">＋ Solte um lead aqui</div>}
               </div>
             </div>);
         })}</div>

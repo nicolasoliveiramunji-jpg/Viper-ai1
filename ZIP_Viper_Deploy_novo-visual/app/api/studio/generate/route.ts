@@ -154,6 +154,51 @@ export async function POST(req: Request) {
       };
     });
   }
+  // Agendamento + Loja (2026-12-14): config viaja na requisição, sem
+  // tabela nova. Só valores validados passam p/ prompt/gate; produto
+  // sem preço continua sem preço ("Consultar" no site, nunca inventado)
+  // e foto de produto só vale se for do bucket `sites` (hub de fotos).
+  let booking: AiGenerateInput["booking"];
+  if (body?.booking !== undefined && body.booking !== null) {
+    const b = body.booking;
+    if (typeof b !== "object" || Array.isArray(b) || typeof b.enabled !== "boolean") {
+      return NextResponse.json({ error: "Configuração de agendamento inválida." }, { status: 400 });
+    }
+    const intIn = (v: unknown, allowed: number[]) =>
+      typeof v === "number" && allowed.includes(v) ? v : undefined;
+    const hour = (v: unknown) =>
+      typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= 24 ? v : undefined;
+    const days: number[] | undefined = Array.isArray(b.days)
+      ? Array.from(new Set(b.days.filter((d: unknown): d is number => typeof d === "number" && Number.isInteger(d) && d >= 1 && d <= 7)))
+      : undefined;
+    booking = {
+      enabled: b.enabled,
+      ...(intIn(b.slotMinutes, [30, 45, 60, 90]) ? { slotMinutes: intIn(b.slotMinutes, [30, 45, 60, 90]) } : {}),
+      ...(intIn(b.advanceDays, [7, 15, 30]) ? { advanceDays: intIn(b.advanceDays, [7, 15, 30]) } : {}),
+      ...(hour(b.openHour) !== undefined ? { openHour: hour(b.openHour) } : {}),
+      ...(hour(b.closeHour) !== undefined ? { closeHour: hour(b.closeHour) } : {}),
+      ...(days?.length ? { days } : {}),
+    };
+  }
+  let shop: AiGenerateInput["shop"];
+  if (body?.shop !== undefined && body.shop !== null) {
+    const sh = body.shop;
+    if (typeof sh !== "object" || Array.isArray(sh) || typeof sh.enabled !== "boolean" ||
+        (sh.products !== undefined && !Array.isArray(sh.products))) {
+      return NextResponse.json({ error: "Configuração da loja inválida." }, { status: 400 });
+    }
+    const productPhoto = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//;
+    const products = (sh.products ?? [])
+      .slice(0, 24)
+      .map((prod: any) => ({
+        name: typeof prod?.name === "string" ? prod.name.trim().slice(0, 90) : "",
+        ...(typeof prod?.price === "string" && prod.price.trim() ? { price: prod.price.trim().slice(0, 30) } : {}),
+        ...(typeof prod?.description === "string" && prod.description.trim() ? { description: prod.description.trim().slice(0, 220) } : {}),
+        ...(typeof prod?.photoUrl === "string" && productPhoto.test(prod.photoUrl) ? { photoUrl: prod.photoUrl } : {}),
+      }))
+      .filter((prod: { name: string }) => prod.name);
+    shop = { enabled: sh.enabled, ...(products.length ? { products } : {}) };
+  }
   const themeRaw = body?.theme;
   let theme: AiGenerateInput["theme"];
   if (themeRaw !== undefined && themeRaw !== null) {
@@ -234,6 +279,8 @@ export async function POST(req: Request) {
     ...(userPrompt ? { userPrompt } : {}),
     ...(editInstruction ? { editInstruction } : {}),
     ...(photos?.length ? { photos } : {}),
+    ...(booking ? { booking } : {}),
+    ...(shop ? { shop } : {}),
   };
 
   let html: string;

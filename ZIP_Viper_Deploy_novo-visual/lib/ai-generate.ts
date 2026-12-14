@@ -12,6 +12,10 @@
 import { forbiddenHtmlReason } from "./sites";
 import { SITE_STRINGS, htmlLangFor, languageNameFor, type SiteLang } from "./site-i18n";
 import { isPhotoPlace, photoPlaceInfo, type PhotoPlace } from "./photo-placement";
+import {
+  BOOKING_SHOP_STRINGS, bookingDays, bookingSlots, MAX_SHOP_PRODUCTS,
+  type BookingConfig, type ShopConfig,
+} from "./site-templates";
 
 // Cadeia de modelos QUALITY-FIRST, mas com o fallback rápido
 // GARANTIDO. Deploy 11 (2026-12-11) provou ao vivo que a cadeia longa
@@ -220,6 +224,13 @@ export interface AiGenerateInput {
    * `source`: upload/company = foto real da empresa; stock/ai =
    * ilustrativa (nunca apresentar como espaço/equipe real). */
   photos?: { url: string; alt?: string; focus?: string; place?: PhotoPlace; source?: string }[];
+  /** Agendamento pelo WhatsApp: aba Agendar extra (sem JS — serviço
+   * vira link wa.me pré-preenchido, dia/horário completados na
+   * conversa, nunca reserva "confirmada" fingida). */
+  booking?: BookingConfig;
+  /** Loja no site: aba Loja extra com produtos e pedido no WhatsApp.
+   * Preço vazio = "Consultar" no idioma do site, nunca inventado. */
+  shop?: ShopConfig;
 }
 
 /** Erro tipado do provedor — nunca carrega o corpo da resposta nem a chave. */
@@ -443,10 +454,45 @@ export function buildAiPrompt(input: AiGenerateInput): string {
           `FOTOS DO SITE — use TODAS as ${photos.length} fotos fornecidas (até 12; se forem 8 ou mais, pelo menos 8 distintas aparecem), EXATAMENTE estas URLs em <img>: a foto 1 é o HERO da aba Início; distribua as demais entre galeria masonry da Início (spans variados: uma larga 2 colunas, retratos 3/4, paisagens 4/3), split da aba Sobre e, se sobrarem, faixa visual em Serviços/Avaliações — nenhuma foto fornecida fica de fora e nenhuma se repete como enchimento. ${photoTreatment}):`,
           ...photos.map((ph, i) => `- foto ${i + 1}${i === 0 ? " (HERO)" : ""}: ${ph.url}${ph.focus ? ` | focus/object-position: ${cleanFree(ph.focus).slice(0, 40)}` : ""}${ph.alt ? ` | alt sugerido: ${cleanFree(ph.alt).slice(0, 120)}` : ""}${sourceNote(ph)}`),
         ];
+  /* Agendamento + Loja (abas extras opcionais): mesmos textos e regras
+   * dos modelos prontos — sem JS, wa.me pré-preenchido por serviço/
+   * produto, dia/horário completados na conversa, preço vazio vira
+   * "Consultar", nunca reserva confirmada fingida nem preço inventado. */
+  const siteLang: SiteLang = input.language ?? (lang.langAttr.startsWith("es") ? "es" : lang.langAttr.startsWith("pt") ? "pt" : "en");
+  const bs = BOOKING_SHOP_STRINGS[siteLang];
+  const booking = input.booking?.enabled ? input.booking : undefined;
+  const shopProducts = (input.shop?.enabled ? (input.shop.products ?? []) : [])
+    .map((prod) => ({
+      name: cleanFree(prod.name).slice(0, 90),
+      price: cleanFree(prod.price).slice(0, 30),
+      description: cleanFree(prod.description).slice(0, 220),
+      photoUrl: /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//.test(prod.photoUrl ?? "") ? prod.photoUrl! : "",
+    }))
+    .filter((prod) => prod.name)
+    .slice(0, MAX_SHOP_PRODUCTS);
+  const shopOn = shopProducts.length > 0;
+  const tabCount = 7 + (booking ? 1 : 0) + (shopOn ? 1 : 0);
+  const extraTabIds = `${booking ? ', id="tab-agendar"' : ""}${shopOn ? ', id="tab-loja"' : ""}`;
+  const extraTabLabels = `${booking ? `, ${bs.bookTab}` : ""}${shopOn ? `, ${bs.shopTab}` : ""}`;
+  const extraPanels = `${booking ? ', panel-agendar id="agendar"' : ""}${shopOn ? ', panel-loja id="loja"' : ""}`;
+  const bookingSlotMinutes = [30, 45, 60, 90].includes(booking?.slotMinutes ?? 0) ? booking!.slotMinutes! : 60;
+  const bookingAdvance = [7, 15, 30].includes(booking?.advanceDays ?? 0) ? booking!.advanceDays! : 15;
+  const bookingBlock = !booking ? [] : [
+    ``,
+    `AGENDAMENTO PELO WHATSAPP (OBRIGATÓRIO — aba extra "${bs.bookTab}"): o dono ligou o agendamento. Além das 7 abas base, crie a aba Agendar (input id="tab-agendar" logo após tab-servicos${shopOn ? ", antes de tab-loja" : ""}, label "${bs.bookTab}" na barra logo após Serviços, painel <section class="panel panel-agendar" id="agendar"> logo após o painel de Serviços, com o CSS :checked ~ correspondente). Estrutura EXATA da aba: eyebrow "${bs.bookTab}" + h2 "${bs.bookTitle}" caixa mista com palavra <em> itálica + lead "${bs.bookIntro}"; grade de cards (article.card reveal, radius 22–28px, ícone SVG ou número, hover com elevação) — UM card por serviço da lista de serviços (mesmos nomes), cada um com descrição concreta curta, chip de duração "${bookingSlotMinutes} min" e CTA "${bs.bookCta}" que é link wa.me com o texto pré-preenchido EXATO no formato "${bs.waBook("<serviço>")}" (URL-encoded no href, um link por serviço, serviço já escrito e o cliente completa dia/horário na conversa)${whatsappDigits ? "" : " — sem WhatsApp informado, o CTA de cada card é label for=\"tab-contato\", nunca wa.me sem número"}; abaixo, faixa/cartão de horários com chips dos dias de atendimento (${bookingDays(booking).map((d) => bs.dayNames[d - 1]).join(", ")} em destaque; demais dias apagados/riscados), chips de horários-guia EXATAMENTE estes (${bookingSlots(booking).join(", ")}), chip "${bs.advance(bookingAdvance)}" e aviso honesto em destaque: "${bs.confirmNote}". PROIBIDO: formulário com input de data/hora fingindo funcionar, botão "confirmar reserva", texto afirmando horário reservado/confirmado ou disponibilidade em tempo real — sem JavaScript a reserva acontece na conversa do WhatsApp, e o site diz isso com clareza. O hero ganha label secundário "${bs.bookTab}" for="tab-agendar" e a barra CTA móvel troca "Serviços" por "${bs.bookTab}" (label for="tab-agendar").`,
+  ];
+  const shopBlock = !shopOn ? [] : [
+    ``,
+    `LOJA NO SITE (OBRIGATÓRIO — aba extra "${bs.shopTab}"): o dono ligou a loja com ${shopProducts.length} produto(s). Além das 7 abas base${booking ? " e da aba Agendar" : ""}, crie a aba Loja (input id="tab-loja" logo após ${booking ? "tab-agendar" : "tab-servicos"}, label "${bs.shopTab}" na barra nessa posição, painel <section class="panel panel-loja" id="loja"> logo após ${booking ? "o painel Agendar" : "o painel de Serviços"}, com o CSS :checked ~ correspondente). Estrutura EXATA: eyebrow "${bs.shopTab}" + h2 "${bs.shopTitle}" caixa mista com palavra <em> itálica + lead "${bs.shopIntro}"; grade de cards de produto (article.card reveal, 2 colunas no celular, radius 22–28px, hover elevação + zoom da foto) com TODOS os produtos abaixo, nesta ordem, nome EXATO, preço EXATO quando informado e "${bs.askPrice}" quando o preço vier vazio (NUNCA invente preço, desconto ou "de/por"), descrição quando informada, foto do produto quando houver URL (img com alt = nome do produto, object-fit:cover, aspect-ratio 4/3, loading="lazy"; sem foto, painel visual CSS com ícone SVG de sacola/loja no motivo do nicho) e botão "${bs.orderCta}" link wa.me com texto pré-preenchido EXATO no formato "${bs.waOrder("<produto>", "<preço>")}" (sem preço: "${bs.waOrder("<produto>")}")${whatsappDigits ? "" : " — sem WhatsApp informado, o botão é label for=\"tab-contato\", nunca wa.me sem número"}. PROIBIDO: carrinho, checkout, "comprar agora" com pagamento, estoque inventado ("últimas unidades") ou produto fora da lista. Produtos:`,
+    ...shopProducts.map((prod, i) => `- produto ${i + 1}: ${prod.name}${prod.price ? ` | preço: ${prod.price}` : ` | preço: (vazio — mostre "${bs.askPrice}")`}${prod.description ? ` | descrição: ${prod.description}` : ""}${prod.photoUrl ? ` | foto: ${prod.photoUrl}` : " | foto: (sem foto — painel visual CSS)"}`),
+  ];
+
   const ownerBlock = [
     ...(userPrompt ? [``, `PEDIDO DO DONO DO SITE (prioridade visual/conteúdo, sem violar regras duras): ${userPrompt}`] : []),
     ...(editInstruction ? [``, `AJUSTE PEDIDO (aplique sobre o site, mantendo dados, abas e regras duras): ${editInstruction}`] : []),
     ...photosBlock,
+    ...bookingBlock,
+    ...shopBlock,
   ];
 
   const servicesBlock =
@@ -529,13 +575,15 @@ export function buildAiPrompt(input: AiGenerateInput): string {
     `- Ícones somente como SVG inline simples de traço (stroke="currentColor", stroke-width="1.8", fill="none", sem xmlns, sem imagem externa), dentro de chip circular/quadrado com fundo accent translúcido; reutilize classes. PROIBIDO emoji como ícone (nada de ✂️💅🏋️🐾 ou rosto) e proibido foto falsa${photos.length ? "; <img> SOMENTE com as URLs de foto fornecidas acima" : ", nunca <img>"}. Símbolos tipográficos discretos (★, ✦, —, →) são permitidos.`,
     `- SISTEMA DE ANIMAÇÃO (obrigatório, nível Lovable, SÓ CSS — animar apenas transform e opacity, nada de animar width/height/top/left; pelo menos 5 @keyframes nomeados): (1) coreografia do hero — filhos do hero entram escalonados com @keyframes heroIn (opacity 0 + translateY(26px) → normal, .8s cubic-bezier(.22,.8,.32,1), delays .09s em cascata por nth-child); (2) reveal ao rolar — classe .reveal em cards, linhas de serviço, passos, fotos da galeria, diferenciais, FAQ e faixas: dentro de @supports (animation-timeline: view()) use animation:revealUp linear both;animation-timeline:view();animation-range:entry 0% entry 55% (revealUp = opacity 0 + translateY(30px) scale(.985) → normal); FORA do @supports, .reveal tem fallback por tempo (mesmo revealUp .75s both com delays por nth-child) para o site nunca ficar invisível em navegador sem suporte; (3) gradient-mesh VIVO no hero — camada ::after com 2 radiais accent/accent-2 de baixa opacidade à deriva com @keyframes meshDrift (translate/scale suaves, 12–14s alternate), pointer-events:none, atrás do texto; (4) flutuação — cartão glass, badge do hero e chips flutuantes com @keyframes floatY (translateY 0→-8px→0, 5–7s, delays diferentes), anéis/painel visual girando lento ou flutuando; foto do hero com Ken Burns lento (scale 1.05→1.15, 13s alternate) e, dentro de @supports (animation-timeline: scroll()), parallax suave da foto (scale 1.17 + translateY -3%→3% com animation-timeline:scroll(root block)); (5) micro-interações — botão primário com shine (faixa de luz ::after varrendo no hover via transform), hover de card com elevação translateY(-6px) + tilt sutil rotate(-.4deg) scale(1.01) + ícone girando -6deg, foto de galeria/destaque com zoom scale(1.07) no hover (transition .6–.9s), seta de link deslizando, aba ativa com pop (@keyframes tabPop scale .92→1.06→1 ao ficar :checked), botão flutuante de WhatsApp com anel pulsante (@keyframes pulseRing scale+opacity), barra CTA móvel entrando de baixo (@keyframes ctaIn translateY(140%)→0); (6) marquee LENTO (42–48s linear, pausa no hover) e indicador de rolagem com @keyframes suave; (7) contador animado SÓ para número honesto derivado dos dados (ex.: quantidade de serviços listados) com @property --n inteiro + counter() dentro do @supports, texto real presente como fallback — nunca inventar número para animar; (8) shimmer atrás das fotos enquanto carregam (gradiente surface/accent deslizando no container da imagem). @media (prefers-reduced-motion: reduce) desliga TODAS as animações e transições (*,::before,::after) e mostra o conteúdo estático completo.`,
     `- Micro-detalhes obrigatórios (são o acabamento premium): eyebrow com linha de 32px antes do texto (flex + ::before), badges/pills para cidade/nicho/agendamento, divisores em hairline com gradiente que some nas pontas, borda em gradiente no card destaque e no CTA final, sombras tingidas (preto translúcido + toque da cor accent, em 2 camadas), ::selection na cor de destaque com texto --on-accent, :focus-visible com outline 2px accent + offset, scrollbar discreta se estilizar.`,
-    `- Orçamento de saída: HTML total entre 14 KB e 22 KB — densidade premium, não volume. CSS agressivamente compacto (classes reutilizáveis, variáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários, sem indentação), mas substancial: pelo menos 7 KB de CSS de verdade. Reaproveite a mesma classe de card/botão/chip em todas as abas em vez de repetir regras. Nenhuma seção de enchimento: cada bloco existe porque vende. Se precisar encurtar, encurte textos — nunca corte CSS, seções, responsividade ou fechamento de tags.`,
+    `- Orçamento de saída: HTML total entre 14 KB e ${shopOn || booking ? "28 KB (abas extras de Agendar/Loja pedem fôlego; reaproveite classes de card)" : "22 KB"} — densidade premium, não volume. CSS agressivamente compacto (classes reutilizáveis, variáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários, sem indentação), mas substancial: pelo menos 7 KB de CSS de verdade. Reaproveite a mesma classe de card/botão/chip em todas as abas em vez de repetir regras. Nenhuma seção de enchimento: cada bloco existe porque vende. Se precisar encurtar, encurte textos — nunca corte CSS, seções, responsividade ou fechamento de tags.`,
     ``,
     `LAYOUT EM ABAS (OBRIGATÓRIO — o site NÃO é uma página longa de rolagem; cada assunto é uma ABA que troca sem JavaScript):`,
-    `MECANISMO EXATO DAS ABAS (CSS puro, sem script): logo após <body>, 7 inputs escondidos <input type="radio" name="viper-tab" id="tab-inicio" checked>, id="tab-servicos", id="tab-sobre", id="tab-avaliacoes", id="tab-faq", id="tab-horarios", id="tab-contato" (classe que os esconde visualmente mas mantém foco); depois <header> fixo (sticky) com monograma + nome + botão WhatsApp compacto; depois a BARRA DE ABAS <nav class="tabbar"> sticky logo abaixo do header, com 7 <label for="tab-inicio">…</label> etc. na ordem Início, Serviços, Sobre, Avaliações, Perguntas/FAQ, Horários, Contato (rótulos no idioma do site), rolável na horizontal no celular (overflow-x:auto, labels flex:none, sem quebra); depois <main> com 7 painéis <section class="panel panel-inicio" id="inicio">, panel-servicos id="servicos", panel-sobre id="sobre", panel-avaliacoes id="avaliacoes", panel-faq id="faq", panel-horarios id="horarios", panel-contato id="contato". CSS: .panel{display:none} e, para cada aba, #tab-servicos:checked ~ main .panel-servicos{display:block} (idem as 7) e #tab-servicos:checked ~ .tabbar label[for="tab-servicos"]{aba ativa com cor de destaque}. Os inputs PRECISAM ser irmãos anteriores de header/nav/main para o seletor ~ funcionar. Rodapé, barra CTA móvel e botão flutuante ficam FORA dos painéis (sempre visíveis). POLIMENTO DA BARRA DE ABAS: header e tabbar sticky com backdrop-filter:blur(14px), fundo translúcido da cor --bg, borda inferior hairline; labels em pill (padding 10px 18px, radius 999px, peso 650, cor --muted, transition), aba ativa em pill accent com texto --on-accent e sombra discreta, hover sobe a cor para --text; no celular a barra rola na horizontal sem scrollbar visível, com respiro nas pontas e labels sem quebrar; foco do radio escondido aparece como outline no label correspondente (:focus-visible). Botões internos que levam a outra aba são <label for="tab-servicos"> estilizados como botão (âncora #servicos NÃO troca de aba).`,
+    `MECANISMO EXATO DAS ABAS (CSS puro, sem script): logo após <body>, ${tabCount} inputs escondidos <input type="radio" name="viper-tab" id="tab-inicio" checked>, id="tab-servicos"${extraTabIds}, id="tab-sobre", id="tab-avaliacoes", id="tab-faq", id="tab-horarios", id="tab-contato" (classe que os esconde visualmente mas mantém foco); depois <header> fixo (sticky) com monograma + nome + botão WhatsApp compacto; depois a BARRA DE ABAS <nav class="tabbar"> sticky logo abaixo do header, com ${tabCount} <label for="tab-inicio">…</label> etc. na ordem Início, Serviços${extraTabLabels}, Sobre, Avaliações, Perguntas/FAQ, Horários, Contato (rótulos no idioma do site), rolável na horizontal no celular (overflow-x:auto, labels flex:none, sem quebra); depois <main> com ${tabCount} painéis <section class="panel panel-inicio" id="inicio">, panel-servicos id="servicos"${extraPanels}, panel-sobre id="sobre", panel-avaliacoes id="avaliacoes", panel-faq id="faq", panel-horarios id="horarios", panel-contato id="contato". CSS: .panel{display:none} e, para cada aba, #tab-servicos:checked ~ main .panel-servicos{display:block} (idem todas as ${tabCount}) e #tab-servicos:checked ~ .tabbar label[for="tab-servicos"]{aba ativa com cor de destaque}. Os inputs PRECISAM ser irmãos anteriores de header/nav/main para o seletor ~ funcionar. Rodapé, barra CTA móvel e botão flutuante ficam FORA dos painéis (sempre visíveis). POLIMENTO DA BARRA DE ABAS: header e tabbar sticky com backdrop-filter:blur(14px), fundo translúcido da cor --bg, borda inferior hairline; labels em pill (padding 10px 18px, radius 999px, peso 650, cor --muted, transition), aba ativa em pill accent com texto --on-accent e sombra discreta, hover sobe a cor para --text; no celular a barra rola na horizontal sem scrollbar visível, com respiro nas pontas e labels sem quebrar; foco do radio escondido aparece como outline no label correspondente (:focus-visible). Botões internos que levam a outra aba são <label for="tab-servicos"> estilizados como botão (âncora #servicos NÃO troca de aba).`,
     `CONTEÚDO DE CADA ABA:`,
     `1. ABA INÍCIO (#inicio): hero cinematográfico seguindo a composição indicada na direção de arte (eyebrow "NICHO · CIDADE" com linha, UM ÚNICO h1 ENORME clamp(3rem,8.5vw,6.2rem) em caixa MISTA com UMA palavra em <em> itálico serifado accent (obrigatório), subheadline com benefício concreto, botão primário WhatsApp ou label para a aba Contato, label secundário "Ver serviços" for="tab-servicos", META ROW sob os CTAs (cidade · agendamento · serviço principal, hairline acima, sem chips genéricos repetidos), cartão glass flutuante de serviço/agendamento sobreposto (backdrop-filter blur, borda translúcida, radius 22px — sem nota/contagem inventada) e indicador de rolagem discreto${heroAbaNote}) + FAIXA MARQUEE obrigatória logo abaixo do hero (hairlines em cima/embaixo, nomes curtos dos serviços separados por ✦, rolando LENTO 48s com @keyframes translateX, pausa no hover, conteúdo duplicado com aria-hidden="true" na cópia, pausada em reduced-motion) + SERVIÇO EM DESTAQUE em split assimétrico (foto fornecida ou painel visual de um lado deslocado${featuredAbaNote}, texto do outro: número editorial 01, badge "Destaque", descrição concreta, CTA de agendamento) + FAIXA DE DIFERENCIAIS (3–4 itens curtos e verdadeiros derivados dos serviços/cidade/agendamento, sem números inventados)${galleryAbaNote} + FAIXA CTA final da aba (banda larga em gradiente accent com título curto de ação e botão WhatsApp/label Contato).`,
     `2. ABA SERVIÇOS (#servicos): eyebrow + h2 forte caixa mista com palavra <em> itálica; LISTA EDITORIAL ASSIMÉTRICA como estrutura principal (linhas numeradas 01/02/03… em largura total com hairline, h3 grande à esquerda, descrição no meio, CTA "Agendar →" à direita; hover: fundo surface sobe, número vira accent, linha desliza — no celular empilha) COMBINADA com o primeiro serviço em split de destaque (foto/painel + texto, badge "Destaque"); onde usar cards, <article class="card"> radius 22–28px, borda translúcida, sombra em camadas, ícone SVG ou número, descrição concreta, preço SOMENTE se informado; hover translateY(-5px). Mínimo 4 article no site somando serviços e avaliações. Nada de grade uniforme de cards idênticos como única estrutura.${servicesAbaNote}`,
+    ...(booking ? [`2B. ABA AGENDAR (#agendar): conforme o bloco AGENDAMENTO PELO WHATSAPP acima — cards por serviço com CTA wa.me pré-preenchido "${bs.waBook("<serviço>")}", chips de dias (${bookingDays(booking).map((d) => bs.dayNames[d - 1]).join(", ")}) e horários-guia (${bookingSlots(booking).join(", ")}), chip de antecedência e aviso "${bs.confirmNote}".`] : []),
+    ...(shopOn ? [`2C. ABA LOJA (#loja): conforme o bloco LOJA NO SITE acima — grade com os ${shopProducts.length} produtos exatos, preço exato ou "${bs.askPrice}", foto quando houver URL e botão "${bs.orderCta}" wa.me pré-preenchido por produto.`] : []),
     `3. ABA SOBRE (#sobre): ${aboutAbaNote}`,
     `4. ABA AVALIAÇÕES (#avaliacoes): 3 <article class="card"> premium radius 24–28px deslocados em alturas diferentes no desktop (margem superior variada), aspas grandes serifadas itálicas, fileira ★★★★★ accent, texto específico citando serviço e detalhe concreto, nome completo comum do país + serviço feito, hover com elevação. Nunca afirme que são avaliações reais coletadas e nunca invente média/contagem.`,
     `5. ABA PERGUNTAS (#faq): details/summary sem JavaScript, 4 perguntas específicas do nicho, respostas curtas e honestas, summary estilizado com marcador +/− em CSS e divisor hairline entre itens.`,
@@ -563,9 +611,9 @@ export function buildAiPrompt(input: AiGenerateInput): string {
     `REGRAS OBRIGATÓRIAS — desobedecer qualquer uma invalida a resposta:`,
     `1. Devolva UMA ÚNICA página HTML completa, em um só arquivo, começando com <!doctype html> e terminando com </html>. A tag <html> usa lang="${lang.langAttr}". O <head> é obrigatório e literal nesta ordem: <meta charset="utf-8">, <meta name="viewport" content="width=device-width, initial-scale=1">, <title> com nome + nicho + cidade, <meta name="description" content="..."> específica do negócio com 90–155 caracteres e UMA tag <style>. Sem viewport o site fica miniaturizado e feio no celular — nunca omita.`,
     `2. Todo o CSS vai dentro de UMA tag <style> no <head>. NÃO use <script> em hipótese alguma. NÃO use <iframe>. NÃO use manipuladores de evento (onclick, onload, onmouseover ou qualquer atributo on*). NÃO use links javascript:. NÃO use <meta http-equiv="refresh">. FAQ usa details/summary, sem JavaScript.`,
-    `3. NÃO use fonte externa nem <link> externo (nada de Google Fonts ou CDN). URLs permitidas: o link exato do WhatsApp${photos.length ? " e EXATAMENTE as URLs de foto fornecidas (em <img> com alt e object-fit:cover)" : "; nenhum <img>"}. O design é CSS puro + SVG inline simples: gradientes, padrões, cores, bordas, sombras e tipografia do sistema com caráter (Avenir Next/Arial Narrow condensado, Iowan Old Style/Palatino serifada editorial, Futura/Trebuchet — NUNCA Georgia como display).`,
+    `3. NÃO use fonte externa nem <link> externo (nada de Google Fonts ou CDN). URLs permitidas: o link exato do WhatsApp${photos.length || shopOn ? " e EXATAMENTE as URLs de foto fornecidas" + (shopOn ? " (incl. fotos de produto da loja)" : "") + " (em <img> com alt e object-fit:cover)" : "; nenhum <img>"}. O design é CSS puro + SVG inline simples: gradientes, padrões, cores, bordas, sombras e tipografia do sistema com caráter (Avenir Next/Arial Narrow condensado, Iowan Old Style/Palatino serifada editorial, Futura/Trebuchet — NUNCA Georgia como display).`,
     `4. A página é responsiva de verdade em 375px e no computador: sem overflow horizontal, nav compacta no celular, grades empilhando, botões de toque grandes e texto sempre legível.`,
-    `5. Antes de responder, confira silenciosamente CADA item (resposta fora disto é rejeitada e refeita): viewport + title + meta description presentes; exatamente um h1 em caixa mista com palavra <em> itálica serifada accent (sem text-transform:uppercase no h1, sem Georgia) e pelo menos 6 h2/h3 caixa mista; --radius 20–28px e nenhum card principal com radius abaixo de 12px; nenhuma cor #12100c/#17140f/#d4a017; nenhuma palavra watermark/-webkit-text-stroke; nenhum brightness abaixo de .9 em foto; pelo menos 4 <article class="card">; 7 inputs radio name="viper-tab" (tab-inicio…tab-contato) + 7 labels + painéis #inicio #servicos #sobre #avaliacoes #faq #horarios #contato com o CSS :checked ~ trocando os painéis; marquee, serviço em destaque, processo em 3 passos, faixa CTA, rodapé rico com o nome exato do negócio e barra CTA móvel presentes; CSS com position sticky/fixed, @media max-width:768px, clamp(), pelo menos 2 gradientes, box-shadow, border-radius, transition (pelo menos 3), @keyframes nomeados (pelo menos 5: heroIn, revealUp, meshDrift, floatY, shine/marquee), @supports (animation-timeline:view()) com .reveal ao rolar + fallback por tempo, hover com transform (elevação/tilt/zoom), shine no botão primário, mesh animado no hero, glass/badge flutuando, zoom de imagem no hover, pop na aba ativa, :focus-visible, prefers-reduced-motion desligando tudo e overflow-x:hidden no body; --bg/--text/--accent/--on-accent em hex com contraste >= 4.5:1 nos pares texto/fundo e on-accent/accent; todos os botões de WhatsApp com o link exato aparecendo pelo menos 2 vezes (ou nenhum wa.me e pelo menos 2 labels para a aba Contato, se não houver número);${photosCheckNote} nenhuma frase banida, nenhum lorem ipsum/placeholder; nenhum preço, média de avaliação ou contagem inventada; nenhum recurso externo; </footer>, </body> e </html> fechados.`,
+    `5. Antes de responder, confira silenciosamente CADA item (resposta fora disto é rejeitada e refeita): viewport + title + meta description presentes; exatamente um h1 em caixa mista com palavra <em> itálica serifada accent (sem text-transform:uppercase no h1, sem Georgia) e pelo menos 6 h2/h3 caixa mista; --radius 20–28px e nenhum card principal com radius abaixo de 12px; nenhuma cor #12100c/#17140f/#d4a017; nenhuma palavra watermark/-webkit-text-stroke; nenhum brightness abaixo de .9 em foto; pelo menos 4 <article class="card">; ${tabCount} inputs radio name="viper-tab" (tab-inicio…tab-contato${booking ? ", com tab-agendar" : ""}${shopOn ? ", com tab-loja" : ""}) + ${tabCount} labels + painéis #inicio #servicos${booking ? " #agendar" : ""}${shopOn ? " #loja" : ""} #sobre #avaliacoes #faq #horarios #contato com o CSS :checked ~ trocando os painéis; marquee, serviço em destaque, processo em 3 passos, faixa CTA, rodapé rico com o nome exato do negócio e barra CTA móvel presentes; CSS com position sticky/fixed, @media max-width:768px, clamp(), pelo menos 2 gradientes, box-shadow, border-radius, transition (pelo menos 3), @keyframes nomeados (pelo menos 5: heroIn, revealUp, meshDrift, floatY, shine/marquee), @supports (animation-timeline:view()) com .reveal ao rolar + fallback por tempo, hover com transform (elevação/tilt/zoom), shine no botão primário, mesh animado no hero, glass/badge flutuando, zoom de imagem no hover, pop na aba ativa, :focus-visible, prefers-reduced-motion desligando tudo e overflow-x:hidden no body; --bg/--text/--accent/--on-accent em hex com contraste >= 4.5:1 nos pares texto/fundo e on-accent/accent; todos os botões de WhatsApp com o link exato aparecendo pelo menos 2 vezes (ou nenhum wa.me e pelo menos 2 labels para a aba Contato, se não houver número);${photosCheckNote} nenhuma frase banida, nenhum lorem ipsum/placeholder; nenhum preço, média de avaliação ou contagem inventada${booking ? "; aba Agendar com um card-link wa.me pré-preenchido por serviço, chips de dias/horários-guia e aviso de confirmação no WhatsApp (sem fingir reserva)" : ""}${shopOn ? "; aba Loja com todos os produtos, preço exato ou Consultar e botão de pedido wa.me pré-preenchido por produto" : ""}; nenhum recurso externo; </footer>, </body> e </html> fechados.`,
     `6. Devolva SOMENTE o código HTML. Sem cercas de markdown (\`\`\`html), sem explicações antes ou depois, sem comentários sobre o que você fez.`,
   ].join("\n");
 }
@@ -573,7 +621,7 @@ export function buildAiPrompt(input: AiGenerateInput): string {
 const RETRY_FORBIDDEN_INSTRUCTION =
   "ATENÇÃO: sua resposta anterior continha conteúdo proibido — gere novamente SEM scripts, SEM iframes, SEM manipuladores de evento, SEM links javascript: e SEM meta refresh, apenas HTML + CSS inline. Mantenha o mesmo nível premium de design.";
 const RETRY_COMPACT_INSTRUCTION =
-  "ATENÇÃO: sua resposta anterior foi cortada (estourou o limite de saída) ou não trouxe um HTML completo. Gere novamente o site inteiro, MUITO mais compacto: HTML total de NO MÁXIMO 14 KB, CSS agressivamente compacto (classes reutilizáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários nem indentação, mas pelo menos 7 KB de CSS substancial — encurte textos e reaproveite classes em vez de cortar CSS), textos mais curtos e diretos, sem perder nenhuma seção obrigatória (7 abas, marquee, destaque, processo, faixa CTA, rodapé rico, barra CTA móvel), o sistema de animação (heroIn/revealUp com animation-timeline:view() + fallback, meshDrift, floatY, shine, hover com transform), responsividade, contraste >= 4.5:1 nem acabamento visual. Termine obrigatoriamente com </footer></body></html>.";
+  "ATENÇÃO: sua resposta anterior foi cortada (estourou o limite de saída) ou não trouxe um HTML completo. Gere novamente o site inteiro, MUITO mais compacto: HTML total de NO MÁXIMO 14 KB, CSS agressivamente compacto (classes reutilizáveis, seletores agrupados, uma regra por linha, espaços mínimos estilo minificado, sem comentários nem indentação, mas pelo menos 7 KB de CSS substancial — encurte textos e reaproveite classes em vez de cortar CSS), textos mais curtos e diretos, sem perder nenhuma seção obrigatória (todas as abas — 7 base + Agendar/Loja quando pedidas —, marquee, destaque, processo, faixa CTA, rodapé rico, barra CTA móvel), o sistema de animação (heroIn/revealUp com animation-timeline:view() + fallback, meshDrift, floatY, shine, hover com transform), responsividade, contraste >= 4.5:1 nem acabamento visual. Termine obrigatoriamente com </footer></body></html>.";
 
 const BANNED_GENERIC_PHRASES = [
   "atendimento personalizado",
@@ -847,7 +895,18 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   if (radii.length > 0 && Math.max(...radii) < 18 && !radiusVar) {
     issues.push("nenhum border-radius premium (cards/hero/fotos entre 20–28px)");
   }
-  const providedPhotos = new Set((input.photos ?? []).map((ph) => ph.url));
+  const shopGateProducts = (input.shop?.enabled ? (input.shop.products ?? []) : [])
+    .map((prod) => ({
+      name: cleanLine(prod.name).slice(0, 90),
+      price: cleanLine(prod.price).slice(0, 30),
+      photoUrl: /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//.test(prod.photoUrl ?? "") ? prod.photoUrl! : "",
+    }))
+    .filter((prod) => prod.name)
+    .slice(0, MAX_SHOP_PRODUCTS);
+  const providedPhotos = new Set([
+    ...(input.photos ?? []).map((ph) => ph.url),
+    ...shopGateProducts.map((prod) => prod.photoUrl).filter(Boolean),
+  ]);
   const supabasePhoto = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//i;
   if (/<link[\s>]/i.test(html)) issues.push("usou link externo, proibido");
   const imgTags = html.match(/<img\b[^>]*>/gi) ?? [];
@@ -863,13 +922,13 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
     const usedDistinct = new Set(imgSrcs.filter((src) => providedPhotos.has(src)));
     // Todas as fotos fornecidas entram (até 12); com 8+ fornecidas, o
     // piso duro é 8 distintas (contagem inalterada pelos lugares).
-    const requiredPhotos = Math.min(providedPhotos.size, 8);
+    const requiredPhotos = Math.min((input.photos ?? []).length, 8);
     const gatePhotos = (input.photos ?? []).slice(0, 12);
     const gateHasPlaces = gatePhotos.some((ph) => isPhotoPlace(ph.place));
     const gatePlaces = effectivePhotoPlaces(gatePhotos);
     if (usedDistinct.size < requiredPhotos) {
       issues.push(
-        `fotos fornecidas subutilizadas (${usedDistinct.size} de ${providedPhotos.size}; use todas${gateHasPlaces ? ", cada uma no lugar marcado pelo dono" : " — hero, galeria masonry e sobre"}${providedPhotos.size >= 8 ? ", pelo menos 8 distintas" : ""})`
+        `fotos fornecidas subutilizadas (${usedDistinct.size} de ${(input.photos ?? []).length}; use todas${gateHasPlaces ? ", cada uma no lugar marcado pelo dono" : " — hero, galeria masonry e sobre"}${(input.photos ?? []).length >= 8 ? ", pelo menos 8 distintas" : ""})`
       );
     }
     /* Lugares das fotos: capa certa no hero + cada foto no seu painel.
@@ -1000,8 +1059,65 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
       issues.push("sem WhatsApp, faltou CTA para a aba Contato (barra de abas + hero)");
     }
   }
+/* Agendamento + Loja: abas extras e links pré-preenchidos conferidos
+   * só quando o dono ligou — sem fingir reserva nem inventar preço. */
+  const gateLangAttr = input.language ? htmlLangFor(input.language) : resolveLanguage(input.country, cleanLine(input.uf)).langAttr;
+  const gateLang: SiteLang = input.language ?? (gateLangAttr.startsWith("es") ? "es" : gateLangAttr.startsWith("pt") ? "pt" : "en");
+  const gbs = BOOKING_SHOP_STRINGS[gateLang];
+  const waTexts = Array.from(html.matchAll(/https:\/\/wa\.me\/\d+\?text=([^"'<>\s]+)/gi), (m) => {
+    try { return decodeURIComponent(m[1].replace(/&amp;/g, "&")); } catch { return m[1]; }
+  });
+  const normText = (v: string) => normalizeForMatch(v);
+  if (input.booking?.enabled) {
+    if (!/id=["']tab-agendar["']/i.test(html) || !/<label[^>]*for=["']tab-agendar["']/i.test(html)) {
+      issues.push("agendamento ligado, mas faltou a aba Agendar (input tab-agendar + label na barra)");
+    }
+    if (!/id=["']agendar["']/i.test(html)) {
+      issues.push("agendamento ligado, mas faltou o painel #agendar");
+    }
+    const bookVerb = /agendar|reserv|book|termin|prenot/i;
+    const servicesGate = (input.services ?? []).map((svc) => svc.trim()).filter(Boolean);
+    const bookingLinks = waTexts.filter((txt) => bookVerb.test(txt));
+    if (whatsappDigits && bookingLinks.length === 0) {
+      issues.push(`aba Agendar sem link wa.me de agendamento pré-preenchido (formato: "${gbs.waBook("<serviço>")}")`);
+    }
+    if (whatsappDigits && servicesGate.length > 0 &&
+        !servicesGate.some((svc) => bookingLinks.some((txt) => normText(txt).includes(normText(svc))))) {
+      issues.push("link de agendamento sem o nome de nenhum serviço informado (um link pré-preenchido por serviço)");
+    }
+    const slotChips = html.match(/\b\d{1,2}:\d{2}\b/g) ?? [];
+    if (new Set(slotChips).size < 3) {
+      issues.push("aba Agendar sem chips de horários-guia (pelo menos 3 horários HH:MM)");
+    }
+    if (/reserva confirmada|horário reservado com sucesso|booking confirmed/i.test(visibleText)) {
+      issues.push("site fingiu reserva confirmada — a confirmação é no WhatsApp, nunca automática");
+    }
+  }
+  if (shopGateProducts.length > 0) {
+    if (!/id=["']tab-loja["']/i.test(html) || !/<label[^>]*for=["']tab-loja["']/i.test(html)) {
+      issues.push("loja ligada, mas faltou a aba Loja (input tab-loja + label na barra)");
+    }
+    if (!/id=["']loja["']/i.test(html)) {
+      issues.push("loja ligada, mas faltou o painel #loja");
+    }
+    const visibleNorm = normText(visibleText.replace(/<[^>]+>/g, " "));
+    const missing = shopGateProducts.filter((prod) => !visibleNorm.includes(normText(prod.name)));
+    if (missing.length > 0) {
+      issues.push(`produtos da loja faltando no site: ${missing.slice(0, 4).map((prod) => prod.name).join(", ")}`);
+    }
+    if (whatsappDigits &&
+        !shopGateProducts.some((prod) => waTexts.some((txt) => normText(txt).includes(normText(prod.name))))) {
+      issues.push(`loja sem botão de pedido wa.me pré-preenchido com o produto (formato: "${gbs.waOrder("<produto>")}")`);
+    }
+    if (shopGateProducts.some((prod) => !prod.price) &&
+        !visibleNorm.includes(normText(gbs.askPrice)) &&
+        !/consultar|ask for price|prix sur demande|preis anfragen|prezzo su richiesta/i.test(visibleText)) {
+      issues.push(`produto sem preço precisa mostrar "${gbs.askPrice}" — nunca inventar preço`);
+    }
+  }
   return issues;
 }
+
 
 /**
  * Chama o Gemini (fetch puro, sem dependência nova). A chave vai como

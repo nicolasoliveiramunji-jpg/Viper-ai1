@@ -56,7 +56,7 @@ export default function AccountMenu() {
         aria-label="Minha conta"
         aria-expanded={open}
         title="Minha conta"
-        className="grid place-items-center rounded-full transition active:scale-95"
+        className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full transition active:scale-95"
       >
         <Avatar name={name} src={avatar} size={36} />
       </button>
@@ -64,7 +64,7 @@ export default function AccountMenu() {
         <div
           role="menu"
           aria-label="Minha conta"
-          className="card-premium absolute right-0 top-[calc(100%+8px)] z-50 w-64 p-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,.7)]"
+          className="card-premium absolute right-0 top-[calc(100%+8px)] z-50 w-[min(16rem,calc(100vw-2rem))] p-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,.7)]"
           style={{ animation: "modal-in .22s cubic-bezier(.22,1,.36,1) both" }}
         >
           <div className="flex items-center gap-3 px-2.5 py-2">
@@ -88,7 +88,7 @@ export default function AccountMenu() {
               href={href}
               role="menuitem"
               onClick={() => setOpen(false)}
-              className="block rounded-xl px-3 py-2.5 text-sm font-semibold text-zinc-300 transition hover:bg-white/5 hover:text-white"
+              className="list-row min-h-[44px] px-3 text-sm font-semibold text-zinc-300 transition hover:text-white"
             >
               {label}
             </Link>

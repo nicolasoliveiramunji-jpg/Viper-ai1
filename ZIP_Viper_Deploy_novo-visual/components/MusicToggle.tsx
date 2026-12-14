@@ -504,7 +504,7 @@ export default function MusicToggle() {
         aria-label={topPlaying ? "Música tocando — abrir trilhas e YouTube" : "Música — abrir trilhas e YouTube"}
         aria-expanded={open}
         title="Música — trilhas Aurora e YouTube"
-        className={`topbar-icon-btn music-mic-btn !px-2.5 shrink-0${topPlaying ? " topbar-icon-btn-on" : ""}`}
+        className={`topbar-icon-btn music-mic-btn min-h-[44px] min-w-[44px] px-2.5 shrink-0${topPlaying ? " topbar-icon-btn-on" : ""}`}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="9" y="2" width="6" height="12" rx="3" />
@@ -530,7 +530,7 @@ export default function MusicToggle() {
         <div
           role="dialog"
           aria-label="Trilhas sonoras"
-          className="card-premium music-panel z-50 max-h-[70vh] overflow-y-auto overscroll-contain p-3 !shadow-[0_0_40px_-8px_rgba(34,211,238,0.45)]"
+          className="card-premium music-panel z-50 max-h-[70vh] overflow-y-auto overscroll-contain p-3 shadow-[0_0_40px_-8px_rgba(34,211,238,0.45)]"
           style={
             !open
               ? { visibility: "hidden", opacity: 0, pointerEvents: "none" }
@@ -539,24 +539,24 @@ export default function MusicToggle() {
                 : undefined
           }
         >
-          <div className="h-[2px] bg-gradient-to-r from-emerald-400/70 via-emerald-400/25 to-transparent rounded-full mb-2" aria-hidden="true" />
+          <div className="h-[2px] bg-gradient-to-r from-cyan-400 via-blue-600 to-purple-500 rounded-full mb-2" aria-hidden="true" />
           <div className="mb-2 flex items-center justify-between px-1">
-            <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-500"><span className="icon-chip !w-6 !h-6 !rounded-md text-xs" aria-hidden="true">♪</span>Trilhas sonoras</span>
-            <button type="button" aria-label="Fechar" onClick={() => setOpen(false)} className="rounded-lg px-1.5 py-0.5 text-zinc-400 transition hover:bg-white/10 hover:text-white">✕</button>
+            <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-500"><span className="icon-chip w-6 h-6 rounded-md text-xs" aria-hidden="true">♪</span>Trilhas sonoras</span>
+            <button type="button" aria-label="Fechar" onClick={() => setOpen(false)} className="grid min-h-[44px] min-w-[44px] -mr-2 place-items-center rounded-lg text-zinc-400 transition hover:bg-white/10 hover:text-white">✕</button>
           </div>
 
-          <div className="mb-2 flex gap-1 rounded-xl bg-white/5 p-1" role="tablist" aria-label="Fonte da música">
+          <div className="seg mb-2 flex w-full" role="tablist" aria-label="Fonte da música">
             <button
-              type="button" role="tab" aria-selected={mode === "viper"}
+              type="button" role="tab" aria-selected={mode === "viper"} aria-pressed={mode === "viper"}
               onClick={() => switchMode("viper")}
-              className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-bold transition ${mode === "viper" ? "bg-[rgba(34,211,238,0.18)] text-emerald-300" : "text-zinc-400 hover:text-white"}`}
+              className="min-h-[44px] flex-1"
             >
               Trilhas Aurora
             </button>
             <button
-              type="button" role="tab" aria-selected={mode === "youtube"}
+              type="button" role="tab" aria-selected={mode === "youtube"} aria-pressed={mode === "youtube"}
               onClick={() => switchMode("youtube")}
-              className={`flex-1 rounded-lg px-2 py-1.5 text-xs font-bold transition ${mode === "youtube" ? "bg-[rgba(34,211,238,0.18)] text-emerald-300" : "text-zinc-400 hover:text-white"}`}
+              className="min-h-[44px] flex-1"
             >
               YouTube
             </button>
@@ -587,24 +587,24 @@ export default function MusicToggle() {
                     type="button"
                     onClick={() => pickTrack(t.id)}
                     aria-current={active}
-                    className={`animate-rise flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${active ? "bg-[rgba(34,211,238,0.12)] ring-1 ring-[rgba(34,211,238,0.4)]" : "hover:bg-white/5"}`}
+                    className={`animate-rise flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${active ? "bg-[rgba(34,211,238,0.12)] ring-1 ring-[rgba(34,211,238,0.4)]" : "hover:bg-white/5"}`}
                     style={{ animationDelay: `${i * 50}ms` }}
                   >
-                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/5 text-sm text-emerald-300" aria-hidden="true">
+                    <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/5 text-sm text-cyan-300" aria-hidden="true">
                       {active && playing ? (
                         <span className="flex items-end gap-[2px]" aria-hidden="true">
-                          <span className="h-3 w-[3px] animate-pulse rounded-sm bg-emerald-400" />
-                          <span className="h-4 w-[3px] animate-pulse rounded-sm bg-emerald-400" />
-                          <span className="h-2 w-[3px] animate-pulse rounded-sm bg-emerald-400" />
+                          <span className="h-3 w-[3px] animate-pulse rounded-sm bg-cyan-400" />
+                          <span className="h-4 w-[3px] animate-pulse rounded-sm bg-cyan-400" />
+                          <span className="h-2 w-[3px] animate-pulse rounded-sm bg-cyan-400" />
                         </span>
                       ) : "♪"}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={`block truncate text-sm font-bold ${active ? "text-emerald-300" : "text-white"}`}>{t.name}</span>
+                      <span className={`block truncate text-sm font-bold ${active ? "text-cyan-300" : "text-white"}`}>{t.name}</span>
                       <span className="block truncate text-xs text-zinc-500">{t.mood}</span>
                     </span>
                     {active && (
-                      <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-emerald-400">
+                      <span className="flex shrink-0 items-center gap-1.5 text-xs font-bold text-cyan-400">
                         <span className="pulse-dot" aria-hidden="true" />
                         {playing ? "Tocando" : "Selecionada"}
                       </span>
@@ -619,7 +619,7 @@ export default function MusicToggle() {
                 <button
                   type="button" onClick={() => { try { playerRef.current?.previousVideo(); } catch { /* ignora */ } }}
                   disabled={!ytReady || !hasPlaylist} aria-label="Vídeo anterior"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 text-sm text-zinc-200 transition hover:bg-white/10 disabled:opacity-40"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 text-sm text-zinc-200 transition hover:bg-white/10 disabled:opacity-40"
                 >
                   ⏮
                 </button>
@@ -636,14 +636,14 @@ export default function MusicToggle() {
                     } catch { /* ignora */ }
                   }}
                   aria-label={ytPlaying ? "Pausar YouTube" : "Tocar YouTube"}
-                  className="grid h-9 min-w-0 flex-1 place-items-center rounded-full bg-emerald-400 px-3 text-sm font-bold text-black transition hover:bg-emerald-300"
+                  className="grid h-11 min-w-0 flex-1 place-items-center rounded-full bg-gradient-to-r from-cyan-400 via-blue-600 to-purple-600 px-3 text-sm font-bold text-white shadow-[0_8px_22px_-8px_rgba(37,99,235,0.7)] transition hover:brightness-110 active:scale-[.98]"
                 >
                   {ytPlaying ? "⏸ Pausar" : "▶ Tocar"}
                 </button>
                 <button
                   type="button" onClick={() => { try { playerRef.current?.nextVideo(); } catch { /* ignora */ } }}
                   disabled={!ytReady || !hasPlaylist} aria-label="Próximo vídeo"
-                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-white/5 text-sm text-zinc-200 transition hover:bg-white/10 disabled:opacity-40"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/5 text-sm text-zinc-200 transition hover:bg-white/10 disabled:opacity-40"
                 >
                   ⏭
                 </button>
@@ -661,13 +661,13 @@ export default function MusicToggle() {
                   onClick={() => saveYtToPlaylist(ytSource, ytTitle)}
                   disabled={currentSaved}
                   aria-label="Salvar o vídeo atual na Minha playlist"
-                  className="shrink-0 rounded-full bg-white/5 px-2.5 py-1 text-[11px] font-bold text-emerald-300 transition hover:bg-white/10 disabled:opacity-50"
+                  className="chip min-h-[40px] shrink-0 text-[11px] font-bold text-cyan-300 disabled:opacity-50"
                 >
                   {currentSaved ? "✓ Salvo" : "+ Salvar"}
                 </button>
               </div>
               {ytPending && !ytReady && (
-                <p className="rounded-lg bg-[rgba(34,211,238,0.10)] px-2 py-1.5 text-xs leading-snug text-emerald-300">{YT_LOAD_MSG}</p>
+                <p className="rounded-lg bg-[rgba(34,211,238,0.10)] px-2 py-1.5 text-xs leading-snug text-cyan-300">{YT_LOAD_MSG}</p>
               )}
               {ytError && (
                 <div className="flex items-start gap-2 rounded-lg bg-red-500/10 px-2 py-1.5">
@@ -675,7 +675,7 @@ export default function MusicToggle() {
                   <button
                     type="button"
                     onClick={retryYtPlayer}
-                    className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-xs font-bold text-white transition hover:bg-white/20"
+                    className="btn-ghost min-h-[40px] shrink-0 px-3 py-1 text-xs"
                   >
                     Tentar de novo
                   </button>
@@ -691,7 +691,7 @@ export default function MusicToggle() {
                       onClick={() => loadYtUrl(p.url)}
                       aria-pressed={active}
                       title={p.desc}
-                      className={`rounded-full px-3 py-1.5 text-xs font-bold transition ${active ? "bg-[rgba(34,211,238,0.18)] text-emerald-300 ring-1 ring-[rgba(34,211,238,0.4)] shadow-[0_0_16px_-4px_rgba(34,211,238,0.5)]" : "bg-white/5 text-zinc-200 hover:bg-white/10"}`}
+                      className="chip min-h-[40px] text-xs font-bold"
                     >
                       {p.name}
                     </button>
@@ -707,12 +707,12 @@ export default function MusicToggle() {
                   placeholder="Cole um link do YouTube"
                   inputMode="url"
                   aria-label="Link do YouTube"
-                  className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 !px-2.5 !py-2 !mt-0 text-sm text-white placeholder:text-zinc-500"
+                  className="min-w-0 flex-1 min-h-[44px] rounded-xl border border-white/10 bg-white/5 px-3 py-2 mt-0 text-sm text-white placeholder:text-zinc-500"
                 />
                 <button
                   type="button"
                   onClick={() => loadYtUrl(ytInput)}
-                  className="shrink-0 rounded-lg bg-emerald-400 px-3.5 py-2 text-sm font-bold text-black transition hover:bg-emerald-300"
+                  className="btn min-h-[44px] shrink-0 px-3.5 py-2 text-sm"
                 >
                   Tocar
                 </button>
@@ -723,7 +723,7 @@ export default function MusicToggle() {
                     if (src) saveYtToPlaylist(src);
                   }}
                   aria-label="Salvar o link colado na Minha playlist"
-                  className="shrink-0 rounded-lg bg-white/10 px-3 py-2 text-sm font-bold text-white transition hover:bg-white/20"
+                  className="btn-ghost min-h-[44px] shrink-0 px-3 py-2 text-sm"
                 >
                   Salvar
                 </button>
@@ -732,19 +732,19 @@ export default function MusicToggle() {
               <div className="px-1 pt-1">
                 <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-500">Minha playlist</p>
                 {ytPlaylist.length === 0 ? (
-                  <p className="text-xs leading-snug text-zinc-500">Nada salvo ainda — cola um link e aperta "Salvar", ou salva o vídeo que tá tocando no "+ Salvar".</p>
+                  <p className="state-box p-3 text-xs leading-snug text-zinc-400">Nada salvo ainda — cola um link e aperta "Salvar", ou salva o vídeo que tá tocando no "+ Salvar".</p>
                 ) : (
                   <ul className="space-y-1">
                     {ytPlaylist.map((it) => {
                       const key = playlistKey(it);
                       const active = playlistKey(ytSource) === key;
                       return (
-                        <li key={key} className={`flex items-center gap-2 rounded-xl px-2 py-1.5 ${active ? "bg-[rgba(34,211,238,0.10)]" : "hover:bg-white/5"}`}>
+                        <li key={key} className={`flex items-center gap-1 rounded-xl px-2 ${active ? "bg-[rgba(34,211,238,0.10)]" : "hover:bg-white/5"}`}>
                           <button
                             type="button"
                             onClick={() => loadYtUrl(it.raw)}
                             title={it.title}
-                            className="min-w-0 flex-1 truncate text-left text-xs font-bold text-white"
+                            className="flex min-h-[44px] min-w-0 flex-1 items-center truncate text-left text-xs font-bold text-white"
                           >
                             {active && ytPlaying ? "▶ " : "♪ "}{it.title}
                           </button>
@@ -752,7 +752,7 @@ export default function MusicToggle() {
                             type="button"
                             onClick={() => removeYtFromPlaylist(key)}
                             aria-label={`Remover ${it.title} da playlist`}
-                            className="shrink-0 rounded-md px-1.5 py-0.5 text-xs text-zinc-500 transition hover:bg-white/10 hover:text-white"
+                            className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-md text-xs text-zinc-500 transition hover:bg-white/10 hover:text-white"
                           >
                             ✕
                           </button>
@@ -762,7 +762,7 @@ export default function MusicToggle() {
                   </ul>
                 )}
                 {ytPlaylistMsg && (
-                  <p className="mt-1 text-xs text-emerald-300">{ytPlaylistMsg}</p>
+                  <p className="mt-1 text-xs text-cyan-300">{ytPlaylistMsg}</p>
                 )}
               </div>
 
@@ -775,19 +775,19 @@ export default function MusicToggle() {
                     onKeyDown={(e) => { if (e.key === "Enter") runYtSearch(ytSearch); }}
                     placeholder="Pesquisar música no YouTube..."
                     aria-label="Pesquisar música no YouTube"
-                    className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/5 px-2.5 py-2 !px-2.5 !py-2 !mt-0 text-sm text-white placeholder:text-zinc-500"
+                    className="min-w-0 flex-1 min-h-[44px] rounded-xl border border-white/10 bg-white/5 px-3 py-2 mt-0 text-sm text-white placeholder:text-zinc-500"
                   />
                   <button
                     type="button"
                     onClick={() => runYtSearch(ytSearch)}
                     disabled={ytSearching}
-                    className="shrink-0 rounded-lg bg-white/10 px-3.5 py-2 text-sm font-bold text-white transition hover:bg-white/20 disabled:opacity-40"
+                    className="btn-ghost min-h-[44px] shrink-0 px-3.5 py-2 text-sm disabled:opacity-40"
                   >
                     {ytSearching ? "…" : "Buscar"}
                   </button>
                 </div>
                 {ytSearching && (
-                  <p className="text-xs text-zinc-400">Pesquisando…</p>
+                  <div role="status" aria-label="Pesquisando no YouTube" className="space-y-1.5"><span className="sr-only">Pesquisando…</span><div className="skeleton h-11 w-full" aria-hidden="true" /><div className="skeleton h-11 w-4/5" aria-hidden="true" /></div>
                 )}
                 {ytSearchError && (
                   <div className="flex items-start gap-2 rounded-lg bg-red-500/10 px-2 py-1.5">
@@ -795,14 +795,14 @@ export default function MusicToggle() {
                     <button
                       type="button"
                       onClick={() => runYtSearch(ytSearch)}
-                      className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-xs font-bold text-white transition hover:bg-white/20"
+                      className="btn-ghost min-h-[40px] shrink-0 px-3 py-1 text-xs"
                     >
                       Tentar de novo
                     </button>
                   </div>
                 )}
                 {!ytSearching && !ytSearchError && ytSearched && ytResults.length === 0 && (
-                  <p className="text-xs text-zinc-400">Nenhum vídeo encontrado pra essa pesquisa.</p>
+                  <p className="state-box p-3 text-xs text-zinc-400">Nenhum vídeo encontrado pra essa pesquisa.</p>
                 )}
                 {ytResults.length > 0 && (
                   <ul className="space-y-1">
@@ -812,7 +812,7 @@ export default function MusicToggle() {
                           type="button"
                           onClick={() => loadYtUrl(`https://www.youtube.com/watch?v=${r.videoId}`)}
                           title={`${r.title} — ${r.channel}`}
-                          className="flex w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/5"
+                          className="flex min-h-[52px] w-full items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition hover:bg-white/5"
                         >
                           {r.thumbnail ? (
                             <img src={r.thumbnail} alt="" loading="lazy" className="h-10 w-[72px] shrink-0 rounded-md object-cover" />
@@ -823,7 +823,7 @@ export default function MusicToggle() {
                             <span className="block truncate text-xs font-bold text-white">{r.title}</span>
                             <span className="block truncate text-[11px] text-zinc-500">{r.channel}{r.duration ? ` · ${r.duration}` : ""}</span>
                           </span>
-                          <span className="shrink-0 text-sm text-emerald-300" aria-hidden="true">▶</span>
+                          <span className="shrink-0 text-sm text-cyan-300" aria-hidden="true">▶</span>
                         </button>
                       </li>
                     ))}
@@ -838,12 +838,12 @@ export default function MusicToggle() {
           )}
 
           <div className="mt-2 flex items-center gap-3 border-t border-white/5 px-1 pt-3">
-            <span className="icon-chip !w-6 !h-6 !rounded-md text-xs" aria-hidden="true">♪</span>
+            <span className="icon-chip w-6 h-6 rounded-md text-xs" aria-hidden="true">♪</span>
             <span className="shrink-0 text-xs text-zinc-400">Volume</span>
             <input
               type="range" min={0} max={100} value={volume}
               onChange={(e) => changeVolume(Number(e.target.value))}
-              aria-label="Volume da música ambiente" className="music-volume flex-1"
+              aria-label="Volume da música ambiente" className="music-volume min-h-[44px] flex-1 accent-cyan-400"
             />
             <span className="mono w-9 shrink-0 text-right text-xs text-zinc-400">{volume}%</span>
           </div>
@@ -853,7 +853,7 @@ export default function MusicToggle() {
             <button
               type="button" role="switch" aria-checked={sfxOn} aria-label="Efeitos sonoros"
               onClick={() => sound.setSfxEnabled(!sfxOn)}
-              className="switch"
+              className="switch before:absolute before:-inset-y-2.5 before:-inset-x-1 before:content-['']"
             />
           </div>
           <p className="mt-1 px-1 text-[11px] leading-snug text-zinc-500">Som de venda e clique de botão — funciona mesmo com a música desligada.</p>

@@ -6,7 +6,7 @@ import { listLeads, setLeadHasSite, type LeadRec } from "../../lib/data";
 import { publishSite } from "../../lib/sites";
 import { waDigits } from "../../lib/score";
 import { SITE_LANGUAGES, SITE_STRINGS, htmlLangFor, languageForCountry, type SiteLang } from "../../lib/site-i18n";
-import { SITE_TEMPLATES, renderTemplateSite, type TemplateId } from "../../lib/site-templates";
+import { SITE_TEMPLATES, renderTemplateSite, MAX_SHOP_PRODUCTS, type TemplateId, type BookingConfig, type ShopConfig } from "../../lib/site-templates";
 import { PHOTO_PLACES, autoDistribute, photoPlaceInfo, photoPlaceLabel, suggestPlace, type PhotoPlace } from "../../lib/photo-placement";
 
 const STEPS = [["Empresa", "Dados do negócio"], ["Modelo", "Modelo pronto, cores e fotos"], ["Texto", "O que o site diz"], ["Publicar", "Editar, revisar e publicar"]] as const;
@@ -70,6 +70,9 @@ type PhotoSource = "upload" | "company" | "stock" | "ai";
 type PhotoFocus = "center" | "top" | "bottom";
 interface StudioPhoto { url: string; alt: string; source: PhotoSource; attribution?: string; focus?: PhotoFocus; place: PhotoPlace }
 type NewPhoto = Omit<StudioPhoto, "place"> & { place?: PhotoPlace };
+/** Produto da Loja do site (nome, preço opcional, foto do hub). */
+interface ProductDraft { name: string; price: string; description: string; photoUrl: string }
+const DAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const PHOTO_BADGES: Record<PhotoSource, string> = {
   upload: "Empresa",
   company: "Empresa · link",
@@ -130,6 +133,15 @@ export default function Studio() {
   const [customBg, setCustomBg] = useState("");
   const [customAc, setCustomAc] = useState("");
   const [hoursText, setHoursText] = useState("");
+  // Agendamento + Loja nos sites dos clientes (2026-12-14).
+  const [bookingOn, setBookingOn] = useState(false);
+  const [slotMinutes, setSlotMinutes] = useState(60);
+  const [advanceDays, setAdvanceDays] = useState(15);
+  const [openHour, setOpenHour] = useState(9);
+  const [closeHour, setCloseHour] = useState(18);
+  const [bookingDays, setBookingDays] = useState<boolean[]>([true, true, true, true, true, true, false]);
+  const [shopOn, setShopOn] = useState(false);
+  const [products, setProducts] = useState<ProductDraft[]>([]);
   const [editOpen, setEditOpen] = useState(false);
   const [editInstruction, setEditInstruction] = useState("");
   const leadLoadedRef = useRef(false);
@@ -167,6 +179,8 @@ export default function Studio() {
     setUserPrompt(""); setLanguage("pt"); setTemplateId(null); updatePhotos(() => []); setPhotoError(null); setPhotoNotice(null);
     setPhotoLink(""); setAskChecked(ASK_PHOTOS.map(() => true)); setAskCopied(false); setSlotPicker(null); pendingPlaceRef.current = null;
     setCustomBg(""); setCustomAc(""); setHoursText(""); setEditInstruction("");
+    setBookingOn(false); setSlotMinutes(60); setAdvanceDays(15); setOpenHour(9); setCloseHour(18);
+    setBookingDays([true, true, true, true, true, true, false]); setShopOn(false); setProducts([]);
     setStep(1);
     try {
       const url = new URL(window.location.href);
@@ -193,7 +207,7 @@ export default function Studio() {
   const photoKey = photos.map(p => `${p.url}:${p.focus ?? "center"}:${p.place}`).join("|");
   useEffect(() => { if (publishedUrl) setPublishedStale(true); if (aiHtml) setAiStale(true); setPublishError(null); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [name, niche, city, uf, whats, theme, headline, about, services, language, userPrompt, templateId, photoKey, customBg, customAc, hoursText]);
+    [name, niche, city, uf, whats, theme, headline, about, services, language, userPrompt, templateId, photoKey, customBg, customAc, hoursText, bookingOn, slotMinutes, advanceDays, openHour, closeHour, bookingDays, shopOn, products]);
   const list = useMemo(() => services.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 6), [services]);
   const title = headline.trim() || `${niche} com atendimento profissional`;
   const desc = about.trim() || `Conheça a ${biz}${city.trim() ? `, em ${city.trim()}` : ""}. Qualidade, atenção e resultado em cada atendimento.`;
@@ -238,6 +252,24 @@ export default function Studio() {
     () => photos.map(p => ({ url: p.url, alt: p.alt, attribution: p.attribution, source: p.source, place: p.place, focus: p.focus ?? "center" as PhotoFocus })),
     [photos],
   );
+  /** Configs de Agendamento/Loja — mesma forma p/ modelo pronto e IA. */
+  const bookingConfig: BookingConfig = {
+    enabled: bookingOn, slotMinutes, advanceDays, openHour, closeHour,
+    days: bookingDays.map((on, i) => (on ? i + 1 : 0)).filter(Boolean),
+  };
+  const shopConfig: ShopConfig = {
+    enabled: shopOn,
+    products: products
+      .map(prod => ({
+        name: prod.name.trim(),
+        ...(prod.price.trim() ? { price: prod.price.trim() } : {}),
+        ...(prod.description.trim() ? { description: prod.description.trim() } : {}),
+        ...(prod.photoUrl ? { photoUrl: prod.photoUrl } : {}),
+      }))
+      .filter(prod => prod.name)
+      .slice(0, MAX_SHOP_PRODUCTS),
+  };
+  const shopReady = shopOn && (shopConfig.products?.length ?? 0) > 0;
   /** HTML do modelo pronto escolhido — recalcula ao vivo com os dados. */
   const templateHtml = useMemo(() => templateId ? renderTemplateSite(templateId, {
     name: biz, niche, city: city.trim(), uf, whatsapp: wa,
@@ -245,8 +277,10 @@ export default function Studio() {
     hours: hoursText.split("\n").map(h => h.trim()).filter(Boolean),
     photos: photoPayload,
     lang: language,
+    ...(bookingOn ? { booking: bookingConfig } : {}),
+    ...(shopReady ? { shop: shopConfig } : {}),
     colors: { ...(customBg ? { bg: customBg } : {}), ...(customAc ? { ac: customAc } : {}) },
-  }) : null, [templateId, biz, niche, city, uf, wa, headline, about, list, hoursText, photoPayload, language, customBg, customAc]);
+  }) : null, [templateId, biz, niche, city, uf, wa, headline, about, list, hoursText, photoPayload, language, customBg, customAc, bookingOn, bookingConfig, shopReady, shopConfig]);
   /** HTML que vale: IA > modelo pronto > modelo padrão. */
   function currentHtml(): string { return aiHtml ?? templateHtml ?? html(); }
   const sourceLabel = aiHtml ? "✨ Criado com IA" : templateId ? `Modelo pronto: ${SITE_TEMPLATES.find(t => t.id === templateId)?.label}` : "Modelo padrão";
@@ -282,6 +316,8 @@ export default function Studio() {
             ...(userPrompt.trim() ? { userPrompt: userPrompt.trim().slice(0, 600) } : {}),
             ...(adjust?.trim() ? { editInstruction: adjust.trim().slice(0, 600) } : {}),
             ...(photos.length ? { photos: photoPayload } : {}),
+            ...(bookingOn ? { booking: bookingConfig } : {}),
+            ...(shopReady ? { shop: shopConfig } : {}),
           }),
         });
       } catch {
@@ -539,15 +575,17 @@ export default function Studio() {
     } finally { setPublishing(false); }
   }
 
-  const checks: [string, boolean][] = [["Nome da empresa", !!name.trim()], ["WhatsApp para contato", !!wa], ["Título do site" + ((aiHtml || templateId) && !headline.trim() ? " (automático)" : ""), !!aiHtml || !!templateId || !!headline.trim()], ["Pelo menos um serviço" + ((aiHtml || templateId) && list.length === 0 ? " (automático)" : ""), !!aiHtml || !!templateId || list.length > 0]];
+  const checks: [string, boolean][] = [["Nome da empresa", !!name.trim()], ["WhatsApp para contato", !!wa], ["Título do site" + ((aiHtml || templateId) && !headline.trim() ? " (automático)" : ""), !!aiHtml || !!templateId || !!headline.trim()], ["Pelo menos um serviço" + ((aiHtml || templateId) && list.length === 0 ? " (automático)" : ""), !!aiHtml || !!templateId || list.length > 0],
+    ...(bookingOn ? [["Agendamento pelo WhatsApp (aba Agendar)", !!wa] as [string, boolean]] : []),
+    ...(shopOn ? [["Loja no site (aba Loja)", shopReady] as [string, boolean]] : [])];
   const doneCount = checks.filter(([, ok]) => ok).length;
   const mobile = device === "mobile";
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="AURORA Studio · Sites com abas, modelos e IA" title="AURORA Studio" description="Descreva como você quer o site, use um modelo pronto ou gere com IA — com abas, fotos e idioma do país. Confira a prévia e publique." />
+      <PageHeader eyebrow="AURORA Studio · Sites com abas, modelos e IA" title="AURORA Studio" description="Descreva como você quer o site, use um modelo pronto ou gere com IA — com abas, fotos, agendamento e loja pelo WhatsApp e idioma do país. Confira a prévia e publique." />
       {lead && (
         <div className="card-premium p-3 sm:p-4 flex flex-wrap items-center gap-3 fade-up">
-          <span className="grid place-items-center w-10 h-10 shrink-0 rounded-xl bg-emerald-400 text-black font-bold text-lg shadow-[0_0_20px_-4px_rgba(34,211,238,.7)]" aria-hidden="true">✦</span>
+          <span className="grid place-items-center w-10 h-10 shrink-0 rounded-xl bg-cyan-400 text-black font-bold text-lg shadow-[0_0_20px_-4px_rgba(34,211,238,.7)]" aria-hidden="true">✦</span>
           <p className="min-w-0 flex-1 text-sm leading-snug">
             <span className="flex flex-wrap items-center gap-2">
               <span>Criando site para <b className="text-white">{lead.name}</b></span>
@@ -560,7 +598,8 @@ export default function Studio() {
       )}
       <section className="card-premium p-4 sm:p-5 space-y-3 fade-up" aria-label="Descreva como você quer o site">
         <div>
-          <h2 className="section-title">Descreva como você quer o site</h2>
+          <span className="eyebrow">Comece por aqui</span>
+          <h2 className="section-title mt-1.5">Descreva como você quer o site</h2>
           <p className="hint mt-0.5">Escreva do seu jeito — a IA usa sua descrição para criar o site com abas. Ou toque num estilo para começar.</p>
         </div>
         <textarea rows={3} maxLength={600} value={userPrompt} onChange={e => setUserPrompt(e.target.value)}
@@ -577,14 +616,14 @@ export default function Studio() {
           <div key={s} className="contents">
             <button type="button" className="step-dot" data-state={step === i + 1 ? "active" : step > i + 1 ? "done" : "todo"} aria-current={step === i + 1 ? "step" : undefined} onClick={() => setStep(i + 1)} aria-label={`Etapa ${i + 1}: ${s}`}>{step > i + 1 ? "✓" : i + 1}</button>
             <span className="hidden sm:flex flex-col leading-tight min-w-0">
-              <span className={`text-sm ${step === i + 1 ? "font-bold text-emerald-300" : step > i + 1 ? "font-semibold text-zinc-300" : "text-zinc-500"}`}>{s}</span>
+              <span className={`text-sm ${step === i + 1 ? "font-bold text-cyan-200" : step > i + 1 ? "font-semibold text-zinc-300" : "text-zinc-500"}`}>{s}</span>
               <span className="text-[11px] text-zinc-600">{d}</span>
             </span>
             {i < STEPS.length - 1 && <span className="step-line" data-done={step > i + 1} />}
           </div>))}</div>
         <div className="flex items-baseline justify-between gap-3 mt-4">
           <p className="text-sm min-w-0"><span className="font-bold text-white">Etapa {step} de 4</span> <span className="text-zinc-400">— {STEPS[step - 1][0]} · {STEPS[step - 1][1]}</span></p>
-          <span className="mono text-xs text-emerald-300 shrink-0">{step * 25}%</span>
+          <span className="mono text-xs text-cyan-200 shrink-0">{step * 25}%</span>
         </div>
         <div className="funnel-track mt-2" aria-hidden="true"><div className="funnel-seg" style={{ width: `${(step / 4) * 100}%`, background: "linear-gradient(90deg,#22d3ee,#0891b2)" }} /></div>
       </nav>
@@ -619,7 +658,7 @@ export default function Studio() {
                   return (
                   <button key={tpl.id} type="button" aria-pressed={templateId === tpl.id}
                     onClick={() => { setTemplateId(tpl.id); setAiHtml(null); setAiStale(false); }}
-                    className={`text-left rounded-2xl border p-2.5 transition hover-lift ${active ? "border-emerald-400 bg-emerald-500/10 shadow-[0_0_28px_-8px_rgba(34,211,238,.55)] ring-1 ring-emerald-400/60" : "border-white/10 hover:border-white/30"}`}>
+                    className={`text-left rounded-2xl border p-2.5 transition hover-lift ${active ? "border-cyan-400 bg-cyan-500/10 shadow-[0_0_28px_-8px_rgba(34,211,238,.55)] ring-1 ring-cyan-400/60" : "border-white/10 hover:border-white/30"}`}>
                     {/* Mini-prévia do site: topo, hero, botão e cards nas cores do modelo */}
                     <span className="relative block h-24 rounded-xl overflow-hidden border border-white/15 mb-2.5 p-2" style={{ background: tpl.swatch[0] }} aria-hidden="true">
                       <span className="flex items-center gap-1">
@@ -642,7 +681,7 @@ export default function Studio() {
                           <span key={i} className="h-4 flex-1 rounded-md border border-white/20 opacity-60" style={{ background: tpl.swatch[2] }} />
                         ))}
                       </span>
-                      {active && <span className="absolute top-1.5 right-1.5 w-5 h-5 grid place-items-center rounded-full bg-emerald-400 text-black text-[11px] font-black shadow">✓</span>}
+                      {active && <span className="absolute top-1.5 right-1.5 w-5 h-5 grid place-items-center rounded-full bg-cyan-400 text-black text-[11px] font-black shadow">✓</span>}
                     </span>
                     <span className="flex items-center gap-1.5">
                       <span className="font-semibold text-white text-sm leading-tight"
@@ -661,12 +700,12 @@ export default function Studio() {
                 })}
               </div>
               {templateId && <button type="button" className="btn-ghost w-full mt-2 !py-2 text-xs" onClick={() => setTemplateId(null)}>Voltar ao modelo padrão</button>}
-              <p className="hint mt-2">Toque num modelo e a prévia muda na hora, já com as fotos da empresa. Todos vêm com abas (Início, Serviços, Sobre, Avaliações, Perguntas, Horários, Contato), reveal ao rolar, hero animado e botão de WhatsApp.</p>
+              <p className="hint mt-2">Toque num modelo e a prévia muda na hora, já com as fotos da empresa. Todos vêm com abas (Início, Serviços, Sobre, Avaliações, Perguntas, Horários, Contato — e Agendar/Loja se você ligar na Etapa 3), reveal ao rolar, hero animado e botão de WhatsApp.</p>
             </div>
             <div className="space-y-2.5">
               <p className="text-xs font-bold text-zinc-400">Tema de cores (modelo padrão e base da IA)</p>
               {Object.keys(THEMES).map(k => (
-                <button key={k} type="button" onClick={() => setTheme(k)} aria-pressed={theme === k} className={`w-full text-left rounded-xl border px-3.5 py-3 flex items-center gap-3 transition hover-lift ${theme === k ? "border-emerald-400 bg-emerald-500/10" : "border-white/10 hover:border-white/25"}`}>
+                <button key={k} type="button" onClick={() => setTheme(k)} aria-pressed={theme === k} className={`w-full text-left rounded-xl border px-3.5 py-3 flex items-center gap-3 transition hover-lift ${theme === k ? "border-cyan-400 bg-cyan-500/10" : "border-white/10 hover:border-white/25"}`}>
                   <span className="relative w-11 h-11 rounded-xl border border-white/15 shrink-0 overflow-hidden" style={{ background: THEMES[k].bg }} aria-hidden="true">
                     <span className="absolute inset-0 grid place-items-center text-base font-bold" style={{ color: THEMES[k].fg }}>Aa</span>
                     <span className="absolute bottom-1.5 left-1/2 -translate-x-1/2 h-1 w-6 rounded-full" style={{ background: THEMES[k].ac }} />
@@ -786,7 +825,7 @@ export default function Studio() {
                 )}
               </div>
               {photoError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{photoError}</p>}
-              {photoNotice && <p className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2.5 text-sm text-emerald-200 leading-snug">{photoNotice}</p>}
+              {photoNotice && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">{photoNotice}</p>}
               {photos.length > 0 && (
                 <div className="grid grid-cols-2 gap-2" aria-label="Fotos escolhidas">
                   {photos.map((p, i) => (
@@ -806,12 +845,12 @@ export default function Studio() {
                         });
                         setDragPhotoIdx(null);
                       }}
-                      className={`relative rounded-xl overflow-hidden border ${p.place === "hero" ? "border-emerald-400/70" : "border-white/10"} ${dragPhotoIdx === i ? "opacity-50" : ""}`}>
+                      className={`relative rounded-xl overflow-hidden border ${p.place === "hero" ? "border-cyan-400/70" : "border-white/10"} ${dragPhotoIdx === i ? "opacity-50" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={p.url} alt={p.alt} draggable={false} className="w-full h-24 object-cover block"
                         style={{ objectPosition: p.focus === "top" ? "50% 0%" : p.focus === "bottom" ? "50% 100%" : "50% 50%" }} />
                       <span className="absolute top-1 left-1 flex gap-1">
-                        {p.place === "hero" && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-400 text-black">★ Capa</span>}
+                        {p.place === "hero" && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-cyan-400 text-black">★ Capa</span>}
                         <span title={PHOTO_BADGE_TITLES[p.source]} className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/70" style={{ color: "#fff" }}>{PHOTO_BADGES[p.source]}</span>
                       </span>
                       <button type="button" aria-label={`Remover foto ${i + 1}`}
@@ -855,9 +894,9 @@ export default function Studio() {
                 </div>
               )}
               {photos.length > 1 && <p className="hint">Arraste uma foto até um lugar do mapa (ou use 📍 Lugar em cada foto). ↑ ↓ reordena dentro da galeria. “Corte” escolhe qual parte aparece no recorte.</p>}
-              <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/[.04] p-3.5 space-y-2 transition hover:border-emerald-400/60">
+              <div className="rounded-2xl border border-cyan-400/35 bg-cyan-500/[.04] p-3.5 space-y-2 transition hover:border-cyan-400/60">
                 <p className="flex items-center gap-2 text-sm font-bold text-white">
-                  <span className="w-6 h-6 grid place-items-center rounded-full bg-emerald-400 text-black text-xs font-black shrink-0" aria-hidden="true">1</span>
+                  <span className="w-6 h-6 grid place-items-center rounded-full bg-cyan-400 text-black text-xs font-black shrink-0" aria-hidden="true">1</span>
                   Enviar fotos da empresa
                   <span className="badge badge-green ml-auto shrink-0">Recomendado</span>
                 </p>
@@ -865,7 +904,7 @@ export default function Studio() {
                   onDragOver={e => { e.preventDefault(); setDropActive(true); }}
                   onDragLeave={() => setDropActive(false)}
                   onDrop={e => { e.preventDefault(); setDropActive(false); uploadPhotos(e.dataTransfer.files); }}
-                  className={`block text-center cursor-pointer rounded-xl border-2 border-dashed px-3 py-4 transition ${dropActive ? "border-emerald-400 bg-emerald-500/10" : "border-white/20 hover:border-white/40"}`}>
+                  className={`block text-center cursor-pointer rounded-xl border-2 border-dashed px-3 py-4 transition ${dropActive ? "border-cyan-400 bg-cyan-500/10" : "border-white/20 hover:border-white/40"}`}>
                   <span className="block text-sm font-bold text-white">{photoBusy === "upload" ? "Enviando fotos…" : "📷 Toque para escolher ou arraste as fotos aqui"}</span>
                   <span className="hint block mt-1">Foto real da empresa, direto do aparelho ou do computador. Pode mandar várias de uma vez.</span>
                   <input type="file" accept="image/*" multiple className="hidden" disabled={!!photoBusy}
@@ -939,7 +978,7 @@ export default function Studio() {
                 <p>{aiError}</p>
                 <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => { setAiError(null); if (!templateId) setTemplateId("dark-premium"); }}>Usar um modelo pronto</button>
               </div>}
-              {aiHtml && !aiError && <p className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2.5 text-sm text-emerald-200 leading-snug">✓ Site criado com IA</p>}
+              {aiHtml && !aiError && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">✓ Site criado com IA</p>}
               {aiStale && aiHtml && <p className="hint text-amber-300">Os dados mudaram — gere de novo com a IA para atualizar o site.</p>}
               <p className="hint text-center">A IA usa sua descrição do topo, o idioma, as fotos e os dados da empresa.</p>
             </div>
@@ -954,6 +993,108 @@ export default function Studio() {
             <label>Título principal<input value={headline} onChange={e => setHeadline(e.target.value)} placeholder={`${niche} com atendimento profissional`} /></label>
             <label>Sobre a empresa<textarea rows={4} value={about} onChange={e => setAbout(e.target.value)} placeholder="Conte em poucas linhas o que a empresa faz." /></label>
             <label>Serviços (um por linha)<textarea rows={4} value={services} onChange={e => setServices(e.target.value)} placeholder={"Corte masculino\nBarba\nPlataforma de agendamento"} /></label>
+            {/* Agendamento pelo WhatsApp: aba Agendar no site do cliente */}
+            <div className={`rounded-2xl border p-3.5 space-y-3 transition ${bookingOn ? "border-cyan-300/50 bg-cyan-400/[.05]" : "border-white/10 bg-white/[.02]"}`}>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={bookingOn} onChange={e => setBookingOn(e.target.checked)} className="mt-1 w-5 h-5 shrink-0 accent-cyan-400" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 flex-wrap">
+                    <b className="text-sm text-white">📅 Agendamento pelo WhatsApp</b>
+                    {bookingOn && <span className="badge badge-green shrink-0">Aba Agendar no site</span>}
+                  </span>
+                  <span className="hint block mt-0.5">O site ganha uma aba <b>Agendar</b>: o cliente escolhe o serviço e cai no WhatsApp com a mensagem pronta — ele só completa dia e horário. A confirmação é da empresa, na conversa.</span>
+                </span>
+              </label>
+              {bookingOn && <div className="space-y-3">
+                {!wa && <p className="hint text-amber-300">⚠ Preencha o WhatsApp da empresa na Etapa 1 — sem número, os botões de agendar apontam para a aba Contato.</p>}
+                {!list.length && <p className="hint">Sem serviços escritos acima, a aba Agendar usa os serviços padrão do nicho. Escreva os serviços reais para vender melhor.</p>}
+                <div>
+                  <p className="text-xs font-bold text-zinc-400 mb-1.5">Dias de atendimento</p>
+                  <div className="flex flex-wrap gap-1.5" role="group" aria-label="Dias de atendimento">
+                    {DAY_LABELS.map((d, i) => (
+                      <button key={d} type="button" className="chip min-h-[40px] px-3.5" aria-pressed={bookingDays[i]}
+                        onClick={() => setBookingDays(prev => prev.map((v, j) => (j === i ? !v : v)))}>{d}</button>
+                    ))}
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <label>Abre às<select value={openHour} onChange={e => setOpenHour(Number(e.target.value))}>
+                    {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
+                  </select></label>
+                  <label>Fecha às<select value={closeHour} onChange={e => setCloseHour(Number(e.target.value))}>
+                    {Array.from({ length: 24 }, (_, h) => h + 1).map(h => <option key={h} value={h}>{String(h).padStart(2, "0")}:00</option>)}
+                  </select></label>
+                  <label>Cada horário dura<select value={slotMinutes} onChange={e => setSlotMinutes(Number(e.target.value))}>
+                    {[30, 45, 60, 90].map(m => <option key={m} value={m}>{m} minutos</option>)}
+                  </select></label>
+                  <label>Agendar com até<select value={advanceDays} onChange={e => setAdvanceDays(Number(e.target.value))}>
+                    {[7, 15, 30].map(d => <option key={d} value={d}>{d} dias antes</option>)}
+                  </select></label>
+                </div>
+                <p className="hint">Os horários aparecem como guia na aba Agendar ({String(openHour).padStart(2, "0")}:00–{String(closeHour).padStart(2, "0")}:00, de {slotMinutes} em {slotMinutes} min). Confira os horários escritos na Etapa 4 para combinarem.</p>
+              </div>}
+            </div>
+            {/* Loja no site: aba Loja com pedido pelo WhatsApp */}
+            <div className={`rounded-2xl border p-3.5 space-y-3 transition ${shopOn ? "border-purple-300/50 bg-purple-400/[.05]" : "border-white/10 bg-white/[.02]"}`}>
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={shopOn} onChange={e => { setShopOn(e.target.checked); if (e.target.checked && products.length === 0) setProducts([{ name: "", price: "", description: "", photoUrl: "" }]); }} className="mt-1 w-5 h-5 shrink-0 accent-purple-400" />
+                <span className="min-w-0 flex-1">
+                  <span className="flex items-center gap-2 flex-wrap">
+                    <b className="text-sm text-white">🛍️ Loja no site</b>
+                    {shopReady && <span className="badge badge-green shrink-0">Aba Loja · {shopConfig.products?.length} produto(s)</span>}
+                  </span>
+                  <span className="hint block mt-0.5">O site ganha uma aba <b>Loja</b> com os produtos e botão <b>Pedir no WhatsApp</b> (produto e preço já escritos). Preço em branco aparece como “Consultar” — nunca inventamos preço.</span>
+                </span>
+              </label>
+              {shopOn && <div className="space-y-3">
+                {!wa && <p className="hint text-amber-300">⚠ Preencha o WhatsApp da empresa na Etapa 1 — sem número, os botões de pedir apontam para a aba Contato.</p>}
+                {products.map((prod, i) => (
+                  <div key={i} className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-zinc-400">Produto {i + 1}</span>
+                      <span className="ml-auto flex gap-1">
+                        <button type="button" className="btn-ghost !py-1 !px-2 !text-xs" disabled={i === 0} aria-label={`Subir produto ${i + 1}`}
+                          onClick={() => setProducts(prev => { const next = [...prev]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; return next; })}>↑</button>
+                        <button type="button" className="btn-ghost !py-1 !px-2 !text-xs" disabled={i === products.length - 1} aria-label={`Descer produto ${i + 1}`}
+                          onClick={() => setProducts(prev => { const next = [...prev]; [next[i + 1], next[i]] = [next[i], next[i + 1]]; return next; })}>↓</button>
+                        <button type="button" className="btn-ghost !py-1 !px-2 !text-xs text-red-300" aria-label={`Remover produto ${i + 1}`}
+                          onClick={() => setProducts(prev => prev.filter((_, j) => j !== i))}>Remover</button>
+                      </span>
+                    </div>
+                    <div className="flex gap-2.5">
+                      {prod.photoUrl
+                        ? /* eslint-disable-next-line @next/next/no-img-element */
+                          <img src={prod.photoUrl} alt={prod.name || `Produto ${i + 1}`} className="w-16 h-16 rounded-xl object-cover border border-white/10 shrink-0" />
+                        : <span className="w-16 h-16 grid place-items-center rounded-xl border-2 border-dashed border-purple-300/40 bg-purple-400/[.05] text-lg shrink-0" aria-hidden="true">🛍️</span>}
+                      <div className="flex-1 min-w-0 space-y-2">
+                        <input value={prod.name} maxLength={90} placeholder="Nome do produto"
+                          aria-label={`Nome do produto ${i + 1}`}
+                          onChange={e => setProducts(prev => prev.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                        <input value={prod.price} maxLength={30} placeholder="Preço (opcional) — ex.: R$ 49,90"
+                          aria-label={`Preço do produto ${i + 1} (opcional)`}
+                          onChange={e => setProducts(prev => prev.map((x, j) => (j === i ? { ...x, price: e.target.value } : x)))} />
+                      </div>
+                    </div>
+                    <textarea rows={2} maxLength={220} value={prod.description} placeholder="Descrição curta (opcional)"
+                      aria-label={`Descrição do produto ${i + 1}`}
+                      onChange={e => setProducts(prev => prev.map((x, j) => (j === i ? { ...x, description: e.target.value } : x)))} />
+                    <label className="block text-xs font-bold text-zinc-400">Foto do produto
+                      <select value={prod.photoUrl} aria-label={`Foto do produto ${i + 1}`}
+                        onChange={e => setProducts(prev => prev.map((x, j) => (j === i ? { ...x, photoUrl: e.target.value } : x)))}>
+                        <option value="">Sem foto (arte do modelo)</option>
+                        {photos.map((ph, j) => <option key={ph.url} value={ph.url}>Foto {j + 1} · {photoPlaceLabel(ph.place)} — {ph.alt}</option>)}
+                      </select>
+                    </label>
+                    {photos.length === 0 && <p className="hint">Adicione fotos na Etapa 2 (painel de fotos) para escolher a foto de cada produto aqui.</p>}
+                  </div>
+                ))}
+                <button type="button" className="btn-ghost w-full" disabled={products.length >= MAX_SHOP_PRODUCTS}
+                  onClick={() => setProducts(prev => [...prev, { name: "", price: "", description: "", photoUrl: "" }])}>
+                  + Adicionar produto ({products.length}/{MAX_SHOP_PRODUCTS})
+                </button>
+                {shopOn && !shopReady && <p className="hint text-amber-300">Escreva o nome de pelo menos 1 produto para a aba Loja entrar no site.</p>}
+              </div>}
+            </div>
             <div>
               <button type="button" className="btn-ghost w-full" onClick={suggest}>Preencher com texto modelo</button>
               <p className="hint mt-2 text-center">Texto modelo pronto (não é gerado por IA); edite como quiser.</p>
@@ -984,7 +1125,7 @@ export default function Studio() {
             </div>}
             <ul className="space-y-1.5">{checks.map(([l, ok]) => (
               <li key={l} className="flex items-center gap-2.5 text-sm rounded-xl border border-white/5 bg-white/[.02] px-3 py-2.5">
-                <span className={`grid place-items-center w-5 h-5 rounded-full text-[11px] shrink-0 ${ok ? "bg-emerald-400 text-black" : "border border-zinc-600 text-zinc-600"}`}>{ok ? "✓" : ""}</span>
+                <span className={`grid place-items-center w-5 h-5 rounded-full text-[11px] shrink-0 ${ok ? "bg-cyan-400 text-black" : "border border-zinc-600 text-zinc-600"}`}>{ok ? "✓" : ""}</span>
                 <span className={ok ? "text-zinc-200" : "text-zinc-500"}>{l}</span>
                 <span className={`ml-auto badge shrink-0 ${ok ? "badge-green" : "badge-gray"}`}>{ok ? "Pronto" : "Falta"}</span>
               </li>))}
@@ -993,14 +1134,14 @@ export default function Studio() {
             <button type="button" className="btn btn-shine anim-glow w-full text-[15px]" onClick={publish} disabled={!ready || publishing}>{publishing ? "Publicando…" : "↗ Publicar online"}</button>
             <button type="button" className="btn btn-shine anim-glow w-full text-[15px]" onClick={download} disabled={!ready}>↓ Baixar site (HTML)</button>
             {!ready && <p className="hint text-center">Preencha o nome da empresa na Etapa 1 para liberar a publicação e o download.</p>}
-            {publishedUrl && <div className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2.5 text-sm text-emerald-200 leading-snug space-y-1.5">
+            {publishedUrl && <div className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug space-y-1.5">
               <p>{publishedStale ? "Versão publicada (pode estar desatualizada — publique de novo após editar)" : "✓ Site publicado online!"}</p>
               <a href={publishedUrl} target="_blank" rel="noreferrer" className="block font-bold text-white underline underline-offset-2 break-all">Ver site online ↗</a>
-              <p className="text-xs text-emerald-200/70 break-all">{publishedUrl}</p>
+              <p className="text-xs text-[#a5f3fc]/70 break-all">{publishedUrl}</p>
             </div>}
             {publishError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{publishError}</p>}
             {markWarning && <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200 leading-snug">⚠ {markWarning}</p>}
-            {siteDone && lead && <p className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2.5 text-sm text-emerald-200 leading-snug">✓ Site gerado para <b>{lead.name}</b>{publishedUrl ? " e publicado online" : " e baixado"}. O lead agora mostra “Site criado” na lista de Leads.</p>}
+            {siteDone && lead && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">✓ Site gerado para <b>{lead.name}</b>{publishedUrl ? " e publicado online" : " e baixado"}. O lead agora mostra “Site criado” na lista de Leads.</p>}
             <p className="hint">Publicar online deixa o site num endereço público da AURORA AI. Baixar salva o arquivo HTML no seu aparelho — nada é publicado sem você confirmar.</p>
           </div>}
           <div className="flex gap-2 pt-3 border-t border-white/5">
@@ -1012,7 +1153,7 @@ export default function Studio() {
           <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="section-title">Prévia ao vivo</h2>
-              <span className="badge badge-green"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block" aria-hidden="true" /> Ao vivo</span>
+              <span className="badge badge-green"><span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" aria-hidden="true" /> Ao vivo</span>
               <span className="badge badge-green">{sourceLabel}</span>
             </div>
             <div className="flex gap-1.5" role="group" aria-label="Tamanho da prévia"><button type="button" className="chip" aria-pressed={!mobile} onClick={() => setDevice("desktop")}>Computador</button><button type="button" className="chip" aria-pressed={mobile} onClick={() => setDevice("mobile")}>Celular</button></div>
@@ -1108,7 +1249,7 @@ export default function Studio() {
             )}
             <div className="space-y-2">
               <p className="text-xs font-bold text-zinc-400">Ou trazer uma foto nova para este lugar</p>
-              <label className="block text-center cursor-pointer rounded-xl border-2 border-dashed border-emerald-400/50 bg-emerald-500/[.06] px-3 py-3.5 hover:bg-emerald-500/10 transition">
+              <label className="block text-center cursor-pointer rounded-xl border-2 border-dashed border-cyan-400/50 bg-cyan-500/[.06] px-3 py-3.5 hover:bg-cyan-500/10 transition">
                 <span className="block text-sm font-bold text-white">{photoBusy === "upload" ? "Enviando…" : "📷 Enviar foto da empresa"}</span>
                 <span className="hint block mt-0.5">Do aparelho ou computador — entra direto em {photoPlaceLabel(slotPicker)}</span>
                 <input type="file" accept="image/*" multiple className="hidden" disabled={!!photoBusy}

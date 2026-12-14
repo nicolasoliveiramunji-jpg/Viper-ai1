@@ -5,6 +5,7 @@ import { getSupabase } from "../lib/supabase";
 import { ensureOwnProfile, loadOwnProfile } from "../lib/profile";
 import { withTimeout, SLOW_NETWORK_MSG } from "../lib/timeout";
 import PendingApproval from "./PendingApproval";
+import AuroraMark from "./AuroraMark";
 
 const SPLASH_KEY = "viper-splash-seen";
 
@@ -233,7 +234,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
 
   if (gate === "error") {
     return (
-      <div className="fixed inset-0 z-[200] overflow-y-auto" style={{ background: "#020617" }} role="dialog" aria-modal="true" aria-label="Erro ao carregar cadastro">
+      <div className="fixed inset-0 z-[200] overflow-y-auto" style={{ background: "#020617", backgroundImage: "radial-gradient(820px 460px at 88% -10%, rgba(34,211,238,.16), transparent 62%), radial-gradient(720px 520px at -12% 108%, rgba(168,85,247,.18), transparent 62%), radial-gradient(560px 380px at 55% 115%, rgba(37,99,235,.12), transparent 65%)" }} role="dialog" aria-modal="true" aria-label="Erro ao carregar cadastro">
         <div className="min-h-full flex flex-col items-center justify-center px-4 py-10 page-enter">
           <div className="w-full max-w-lg space-y-5">
             <div className="fade-up">
@@ -242,14 +243,14 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
               </div>
               <div className="text-[11px] tracking-[.25em] text-zinc-500">ENTERPRISE</div>
             </div>
-            <h1 className="text-3xl font-black leading-tight fade-up-1">NÃO CONSEGUIMOS CARREGAR SEU CADASTRO</h1>
+            <div className="fade-up-1"><p className="eyebrow">Acesso · Erro de verificação</p><h1 className="text-2xl sm:text-3xl font-black leading-tight mt-1 break-words">NÃO CONSEGUIMOS CARREGAR SEU CADASTRO</h1></div>
             <p className="text-[.95rem] leading-relaxed text-zinc-200 fade-up-1">{gateError || "Não foi possível ler o seu cadastro. Tente de novo."}</p>
             <p className="text-sm text-zinc-400 leading-relaxed fade-up-2">
               Conta: <span className="mono break-all text-zinc-200">{email ?? "—"}</span>
             </p>
             <div className="space-y-3 fade-up-2">
-              <button className="btn btn-shine w-full !py-3.5" onClick={retryDecide}>TENTAR DE NOVO</button>
-              <button className="btn-ghost w-full !py-3" onClick={handleSignOut}>SAIR DA CONTA</button>
+              <button className="btn btn-shine w-full py-3.5" onClick={retryDecide}>TENTAR DE NOVO</button>
+              <button className="btn-ghost w-full py-3" onClick={handleSignOut}>SAIR DA CONTA</button>
             </div>
             <p className="text-center mono text-[11px] tracking-[.2em] text-zinc-600 pt-2">AURORA AI · APROVAÇÃO DO DONO</p>
           </div>
@@ -264,7 +265,15 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
   // atrás do login. Sem sessão em /login e em /privacidade, "allowed"
   // monta só a página (AppShell esconde a casca nessas rotas).
   if (gate === "checking" || gate === "redirecting") {
-    return <div className="fixed inset-0" style={{ background: "#020617" }} aria-label="Carregando" />;
+    return (
+      <div className="fixed inset-0 grid place-items-center" style={{ background: "#020617", backgroundImage: "radial-gradient(820px 460px at 88% -10%, rgba(34,211,238,.16), transparent 62%), radial-gradient(720px 520px at -12% 108%, rgba(168,85,247,.18), transparent 62%), radial-gradient(560px 380px at 55% 115%, rgba(37,99,235,.12), transparent 65%)" }} role="status" aria-label="Carregando">
+        <div className="flex flex-col items-center gap-4 px-4">
+          <span className="splash-mark" aria-hidden="true"><AuroraMark size={36} glow /></span>
+          <span className="skeleton h-1.5 w-40 max-w-full" aria-hidden="true" />
+          <span className="sr-only">Verificando seu acesso…</span>
+        </div>
+      </div>
+    );
   }
 
   if (gate === "pending" || gate === "blocked" || gate === "creating") {

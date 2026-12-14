@@ -159,11 +159,11 @@ export default function Login() {
         <div className="text-center py-6 fade-up">
           <div className="relative mx-auto w-14 h-14 grid place-items-center" aria-hidden="true">
             <span className="splash-ring" style={{ width: "3.5rem", height: "3.5rem" }} />
-            <div className="w-14 h-14 rounded-full grid place-items-center text-2xl font-black text-[#020a1f] anim-pop" style={{ background: "linear-gradient(135deg,#22d3ee,#0891b2)", boxShadow: "0 0 40px -6px rgba(34,211,238,.7)" }}>✓</div>
+            <div className="w-14 h-14 rounded-full grid place-items-center text-2xl font-black text-white anim-pop" style={{ background: "linear-gradient(135deg,#22d3ee,#2563eb 55%,#9333ea)", boxShadow: "0 0 40px -6px rgba(34,211,238,.7)" }}>✓</div>
           </div>
           <h2 className="mt-4 text-xl font-bold text-white">Bem-vindo à AURORA AI</h2>
           <p className="mt-2 text-sm text-zinc-400 leading-relaxed">Login feito! Abrindo a sua Central de comando…</p>
-          <div className="mx-auto mt-5 h-1.5 w-40 rounded-full bg-white/10 overflow-hidden"><div className="h-full w-full rounded-full bg-[#22d3ee] splash-bar-fill" style={{ animation: "splash-pulse 1.2s ease-in-out infinite" }} /></div>
+          <div className="mx-auto mt-5 h-1.5 w-40 rounded-full bg-white/10 overflow-hidden"><div className="h-full w-full rounded-full splash-bar-fill" style={{ animation: "splash-pulse 1.2s ease-in-out infinite" }} /></div>
           <p className="mt-5 mx-auto max-w-xs rounded-xl border border-white/10 bg-white/[.02] px-3.5 py-2.5 text-xs text-zinc-500 leading-relaxed">Conta nova entra como “aguardando aprovação” e libera o uso completo depois que o dono aprova no Painel do Dono.</p>
         </div>
       </AuthShell>
@@ -192,7 +192,7 @@ export default function Login() {
         </div>
         <button
           type="button"
-          className="w-full flex items-center justify-center gap-2.5 rounded-xl border border-white/15 bg-white px-4 py-3.5 text-[.95rem] font-bold text-zinc-900 transition hover:bg-zinc-100 hover-lift active:scale-[.98] disabled:opacity-60 shadow-[0_14px_34px_-12px_rgba(255,255,255,.45)]"
+          className="w-full min-h-[52px] flex items-center justify-center gap-2.5 rounded-[13px] border border-zinc-200 bg-white px-4 py-3.5 text-[.95rem] font-bold text-zinc-900 transition hover:bg-zinc-100 hover-lift active:scale-[.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 shadow-[0_14px_34px_-12px_rgba(34,211,238,.5)]"
           onClick={loginWithGoogle}
           disabled={googleBusy || busy}
         >
@@ -207,18 +207,18 @@ export default function Login() {
         <span className="flex-1 border-t border-white/10" />
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-black/40 p-1 fade-up-2" role="tablist" aria-label="Entrar ou criar conta">
+      <div className="mt-4 grid grid-cols-2 gap-1 rounded-[14px] border border-white/10 bg-black/40 p-1 fade-up-2" role="tablist" aria-label="Entrar ou criar conta">
         <button
           type="button" role="tab" aria-selected={mode === "login"}
           onClick={() => switchMode("login")}
-          className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === "login" ? "bg-[#22d3ee] text-[#020a1f] shadow-[0_0_20px_-4px_rgba(34,211,238,.6)]" : "text-zinc-400 hover:text-white"}`}
+          className={`min-h-[44px] rounded-[10px] text-sm font-bold transition active:scale-[.98] ${mode === "login" ? "bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500 text-white shadow-[0_8px_24px_-8px_rgba(37,99,235,.8)]" : "text-zinc-400 hover:text-white"}`}
         >
           Entrar
         </button>
         <button
           type="button" role="tab" aria-selected={mode === "signup"}
           onClick={() => switchMode("signup")}
-          className={`rounded-lg py-2.5 text-sm font-bold transition ${mode === "signup" ? "bg-[#22d3ee] text-[#020a1f] shadow-[0_0_20px_-4px_rgba(34,211,238,.6)]" : "text-zinc-400 hover:text-white"}`}
+          className={`min-h-[44px] rounded-[10px] text-sm font-bold transition active:scale-[.98] ${mode === "signup" ? "bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500 text-white shadow-[0_8px_24px_-8px_rgba(37,99,235,.8)]" : "text-zinc-400 hover:text-white"}`}
         >
           Criar conta
         </button>
@@ -245,12 +245,12 @@ export default function Login() {
               placeholder={mode === "signup" ? "Crie uma senha (mín. 6 caracteres)" : "Sua senha"}
               value={password} onChange={e => setPassword(e.target.value)}
               autoComplete={mode === "signup" ? "new-password" : "current-password"}
-              disabled={busy} className="!pr-12"
+              disabled={busy} className="pr-14"
             />
             <button
               type="button" tabIndex={-1} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
               onClick={() => setShowPassword(v => !v)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 grid h-8 w-8 place-items-center rounded-lg text-zinc-400 hover:text-white hover:bg-white/5"
+              className="absolute right-1 top-1/2 -translate-y-1/2 grid h-11 w-11 place-items-center rounded-[10px] text-zinc-400 transition hover:text-white hover:bg-white/5 active:scale-95"
             >
               {showPassword ? <EyeOffIcon /> : <EyeIcon />}
             </button>
@@ -262,7 +262,7 @@ export default function Login() {
 
         {msg && <AuthMsg msg={msg} kind={msgKind} />}
 
-        <button type="submit" className="btn btn-shine anim-glow hover-lift w-full !py-3 text-[1rem]" disabled={busy || googleBusy}>
+        <button type="submit" className="btn btn-shine anim-glow hover-lift w-full min-h-[52px] py-3 text-[1rem]" disabled={busy || googleBusy}>
           {busy
             ? (mode === "login" ? "Entrando…" : "Criando sua conta…")
             : (mode === "login" ? "Entrar na plataforma" : "Criar conta e entrar")}
@@ -292,14 +292,17 @@ function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="mt-3 font-black text-white text-[1.6rem] leading-none tracking-tight" style={{ fontFamily: "var(--font-display), sans-serif" }}>
-          AURORA<span style={{ color: "#22d3ee" }}>.ai</span>
+          AURORA<span className="text-[#22d3ee]">.ai</span>
         </div>
         <p className="mt-1.5 text-xs font-bold tracking-[.22em] text-zinc-500">ENCONTRE. PONTUE. VENDA. PUBLIQUE.</p>
         <span className="mt-3 block h-px w-16 bg-gradient-to-r from-transparent via-[#22d3ee]/60 to-transparent" aria-hidden="true" />
       </div>
 
-      <img src="/aurora-capa.jpg" alt="AURORA AI — Prospecte empresas, crie sites e cardápios com IA" width={1600} height={900} className="mt-6 w-full rounded-2xl border border-cyan-400/25 shadow-[0_24px_48px_-20px_rgba(34,211,238,.45)]" />
-      <div className="card card-premium glow mt-4 p-5 sm:p-7">
+      <div className="relative mt-6 overflow-hidden rounded-[20px] border border-cyan-400/25 shadow-[0_24px_48px_-20px_rgba(34,211,238,.45)] anim-pop">
+        <img src="/aurora-capa.jpg" alt="AURORA AI — Prospecte empresas, crie sites e cardápios com IA" width={1600} height={900} className="aspect-[16/8] w-full object-cover object-center sm:aspect-[16/7]" />
+        <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#020617]/55 via-transparent to-transparent" aria-hidden="true" />
+      </div>
+      <div className="card card-premium glow relative z-10 -mt-5 mx-1 p-5 sm:mx-3 sm:p-7">
         {children}
       </div>
 
@@ -309,16 +312,16 @@ function AuthShell({ children }: { children: React.ReactNode }) {
           { label: "Sites com IA", glyph: "✦" },
           { label: "CRM completo", glyph: "▦" },
         ].map(({ label, glyph }) => (
-          <div key={label} className="rounded-xl border border-white/10 bg-white/[.02] px-2 py-2.5 hover-lift">
-            <span className="block text-base leading-none text-[#22d3ee]" aria-hidden="true">{glyph}</span>
+          <div key={label} className="min-w-0 rounded-2xl border border-cyan-400/15 bg-white/[.02] px-2 py-3 hover-lift">
+            <span className="mx-auto grid h-8 w-8 place-items-center rounded-[10px] border border-cyan-400/25 bg-cyan-400/10 text-base leading-none text-[#22d3ee]" aria-hidden="true">{glyph}</span>
             <span className="mt-1.5 block text-[.72rem] font-bold text-zinc-400 leading-tight">{label}</span>
           </div>
         ))}
       </div>
-      <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-[.7rem] text-zinc-600">
+      <p className="mt-4 flex flex-wrap items-center justify-center gap-x-1.5 gap-y-1 px-2 text-center text-[.7rem] leading-relaxed text-zinc-600">
         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>
         Login seguro com Supabase Auth · Seus dados ficam na sua conta AURORA AI ·{" "}
-        <Link href="/privacidade" className="text-zinc-400 underline underline-offset-2 hover:text-emerald-300">
+        <Link href="/privacidade" className="text-zinc-400 underline underline-offset-2 hover:text-cyan-600">
           Privacidade
         </Link>
       </p>
@@ -331,7 +334,7 @@ function AuthMsg({ msg, kind }: { msg: string; kind: "error" | "info" }) {
   return (
     <p className={`flex items-start gap-2.5 text-sm rounded-xl px-3 py-2.5 leading-relaxed ${kind === "error" ? "text-[#ffb4b4] bg-red-500/10 border border-red-500/30" : "text-[#a5f3fc] bg-[#22d3ee]/10 border border-[#22d3ee]/30"}`} role="alert">
       <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-black ${kind === "error" ? "bg-red-500/20 text-[#ffb4b4]" : "bg-[#22d3ee]/20 text-[#a5f3fc]"}`} aria-hidden="true">{kind === "error" ? "!" : "✓"}</span>
-      <span>{msg}</span>
+      <span className="min-w-0 break-words">{msg}</span>
     </p>
   );
 }

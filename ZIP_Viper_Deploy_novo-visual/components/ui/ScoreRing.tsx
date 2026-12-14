@@ -1,5 +1,5 @@
 // Anel do Lead Score (0–100): verde = excelente, âmbar = bom, cinza = frio.
-export const scoreColor = (s: number) => (s >= 80 ? "#22d3ee" : s >= 60 ? "#ffc24d" : s >= 40 ? "#9db1cc" : "#7186a3");
+export const scoreColor = (s: number) => (s >= 80 ? "#22d3ee" : s >= 60 ? "#ffc24d" : s >= 40 ? "#93a9c9" : "#7186a3");
 export default function ScoreRing({ score, size = 64, label = true }: { score: number; size?: number; label?: boolean }) {
   const r = (size - 8) / 2, c = 2 * Math.PI * r, v = Math.max(0, Math.min(100, score)), col = scoreColor(v);
   return (

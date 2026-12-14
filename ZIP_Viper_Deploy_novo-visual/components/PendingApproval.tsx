@@ -2,7 +2,7 @@
 // na AURORA AI antes de o dono aprovar o cadastro.
 // Estrutura inspirada no print de referência enviado pelo usuário (tela
 // de conta em análise), mas com identidade AURORA: preto profundo,
-// verde neon/veneno, texto branco — NADA da marca Snake (sem logo S,
+// navy/ciano/azul/roxo, texto branco — NADA da marca Snake (sem logo S,
 // sem nome Snake, sem vermelho, sem "V17.0") e NENHUMA etapa de
 // comprovante de pagamento ou envio de print ao suporte: a aprovação
 // da Aurora é feita pelo dono no Painel do Dono (/admin), não por
@@ -134,7 +134,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
   return (
     <div
       className="fixed inset-0 z-[200] overflow-y-auto"
-      style={{ background: "#020617" }}
+      style={{ background: "#020617", backgroundImage: "radial-gradient(820px 460px at 88% -10%, rgba(34,211,238,.16), transparent 62%), radial-gradient(720px 520px at -12% 108%, rgba(168,85,247,.18), transparent 62%), radial-gradient(560px 380px at 55% 115%, rgba(37,99,235,.12), transparent 65%)" }}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -142,7 +142,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
       <style>{`@keyframes viper-spin { to { transform: rotate(360deg); } }`}</style>
       <div className="min-h-full flex flex-col items-center justify-center px-4 py-10 page-enter">
         <div className="w-full max-w-lg space-y-5">
-          <header className="flex items-start justify-between gap-3 fade-up">
+          <header className="flex flex-wrap items-start justify-between gap-3 fade-up">
             <div className="flex items-center gap-3">
               <div
                 aria-hidden
@@ -181,7 +181,8 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
               <ClockIcon />
             </div>
             <div>
-              <h1 className="text-3xl font-black leading-tight">{title}</h1>
+              <p className="eyebrow">{isBlocked ? "Acesso · Bloqueado" : "Acesso · Aprovação do dono"}</p>
+              <h1 className={`text-2xl sm:text-3xl font-black leading-tight mt-1 break-words ${isBlocked ? "" : "grad-text"}`}>{title}</h1>
               <p className="text-xs tracking-[.22em] text-zinc-500 mt-1">AURORA AI · CONTROLE DE ACESSO</p>
             </div>
           </div>
@@ -207,7 +208,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
           </div>
 
           {!isBlocked && (
-            <div className="card px-4 py-3 flex items-center gap-3 fade-up-2" aria-live="polite">
+            <div className="card card-premium px-4 py-3 flex flex-wrap items-center gap-3 fade-up-2" aria-live="polite">
               <span className="flex gap-1.5" aria-hidden>
                 {[0, 1, 2].map((i) => (
                   <span key={i} className="animate-pulse inline-block w-2 h-2 rounded-full" style={{ background: accent, animationDelay: `${i * 0.25}s` }} />
@@ -217,8 +218,8 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
             </div>
           )}
 
-          <div className="card p-4 space-y-2 fade-up-2">
-            <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[.06] bg-white/[.02] px-3.5 py-2.5 text-sm"><span className="text-zinc-400">Conta</span><span className="mono break-all text-right">{email ?? "—"}</span></div>
+          <div className="card card-premium hero-band p-4 space-y-2 fade-up-2">
+            <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[.06] bg-white/[.02] px-3.5 py-2.5 text-sm"><span className="text-zinc-400">Conta</span><span className="mono break-all text-right min-w-0">{email ?? "—"}</span></div>
             <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[.06] bg-white/[.02] px-3.5 py-2.5 text-sm"><span className="text-zinc-400">Status</span><b className="text-right">{isBlocked ? "BLOQUEADO" : isCreating ? "CRIANDO CADASTRO" : "AGUARDANDO APROVAÇÃO"}</b></div>
             <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[.06] bg-white/[.02] px-3.5 py-2.5 text-sm"><span className="text-zinc-400">Solicitação</span><span className="text-right">REGISTRADA</span></div>
             <div className="flex items-center justify-between gap-4 rounded-xl border border-white/[.06] bg-white/[.02] px-3.5 py-2.5 text-sm"><span className="text-zinc-400">Plano</span><span className="text-right">{planName ?? "NÃO INFORMADO"}</span></div>
@@ -237,7 +238,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
           <div className="space-y-3 fade-up-3">
             {!isBlocked && (
               <button
-                className="btn btn-shine anim-glow hover-lift w-full !py-3.5 flex items-center justify-center gap-2"
+                className="btn btn-shine anim-glow hover-lift w-full py-3.5 flex items-center justify-center gap-2"
                 onClick={() => void checkStatus(true)}
                 disabled={checking}
               >
@@ -246,7 +247,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
               </button>
             )}
             <button
-              className="btn-ghost w-full !py-3 flex items-center justify-center gap-2"
+              className="btn-ghost w-full py-3 flex items-center justify-center gap-2"
               onClick={() => void signOut()}
               disabled={signingOut}
             >

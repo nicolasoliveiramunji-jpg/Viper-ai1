@@ -31,12 +31,13 @@ const ICONS: Record<string, React.ReactNode> = {
   "/digital": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>,
   "/orion": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>,
   "/shop": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>,
+  "/analytics": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M8 17v-6M13 17V7M18 17v-9"/></svg>,
 };
 
 const groups: { title: string; items: [string, string][] }[] = [
   { title: "Prospecção", items: [["Central de comando", "/"], ["AURORA Hunter", "/hunter"], ["AURORA Leads", "/leads"], ["AURORA CRM", "/crm"], ["Grupos", "/grupos"]] },
   { title: "Criação", items: [["AURORA Studio", "/studio"], ["AURORA Shop", "/shop"], ["AURORA Digital", "/digital"], ["ORION AI", "/orion"]] },
-  { title: "Receita", items: [["AURORA Sales", "/sales"], ["Central de Vendas", "/central"], ["Metas", "/metas"], ["Como vender", "/como-vender"]] },
+  { title: "Receita", items: [["AURORA Sales", "/sales"], ["AURORA Analytics", "/analytics"], ["Central de Vendas", "/central"], ["Metas", "/metas"], ["Como vender", "/como-vender"]] },
   { title: "Conta", items: [["AURORA Members", "/members"], ["Configurações", "/config"], ["Painel do Dono", "/admin"]] },
 ];
 
@@ -179,7 +180,7 @@ export function MobileDrawer() {
             <div className="min-w-0">
               <div className="font-bold truncate">{email ?? "Visitante"}</div>
               <div className="text-xs text-zinc-400 truncate">Plano: {planLabel}</div>
-              {planExpiry && <div className="text-[11px] text-emerald-300/80 truncate">{planExpiry}</div>}
+              {planExpiry && <div className="text-[11px] text-cyan-200/80 truncate">{planExpiry}</div>}
             </div>
           </div>
           <div className="flex gap-2 mt-3">
@@ -198,7 +199,7 @@ export function MobileDrawer() {
               <div className="text-xs text-zinc-500 mb-1.5 px-3">{g.title}</div>
               {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
                 <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined}
-                  className={`nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] transition active:scale-[.98] ${on ? "bg-emerald-500/12 text-emerald-300 font-semibold" : "text-zinc-300 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip !w-7 !h-7 shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
+                  className={`nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] transition active:scale-[.98] ${on ? "bg-gradient-to-r from-cyan-400/15 to-purple-500/15 text-cyan-200 font-semibold shadow-[inset_0_0_0_1px_rgba(34,211,238,.25)]" : "text-zinc-300 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip !w-7 !h-7 shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
             </div>
           ))}
         </nav>
@@ -215,23 +216,23 @@ export default function Nav() {
   const menuGroups = visibleGroups(isOwner);
   return (
     <>
-      <aside className="aurora-sidebar w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-white/5 min-h-screen sticky top-0 self-start h-screen overflow-y-auto bg-black/30 backdrop-blur">
+      <aside className="aurora-sidebar aurora-solid w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-cyan-400/10 min-h-screen sticky top-0 self-start h-screen overflow-y-auto">
         <Link href="/" className="px-1"><Logo /></Link>
         {menuGroups.map(g => (
           <div key={g.title}>
             <div className="text-[11px] font-bold uppercase tracking-[.14em] text-zinc-500 mb-1.5 px-3">{g.title}</div>
             {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition active:scale-[.98] ${on ? "bg-emerald-500/12 text-emerald-300 font-semibold" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
+                className={`nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition active:scale-[.98] ${on ? "bg-gradient-to-r from-cyan-400/15 to-purple-500/15 text-cyan-200 font-semibold shadow-[inset_0_0_0_1px_rgba(34,211,238,.25)]" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
           </div>
         ))}
         <div className="mt-auto space-y-2">
           <hr className="divider !my-2" />
           <div className="plan-card hover-lift">
-            <div className="text-[11px] font-bold uppercase tracking-[.14em] text-emerald-300/80">Seu plano</div>
+            <div className="text-[11px] font-bold uppercase tracking-[.14em] text-cyan-200/80">Seu plano</div>
             <div className="text-sm font-bold text-white mt-1 leading-snug">{planLabel}</div>
             {planExpiry && <div className="text-xs text-zinc-400 mt-0.5">{planExpiry}</div>}
-            <Link href="/config" className="text-xs font-bold text-emerald-300 hover:text-emerald-200 mt-2 inline-block">Ver assinatura →</Link>
+            <Link href="/config" className="text-xs font-bold text-cyan-200 hover:text-[#a5f3fc] mt-2 inline-block">Ver assinatura →</Link>
           </div>
           <div className="text-xs text-zinc-500 leading-relaxed px-1">Login: Supabase Auth</div>
         </div>
@@ -250,9 +251,9 @@ export function MobileNav() {
   const path = usePathname();
   const tabs: [string, string][] = [["Início", "/"], ["Hunter", "/hunter"], ["CRM", "/crm"], ["Studio", "/studio"], ["Vendas", "/central"]];
   return (
-    <nav className="aurora-mobile-nav anim-slide-up md:hidden fixed bottom-3 left-3 right-3 z-20 rounded-2xl border border-[rgba(34,211,238,.22)] bg-[#071426] flex justify-between py-2 px-1 pb-[max(.5rem,env(safe-area-inset-bottom))] text-[11px] shadow-[0_18px_40px_-12px_rgba(0,0,0,.9),0_0_28px_-12px_rgba(34,211,238,.25)]">
-      {tabs.map(([l, h]) => <Link key={h} href={h} aria-current={(h === "/" ? path === "/" : path.startsWith(h)) ? "page" : undefined} className={`flex-1 text-center px-1 py-2 rounded-xl truncate transition active:scale-95 ${(h === "/" ? path === "/" : path.startsWith(h)) ? "bg-emerald-500/15 text-emerald-300 font-bold" : "text-zinc-400"}`}>{l}</Link>)}
-      <button type="button" onClick={openMobileMenu} aria-label="Abrir menu completo" className="flex-1 text-center px-1 py-2 rounded-xl text-zinc-300 font-bold transition active:scale-95">☰ Menu</button>
+    <nav className="aurora-mobile-nav aurora-solid anim-slide-up md:hidden fixed bottom-3 left-3 right-3 z-20 rounded-3xl border border-[rgba(34,211,238,.28)] flex justify-between py-1.5 px-1.5 pb-[max(.5rem,env(safe-area-inset-bottom))] text-[11px] shadow-[0_18px_40px_-12px_rgba(0,0,0,.9),0_0_28px_-12px_rgba(34,211,238,.25)]">
+      {tabs.map(([l, h]) => { const on = h === "/" ? path === "/" : path.startsWith(h); return <Link key={h} href={h} aria-current={on ? "page" : undefined} className={`flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-2xl transition active:scale-95 ${on ? "bg-gradient-to-br from-cyan-400/25 to-purple-500/25 text-cyan-100 font-bold shadow-[inset_0_0_0_1px_rgba(34,211,238,.35)]" : "text-zinc-400"}`}><span aria-hidden="true" className="leading-none">{ICONS[h]}</span><span className="truncate max-w-full">{l}</span></Link>; })}
+      <button type="button" onClick={openMobileMenu} aria-label="Abrir menu completo" className="flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-2xl text-zinc-300 font-bold transition active:scale-95"><span aria-hidden="true" className="leading-none text-base">☰</span><span>Menu</span></button>
     </nav>
   );
 }
