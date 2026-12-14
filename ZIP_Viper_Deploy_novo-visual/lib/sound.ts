@@ -515,28 +515,107 @@ class SoundEngine {
     document.addEventListener("pointerdown", (e) => {
       const el = e.target as HTMLElement | null;
       if (!el || typeof el.closest !== "function") return;
+      if (el.closest("[data-money-sound]")) return; // cha-ching próprio, sem blip por cima
       if (el.closest("button, a, [role='button']")) this.playClick();
     });
   }
 
   // ------------------------------------------------------------------ SFX
-  /** Arpejo de sucesso: C5–E5–G5–C6 + brilho agudo. ~0,9s. */
-  playSale() {
+  /** Ruído filtrado p/ gaveta da caixa, moedas e notas voando. */
+  private sfxNoise(o: {
+    time: number; dur: number; level: number;
+    type?: BiquadFilterType; freq: number; freqTo?: number; q?: number;
+  }) {
+    const ctx = this.ctx;
+    if (!ctx || !this.sfxBus || !this.noiseBuf) return;
+    const src = ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    src.loop = true;
+    const f = ctx.createBiquadFilter();
+    f.type = o.type ?? "bandpass";
+    f.frequency.setValueAtTime(o.freq, o.time);
+    if (o.freqTo) f.frequency.exponentialRampToValueAtTime(Math.max(40, o.freqTo), o.time + o.dur);
+    f.Q.value = o.q ?? 1;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, o.time);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, o.level), o.time + Math.min(0.02, o.dur / 3));
+    g.gain.exponentialRampToValueAtTime(0.0001, o.time + o.dur);
+    src.connect(f); f.connect(g); g.connect(this.sfxBus);
+    src.start(o.time, Math.random() * 0.5);
+    src.stop(o.time + o.dur + 0.03);
+    this.sfxNodes.add(src);
+    src.onended = () => { this.sfxNodes.delete(src); };
+  }
+
+  /** Sino metálico da caixa registradora (parciais inarmônicos). */
+  private cashBell(time: number, level = 0.16) {
+    const partials: [number, number, number][] = [
+      [1567.98, 1, 0.85], [2093, 0.62, 0.7], [2637, 0.4, 0.5],
+      [3520, 0.22, 0.34], [4698, 0.1, 0.2],
+    ];
+    for (const [freq, rel, dur] of partials) {
+      this.sfxTone({ freq, time, dur, type: "sine", level: level * rel, attack: 0.003, release: dur * 0.7 });
+    }
+  }
+
+  /** Moedinha caindo: ping agudo curtíssimo com harmônico. */
+  private coin(time: number, freq: number, level = 0.07) {
+    this.sfxTone({ freq, time, dur: 0.22, type: "sine", level, attack: 0.002, release: 0.16 });
+    this.sfxTone({ freq: freq * 1.5, time, dur: 0.13, type: "sine", level: level * 0.45, attack: 0.002, release: 0.09 });
+  }
+
+  /**
+   * CHA-CHING completo, 100% sintetizado (sem arquivo):
+   * gaveta abrindo (thunk + deslize) → sino da caixa → chuva de
+   * moedas → notas voando (flutter) → arpejo de sucesso.
+   * `big=false` é a versão curta do clique; `big=true`, a da
+   * celebração. Respeita o liga/desliga de efeitos (SFX).
+   */
+  private cashRegister(big: boolean) {
     if (typeof window === "undefined") return;
     this.loadPrefs();
     if (!this._sfxOn) return;
     const ctx = this.ensureCtx();
     if (!ctx || !this.sfxBus) return;
-    void ctx.resume().catch(() => {});
-    const t0 = ctx.currentTime + 0.02;
-    const notes = [523.25, 659.25, 783.99, 1046.5]; // Dó–Mi–Sol–Dó
-    notes.forEach((f, i) => {
-      this.sfxTone({ freq: f, time: t0 + i * 0.09, dur: 0.55, type: "triangle", level: 0.22, attack: 0.01 });
-    });
-    this.sfxTone({ freq: 2093, time: t0 + 0.27, dur: 0.6, type: "sine", level: 0.05, attack: 0.02 });
-    this.sfxTone({ freq: 1567.98, time: t0 + 0.27, dur: 0.55, type: "sine", level: 0.04, attack: 0.02 });
-    this.sfxTone({ freq: 196, time: t0, dur: 0.25, type: "sine", level: 0.12, attack: 0.01 });
+    void ctx.resume().catch(() => {}); // destrava no gesto do usuário (mobile)
+    const t0 = ctx.currentTime + 0.01;
+    // Gaveta: thunk grave + deslize metálico + trava.
+    this.sfxTone({ freq: 120, slideTo: 55, time: t0, dur: 0.16, type: "sine", level: 0.28, attack: 0.004, release: 0.1 });
+    this.sfxNoise({ time: t0, dur: 0.14, level: 0.1, type: "lowpass", freq: 900, freqTo: 300 });
+    this.sfxNoise({ time: t0 + 0.03, dur: 0.18, level: 0.045, type: "bandpass", freq: 2400, freqTo: 4200, q: 6 });
+    this.sfxNoise({ time: t0 + 0.16, dur: 0.05, level: 0.09, type: "highpass", freq: 3500 });
+    // Sino da caixa: o "ching" clássico.
+    this.cashBell(t0 + 0.14, big ? 0.17 : 0.13);
+    // Moedas caindo na conta.
+    const coinFreqs = [2637, 3135, 3520, 3951, 4698, 5274, 3135, 3951, 4698, 5919];
+    const coins = big ? coinFreqs.length : 5;
+    for (let i = 0; i < coins; i++) {
+      this.coin(t0 + 0.2 + i * 0.055 + (i % 3) * 0.012, coinFreqs[i], big ? 0.065 : 0.05);
+    }
+    // Notas voando: flutter de papel (ruído varrendo pra cima).
+    const flutters = big ? 4 : 2;
+    for (let i = 0; i < flutters; i++) {
+      this.sfxNoise({
+        time: t0 + 0.24 + i * 0.13, dur: 0.16, level: 0.035,
+        type: "bandpass", freq: 900 + i * 250, freqTo: 2600 + i * 300, q: 2.2,
+      });
+    }
+    if (big) {
+      // Segundo sino + arpejo de sucesso por cima da chuva de moedas.
+      this.cashBell(t0 + 0.62, 0.11);
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((f, i) => {
+        this.sfxTone({ freq: f, time: t0 + 0.3 + i * 0.09, dur: 0.55, type: "triangle", level: 0.16, attack: 0.01 });
+      });
+      this.sfxTone({ freq: 196, time: t0 + 0.28, dur: 0.3, type: "sine", level: 0.1, attack: 0.01 });
+    }
   }
+
+  /** Clique em "Registrar venda": cha-ching curto na hora do toque. */
+  playMoneyClick() { this.cashRegister(false); }
+
+  /** Venda registrada (celebração): cha-ching completo + arpejo. */
+  playSale() { this.cashRegister(true); }
 
   /** Blip curtíssimo e sutil para toques em botões. ~0,05s. */
   playClick() {
@@ -555,4 +634,5 @@ export const sound = new SoundEngine();
 
 /** Atalhos para importar direto onde o som é usado. */
 export function playSale() { sound.playSale(); }
+export function playMoneyClick() { sound.playMoneyClick(); }
 export function playClick() { sound.playClick(); }

@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from "react";
 /** Número que conta até o valor final (real, vindo das props) ao entrar
  *  na tela e desliza do valor anterior quando o valor muda. Respeita
  *  prefers-reduced-motion e a preferência .no-motion (valor direto). */
-export default function AnimatedNumber({ value, format, duration = 1150 }: { value: number; format?: (n: number) => string; duration?: number }) {
-  const [shown, setShown] = useState(0);
-  const fromRef = useRef(0);
+export default function AnimatedNumber({ value, format, duration = 1150, from = 0 }: { value: number; format?: (n: number) => string; duration?: number; from?: number }) {
+  const [shown, setShown] = useState(from);
+  const fromRef = useRef(from);
   const raf = useRef<number | null>(null);
   useEffect(() => {
     const reduced =

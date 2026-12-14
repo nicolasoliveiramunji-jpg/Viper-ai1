@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { brl, fmtDateBr, type Sale } from "../lib/stats";
+import AnimatedNumber from "./ui/AnimatedNumber";
 
 /**
  * Frases originais da AURORA para celebrar cada venda registrada.
@@ -585,6 +586,31 @@ function makeConfetti(seed: number): ConfettiPiece[] {
   }));
 }
 
+const MONEY_GLYPHS = ["💸", "🪙", "💵", "💰", "🤑", "💸", "🪙", "💵"];
+
+type MoneyPiece = {
+  glyph: string; left: number; delay: number; duration: number;
+  sway: number; rotation: number; size: number;
+};
+
+/** Chuva de dinheiro caindo na conta: notas e moedas balançando. */
+function makeMoneyRain(seed: number): MoneyPiece[] {
+  let state = Math.max(1, Math.floor(seed * 7919) % 2147483646);
+  const next = () => {
+    state = (state * 48271) % 2147483647;
+    return state / 2147483647;
+  };
+  return Array.from({ length: 44 }, (_, i) => ({
+    glyph: MONEY_GLYPHS[i % MONEY_GLYPHS.length],
+    left: next() * 100,
+    delay: next() * 1.6,
+    duration: 2.6 + next() * 2.2,
+    sway: 24 + next() * 70,
+    rotation: -260 + next() * 520,
+    size: 20 + next() * 26,
+  }));
+}
+
 export default function SaleCelebration({
   sale,
   total,
@@ -599,6 +625,10 @@ export default function SaleCelebration({
   const [phraseIndex, setPhraseIndex] = useState(() => Math.floor(Math.random() * SALE_PHRASES.length));
   const closeRef = useRef<HTMLButtonElement>(null);
   const phrase = SALE_PHRASES[phraseIndex];
+  const moneyRain = useMemo(
+    () => makeMoneyRain(sale.amount + sale.client.length * 13 + sale.date.length),
+    [sale.amount, sale.client.length, sale.date],
+  );
   const confetti = useMemo(
     () => makeConfetti(sale.amount + sale.client.length + sale.date.replaceAll("-", "").length),
     [sale.amount, sale.client.length, sale.date],
@@ -656,6 +686,25 @@ export default function SaleCelebration({
         ))}
       </div>
 
+      <div className="sale-money-rain" aria-hidden="true">
+        {moneyRain.map((piece, index) => (
+          <span
+            key={index}
+            className="sale-money-piece"
+            style={{
+              left: `${piece.left}%`,
+              fontSize: piece.size,
+              animationDelay: `${piece.delay}s`,
+              animationDuration: `${piece.duration}s`,
+              "--money-sway": `${piece.sway}px`,
+              "--money-rotation": `${piece.rotation}deg`,
+            } as React.CSSProperties}
+          >
+            {piece.glyph}
+          </span>
+        ))}
+      </div>
+
       <section className="sale-celebration-panel">
         <div className="sale-celebration-aurora" aria-hidden="true" />
         <button
@@ -685,7 +734,13 @@ export default function SaleCelebration({
             <span><small>Cliente</small><strong>{sale.client}</strong></span>
             <span><small>Data</small><strong>{fmtDateBr(sale.date)}</strong></span>
             {typeof total === "number" && total > 0 && (
-              <span><small>Faturamento total</small><strong>{brl(total)}</strong></span>
+              <span className="sale-celebration-balance">
+                <small>💰 Saldo faturado · dinheiro caindo na conta</small>
+                <strong>
+                  <AnimatedNumber value={total} from={Math.max(0, total - sale.amount)} duration={1600} format={brl} />
+                  <em className="sale-celebration-plus">+{brl(sale.amount)}</em>
+                </strong>
+              </span>
             )}
           </div>
 

@@ -5,7 +5,7 @@ import SaleCelebration from "../../components/SaleCelebration";
 import EmptyState, { ErrorBox, SkeletonList } from "../../components/ui/EmptyState";
 import { useLoad } from "../../lib/use-load";
 import { addSale, listSales } from "../../lib/data";
-import { playSale } from "../../lib/sound";
+import { playMoneyClick, playSale } from "../../lib/sound";
 import { brl, fmtDateBr, localDateISO, parseAmountBRL, totals, type Sale } from "../../lib/stats";
 
 export default function Central() {
@@ -56,7 +56,10 @@ export default function Central() {
           <label>Valor (R$)<input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" /></label>
           <label>Data<input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
           {err && <p role="alert" className="text-sm text-red-300 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2">{err}</p>}
-          <button type="submit" className="btn btn-shine glow anim-glow w-full py-3 text-base" disabled={busy}>{busy ? "Registrando…" : "Registrar venda"}</button>
+          <button type="submit" data-money-sound className="btn btn-shine glow anim-glow w-full py-3 text-base" disabled={busy}
+            onPointerDown={() => { if (!busy && client.trim() && parseAmountBRL(amount) > 0 && date) playMoneyClick(); }}>
+            {busy ? "Registrando…" : "💸 Registrar venda"}
+          </button>
           <p className="hint text-center">Só registrar: cliente, valor e data. Aparece em Sales e no faturamento.</p>
         </form>
         <div className="space-y-3 fade-up-1">
