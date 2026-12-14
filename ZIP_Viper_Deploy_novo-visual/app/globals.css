@@ -1739,3 +1739,19 @@ html[data-theme="light"] .bg-\[\#0a1830\] { background-color: #ffffff; }
 @media (prefers-reduced-motion: reduce) {
   .landing [data-reveal] { opacity: 1; transform: none; transition: none; }
 }
+
+/* AUTH DARK PREMIUM — login/cadastro sempre navy escuro, contraste alto,
+   independente do tema claro (corrige tela lavada azul-claro). */
+.auth-dark { color:#f8fafc; }
+.auth-dark::before { opacity:.14 !important; }
+.auth-back { display:inline-flex; align-items:center; gap:.4rem; min-height:44px; padding:.5rem .9rem; border-radius:999px; border:1px solid rgba(34,211,238,.35); background:rgba(2,6,23,.85); color:#a5f3fc !important; font-size:.85rem; font-weight:800; text-decoration:none; }
+.auth-back:hover { color:#fff !important; border-color:rgba(34,211,238,.7); }
+.auth-card { background:linear-gradient(180deg,#0a1830,#050f22) !important; border:1px solid rgba(34,211,238,.35); border-radius:22px; box-shadow:0 30px 60px -24px rgba(0,0,0,.9),0 0 40px -14px rgba(34,211,238,.45); color:#f8fafc; }
+.auth-dark h1,.auth-dark h2,.auth-dark label { color:#ffffff !important; line-height:1.15; }
+.auth-dark .text-zinc-400,.auth-dark .text-zinc-500,.auth-dark .text-zinc-600 { color:#b6c6de !important; }
+.auth-dark .eyebrow { color:#67e8f9 !important; }
+.auth-dark input:not([type="checkbox"]):not([type="radio"]) { background:#020617 !important; border:1px solid rgba(148,197,255,.35) !important; color:#ffffff !important; }
+.auth-dark input::placeholder { color:#8fa8c8 !important; opacity:1; }
+.auth-dark input:focus { border-color:#22d3ee !important; box-shadow:0 0 0 3px rgba(34,211,238,.3) !important; }
+html[data-theme="light"] .auth-card { background:linear-gradient(180deg,#0a1830,#050f22) !important; }
+html[data-theme="light"] .auth-dark input { background:#020617 !important; color:#fff !important; }

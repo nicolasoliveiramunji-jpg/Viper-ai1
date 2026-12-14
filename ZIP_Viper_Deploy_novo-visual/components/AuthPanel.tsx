@@ -327,8 +327,9 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
 /** Moldura do painel de autenticação: marca AURORA, card com brilho, destaques. */
 function AuthShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="login-shell page-enter mx-auto w-full max-w-md px-1 py-4 sm:py-8">
-      <div className="flex flex-col items-center text-center">
+    <div className="login-shell auth-dark page-enter mx-auto w-full max-w-md px-3 py-5 sm:py-8">
+      <Link href="/" className="auth-back">← Voltar para a página inicial</Link>
+      <div className="mt-4 flex flex-col items-center text-center">
         <div className="relative grid place-items-center" aria-hidden="true">
           <span className="splash-ring" style={{ width: "4.6rem", height: "4.6rem" }} />
           <span className="splash-ring" style={{ width: "4.6rem", height: "4.6rem", animationDelay: ".9s" }} />
@@ -343,11 +344,7 @@ function AuthShell({ children }: { children: React.ReactNode }) {
         <span className="mt-3 block h-px w-16 bg-gradient-to-r from-transparent via-[#22d3ee]/60 to-transparent" aria-hidden="true" />
       </div>
 
-      <div className="relative mt-6 overflow-hidden rounded-[20px] border border-cyan-400/25 shadow-[0_24px_48px_-20px_rgba(34,211,238,.45)] anim-pop">
-        <img src="/aurora-capa.jpg" alt="AURORA AI — Prospecte empresas, crie sites e cardápios com IA" width={1600} height={900} className="aspect-[16/8] w-full object-cover object-center sm:aspect-[16/7]" />
-        <span className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#020617]/55 via-transparent to-transparent" aria-hidden="true" />
-      </div>
-      <div className="card card-premium glow relative z-10 -mt-5 mx-1 p-5 sm:mx-3 sm:p-7">
+      <div className="auth-card relative z-10 mt-6 p-5 sm:p-7">
         {children}
       </div>
 
