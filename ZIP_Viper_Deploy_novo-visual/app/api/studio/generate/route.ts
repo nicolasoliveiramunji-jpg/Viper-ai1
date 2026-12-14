@@ -44,7 +44,8 @@ const MAX_SERVICES = 10;
 const RATE_USER_PER_DAY = 10;
 const RATE_IP_PER_DAY = 30;
 
-const GENERATE_FAILED_MSG = "A IA não conseguiu gerar o site agora. Tente de novo — ou use o modelo padrão.";
+const GENERATE_FAILED_MSG = "A IA não conseguiu gerar um site válido agora. Tente de novo — ou use um modelo pronto em um toque.";
+const PROVIDER_BUSY_MSG = "O provedor de IA está ocupado ou indisponível agora. Tente de novo em alguns minutos — ou use um modelo pronto em um toque.";
 const AI_NOT_CONFIGURED_MSG =
   "IA não configurada ainda. Peça ao dono para configurar a chave do Gemini — enquanto isso, use o modelo padrão do Studio.";
 
@@ -305,7 +306,16 @@ export async function POST(req: Request) {
     } else {
       console.error("[studio/generate] falha inesperada na geração");
     }
-    return NextResponse.json({ error: GENERATE_FAILED_MSG }, { status: 502 });
+    if (err instanceof GeminiError && err.kind !== "validation") {
+      return NextResponse.json(
+        { error: PROVIDER_BUSY_MSG, code: "provider-busy" },
+        { status: 503 }
+      );
+    }
+    return NextResponse.json(
+      { error: GENERATE_FAILED_MSG, code: "generation-failed" },
+      { status: 502 }
+    );
   }
 
   return NextResponse.json({ html, model, generated: true });
