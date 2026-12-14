@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import PageHeader from "../../components/ui/PageHeader";
 import TrialBanner, { TrialPaywallModal } from "../../components/TrialBanner";
-import { notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../../lib/trial-shared";
+import { hasActivePaidPlan, notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../../lib/trial-shared";
+import { loadOwnProfile } from "../../lib/profile";
 import { ALL_NICHES, NICHE_GROUPS } from "../../lib/niches";
 import { listLeads, setLeadHasSite, type LeadRec } from "../../lib/data";
 import { publishSite } from "../../lib/sites";
@@ -154,7 +155,30 @@ export default function Studio() {
     leadLoadedRef.current = true;
     let id: string | null = null;
     try { id = new URLSearchParams(window.location.search).get("lead"); } catch { /* sem query */ }
-    if (!id) return;
+    if (!id) {
+      // Sem lead: restaura o rascunho do Studio ou, se a pessoa veio
+      // do teste grátis sem cadastro, pré-preenche com os dados dele.
+      try {
+        const rawStudio = window.sessionStorage.getItem("aurora-studio-draft");
+        const rawTeste = window.sessionStorage.getItem("aurora-teste-draft");
+        const d = rawStudio ? JSON.parse(rawStudio) : rawTeste ? JSON.parse(rawTeste) : null;
+        if (d && typeof d === "object") {
+          if (typeof d.name === "string" && d.name) setName(d.name);
+          if (typeof d.niche === "string" && d.niche) setNiche(d.niche);
+          if (typeof d.city === "string") setCity(d.city);
+          if (typeof d.uf === "string") setUf(d.uf);
+          if (typeof d.whats === "string") setWhats(d.whats);
+          if (typeof d.whatsapp === "string" && d.whatsapp) setWhats(d.whatsapp);
+          if (typeof d.headline === "string") setHeadline(d.headline);
+          if (typeof d.about === "string") setAbout(d.about);
+          if (typeof d.services === "string") setServices(d.services);
+          if (typeof d.theme === "string" && THEMES[d.theme]) setTheme(d.theme);
+          if (typeof d.userPrompt === "string") setUserPrompt(d.userPrompt);
+          if (typeof d.hoursText === "string") setHoursText(d.hoursText);
+        }
+      } catch { /* rascunho ilegível: abre em branco */ }
+      return;
+    }
     listLeads().then(all => {
       const l = all.find(x => x.id === id);
       if (!l) return;
@@ -186,6 +210,7 @@ export default function Studio() {
     setBookingOn(false); setSlotMinutes(60); setAdvanceDays(15); setOpenHour(9); setCloseHour(18);
     setBookingDays([true, true, true, true, true, true, false]); setShopOn(false); setProducts([]);
     setStep(1);
+    try { window.sessionStorage.removeItem("aurora-studio-draft"); } catch { /* ignora */ }
     try {
       const url = new URL(window.location.href);
       url.searchParams.delete("lead");
@@ -212,6 +237,15 @@ export default function Studio() {
   useEffect(() => { if (publishedUrl) setPublishedStale(true); if (aiHtml) setAiStale(true); setPublishError(null); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [name, niche, city, uf, whats, theme, headline, about, services, language, userPrompt, templateId, photoKey, customBg, customAc, hoursText, bookingOn, slotMinutes, advanceDays, openHour, closeHour, bookingDays, shopOn, products]);
+  // Rascunho do Studio na sessão: trocar de aba/recarregar não perde
+  // o que foi digitado (fotos/HTML da IA não entram — pesados).
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem("aurora-studio-draft", JSON.stringify({
+        name, niche, city, uf, whats, headline, about, services, theme, userPrompt, hoursText,
+      }));
+    } catch { /* segue sem guardar */ }
+  }, [name, niche, city, uf, whats, headline, about, services, theme, userPrompt, hoursText]);
   const list = useMemo(() => services.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 6), [services]);
   const title = headline.trim() || `${niche} com atendimento profissional`;
   const desc = about.trim() || `Conheça a ${biz}${city.trim() ? `, em ${city.trim()}` : ""}. Qualidade, atenção e resultado em cada atendimento.`;
@@ -548,6 +582,17 @@ export default function Studio() {
   }, [askChecked, name]);
   async function download() {
     setMarkWarning(null);
+    // Paywall do modelo pronto: baixar HTML de modelo/padrão é recurso
+    // de plano ativo (sem isto, o teste virava sites ilimitados pelo
+    // modelo). O site gerado com IA no teste pode baixar/publicar.
+    if (!aiHtml) {
+      const profile = await loadOwnProfile().catch(() => null);
+      if (!hasActivePaidPlan(profile)) {
+        setTrialPaywall(true);
+        setPublishError("Baixar o site do modelo pronto é recurso de plano ativo. No teste grátis você gera 1 site com IA e pode baixar/publicar esse.");
+        return;
+      }
+    }
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([currentHtml()], { type: "text/html" }));
     a.download = (biz.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "site") + ".html"; a.click(); URL.revokeObjectURL(a.href);
     await markLeadSiteDone(false);

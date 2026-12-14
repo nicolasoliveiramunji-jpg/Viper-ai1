@@ -14,8 +14,7 @@
 // (profiles.role = 'owner') pode cancelar. Sem token, 401;
 // assinatura de outra conta, 403.
 import { NextResponse } from "next/server";
-import { getSupabase } from "../../../../lib/supabase";
-import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { getServerAnonSupabase, getServiceSupabase } from "../../../../lib/supabase-server";
 import { cancelSunizeSubscription } from "../../../../lib/sunize";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +32,7 @@ export async function POST(req: Request) {
   if (!token) {
     return NextResponse.json({ error: "Faça login para cancelar a assinatura." }, { status: 401 });
   }
-  const anon = getSupabase();
+  const anon = getServerAnonSupabase();
   if (!anon) {
     return NextResponse.json({ error: "Supabase não configurado no servidor." }, { status: 503 });
   }

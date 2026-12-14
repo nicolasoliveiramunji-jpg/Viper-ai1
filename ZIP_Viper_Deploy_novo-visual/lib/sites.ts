@@ -24,9 +24,17 @@ export interface PublishSiteInput {
 export const FORBIDDEN_HTML: [RegExp, string][] = [
   [/<\s*script/i, "scripts (<script>)"],
   [/<\s*iframe/i, "quadros embutidos (<iframe>)"],
-  [/\son\w+\s*=/i, "manipuladores de evento (onclick, onload, …)"],
+  [/[\s/]on\w+\s*=/i, "manipuladores de evento (onclick, onload, …)"],
   [/javascript\s*:/i, "links javascript:"],
-  [/<meta[^>]*http-equiv\s*=\s*["']?refresh/i, "redirecionamento automático (meta refresh)"],
+  // Variantes que o navegador ainda executa: tab/newline dentro do
+  // esquema, vbscript:, data:text/html, formaction/xlink:href.
+  [/j[\t\n\r ]*a[\t\n\r ]*v[\t\n\r ]*a[\t\n\r ]*s[\t\n\r ]*c[\t\n\r ]*r[\t\n\r ]*i[\t\n\r ]*p[\t\n\r ]*t[\t\n\r ]*:/i, "links javascript:"],
+  [/vbscript\s*:/i, "links vbscript:"],
+  [/data\s*:\s*text\/html/i, "páginas embutidas (data:text/html)"],
+  [/\bformaction\s*=/i, "formaction"],
+  [/xlink:href\s*=/i, "xlink:href"],
+  [/<meta[^>]*http-equiv\s*=\s*["']?\s*refresh/i, "redirecionamento automático (meta refresh)"],
+  [/<meta[^>]*content\s*=\s*["'][^"']*\burl\s*=/i, "redirecionamento automático (meta refresh)"],
   // Phishing no domínio confiável (auditoria 2026-12-14, M2): sem
   // <base> (reescreve links relativos), sem <object>/<embed>/<math>
   // (conteúdo embutido) e sem animação SMIL (<animate>/<set> pode
@@ -57,17 +65,43 @@ const ANY_FORM_RE = /<\s*form[\s>]/i;
  * null quando o HTML está limpo. Fonte única da verdade — usada pela
  * rota de publicação e pela geração com IA (mesmas regras nos dois lados).
  */
+/** Decodifica entidades HTML (numéricas e as nomeadas perigosas):
+ *  &#106;avascript:, java&Tab;script:, &lt;script&gt; etc. precisam
+ *  ser vistos pelo filtro do mesmo jeito que o navegador os lê. */
+function decodeHtmlEntities(s: string): string {
+  const named: Record<string, string> = {
+    colon: ":", tab: "\t", newline: "\n", sol: "/", bsol: "\\",
+    lt: "<", gt: ">", quot: '"', apos: "'", amp: "&", equals: "=",
+    lpar: "(", rpar: ")", semi: ";",
+  };
+  let out = s;
+  for (let pass = 0; pass < 2; pass++) {
+    out = out
+      .replace(/&#x([0-9a-fA-F]+);?/g, (_, h) => {
+        const n = parseInt(h, 16);
+        return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : "";
+      })
+      .replace(/&#(\d+);?/g, (_, d) => {
+        const n = parseInt(d, 10);
+        return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : "";
+      })
+      .replace(/&([a-zA-Z]+);/g, (m, name) => named[String(name).toLowerCase()] ?? m);
+  }
+  return out;
+}
+
 export function forbiddenHtmlReason(html: string): string | null {
+  const decoded = decodeHtmlEntities(html);
   for (const [re, label] of FORBIDDEN_HTML) {
-    if (re.test(html)) return label;
+    if (re.test(html) || re.test(decoded)) return label;
   }
   // Form: remove os permitidos (pedido do cardápio → wa.me) e recusa
   // se sobrar qualquer outro <form>.
-  if (ANY_FORM_RE.test(html.replace(ALLOWED_FORM_RE, ""))) {
+  if (ANY_FORM_RE.test(decoded.replace(ALLOWED_FORM_RE, ""))) {
     return "formulários (<form>) — só o pedido do cardápio para o WhatsApp é permitido";
   }
   // <a> dentro de <svg> vira link clicável disfarçado de ícone.
-  const svgBlocks = html.match(/<\s*svg[\s\S]*?<\/\s*svg\s*>/gi) ?? [];
+  const svgBlocks = decoded.match(/<\s*svg[\s\S]*?<\/\s*svg\s*>/gi) ?? [];
   if (svgBlocks.some((block) => /<\s*a[\s>]/i.test(block))) {
     return "links dentro de <svg>";
   }

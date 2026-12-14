@@ -15,11 +15,16 @@ import { NextResponse } from "next/server";
 import { getCaktoOrder, hasCaktoApiCredentials } from "../../../../lib/cakto";
 import { findConfirmedCaktoPayment } from "../../../../lib/supabase-server";
 
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
+
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
-export async function GET(req: Request) {
+async function getInner(req: Request) {
+  if (rateLimited(`status:${clientIp(req)}`, 30, 60 * 1000)) {
+    return NextResponse.json({ verified: false, error: "Muitas consultas em pouco tempo. Aguarde um instante." }, { status: 429 });
+  }
   const url = new URL(req.url);
   const orderId = url.searchParams.get("order_id") ?? url.searchParams.get("orderId") ?? url.searchParams.get("id") ?? "";
   const callback = url.searchParams.get("callback") ?? url.searchParams.get("ref") ?? "";
@@ -36,8 +41,7 @@ export async function GET(req: Request) {
       const status = String(data.status);
       return NextResponse.json({
         verified: true, gateway: "cakto", kind: plan === "vitalicio" ? "one_time" : "subscription",
-        plan, order_id: orderId, status, approved: status === "paid", active: status === "paid",
-        payment_method: data?.paymentMethod ?? null, amount: data?.amount ?? null,
+        plan, status, approved: status === "paid", active: status === "paid",
       });
     }
   }
@@ -48,7 +52,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       verified: true, gateway: "cakto", source: "webhook",
       kind: plan === "vitalicio" ? "one_time" : "subscription",
-      plan: found.plan ?? plan, order_id: found.orderId ?? orderId,
+      plan: found.plan ?? plan,
       status: found.status, approved: true, active: true,
     });
   }
@@ -59,4 +63,13 @@ export async function GET(req: Request) {
       ? "Pagamento não encontrado/confimado na Cakto ainda."
       : "Pagamento ainda não confirmado pelo webhook da Cakto (verifique se o webhook está configurado no painel).",
   }, { status: 404 });
+}
+
+// Erro inesperado vira JSON 500 (nunca página HTML de erro do Next).
+export async function GET(req: Request) {
+  try { return await getInner(req); }
+  catch (e) {
+    console.error("[app/api/cakto/status/route.ts] erro inesperado", e);
+    return NextResponse.json({ error: "Não foi possível verificar o pagamento agora." }, { status: 500 });
+  }
 }

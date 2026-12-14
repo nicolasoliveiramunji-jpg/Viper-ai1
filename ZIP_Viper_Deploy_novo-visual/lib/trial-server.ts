@@ -42,3 +42,20 @@ export async function refundTrial(sb: ServiceSb, uid: string, kind: TrialKind): 
     /* best-effort: se o refund falhar, o dono pode liberar no banco */
   }
 }
+
+/** Estado do teste (colunas podem não existir: null = indisponível). */
+export async function trialState(
+  sb: ServiceSb,
+  uid: string,
+): Promise<{ searchUsed: boolean; siteUsed: boolean } | null> {
+  const { data, error } = await sb
+    .from("profiles")
+    .select("trial_search_used, trial_site_used")
+    .eq("id", uid)
+    .single();
+  if (error || !data) return null;
+  return {
+    searchUsed: (data as any).trial_search_used === true,
+    siteUsed: (data as any).trial_site_used === true,
+  };
+}

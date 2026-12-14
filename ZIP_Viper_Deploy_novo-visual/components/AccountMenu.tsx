@@ -102,7 +102,6 @@ export default function AccountMenu() {
             role="menuitem"
             onClick={async () => {
               setOpen(false);
-              const sb = getSupabase();
               await hardSignOut();
               router.push("/");
             }}

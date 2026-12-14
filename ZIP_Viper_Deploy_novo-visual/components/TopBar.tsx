@@ -78,7 +78,6 @@ export default function TopBar() {
   }
 
   async function logout() {
-    const sb = getSupabase();
     await hardSignOut();
     setLoggedIn(false);
     router.push("/");

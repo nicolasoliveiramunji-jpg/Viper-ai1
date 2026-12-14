@@ -1,8 +1,7 @@
 // Servidor — autenticação de rotas de conta (foto de perfil, Members).
 // Bearer do usuário + perfil aprovado (status active ou dono), lido
 // com service role. Nunca importar em componente cliente.
-import { getSupabase } from "./supabase";
-import { getServiceSupabase } from "./supabase-server";
+import { getServerAnonSupabase, getServiceSupabase } from "./supabase-server";
 
 export interface ApprovedUser {
   uid: string;
@@ -21,7 +20,7 @@ export async function requireApprovedUser(
   const h = req.headers.get("authorization") ?? "";
   const token = h.startsWith("Bearer ") ? h.slice(7).trim() : "";
   if (!token) return { error: "Faça login para continuar.", status: 401 };
-  const anon = getSupabase();
+  const anon = getServerAnonSupabase();
   if (!anon) return { error: "Serviço indisponível no momento.", status: 503 };
   const { data: userData, error: userError } = await anon.auth.getUser(token);
   const uid = userData?.user?.id;

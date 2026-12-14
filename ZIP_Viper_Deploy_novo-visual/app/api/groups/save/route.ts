@@ -97,7 +97,7 @@ function tableMissingRes() {
 const forbiddenRes = () =>
   NextResponse.json({ ok: false, error: "Esse grupo foi salvo por outra conta — só quem salvou (ou o dono) pode editar ou remover." }, { status: 403 });
 
-export async function GET(req: Request) {
+async function getInner(req: Request) {
   const auth = await requireApprovedUser(req);
   if ("error" in auth) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   const sb = auth.user.sb;
@@ -109,7 +109,7 @@ export async function GET(req: Request) {
   return NextResponse.json({ ok: true, groups: data ?? [] });
 }
 
-export async function POST(req: Request) {
+async function postInner(req: Request) {
   const auth = await requireApprovedUser(req);
   if ("error" in auth) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   const sb = auth.user.sb;
@@ -186,7 +186,7 @@ export async function POST(req: Request) {
   return NextResponse.json({ ok: true, status: "created", group: data });
 }
 
-export async function PATCH(req: Request) {
+async function patchInner(req: Request) {
   const auth = await requireApprovedUser(req);
   if ("error" in auth) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   const sb = auth.user.sb;
@@ -217,7 +217,7 @@ export async function PATCH(req: Request) {
   return NextResponse.json({ ok: true, group: data });
 }
 
-export async function DELETE(req: Request) {
+async function deleteInner(req: Request) {
   const auth = await requireApprovedUser(req);
   if ("error" in auth) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   const sb = auth.user.sb;
@@ -233,4 +233,34 @@ export async function DELETE(req: Request) {
     return genericError("delete falhou", error);
   }
   return NextResponse.json({ ok: true });
+}
+
+// Erro inesperado vira JSON 500 (nunca página HTML de erro do Next).
+export async function GET(req: Request) {
+  try { return await getInner(req); }
+  catch (e) {
+    console.error("[app/api/groups/save/route.ts] erro inesperado", e);
+    return NextResponse.json({ error: "Não foi possível concluir agora. Tente de novo." }, { status: 500 });
+  }
+}
+export async function POST(req: Request) {
+  try { return await postInner(req); }
+  catch (e) {
+    console.error("[app/api/groups/save/route.ts] erro inesperado", e);
+    return NextResponse.json({ error: "Não foi possível concluir agora. Tente de novo." }, { status: 500 });
+  }
+}
+export async function PATCH(req: Request) {
+  try { return await patchInner(req); }
+  catch (e) {
+    console.error("[app/api/groups/save/route.ts] erro inesperado", e);
+    return NextResponse.json({ error: "Não foi possível concluir agora. Tente de novo." }, { status: 500 });
+  }
+}
+export async function DELETE(req: Request) {
+  try { return await deleteInner(req); }
+  catch (e) {
+    console.error("[app/api/groups/save/route.ts] erro inesperado", e);
+    return NextResponse.json({ error: "Não foi possível concluir agora. Tente de novo." }, { status: 500 });
+  }
 }

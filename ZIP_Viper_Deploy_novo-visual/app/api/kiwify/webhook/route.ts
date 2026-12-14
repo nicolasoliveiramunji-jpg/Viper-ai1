@@ -38,8 +38,7 @@ import {
   verifyKiwifyWebhookSignature,
 } from "../../../../lib/kiwify";
 import { getServiceSupabase, recordMpPayment } from "../../../../lib/supabase-server";
-import { activatePlanForPayer } from "../../../../lib/admin-server";
-import { computePlanExpiry } from "../../../../lib/plan-expiry";
+import { activatePlanForPayer, renewPlanForPayer } from "../../../../lib/admin-server";
 import type { PlanId } from "../../../../lib/plans";
 
 export const dynamic = "force-dynamic";
@@ -59,65 +58,14 @@ function chargeAmountCents(body: any): number | null {
 }
 
 /**
- * RENOVAÇÃO (item 30, mesmo comportamento do webhook da Sunize):
- * estende o plano a partir do vencimento atual quando o usuário já
- * tem o MESMO plano ainda ativo — a renovação antecipada não pode
- * comer os dias restantes (antes, ativar do zero marcava
- * plan_started_at = hoje e vencia hoje + duração, perdendo o saldo).
- * Se o plano atual é outro, já venceu, não tem vencimento registrado
- * ou é Vitalício (sem vencimento), cai na ativação normal.
- * Só mexe no vencimento: plan_started_at original é preservado.
- * Gêmea da função no webhook da Sunize — se um dia mexer aqui,
- * mexer lá também (o lugar certo para as duas seria
- * lib/admin-server.ts, fora do escopo deste worker).
- */
-async function renewPlanForPayer(email: string | null, plan: PlanId): Promise<{ ok: boolean; reason?: string }> {
-  if (plan === "vitalicio") return activatePlanForPayer(email, plan);
-  try {
-    if (!email) return { ok: false, reason: "sem e-mail do pagador" };
-    const sb = getServiceSupabase();
-    if (!sb) return { ok: false, reason: "Supabase não configurado" };
-    const { data: authUsers, error } = await sb.auth.admin.listUsers({ page: 1, perPage: 1000 });
-    if (error) return { ok: false, reason: "listUsers falhou: " + error.message };
-    const found = authUsers.users.find((u) => (u.email ?? "").toLowerCase() === email.toLowerCase());
-    if (!found) return { ok: false, reason: "nenhum usuário com esse e-mail" };
-    const { data: profile } = await sb
-      .from("profiles")
-      .select("plan, plan_expires_at")
-      .eq("id", found.id)
-      .single();
-    const now = new Date();
-    const currentExpiry = profile?.plan_expires_at ? new Date(String(profile.plan_expires_at)) : null;
-    const samePlan = profile?.plan === plan;
-    if (!samePlan || !currentExpiry || Number.isNaN(currentExpiry.getTime()) || currentExpiry.getTime() <= now.getTime()) {
-      return activatePlanForPayer(email, plan);
-    }
-    const newExpiry = computePlanExpiry(plan, currentExpiry);
-    if (!newExpiry) return activatePlanForPayer(email, plan);
-    const { error: upsertError } = await sb.from("profiles").upsert(
-      {
-        id: found.id,
-        plan,
-        status: "active",
-        plan_expires_at: newExpiry.toISOString(),
-      },
-      { onConflict: "id" }
-    );
-    if (upsertError) return { ok: false, reason: upsertError.message };
-    return { ok: true };
-  } catch (e: any) {
-    return { ok: false, reason: String(e?.message ?? e) };
-  }
-}
-
-/**
  * Deduplicação best-effort: a Kiwify re-entrega webhooks e não assina
  * timestamp, então o mesmo order_id + evento pode chegar duas vezes.
  * Sem isto, uma renovação re-entregue estenderia o plano duas vezes.
  * O order_id vive no `raw` (sem coluna própria em `payments`).
- * Se a consulta falhar, segue em frente (fail-open) e registra o erro.
+ * Consulta falhou = null (fail-closed: 500 p/ a Kiwify re-entregar,
+ * nunca ativar sem saber se já ativou).
  */
-async function alreadyRecordedPaid(orderId: string, event: string): Promise<boolean> {
+async function alreadyRecordedPaid(orderId: string, event: string): Promise<boolean | null> {
   try {
     const sb = getServiceSupabase();
     if (!sb) return false;
@@ -131,12 +79,12 @@ async function alreadyRecordedPaid(orderId: string, event: string): Promise<bool
       .limit(1);
     if (error) {
       console.warn("[kiwify webhook] dedup: consulta falhou", error.message);
-      return false;
+      return null;
     }
     return !!data && data.length > 0;
   } catch (e) {
     console.warn("[kiwify webhook] dedup: erro", e);
-    return false;
+    return null;
   }
 }
 
@@ -170,20 +118,35 @@ export async function POST(req: Request) {
     typeof tracking?.sck === "string" ? tracking.sck
     : typeof tracking?.src === "string" ? tracking.src
     : null;
-  const plan = planFromExternalReference(externalRef) || planFromKiwifyData(body) || "";
+  // Plano SÓ de produto/valor/nome do payload assinado. A referência
+  // externa (sck/src) é montada por quem gera o link: comprar o
+  // Mensal com sck de Vitalício NÃO vira Vitalício. Divergência é
+  // só logada; sem plano identificável, grava "unknown" e não ativa.
+  const externalPlan = planFromExternalReference(externalRef);
+  const plan = planFromKiwifyData(body) || "";
+  if (externalPlan && plan && externalPlan !== plan) {
+    console.warn("[kiwify webhook] referência externa diverge do produto/valor — vale produto/valor", { event, orderId, externalPlan, plan });
+  }
+  if (PAID_EVENTS.has(event) && status === "paid" && !plan) {
+    console.warn("[kiwify webhook] pagamento sem plano identificável — unknown, sem ativação", { event, orderId });
+  }
   const isPaid = PAID_EVENTS.has(event) && status === "paid";
   const isCancel =
     CANCEL_EVENTS.has(event) || status === "canceled" || status === "refunded" || status === "chargedback";
   const isRenewal = event === "subscription_renewed";
 
   // Re-entrega do mesmo pedido + evento pago: não ativa de novo.
-  if (isPaid && (await alreadyRecordedPaid(orderId, event))) {
+  const dup = isPaid ? await alreadyRecordedPaid(orderId, event) : false;
+  if (dup === null) {
+    return NextResponse.json({ received: true, verified: true, signatureOk, error: "falha ao verificar duplicidade — tente novamente" }, { status: 500 });
+  }
+  if (isPaid && dup) {
     console.log("[kiwify webhook] evento já registrado (re-entrega), ignorado", { event, orderId });
     return NextResponse.json({ received: true, verified: true, signatureOk, event, status, paid: true, duplicate: true });
   }
 
   const saved = await recordMpPayment({
-    plan: plan || "mensal",
+    plan: plan || "unknown",
     kind: plan === "vitalicio" ? "one_time" : "subscription",
     status: isPaid ? "paid" : isCancel ? "cancelled" : status,
     externalReference: externalRef,

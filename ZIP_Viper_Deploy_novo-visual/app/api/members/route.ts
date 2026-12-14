@@ -18,7 +18,7 @@ const PLAN_LABELS: Record<string, string> = {
   vitalicio: "Vitalício",
 };
 
-export async function GET(req: Request) {
+async function getInner(req: Request) {
   const auth = await requireApprovedUser(req);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const { uid, isOwner, sb } = auth.user;
@@ -62,4 +62,13 @@ export async function GET(req: Request) {
     });
 
   return NextResponse.json({ members, total: members.length, viewerIsOwner: isOwner });
+}
+
+// Erro inesperado vira JSON 500 (nunca página HTML de erro do Next).
+export async function GET(req: Request) {
+  try { return await getInner(req); }
+  catch (e) {
+    console.error("[app/api/members/route.ts] erro inesperado", e);
+    return NextResponse.json({ error: "Não foi possível carregar os membros agora." }, { status: 500 });
+  }
 }

@@ -25,17 +25,21 @@ export function useLoad<T>(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
+  // Sequência: reloads sobrepostos — só o ÚLTIMO pode gravar estado
+  // (resposta antiga chegando depois não sobrescreve a nova).
+  const seq = useRef(0);
   const run = useCallback(async () => {
+    const my = ++seq.current;
     setLoading(true); setError(null);
     try {
       const r = await withTimeout(fn(), timeoutMs);
-      if (alive.current) setData(r);
+      if (alive.current && seq.current === my) setData(r);
     } catch (e) {
-      if (!alive.current) return;
+      if (!alive.current || seq.current !== my) return;
       if (opts?.fallbackOnError !== undefined) setData(opts.fallbackOnError);
       setError(e instanceof Error ? e.message : "Não foi possível carregar.");
     } finally {
-      if (alive.current) setLoading(false);
+      if (alive.current && seq.current === my) setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

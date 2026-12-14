@@ -349,7 +349,6 @@ export default function MusicToggle() {
     };
   }, [panelMounted, ytMounted, ytRetry]);
 
-  const current = TRACKS.find((t) => t.id === trackId) ?? TRACKS[0];
   const topPlaying = mode === "youtube" ? ytPlaying : playing;
   const currentSaved = ytPlaylist.some((it) => playlistKey(it) === playlistKey(ytSource));
 

@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { brl, type SalesBucket } from "../../lib/stats";
 
 /**
@@ -47,15 +47,21 @@ export default function SalesChart({ data, periodKey, unitLabel }: {
     return best;
   }, [data]);
   const [sel, setSel] = useState<number | null>(null);
-  const active = sel ?? (peakIdx >= 0 ? peakIdx : data.length - 1);
+  // Troca de período/dados: seleção antiga pode apontar para fora do
+  // novo array (ex.: dia 13 -> ano com 5 pontos) e derrubava a tela.
+  useEffect(() => { setSel(null); }, [periodKey, data.length]);
+  const activeRaw = sel ?? (peakIdx >= 0 ? peakIdx : data.length - 1);
+  const active = Math.min(Math.max(activeRaw, 0), Math.max(data.length - 1, 0));
   const innerW = W - padL - padR, innerH = H - padT - padB;
   const x = (i: number) => padL + (data.length > 1 ? (i / (data.length - 1)) * innerW : innerW / 2);
   // Zero fica na base; com venda, teto com respiro p/ o pico não colar.
   const y = (v: number) => padT + innerH * (1 - (max ? (v / max) * 0.92 : 0));
   const pts = data.map((d, i) => ({ x: x(i), y: y(d.value) }));
   const line = smoothPath(pts);
-  const area = `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${H - padB} L ${pts[0].x.toFixed(1)} ${H - padB} Z`;
-  const cur = data[active];
+  const area = pts.length
+    ? `${line} L ${pts[pts.length - 1].x.toFixed(1)} ${H - padB} L ${pts[0].x.toFixed(1)} ${H - padB} Z`
+    : "";
+  const cur = data[active] ?? { key: "empty", label: "", fullLabel: "", value: 0, count: 0 };
   const labelEvery = data.length > 12 ? 2 : 1;
   return (
     <div key={periodKey}>
@@ -86,8 +92,10 @@ export default function SalesChart({ data, periodKey, unitLabel }: {
           })}
           {total > 0 && <path d={area} fill="url(#sales-area-g)" className="sales-area" />}
           {/* Crosshair do ponto selecionado (vertical + horizontal) */}
+          {pts[active] && (<>
           <line x1={pts[active].x} x2={pts[active].x} y1={padT - 8} y2={H - padB} className="sales-guide" />
           <line x1={padL} x2={W - padR} y1={pts[active].y} y2={pts[active].y} className="sales-guide" />
+          </>)}
           {/* Marcador de pico */}
           {peakIdx >= 0 && (
             <g className="sales-peak-tag">
@@ -126,7 +134,7 @@ export default function SalesChart({ data, periodKey, unitLabel }: {
           ))}
         </svg>
         {/* Balão do ponto ativo */}
-        <div className="sales-tip" aria-hidden="true"
+        {pts[active] && (<div className="sales-tip" aria-hidden="true"
           style={{
             left: `${(pts[active].x / W) * 100}%`,
             top: `${(pts[active].y / H) * 100}%`,
@@ -134,7 +142,7 @@ export default function SalesChart({ data, periodKey, unitLabel }: {
           }}>
           <b>{brl(cur.value)}</b>
           <span>{cur.fullLabel}{cur.count ? ` · ${cur.count} venda${cur.count > 1 ? "s" : ""}` : ""}</span>
-        </div>
+        </div>)}
       </div>
       <p className="text-xs text-zinc-500 mt-1.5" aria-live="polite">
         {total > 0

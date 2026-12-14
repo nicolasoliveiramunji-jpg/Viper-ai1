@@ -4,8 +4,7 @@
 // devolve lista vazia + notConfigured (a tela mostra o aviso honesto,
 // sem quebrar).
 import { NextResponse } from "next/server";
-import { getSupabase } from "../../../../lib/supabase";
-import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { getServerAnonSupabase, getServiceSupabase } from "../../../../lib/supabase-server";
 import { SHOP_BUCKET, SHOP_VIDEO_TTL_DAYS } from "../../../../lib/shop";
 
 export const dynamic = "force-dynamic";
@@ -47,10 +46,10 @@ function getBearerToken(req: Request): string {
   return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
 }
 
-export async function GET(req: Request) {
+async function getInner(req: Request) {
   const token = getBearerToken(req);
   if (!token) return json({ error: "Faça login para ver seus vídeos." }, 401);
-  const anon = getSupabase();
+  const anon = getServerAnonSupabase();
   if (!anon) {
     console.error("[shop/videos] notConfigured: cliente anon ausente (NEXT_PUBLIC_SUPABASE_URL/ANON_KEY)");
     return json({ videos: [], notConfigured: true });
@@ -128,4 +127,13 @@ export async function GET(req: Request) {
     retornados: data?.length ?? 0,
   });
   return json({ videos: data ?? [] });
+}
+
+// Erro inesperado vira JSON 500 (nunca página HTML de erro do Next).
+export async function GET(req: Request) {
+  try { return await getInner(req); }
+  catch (e) {
+    console.error("[shop/videos] erro inesperado", e);
+    return NextResponse.json({ error: "Não foi possível carregar seus vídeos agora." }, { status: 500 });
+  }
 }

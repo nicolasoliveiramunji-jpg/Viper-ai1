@@ -121,7 +121,7 @@ export default function DashboardHome() {
           </div>
           <div className="divider my-4" aria-hidden="true" />
           <div className="grid md:grid-cols-3 gap-3 stagger">
-            {topLeads.map((l, i) => { const wa = mobileWa(l.whatsapp); return (
+            {topLeads.map((l) => { const wa = mobileWa(l.whatsapp); return (
               <article key={l.id} className="rounded-2xl border border-white/10 bg-black/30 p-4 flex gap-3 items-start hover-lift transition-colors hover:border-cyan-400/35">
                 <ScoreRing score={l.score as number} size={58} />
                 <div className="min-w-0 flex-1">

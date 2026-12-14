@@ -7,11 +7,16 @@
 import { NextResponse } from "next/server";
 import { getPayment, getPreapproval, isMercadoPagoConfigured } from "../../../../lib/mercadopago";
 
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
+
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
-export async function GET(req: Request) {
+async function getInner(req: Request) {
+  if (rateLimited(`status:${clientIp(req)}`, 30, 60 * 1000)) {
+    return NextResponse.json({ verified: false, error: "Muitas consultas em pouco tempo. Aguarde um instante." }, { status: 429 });
+  }
   if (!isMercadoPagoConfigured()) {
     return NextResponse.json({ verified: false, error: "Mercado Pago não configurado no servidor." }, { status: 503 });
   }
@@ -24,12 +29,10 @@ export async function GET(req: Request) {
     const { ok, data } = await getPreapproval(preapprovalId);
     if (!ok) return NextResponse.json({ verified: false, error: "Não foi possível conferir a assinatura no Mercado Pago." }, { status: 502 });
     const status = String(data?.status ?? "");
+    // Resposta mínima (rota pública): sem e-mail, valor nem datas.
     return NextResponse.json({
-      verified: true, kind: "subscription", plan, preapproval_id: preapprovalId,
+      verified: true, kind: "subscription", plan,
       status, active: status === "authorized",
-      next_payment_date: data?.auto_recurring?.next_payment_date ?? data?.next_payment_date ?? null,
-      // payer_email NÃO é devolvido (auditoria 2026-12-14, M1): rota
-      // pública de status não vaza o e-mail de quem pagou.
     });
   }
   if (paymentId) {
@@ -37,11 +40,18 @@ export async function GET(req: Request) {
     if (!ok) return NextResponse.json({ verified: false, error: "Não foi possível conferir o pagamento no Mercado Pago." }, { status: 502 });
     const status = String(data?.status ?? "");
     return NextResponse.json({
-      verified: true, kind: "one_time", plan, payment_id: paymentId,
+      verified: true, kind: "one_time", plan,
       status, approved: status === "approved",
-      payment_method: data?.payment_method_id ?? data?.payment_type_id ?? null,
-      amount: data?.transaction_amount ?? null,
     });
   }
   return NextResponse.json({ verified: false, error: "Informe payment_id ou preapproval_id." }, { status: 400 });
+}
+
+// Erro inesperado vira JSON 500 (nunca página HTML de erro do Next).
+export async function GET(req: Request) {
+  try { return await getInner(req); }
+  catch (e) {
+    console.error("[app/api/mercadopago/status/route.ts] erro inesperado", e);
+    return NextResponse.json({ error: "Não foi possível verificar o pagamento agora." }, { status: 500 });
+  }
 }

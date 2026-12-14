@@ -6,6 +6,7 @@ import { getSupabase } from "../lib/supabase";
 import { ensureOwnProfile } from "../lib/profile";
 import AuroraMark from "./AuroraMark";
 import { ONBOARDED_KEY } from "../lib/plans";
+import { nextFromLocation } from "../lib/next-path";
 
 // Painel de autenticação da AURORA AI — um painel só para login/criar conta.
 // Login com Google: o provedor Google ESTÁ habilitado no Supabase
@@ -78,7 +79,7 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
     // nem o lista para aprovação). Não trava a entrada se falhar.
     void ensureOwnProfile().catch(() => {});
     setStage("success");
-    setTimeout(() => router.push("/"), 900);
+    setTimeout(() => router.push(nextFromLocation()), 900);
   }
 
   /** Tenta obter uma sessão após o cadastro: sessão do signUp ou login direto. */
@@ -136,7 +137,7 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
       // e nasce aguardando aprovação do dono; vai para / e o
       // OnboardingGate mostra "CONTA EM ANÁLISE".
       say("Conta criada! Aguardando aprovação do dono…", "info");
-      setTimeout(() => router.push("/"), 1200);
+      setTimeout(() => router.push(nextFromLocation()), 1200);
     }
   }
 
@@ -146,7 +147,7 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
     setGoogleBusy(true); setMsg("");
     const { error } = await sb.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo: `${window.location.origin}/` },
+      options: { redirectTo: `${window.location.origin}${nextFromLocation()}` },
     });
     setGoogleBusy(false);
     if (error) {
@@ -180,7 +181,11 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
 
   function switchMode(next: Mode) {
     setMode(next);
-    try { window.history.replaceState(null, "", next === "signup" ? "/cadastro" : "/login"); } catch { /* URL é cosmética aqui */ }
+    try {
+      const dest = nextFromLocation();
+      const qs = dest !== "/" ? `?next=${encodeURIComponent(dest)}` : "";
+      window.history.replaceState(null, "", (next === "signup" ? "/cadastro" : "/login") + qs);
+    } catch { /* URL é cosmética aqui */ }
     setMsg("");
     setStage("form");
   }

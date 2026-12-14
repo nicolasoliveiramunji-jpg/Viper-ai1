@@ -8,6 +8,7 @@ import { requireApprovedUser } from "../../../../lib/server-auth";
 import { SITES_BUCKET } from "../../../../lib/sites";
 import { extForImageType, sniffImage } from "../../../../lib/image-sniff";
 import { randomPathSuffix } from "../../../../lib/server-random";
+import { hasActivePaidPlan } from "../../../../lib/trial-shared";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -29,6 +30,12 @@ export async function POST(req: Request) {
   const auth = await requireApprovedUser(req);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const { uid, isOwner, sb } = auth.user;
+  if (!isOwner && !hasActivePaidPlan(auth.user)) {
+    return NextResponse.json({
+      error: "Fotos de cardápio são recurso de plano ativo. Assine um plano para montar seu cardápio digital.",
+      code: "paywall",
+    }, { status: 403 });
+  }
 
   let body: any = null;
   try { body = await req.json(); } catch {

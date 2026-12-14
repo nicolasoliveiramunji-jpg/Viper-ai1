@@ -11,6 +11,8 @@ import {
   createPreapproval, createVitalicioPreference, getBaseUrl,
   isMercadoPagoConfigured, mpErrorMessage, type RecurringPlanId,
 } from "../../../../lib/mercadopago";
+import { requireApprovedUser } from "../../../../lib/server-auth";
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -18,6 +20,16 @@ export const runtime = "nodejs";
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function POST(req: Request) {
+  // Checkout MP cria cobrança de verdade na conta do dono: exige
+  // login aprovado e o e-mail tem que ser o da própria conta (sem
+  // isto, qualquer um criava assinaturas/preferências em nome de
+  // terceiros e queimava a conta MP).
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (rateLimited(`mp-checkout:user:${auth.user.uid}`, 10, 60 * 60 * 1000) ||
+      rateLimited(`mp-checkout:ip:${clientIp(req)}`, 20, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: "Muitas tentativas de checkout. Aguarde um pouco e tente de novo." }, { status: 429 });
+  }
   let body: { planId?: string; email?: string };
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Corpo inválido." }, { status: 400 }); }
   const planId = body.planId as PlanId | undefined;
@@ -25,6 +37,9 @@ export async function POST(req: Request) {
   const plan = PLANS.find((p) => p.id === planId);
   if (!plan) return NextResponse.json({ error: "Plano inválido." }, { status: 400 });
   if (!EMAIL_RE.test(email)) return NextResponse.json({ error: "Informe um e-mail válido — é ele que o Mercado Pago usa para a cobrança." }, { status: 400 });
+  if (!auth.user.email || email !== auth.user.email.trim().toLowerCase()) {
+    return NextResponse.json({ error: "Use o e-mail da sua conta da AURORA AI para a cobrança — é ele que vincula o pagamento ao seu plano." }, { status: 403 });
+  }
 
   if (!isMercadoPagoConfigured()) {
     return NextResponse.json({

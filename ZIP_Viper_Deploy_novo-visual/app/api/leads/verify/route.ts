@@ -20,8 +20,8 @@
 // ser o dono (profiles.role = 'owner'). Sem token, 401; lead de
 // outra conta, 403.
 import { NextResponse } from "next/server";
-import { getSupabase } from "../../../../lib/supabase";
-import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { requireApprovedUser } from "../../../../lib/server-auth";
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
 import {
   fetchWebsiteHtml,
   parseWebsiteVerification,
@@ -31,42 +31,38 @@ import {
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-function getBearerToken(req: Request): string {
-  const h = req.headers.get("authorization") ?? "";
-  return h.startsWith("Bearer ") ? h.slice(7).trim() : "";
-}
-
 export async function POST(req: Request) {
-  // (a) Autenticação: Bearer token validado no Supabase (chave anon) —
-  // mesmo padrão de /api/groups/save e /api/sites/publish.
-  const token = getBearerToken(req);
-  if (!token) {
-    return NextResponse.json({ ok: false, error: "Faça login para verificar o site do lead." }, { status: 401 });
+  // Auth completa: login + conta APROVADA (dono sempre). Antes só
+  // conferia o token — conta pendente/bloqueada verificava sites e
+  // gastava rede do servidor.
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) {
+    return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
   }
-  const anon = getSupabase();
-  if (!anon) {
-    return NextResponse.json({ ok: false, error: "Supabase não configurado no servidor." }, { status: 502 });
-  }
-  const { data: userData, error: userError } = await anon.auth.getUser(token);
-  const uid = userData?.user?.id;
-  if (userError || !uid) {
-    return NextResponse.json({ ok: false, error: "Sessão inválida ou expirada. Faça login de novo." }, { status: 401 });
+  const { uid, isOwner, sb } = auth.user;
+  if (
+    rateLimited(`leads-verify:user:${uid}`, 20, 60 * 60 * 1000) ||
+    rateLimited(`leads-verify:ip:${clientIp(req)}`, 40, 60 * 60 * 1000)
+  ) {
+    return NextResponse.json(
+      { ok: false, error: "Muitas verificações em pouco tempo. Aguarde um pouco e tente de novo." },
+      { status: 429 },
+    );
   }
 
+  // Corpo com prazo: cliente lento segurando o body não trava a rota.
   let body: any = null;
   try {
-    body = await req.json();
+    body = await Promise.race([
+      req.json(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("timeout")), 5_000)),
+    ]);
   } catch {
     return NextResponse.json({ ok: false, error: "Corpo inválido — esperado { leadId }." }, { status: 400 });
   }
-  const leadId = typeof body?.leadId === "string" ? body.leadId.trim() : "";
+  const leadId = typeof body?.leadId === "string" ? body.leadId.trim().slice(0, 64) : "";
   if (!leadId) {
     return NextResponse.json({ ok: false, error: "leadId é obrigatório." }, { status: 400 });
-  }
-
-  const sb = getServiceSupabase();
-  if (!sb) {
-    return NextResponse.json({ ok: false, error: "Supabase não configurado no servidor." }, { status: 502 });
   }
 
   const { data, error } = await sb
@@ -75,7 +71,8 @@ export async function POST(req: Request) {
     .eq("id", leadId)
     .limit(1);
   if (error) {
-    return NextResponse.json({ ok: false, error: `Erro ao ler o lead: ${error.message}` }, { status: 502 });
+    console.error("[leads/verify] leitura falhou", { message: error.message });
+    return NextResponse.json({ ok: false, error: "Não foi possível ler o lead agora. Tente de novo em instantes." }, { status: 502 });
   }
   const row = (data ?? [])[0] as any;
   if (!row) {
@@ -87,11 +84,8 @@ export async function POST(req: Request) {
   // rota usa service_role (que ignora o RLS), o vínculo é conferido
   // aqui: só o dono do lead — ou o dono da Aurora (role owner) — pode
   // verificar. Lead sem user_id (legado) só o dono verifica.
-  if (row.user_id !== uid) {
-    const { data: profile } = await sb.from("profiles").select("role").eq("id", uid).single();
-    if ((profile as any)?.role !== "owner") {
-      return NextResponse.json({ ok: false, error: "Esse lead não pertence à sua conta." }, { status: 403 });
-    }
+  if (row.user_id !== uid && !isOwner) {
+    return NextResponse.json({ ok: false, error: "Esse lead não pertence à sua conta." }, { status: 403 });
   }
   const websiteRaw = typeof row.website === "string" ? row.website.trim() : "";
   if (!websiteRaw) {
@@ -119,7 +113,8 @@ export async function POST(req: Request) {
   if (verified.instagram && !row.instagram) {
     const { error: instaError } = await sb.from("leads").update({ instagram: verified.instagram }).eq("id", leadId);
     if (instaError) {
-      return NextResponse.json({ ok: false, error: `Verificação feita, mas não consegui gravar: ${instaError.message}` }, { status: 502 });
+      console.error("[leads/verify] gravar instagram falhou", { message: instaError.message });
+      return NextResponse.json({ ok: false, error: "Verificação feita, mas não consegui gravar agora. Tente de novo." }, { status: 502 });
     }
   }
 

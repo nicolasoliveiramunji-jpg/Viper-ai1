@@ -14,11 +14,16 @@ import { NextResponse } from "next/server";
 import { getSunizeSubscription, getSunizeTransaction, hasSunizeApiCredentials } from "../../../../lib/sunize";
 import { findConfirmedSunizePayment } from "../../../../lib/supabase-server";
 
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
+
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
-export async function GET(req: Request) {
+async function getInner(req: Request) {
+  if (rateLimited(`status:${clientIp(req)}`, 30, 60 * 1000)) {
+    return NextResponse.json({ verified: false, error: "Muitas consultas em pouco tempo. Aguarde um instante." }, { status: 429 });
+  }
   const url = new URL(req.url);
   const transactionId = url.searchParams.get("transaction_id") ?? url.searchParams.get("transactionId") ?? "";
   const subscriptionId = url.searchParams.get("subscription_id") ?? url.searchParams.get("subscriptionId") ?? "";
@@ -39,10 +44,10 @@ export async function GET(req: Request) {
       const { ok, data } = await getSunizeTransaction(txnId);
       if (ok && data && typeof data?.status === "string") {
         const status = String(data.status);
+        // Resposta mínima: sem valor/método/ids (rota pública).
         return NextResponse.json({
           verified: true, gateway: "sunize", kind: plan === "vitalicio" ? "one_time" : "subscription",
-          plan, transaction_id: txnId, status, approved: status === "AUTHORIZED", active: status === "AUTHORIZED",
-          payment_method: data?.payment_method ?? null, amount: data?.amount ?? null,
+          plan, status, approved: status === "AUTHORIZED", active: status === "AUTHORIZED",
         });
       }
     }
@@ -52,8 +57,7 @@ export async function GET(req: Request) {
         const status = String(data.status);
         return NextResponse.json({
           verified: true, gateway: "sunize", kind: "subscription",
-          plan, subscription_id: subId, status, approved: status === "ACTIVE", active: status === "ACTIVE",
-          payment_method: data?.payment_method ?? null, amount: data?.amount ?? null,
+          plan, status, approved: status === "ACTIVE", active: status === "ACTIVE",
         });
       }
     }
@@ -70,7 +74,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       verified: true, gateway: "sunize", source: "webhook",
       kind: plan === "vitalicio" ? "one_time" : "subscription",
-      plan: found.plan ?? plan, transaction_id: found.transactionId ?? txnId, subscription_id: found.subscriptionId ?? subId,
+      plan: found.plan ?? plan,
       status: found.status, approved: true, active: true,
     });
   }
@@ -81,4 +85,13 @@ export async function GET(req: Request) {
       ? "Pagamento não encontrado/confirmado na Sunize ainda."
       : "Pagamento ainda não confirmado pelo webhook da Sunize (verifique se o webhook está configurado na credencial).",
   }, { status: 404 });
+}
+
+// Erro inesperado vira JSON 500 (nunca página HTML de erro do Next).
+export async function GET(req: Request) {
+  try { return await getInner(req); }
+  catch (e) {
+    console.error("[app/api/sunize/status/route.ts] erro inesperado", e);
+    return NextResponse.json({ error: "Não foi possível verificar o pagamento agora." }, { status: 500 });
+  }
 }

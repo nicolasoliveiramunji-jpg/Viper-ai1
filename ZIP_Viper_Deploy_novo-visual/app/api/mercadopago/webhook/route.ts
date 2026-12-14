@@ -11,7 +11,8 @@
 // verificar, mas com verified:false e sem gravar aprovação.
 import { NextResponse } from "next/server";
 import { getPayment, getPreapproval, isMercadoPagoConfigured, verifyWebhookSignature } from "../../../../lib/mercadopago";
-import { recordMpPayment } from "../../../../lib/supabase-server";
+import { getServiceSupabase, recordMpPayment } from "../../../../lib/supabase-server";
+import { PLANS } from "../../../../lib/plans";
 import { activatePlanForPayer } from "../../../../lib/admin-server";
 import type { PlanId } from "../../../../lib/plans";
 
@@ -24,6 +25,66 @@ function planFromExternalReference(ref: unknown): string {
     if (m) return m[1];
   }
   return "";
+}
+
+/**
+ * Plano pelo VALOR cobrado (conferido na API do MP): os preços são
+ * únicos por plano (97/147/997/297). A referência externa é montada
+ * por quem chama o checkout e NÃO pode elevar o plano — divergência
+ * entre referência e valor = vale o valor (logado).
+ */
+function planFromAmount(amount: unknown): string {
+  if (typeof amount !== "number" || !Number.isFinite(amount)) return "";
+  return PLANS.find((pl) => pl.price === Math.round(amount * 100) / 100)?.id ?? "";
+}
+
+/**
+ * Reserva quando o valor não vem no payload (assinatura criada a
+ * partir de preapproval_plan): o `reason`/`metadata.plan` foram
+ * gravados pelo NOSSO servidor na criação e voltam da API do MP —
+ * não são editáveis por quem paga. A referência externa, essa sim
+ * montável por quem chama, nunca decide o plano.
+ */
+function planFromServerFields(data: any): string {
+  const meta = data?.metadata?.plan;
+  if (typeof meta === "string" && PLANS.some((pl) => pl.id === meta)) return meta;
+  const reason = typeof data?.reason === "string" ? data.reason.toLowerCase() : "";
+  if (reason.includes("vital")) return "vitalicio";
+  if (reason.includes("trimestral")) return "trimestral";
+  if (reason.includes("anual")) return "anual";
+  if (reason.includes("mensal")) return "mensal";
+  return "";
+}
+
+function resolvePlan(externalRef: unknown, amount: unknown, ctx: string, data?: any): string {
+  const byAmount = planFromAmount(amount) || planFromServerFields(data);
+  const byRef = planFromExternalReference(externalRef);
+  if (byAmount && byRef && byAmount !== byRef) {
+    console.warn("[mercadopago webhook] referência diverge do valor — vale o valor", { ctx, byRef, byAmount });
+  }
+  return byAmount;
+}
+
+/**
+ * Deduplicação: o MP re-entrega notificações. Pagamento/assinatura
+ * já gravado como aprovado/autorizado não ativa de novo (nem grava
+ * duplicado). null = consulta falhou (fail-closed: 500 p/ retry).
+ */
+async function alreadyRecorded(column: "mp_payment_id" | "mp_preapproval_id", id: string): Promise<boolean | null> {
+  try {
+    const sb = getServiceSupabase();
+    if (!sb) return false;
+    const { data, error } = await sb
+      .from("payments").select("id")
+      .eq("gateway", "mercadopago")
+      .in("status", ["approved", "authorized", "paid"])
+      .eq(column, id)
+      .limit(1);
+    if (error) return null;
+    return !!data && data.length > 0;
+  } catch {
+    return null;
+  }
 }
 
 export async function POST(req: Request) {
@@ -50,8 +111,14 @@ export async function POST(req: Request) {
     dataId,
   });
   const secretConfigured = !!process.env.MERCADO_PAGO_WEBHOOK_SECRET;
-  // Com segredo configurado, assinatura inválida = não confiar.
-  if (secretConfigured && !signatureOk) {
+  // FAIL-CLOSED: sem MERCADO_PAGO_WEBHOOK_SECRET não há como provar
+  // a origem da notificação — nada é gravado nem ativado (antes, sem
+  // segredo, qualquer POST com um data.id válido ativava plano).
+  if (!secretConfigured) {
+    console.warn("[mercadopago webhook] sem MERCADO_PAGO_WEBHOOK_SECRET — recusado (fail-closed)", { type, dataId });
+    return NextResponse.json({ received: true, verified: false, error: "webhook sem segredo configurado no servidor" });
+  }
+  if (!signatureOk) {
     console.warn("[mercadopago webhook] assinatura x-signature inválida", { type, dataId });
     return NextResponse.json({ received: true, verified: false, error: "assinatura inválida" });
   }
@@ -60,9 +127,15 @@ export async function POST(req: Request) {
     if (type === "payment" || type === "merchant_order") {
       const { ok, data } = await getPayment(dataId);
       if (!ok) return NextResponse.json({ received: true, verified: false, error: "pagamento não encontrado na API do Mercado Pago" });
-      const plan = planFromExternalReference(data?.external_reference) || "";
+      const plan = resolvePlan(data?.external_reference, data?.transaction_amount, "payment", data);
+      if (String(data?.status) === "approved") {
+        const dup = await alreadyRecorded("mp_payment_id", String(data?.id ?? dataId));
+        if (dup === null) return NextResponse.json({ received: true, verified: true, signatureOk, error: "falha ao verificar duplicidade" }, { status: 500 });
+        if (dup) return NextResponse.json({ received: true, verified: true, signatureOk, kind: "payment", status: data?.status, duplicate: true });
+        if (!plan) console.warn("[mercadopago webhook] pagamento aprovado sem plano pelo valor — registrado unknown, sem ativação", { id: dataId, amount: data?.transaction_amount });
+      }
       const saved = await recordMpPayment({
-        plan, kind: plan === "vitalicio" ? "one_time" : "subscription",
+        plan: plan || "unknown", kind: plan === "vitalicio" ? "one_time" : "subscription",
         status: String(data?.status ?? "unknown"),
         mpPaymentId: String(data?.id ?? dataId),
         mpPreapprovalId: data?.preapproval_id ? String(data.preapproval_id) : null,
@@ -88,9 +161,15 @@ export async function POST(req: Request) {
     if (type === "subscription_preapproval" || type === "subscription_authorized_payment" || type === "preapproval") {
       const { ok, data } = await getPreapproval(dataId);
       if (!ok) return NextResponse.json({ received: true, verified: false, error: "assinatura não encontrada na API do Mercado Pago" });
-      const plan = planFromExternalReference(data?.external_reference) || "";
+      const plan = resolvePlan(data?.external_reference, data?.auto_recurring?.transaction_amount, "preapproval", data);
+      if (String(data?.status) === "authorized") {
+        const dup = await alreadyRecorded("mp_preapproval_id", String(data?.id ?? dataId));
+        if (dup === null) return NextResponse.json({ received: true, verified: true, signatureOk, error: "falha ao verificar duplicidade" }, { status: 500 });
+        if (dup) return NextResponse.json({ received: true, verified: true, signatureOk, kind: "subscription", status: data?.status, duplicate: true });
+        if (!plan) console.warn("[mercadopago webhook] assinatura autorizada sem plano pelo valor — unknown, sem ativação", { id: dataId });
+      }
       const saved = await recordMpPayment({
-        plan, kind: "subscription",
+        plan: plan || "unknown", kind: "subscription",
         status: String(data?.status ?? "unknown"),
         mpPreapprovalId: String(data?.id ?? dataId),
         externalReference: typeof data?.external_reference === "string" ? data.external_reference : null,

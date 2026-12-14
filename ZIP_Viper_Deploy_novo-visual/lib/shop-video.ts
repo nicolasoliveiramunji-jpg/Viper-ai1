@@ -171,7 +171,7 @@ const IMAGE_TIMEOUT_MS = 70_000;
 
 export type ShopScenesSource = "upload" | "stock-video" | "ai" | "stock" | "photo";
 
-function scenePrompts(name: string, hook?: string, personId: ShopPersonId = "any", scenarioId: ShopScenarioId = "any"): string[] {
+function scenePrompts(name: string, _hook?: string, personId: ShopPersonId = "any", scenarioId: ShopScenarioId = "any"): string[] {
   const person = shopPerson(personId);
   const scenario = shopScenario(scenarioId);
   const who = person.id === "man" ? "A happy young Brazilian man" : person.id === "woman" ? "A happy young Brazilian woman" : "A happy young Brazilian person";

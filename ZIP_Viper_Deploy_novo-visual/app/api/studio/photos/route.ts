@@ -38,11 +38,11 @@ import http from "node:http";
 import https from "node:https";
 import net from "node:net";
 import zlib from "node:zlib";
-import { getSupabase } from "../../../../lib/supabase";
-import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { getServerAnonSupabase, getServiceSupabase } from "../../../../lib/supabase-server";
 import { SITES_BUCKET } from "../../../../lib/sites";
 import { sniffImage } from "../../../../lib/image-sniff";
 import { randomPathSuffix } from "../../../../lib/server-random";
+import { trialState } from "../../../../lib/trial-server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -544,7 +544,7 @@ export async function POST(req: Request) {
 
   const token = getBearerToken(req);
   if (!token) return NextResponse.json({ error: "Faça login para adicionar fotos ao site." }, { status: 401 });
-  const anon = getSupabase();
+  const anon = getServerAnonSupabase();
   if (!anon) return NextResponse.json({ error: "Serviço indisponível no momento. Tente de novo em instantes." }, { status: 503 });
   const { data: userData, error: userError } = await anon.auth.getUser(token);
   const uid = userData?.user?.id;
@@ -562,11 +562,19 @@ export async function POST(req: Request) {
   if (profileError || !profile) {
     return NextResponse.json({ error: "Sem perfil no sistema. Fale com o dono da AURORA AI para liberar sua conta." }, { status: 403 });
   }
+  const isOwner = profile.role === "owner";
   const planActive =
-    profile.role === "owner" || profile.plan === "vitalicio" ||
+    isOwner || profile.plan === "vitalicio" ||
     (typeof profile.plan_expires_at === "string" && new Date(profile.plan_expires_at).getTime() > Date.now());
-  if (profile.status !== "active" || !planActive) {
-    return NextResponse.json({ error: "Sua conta precisa estar aprovada e com plano ativo para adicionar fotos." }, { status: 403 });
+  // Hub de fotos liberado durante o teste grátis (conta aprovada sem
+  // plano monta o site do teste com fotos de verdade); os tetos
+  // diários por modo continuam valendo. Dono nunca é travado por status.
+  let trialHub = false;
+  if (!isOwner && profile.status === "active" && !planActive) {
+    trialHub = (await trialState(sb, uid)) !== null;
+  }
+  if (!isOwner && (profile.status !== "active" || (!planActive && !trialHub))) {
+    return NextResponse.json({ error: "Sua conta precisa estar aprovada para adicionar fotos. Com plano ativo (ou no teste grátis) o hub de fotos libera." }, { status: 403 });
   }
   if (!(process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").trim()) {
     return NextResponse.json({ error: "Armazenamento de fotos ainda não configurado. Peça ao dono para configurá-lo." }, { status: 503 });
@@ -590,7 +598,13 @@ export async function POST(req: Request) {
     if (bytes.length === 0 || bytes.length > MAX_UPLOAD_BYTES) {
       return NextResponse.json({ error: "Essa foto é grande demais (limite de 2,5 MB). Tente uma menor." }, { status: 400 });
     }
-    const url = await uploadPhoto(bytes, m[1], "");
+    // Magic bytes obrigatórios: vale o tipo DETECTADO, nunca o
+    // declarado no data URL (polyglot HTML/imagem não entra no bucket).
+    const sniffed = sniffImage(bytes);
+    if (!sniffed) {
+      return NextResponse.json({ error: "Envie uma imagem JPG, PNG ou WebP de verdade." }, { status: 400 });
+    }
+    const url = await uploadPhoto(bytes, sniffed, "");
     if (!url) return NextResponse.json({ error: "Não foi possível subir a foto agora. Tente de novo em instantes." }, { status: 502 });
     return NextResponse.json({ url });
   }

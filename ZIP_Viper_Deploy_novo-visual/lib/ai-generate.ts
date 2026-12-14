@@ -134,12 +134,6 @@ export const AI_GENERATE_TIMEOUT_MS = AI_MODEL_SETTINGS[AI_MODEL].timeoutMs;
  */
 export const AI_GENERATE_TOTAL_BUDGET_MS = 180_000;
 /**
- * Reserva do último Gemini (Hydrogen), usada nos cálculos legados
- * de fatia; o escalonador atual reserva por modelo restante.
- */
-const AI_FALLBACK_RESERVE_MS = AI_MODEL_SETTINGS[AI_FALLBACK_MODEL].timeoutMs;
-
-/**
  * Fatia de cada modelo Gemini conforme AI_MODEL_SETTINGS.
  */
 function sliceMsFor(model: string, _backupEnabled: boolean): number {
@@ -1753,8 +1747,8 @@ export function generatedHtmlAnimationIssues(html: string, input: AiGenerateInpu
 
 
 /**
- * Chama o Gemini (fetch puro, sem dependência nova). A chave vai como
- * query param, conforme a API do Gemini. Timeout via AbortController.
+ * Chama o Gemini (fetch puro, sem dependência nova). A chave vai no
+ * header x-goog-api-key (nunca na URL). Timeout via AbortController.
  * O modelo é parâmetro: a cadeia quality-first tenta o mais forte e só
  * cai para os próximos em erro/cota. Devolve texto + finishReason para
  * o chamador distinguir truncamento (MAX_TOKENS) de outros defeitos.
@@ -1775,10 +1769,11 @@ export async function callGemini(
   let res: Response;
   try {
     res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        // Chave no header x-goog-api-key, nunca na query (URL vaza em log/proxy).
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify({
           contents: [{ parts: [{ text: prompt }] }],
           generationConfig: {
@@ -2121,10 +2116,14 @@ export function shouldRetryProvider503(args: {
 export async function generateSiteHtml(
   apiKey: string,
   inputRaw: AiGenerateInput,
-  openRouterApiKey?: string
+  openRouterApiKey?: string,
+  opts?: { budgetMs?: number; models?: readonly string[] }
 ): Promise<{ html: string; model: string }> {
   const input = sanitizeAiGenerateInput(inputRaw);
-  const deadline = Date.now() + AI_GENERATE_TOTAL_BUDGET_MS;
+  // Caminho barato (teste sem cadastro): orçamento curto + 1 modelo,
+  // sem queimar a cadeia inteira nem a reserva por visitante anônimo.
+  const chain = opts?.models?.length ? opts.models : AI_MODEL_CHAIN;
+  const deadline = Date.now() + (opts?.budgetMs ?? AI_GENERATE_TOTAL_BUDGET_MS);
   const backupKey = (openRouterApiKey ?? "").trim();
   const backupEnabled = backupKey.length > 0;
   const backupReserveMs = backupEnabled ? AI_BACKUP_RESERVE_MS : 0;
@@ -2145,12 +2144,12 @@ export async function generateSiteHtml(
   };
   const remainingMs = () => deadline - Date.now();
 
-  for (let modelIndex = 0; modelIndex < AI_MODEL_CHAIN.length; modelIndex++) {
-    const model = AI_MODEL_CHAIN[modelIndex];
+  for (let modelIndex = 0; modelIndex < chain.length; modelIndex++) {
+    const model = chain[modelIndex];
     const modelTimeout = sliceMsFor(model, backupEnabled);
     const laterReserveMs =
       backupReserveMs +
-      AI_MODEL_CHAIN.slice(modelIndex + 1).reduce(
+      chain.slice(modelIndex + 1).reduce(
         (sum, later) => sum + Math.min(25_000, sliceMsFor(later, backupEnabled)),
         0
       );
@@ -2208,7 +2207,7 @@ export async function generateSiteHtml(
         reasonCodes: validated.reasonCodes,
       });
       attempt++;
-      const isLastGemini = modelIndex === AI_MODEL_CHAIN.length - 1;
+      const isLastGemini = modelIndex === chain.length - 1;
       if (
         isLastGemini &&
         !contentRetryUsed &&

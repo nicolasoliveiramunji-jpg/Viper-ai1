@@ -128,9 +128,23 @@ export function getBaseUrl(req: Request): string {
   const env = process.env.NEXT_PUBLIC_SITE_URL;
   if (env) return env.replace(/\/$/, "");
   const h = new Headers(req.headers);
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const proto = h.get("x-forwarded-proto") ?? "https";
-  return host ? `${proto}://${host}` : "";
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(",")[0].trim().toLowerCase();
+  // Host allowlist: x-forwarded-host é controlado por quem chama —
+  // sem isto, um Host forjado vira back_url/notification_url do
+  // gateway apontando para domínio do atacante. Só *.vercel.app,
+  // localhost (dev) ou hosts listados em ALLOWED_HOSTS (domínio
+  // próprio, separado por vírgula). Fora da lista: "" (o chamador
+  // responde erro em vez de montar URL com host não confiável).
+  const allowed = (process.env.ALLOWED_HOSTS ?? "")
+    .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const hostname = host.replace(/:\d+$/, "");
+  const ok =
+    /^[a-z0-9-]+\.vercel\.app$/.test(hostname) ||
+    hostname === "localhost" || hostname === "127.0.0.1" ||
+    allowed.includes(hostname) || allowed.includes(host);
+  if (!ok) return "";
+  const proto = hostname === "localhost" || hostname === "127.0.0.1" ? "http" : "https";
+  return `${proto}://${host}`;
 }
 
 /** Referência externa do pedido: viper-sunize:<plano>:<timestamp>:<aleatório>.
@@ -189,7 +203,7 @@ async function sunizeApiGet(path: string): Promise<{ ok: boolean; status: number
   const headers = sunizeApiHeaders();
   if (!headers) return { ok: false, status: 503, data: { message: "Sunize API não configurada" } };
   try {
-    const res = await fetch(`${SUNIZE_API}${path}`, { headers });
+    const res = await fetch(`${SUNIZE_API}${path}`, { headers, signal: AbortSignal.timeout(10_000) });
     const data: any = await res.json().catch(() => null);
     return { ok: res.ok, status: res.status, data };
   } catch (e) {
@@ -217,6 +231,7 @@ export async function cancelSunizeSubscription(subscriptionId: string): Promise<
     const res = await fetch(`${SUNIZE_API}/subscriptions/${encodeURIComponent(subscriptionId)}/cancel`, {
       method: "POST",
       headers,
+      signal: AbortSignal.timeout(10_000),
     });
     const data: any = await res.json().catch(() => null);
     return { ok: res.ok, status: res.status, data };

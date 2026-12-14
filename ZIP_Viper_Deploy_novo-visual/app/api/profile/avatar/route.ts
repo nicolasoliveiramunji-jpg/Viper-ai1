@@ -10,6 +10,7 @@ import { NextResponse } from "next/server";
 import { requireApprovedUser } from "../../../../lib/server-auth";
 import { extForImageType, sniffImage } from "../../../../lib/image-sniff";
 import { randomPathSuffix } from "../../../../lib/server-random";
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -29,6 +30,10 @@ export async function POST(req: Request) {
   const auth = await requireApprovedUser(req);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const { uid, sb } = auth.user;
+  if (rateLimited(`avatar:user:${uid}`, 10, 60 * 60 * 1000) ||
+      rateLimited(`avatar:ip:${clientIp(req)}`, 30, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: "Muitas trocas de foto em pouco tempo. Aguarde um pouco e tente de novo." }, { status: 429 });
+  }
 
   let body: any = null;
   try {
@@ -70,6 +75,7 @@ export async function POST(req: Request) {
     await sb.storage.from(BUCKET).remove([path]).catch(() => null);
     return NextResponse.json({ error: "Não foi possível gerar o link da foto." }, { status: 502 });
   }
+  const { data: prevProfile } = await sb.from("profiles").select("avatar_url").eq("id", uid).single();
   const { error: updateError } = await sb.from("profiles").update({ avatar_url: url }).eq("id", uid);
   if (updateError) {
     await sb.storage.from(BUCKET).remove([path]).catch(() => null);
@@ -78,6 +84,14 @@ export async function POST(req: Request) {
     }
     console.error("[profile/avatar] update falhou", { message: updateError.message });
     return NextResponse.json({ error: "Não foi possível salvar a foto no perfil." }, { status: 502 });
+  }
+  // Apaga a foto antiga (só arquivo nosso) para não acumular no bucket.
+  const old = typeof (prevProfile as any)?.avatar_url === "string" ? (prevProfile as any).avatar_url : "";
+  const marker = `/object/public/${BUCKET}/avatars/${uid}/`;
+  const idx = old.indexOf(marker);
+  if (idx >= 0) {
+    const oldPath = `avatars/${uid}/${old.slice(idx + marker.length)}`;
+    if (oldPath !== path) await sb.storage.from(BUCKET).remove([oldPath]).catch(() => null);
   }
   return NextResponse.json({ avatarUrl: url });
 }

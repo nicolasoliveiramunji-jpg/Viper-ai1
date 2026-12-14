@@ -1,7 +1,7 @@
 "use client";
 // Teste grátis SEM cadastro: gera 1 prévia de site pra pessoa ver como é.
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NICHE_GROUPS } from "../../lib/niches";
 
 export default function TestePage() {
@@ -13,6 +13,29 @@ export default function TestePage() {
   const [html, setHtml] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
+
+  // Rascunho guardado na sessão: cadastrar/entrar não perde a prévia
+  // nem os dados — o Studio abre preenchido depois do cadastro.
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem("aurora-teste-draft");
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (typeof d?.name === "string") setName(d.name);
+      if (typeof d?.niche === "string" && d.niche) setNiche(d.niche);
+      if (typeof d?.city === "string") setCity(d.city);
+      if (typeof d?.whatsapp === "string") setWhatsapp(d.whatsapp);
+      if (typeof d?.html === "string" && d.html) setHtml(d.html);
+    } catch { /* sem rascunho legível: começa limpo */ }
+  }, []);
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        "aurora-teste-draft",
+        JSON.stringify({ name, niche, city, whatsapp, html: html.slice(0, 400_000) }),
+      );
+    } catch { /* storage cheio/indisponível: segue sem guardar */ }
+  }, [name, niche, city, whatsapp, html]);
 
   async function generate() {
     if (!name.trim()) { setError("Coloca o nome da empresa pra gerar."); return; }
@@ -73,8 +96,8 @@ export default function TestePage() {
             <h2 className="text-xl font-black text-white">Sua prévia está pronta</h2>
             <p className="text-zinc-300">Cadastra grátis pra publicar esse site, buscar empresas sem site e vender.</p>
             <div className="flex flex-wrap items-center justify-center gap-3">
-              <Link href="/cadastro" className="btn btn-shine inline-flex min-h-[52px] items-center justify-center px-8">Se cadastrar grátis</Link>
-              <Link href="/login" className="inline-flex min-h-[52px] items-center justify-center rounded-full border border-cyan-400/40 px-8 font-bold text-cyan-200">Entrar</Link>
+              <Link href="/cadastro?next=/studio" className="btn btn-shine inline-flex min-h-[52px] items-center justify-center px-8">Se cadastrar grátis</Link>
+              <Link href="/login?next=/studio" className="inline-flex min-h-[52px] items-center justify-center rounded-full border border-cyan-400/40 px-8 font-bold text-cyan-200">Entrar</Link>
             </div>
           </div>
         </div>

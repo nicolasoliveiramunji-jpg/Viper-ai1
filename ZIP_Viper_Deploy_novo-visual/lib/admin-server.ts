@@ -4,8 +4,7 @@
 // (localStorage, botão "Sou o dono", etc.) é confiado. Todas as rotas
 // /api/admin/* chamam requireOwner() antes de qualquer ação.
 // Nunca importar este arquivo em componente cliente (usa service_role).
-import { getSupabase } from "./supabase";
-import { getServiceSupabase } from "./supabase-server";
+import { getServerAnonSupabase, getServiceSupabase } from "./supabase-server";
 import { computePlanExpiry, planStatus, type PlanStatus } from "./plan-expiry";
 import type { PlanId } from "./plans";
 import { cleanSearch } from "./validation";
@@ -127,7 +126,7 @@ export async function requireOwner(req: Request): Promise<{ userId: string; emai
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   if (!token) throw new AdminError(401, "Faça login para acessar o Painel do Dono.");
 
-  const anon = getSupabase();
+  const anon = getServerAnonSupabase();
   if (!anon) throw new AdminError(503, "Supabase não configurado no servidor.");
   const { data, error } = await anon.auth.getUser(token);
   if (error || !data?.user) throw new AdminError(401, "Sessão inválida ou expirada. Faça login de novo.");
@@ -171,6 +170,7 @@ export async function requireOwner(req: Request): Promise<{ userId: string; emai
     if (url && anonKey) {
       const { createClient } = await import("@supabase/supabase-js");
       const authed = createClient(url, anonKey, {
+        auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
         global: { headers: { Authorization: `Bearer ${token}` } },
       });
       const { data: ownProfile, error: ownError } = await authed

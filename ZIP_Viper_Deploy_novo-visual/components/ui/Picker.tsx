@@ -28,6 +28,7 @@ export default function Picker({
   maxRender?: number;
 }) {
   const [open, setOpen] = useState(false);
+  const [flipUp, setFlipUp] = useState(false);
   const [query, setQuery] = useState("");
   const [highlight, setHighlight] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -52,6 +53,14 @@ export default function Picker({
 
   useEffect(() => {
     if (!open) return;
+    // Perto do fim da tela o painel abre para CIMA (senão corta).
+    try {
+      const rect = rootRef.current?.getBoundingClientRect();
+      if (rect) {
+        const below = window.innerHeight - rect.bottom;
+        setFlipUp(below < 380 && rect.top > below);
+      }
+    } catch { setFlipUp(false); }
     setQuery("");
     setHighlight(Math.max(0, options.findIndex(o => o.value === value)));
     const t = setTimeout(() => inputRef.current?.focus(), 30);
@@ -101,7 +110,7 @@ export default function Picker({
         <span className={`aurora-picker-chevron${open ? " open" : ""}`} aria-hidden="true">▾</span>
       </button>
       {open && (
-        <div className="aurora-picker-panel" role="listbox" aria-label={ariaLabel}>
+        <div className={`aurora-picker-panel${flipUp ? " flip-up" : ""}`} role="listbox" aria-label={ariaLabel}>
           {searchable && (
             <div className="aurora-picker-search">
               <span aria-hidden="true">⌕</span>

@@ -9,6 +9,7 @@ import { PLANS, formatPlanPrice, type PlanId, getPlanPaymentStatus, getPendingPa
 import { ensureOwnProfile, loadOwnProfile, type OwnProfile } from "../../lib/profile";
 import { planStatus } from "../../lib/plan-expiry";
 import { getSupabase } from "../../lib/supabase";
+import { authedFetch } from "../../lib/authed-fetch";
 // Links diretos de checkout da Kiwify (produtos criados em 2026-12-08,
 // afiliados a 30%). A confirmação de pagamento da Kiwify ATIVA o plano
 // automaticamente na Aurora: o webhook existe neste build
@@ -104,7 +105,7 @@ export default function Config() {
     try {
       const gw = getPendingGateway();
       const url = gw === "sunize" ? "/api/sunize/checkout" : gw === "cakto" ? "/api/cakto/checkout" : "/api/mercadopago/checkout";
-      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId: p.planId, email: p.email }) });
+      const res = await authedFetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId: p.planId, email: p.email }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.init_point) { setPayMsg(data?.error ?? "Não foi possível abrir o checkout."); setBusy(false); return; }
       window.location.href = data.init_point as string;

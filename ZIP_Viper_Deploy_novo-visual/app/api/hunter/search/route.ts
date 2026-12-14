@@ -91,7 +91,9 @@ async function cachedCoords(city: string, region: string): Promise<Coords | null
   try {
     const sb = getServiceSupabase();
     if (!sb) return null;
-    const { data, error } = await sb.from("city_coords").select("lat,lon").ilike("city", city).eq("state", region).limit(1);
+    // Escapa curingas do ilike (% _ \): cidade com % não vira padrão.
+    const cityPattern = city.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+    const { data, error } = await sb.from("city_coords").select("lat,lon").ilike("city", cityPattern).eq("state", region).limit(1);
     if (error || !data || data.length === 0) return null;
     const lat = Number((data[0] as any).lat), lon = Number((data[0] as any).lon);
     if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
@@ -207,19 +209,21 @@ export async function GET(req: Request) {
   }
   const startedAt = Date.now();
   const params = new URL(req.url).searchParams;
-  const niche = (params.get("niche") ?? "").trim();
-  const city = (params.get("city") ?? "").trim();
+  const niche = (params.get("niche") ?? "").trim().slice(0, 60);
+  const city = (params.get("city") ?? "").trim().slice(0, 80);
   // País em português ("Brasil", "Portugal", "Estados Unidos"...);
   // vazio = "Não sei" — o Nominatim resolve cidade/estado sozinho.
-  const country = (params.get("country") ?? "Brasil").trim();
+  const country = (params.get("country") ?? "Brasil").trim().slice(0, 60);
   const isBrazil = country === "Brasil";
   // No Brasil o estado é a UF (2 letras, maiúscula); fora, é texto
   // livre ("Lisboa", "Califórnia"...) ou vazio ("Não sei").
-  const stateRaw = (params.get("state") ?? "").trim();
+  const stateRaw = (params.get("state") ?? "").trim().slice(0, 60);
   const state = isBrazil ? stateRaw.toUpperCase() : stateRaw;
   const radiusKm = Number(params.get("radius_km") ?? "15");
 
-  if (!niche || !(niche in NICHE_OSM)) {
+  // hasOwnProperty: "constructor"/"toString" não são nichos (o `in`
+  // enxergava a cadeia de protótipos e quebrava/enganava o mapa).
+  if (!niche || !Object.prototype.hasOwnProperty.call(NICHE_OSM, niche)) {
     return NextResponse.json({ results: [], error: "Nicho inválido. Escolha um nicho da lista." }, { status: 400 });
   }
   const radius = [5, 15, 30, 50, 100].includes(radiusKm) ? radiusKm : null;
@@ -255,11 +259,20 @@ export async function GET(req: Request) {
   const refundIfTrial = async () => {
     if (trialClaimed) await refundTrial(auth.user.sb, auth.user.uid, "search");
   };
-  const trialInfo = unlimited ? undefined : { searchRemaining: 0 };
+  let trialRefunded = false;
+  const refundOnce = async () => {
+    if (trialClaimed && !trialRefunded) {
+      trialRefunded = true;
+      await refundIfTrial();
+    }
+  };
+  const trialInfo = () =>
+    unlimited ? undefined : { searchRemaining: trialRefunded ? 1 : 0, ...(trialRefunded ? { refunded: true } : {}) };
+  try {
 
   const coords = await geocode(city, state, country);
   if (!coords) {
-    await refundIfTrial();
+    await refundOnce();
     return NextResponse.json({ results: [], error: `Não consegui localizar "${[city, state, country].filter(Boolean).join(", ") || "essa região"}" no mapa. Confira a cidade e tente de novo.` }, { status: 502 });
   }
   const fallbackCity = city || coords.displayName.split(",")[0]?.trim() || state || country;
@@ -274,7 +287,7 @@ export async function GET(req: Request) {
       // Dica de configuração fica só no log do servidor — o usuário final
       // vê apenas a mensagem simples.
       console.warn(`[hunter] nicho "${niche}" sem cobertura OSM e sem FSQ_API_KEY (configurar a chave gratuita do Foursquare no Vercel — ver lib/foursquare.ts).`);
-      await refundIfTrial();
+      await refundOnce();
       return NextResponse.json({
         results: [],
         unsupported: true,
@@ -289,7 +302,7 @@ export async function GET(req: Request) {
         radiusM: radius * 1000, limit: MAX_RESULTS, timeoutMs: OVERPASS_TIMEOUT_MS,
       });
     } catch {
-      await refundIfTrial();
+      await refundOnce();
       return NextResponse.json({ results: [], error: "O Foursquare não respondeu agora. Tente de novo em instantes." }, { status: 502 });
     }
     const seen = new Set<string>();
@@ -302,13 +315,16 @@ export async function GET(req: Request) {
       results.push({ ...lead, score: s.score, reasons: s.reasons });
       if (results.length >= MAX_RESULTS) break;
     }
-    return NextResponse.json({ results, source: "foursquare", ...(trialInfo ? { trial: trialInfo } : {}) });
+    // Zero resultados não queima o teste: devolve o crédito p/ tentar
+    // outra cidade/nicho (busca vazia não provou nada).
+    if (results.length === 0) await refundOnce();
+    return NextResponse.json({ results, source: "foursquare", ...(trialInfo() ? { trial: trialInfo() } : {}) });
   }
 
   const ql = buildOverpassQL(mapping, coords.lat, coords.lon, radius * 1000);
   const elements = await queryOverpass(ql, startedAt);
   if (elements === null) {
-    await refundIfTrial();
+    await refundOnce();
     return NextResponse.json({ results: [], error: "O mapa não respondeu agora. Tente de novo em instantes." }, { status: 502 });
   }
 
@@ -330,5 +346,12 @@ export async function GET(req: Request) {
   if (apiKey && results.length > 0 && Date.now() - startedAt <= ROUTE_DEADLINE_MS - ENRICH_TIMEOUT_MS) {
     await enrichResults(results, apiKey, fallbackCity, state, coords.lat, coords.lon);
   }
-  return NextResponse.json({ results, source: "openstreetmap", ...(trialInfo ? { trial: trialInfo } : {}) });
+  if (results.length === 0) await refundOnce();
+  return NextResponse.json({ results, source: "openstreetmap", ...(trialInfo() ? { trial: trialInfo() } : {}) });
+  } catch (e) {
+    // Exceção inesperada depois do claim: devolve o crédito do teste.
+    console.error("[hunter] erro inesperado", e);
+    await refundOnce();
+    return NextResponse.json({ results: [], error: "Não consegui buscar empresas agora. Tente de novo em instantes." }, { status: 502 });
+  }
 }

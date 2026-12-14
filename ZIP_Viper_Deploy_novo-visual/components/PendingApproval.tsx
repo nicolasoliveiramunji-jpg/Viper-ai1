@@ -15,7 +15,7 @@
 // - "SAIR DA CONTA" desloga e volta para o login.
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getSupabase, hardSignOut } from "../lib/supabase";
+import { hardSignOut } from "../lib/supabase";
 import { ensureOwnProfile, loadOwnProfile } from "../lib/profile";
 import { PLANS } from "../lib/plans";
 import AuroraMark from "./AuroraMark";
@@ -64,6 +64,10 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
     return () => { mounted.current = false; };
   }, []);
 
+  // Sincroniza com o status que o portão passa (pending -> blocked
+  // sem remontar a tela).
+  useEffect(() => { setView(status); }, [status]);
+
   const checkStatus = useCallback(async (verbose: boolean) => {
     if (checking) return;
     setChecking(true);
@@ -104,9 +108,10 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [checking, onApproved]);
 
-  // Verificação automática enquanto aguarda (para quando o dono aprovar).
+  // Verificação automática enquanto aguarda — INCLUSIVE bloqueado
+  // (se o dono desbloquear, a tela percebe sozinha).
   useEffect(() => {
-    if (view !== "pending" && view !== "creating") return;
+    if (view !== "pending" && view !== "creating" && view !== "blocked") return;
     const t = setInterval(() => { void checkStatus(false); }, 30000);
     return () => clearInterval(t);
   }, [view, checkStatus]);
@@ -132,7 +137,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
 
   return (
     <div
-      className="fixed inset-0 z-[200] overflow-y-auto"
+      className="auth-dark fixed inset-0 z-[200] overflow-y-auto"
       style={{ background: "#020617", backgroundImage: "radial-gradient(820px 460px at 88% -10%, rgba(34,211,238,.16), transparent 62%), radial-gradient(720px 520px at -12% 108%, rgba(168,85,247,.18), transparent 62%), radial-gradient(560px 380px at 55% 115%, rgba(37,99,235,.12), transparent 65%)" }}
       role="dialog"
       aria-modal="true"
@@ -235,7 +240,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
           )}
 
           <div className="space-y-3 fade-up-3">
-            {!isBlocked && (
+            {(
               <button
                 className="btn btn-shine anim-glow hover-lift w-full py-3.5 flex items-center justify-center gap-2"
                 onClick={() => void checkStatus(true)}

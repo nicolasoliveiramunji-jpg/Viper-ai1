@@ -11,6 +11,8 @@ import { NextResponse } from "next/server";
 import { PLANS, type PlanId } from "../../../../lib/plans";
 import { getCaktoCheckoutUrl, makeExternalReference } from "../../../../lib/cakto";
 
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
+
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
@@ -23,6 +25,10 @@ export async function POST(req: Request) {
   const email = (body.email ?? "").trim().toLowerCase();
   const plan = PLANS.find((p) => p.id === planId);
   if (!plan) return NextResponse.json({ error: "Plano inválido." }, { status: 400 });
+  if (rateLimited(`checkout:${clientIp(req)}`, 10, 60 * 60 * 1000) ||
+      rateLimited(`checkout:email:${email}`, 10, 60 * 60 * 1000)) {
+    return NextResponse.json({ error: "Muitas tentativas de checkout. Aguarde um pouco e tente de novo." }, { status: 429 });
+  }
   if (!EMAIL_RE.test(email)) return NextResponse.json({ error: "Informe um e-mail válido — é ele que a cobrança usa para identificar você." }, { status: 400 });
 
   const checkoutUrl = getCaktoCheckoutUrl(plan.id);

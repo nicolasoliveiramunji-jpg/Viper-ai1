@@ -18,8 +18,7 @@
 // fallback aqui: se a IA falhar, a rota devolve 502 honesto e a UI
 // oferece o modelo padrão do Studio.
 import { NextResponse } from "next/server";
-import { getSupabase } from "../../../../lib/supabase";
-import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { getServerAnonSupabase, getServiceSupabase } from "../../../../lib/supabase-server";
 import { generateSiteHtml, GeminiError, type AiGenerateInput } from "../../../../lib/ai-generate";
 import { isSiteLang } from "../../../../lib/site-i18n";
 import { isPhotoPlace } from "../../../../lib/photo-placement";
@@ -119,7 +118,7 @@ export async function POST(req: Request) {
     if (servicesRaw.length > MAX_SERVICES) {
       return NextResponse.json({ error: `Informe no máximo ${MAX_SERVICES} serviços.` }, { status: 400 });
     }
-    services = servicesRaw.map((s: string) => s.trim()).filter(Boolean);
+    services = servicesRaw.map((s: string) => s.trim().slice(0, 120)).filter(Boolean);
   }
   // Novos campos (2026-12-13): idioma escolhido, descrição livre do
   // dono, instrução de ajuste e fotos re-hospedadas no bucket `sites`.
@@ -208,9 +207,15 @@ export async function POST(req: Request) {
     if (typeof themeRaw !== "object" || Array.isArray(themeRaw)) {
       return NextResponse.json({ error: "O tema precisa ser um objeto com as cores bg, fg e ac." }, { status: 400 });
     }
-    const bg = optString(themeRaw.bg);
-    const fg = optString(themeRaw.fg);
-    const ac = optString(themeRaw.ac);
+    // Cores só em formato seguro (hex/rgb/hsl/nome curto): tema livre
+    // virava injeção de CSS no prompt/HTML gerado.
+    const color = (v: unknown) => {
+      const s = optString(v)?.slice(0, 40) ?? "";
+      return /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., %]+\)|hsla?\([0-9., %deg]+\))$/.test(s) ? s : undefined;
+    };
+    const bg = color(themeRaw.bg);
+    const fg = color(themeRaw.fg);
+    const ac = color(themeRaw.ac);
     theme = { ...(bg ? { bg } : {}), ...(fg ? { fg } : {}), ...(ac ? { ac } : {}) };
   }
 
@@ -220,7 +225,7 @@ export async function POST(req: Request) {
   if (!token) {
     return NextResponse.json({ error: "Faça login para gerar o site com IA." }, { status: 401 });
   }
-  const anon = getSupabase();
+  const anon = getServerAnonSupabase();
   if (!anon) {
     return NextResponse.json({ error: "Serviço indisponível no momento. Tente de novo em instantes." }, { status: 503 });
   }
@@ -251,7 +256,7 @@ export async function POST(req: Request) {
   if (profileError || !profile) {
     return NextResponse.json({ error: "Sem perfil no sistema. Fale com o dono da AURORA AI para liberar sua conta." }, { status: 403 });
   }
-  if (profile.status !== "active") {
+  if (profile.role !== "owner" && profile.status !== "active") {
     return NextResponse.json({ error: "Sua conta precisa estar aprovada pelo dono para gerar sites com IA." }, { status: 403 });
   }
   // Teste grátis (2026-12-14): dono/plano pago gera sem limite;
@@ -285,13 +290,13 @@ export async function POST(req: Request) {
 
   const input: AiGenerateInput = {
     name,
-    ...(optString(body?.niche) ? { niche: optString(body?.niche) } : {}),
-    ...(optString(body?.city) ? { city: optString(body?.city) } : {}),
-    ...(optString(body?.uf) ? { uf: optString(body?.uf) } : {}),
+    ...(optString(body?.niche)?.slice(0, 60) ? { niche: optString(body?.niche)!.slice(0, 60) } : {}),
+    ...(optString(body?.city)?.slice(0, 80) ? { city: optString(body?.city)!.slice(0, 80) } : {}),
+    ...(optString(body?.uf)?.slice(0, 40) ? { uf: optString(body?.uf)!.slice(0, 40) } : {}),
     // País do negócio — decide o idioma do site gerado (PT-BR / espanhol /
     // inglês). Sem ele, buildAiPrompt infere Brasil a partir da UF.
     ...(optString(body?.country)?.slice(0, 80) ? { country: optString(body?.country)!.slice(0, 80) } : {}),
-    ...(optString(body?.whatsapp) ? { whatsapp: optString(body?.whatsapp) } : {}),
+    ...(optString(body?.whatsapp)?.slice(0, 20) ? { whatsapp: optString(body?.whatsapp)!.slice(0, 20) } : {}),
     ...(services ? { services } : {}),
     ...(headline ? { headline } : {}),
     ...(about ? { about } : {}),

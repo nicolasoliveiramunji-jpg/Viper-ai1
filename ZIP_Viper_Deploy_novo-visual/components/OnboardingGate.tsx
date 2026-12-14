@@ -5,6 +5,7 @@ import { getSupabase, hardSignOut, validateSessionUser } from "../lib/supabase";
 import { ensureOwnProfileResult, loadOwnProfile } from "../lib/profile";
 import { withTimeout, SLOW_NETWORK_MSG } from "../lib/timeout";
 import PendingApproval from "./PendingApproval";
+import { nextFromLocation } from "../lib/next-path";
 import AuroraMark from "./AuroraMark";
 
 const SPLASH_KEY = "viper-splash-seen";
@@ -37,9 +38,17 @@ type Gate = "checking" | "allowed" | "pending" | "blocked" | "creating" | "error
  */
 export default function OnboardingGate({ children }: { children: React.ReactNode }) {
   const decided = useRef(false);
+  // Geração da decisão: decide() sobrepostos (troca de rota, refresh
+  // de token, login) — só o mais novo pode mudar o portão. Sem isto,
+  // uma decisão antiga lenta sobrescrevia a nova (ex.: voltava para
+  // "checking"/erro depois de já ter liberado, desmontando o app).
+  const genRef = useRef(0);
+  const gateRef = useRef<Gate>("checking");
+  const allowedUidRef = useRef<string | null>(null);
   const router = useRouter();
   const pathname = usePathname();
-  const [gate, setGate] = useState<Gate>("checking");
+  const [gate, setGateState] = useState<Gate>("checking");
+  const setGate = (g: Gate) => { gateRef.current = g; setGateState(g); };
   const [email, setEmail] = useState<string | null>(null);
   const [plan, setPlan] = useState<string | null>(null);
   const [gateError, setGateError] = useState("");
@@ -65,6 +74,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
     if (!sb) return;
     const { data: sub } = sb.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT") {
+        allowedUidRef.current = null;
         decided.current = false;
         setGate("checking");
         setEmail(null);
@@ -73,16 +83,20 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
         return;
       }
       if (event === "SIGNED_IN" && session) {
+        // Mesmo usuário já liberado: não desmonta o app à toa.
+        if (gateRef.current === "allowed" && allowedUidRef.current === session.user.id) return;
         decided.current = false;
         setGate("checking");
         void decide();
       }
-      // Sessão restaurada tarde (ex.: TOKEN_REFRESHED / INITIAL_SESSION
-      // depois de uma leitura que falhou): decide de novo em vez de
-      // deixar o portão parado no erro ou no "allowed" por falha aberta.
+      // TOKEN_REFRESHED/INITIAL_SESSION com o app JÁ liberado para o
+      // mesmo usuário NÃO re-decide: antes, cada refresh de token
+      // (de hora em hora) voltava para "checking" e desmontava a
+      // plataforma inteira (perdia estado da tela). Só re-decide se
+      // ainda não liberou (sessão restaurada tarde / erro anterior).
       if ((event === "TOKEN_REFRESHED" || event === "INITIAL_SESSION") && session) {
+        if (gateRef.current === "allowed" && allowedUidRef.current === session.user.id) return;
         decided.current = false;
-        setGate("checking");
         void decide();
       }
     });
@@ -106,6 +120,8 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
   async function decide() {
     if (decided.current) return;
     decided.current = true;
+    const gen = ++genRef.current;
+    const stale = () => gen !== genRef.current;
     const pathname = typeof window !== "undefined" ? window.location.pathname : "/";
     // ROTAS PÚBLICAS: /privacidade (Google exige o link no Branding do
     // OAuth), /pagamento/* (retorno do checkout — quem comprou pelo
@@ -145,9 +161,12 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
         }
       };
       let read = await readSession();
+      if (stale()) return;
       if (read.timedOut) {
         await new Promise((r) => setTimeout(r, 1500));
+        if (stale()) return;
         read = await readSession();
+        if (stale()) return;
       }
       if (read.timedOut) {
         // CORRIGIDO (2026-12-10): FAIL CLOSED — nunca libera sem saber
@@ -167,7 +186,8 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
           setGate("allowed");
         } else {
           setGate("redirecting");
-          router.replace("/login");
+          const here = pathname + (typeof window !== "undefined" ? window.location.search : "");
+          router.replace(`/login?next=${encodeURIComponent(here)}`);
         }
         return;
       }
@@ -178,6 +198,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
       // Valida no servidor; só destrói a sessão com prova de
       // invalidade — rede ruim ("unknown") nunca expulsa o dono.
       const validity = await withTimeout(validateSessionUser(), 8000, SLOW_NETWORK_MSG).catch(() => "unknown" as const);
+      if (stale()) return;
       if (validity === "invalid") {
         await hardSignOut();
         setEmail(null);
@@ -196,8 +217,10 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
       // de leitura/criação mostra erro honesto com botão de tentar de
       // novo, nunca uma espera infinita.
       let profile = await withTimeout(loadOwnProfile(), 8000, SLOW_NETWORK_MSG).catch(() => null);
+      if (stale()) return;
       if (!profile) {
         const ensured = await withTimeout(ensureOwnProfileResult(), 10000, SLOW_NETWORK_MSG).catch(() => null);
+        if (stale()) return;
         if (ensured?.reason === "invalid-session") {
           await hardSignOut();
           setEmail(null);
@@ -208,6 +231,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
         }
         profile = ensured?.profile ?? null;
         if (!profile) profile = await withTimeout(loadOwnProfile(), 8000, SLOW_NETWORK_MSG).catch(() => null);
+        if (stale()) return;
       }
       if (!profile) {
         setGateError("Não conseguimos criar nem ler o seu cadastro no banco de dados. Sem essa linha, o dono não consegue te aprovar. Verifique a conexão e toque em “Tentar de novo” — se o erro persistir, fale com o dono da AURORA AI.");
@@ -219,11 +243,13 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
       // O DONO NUNCA fica preso na tela de análise: role owner entra
       // sempre, qualquer que seja o status gravado.
       if (profile.role === "owner" || profile.status === "active") {
+        allowedUidRef.current = read.session.user.id;
         // Já no login e liberado: cobre a tela enquanto redireciona
         // para a plataforma (sem piscar a tela de login por um frame).
+        // Deep-link ?next= volta para onde a pessoa queria ir.
         if (pathname === "/login" || pathname === "/cadastro") {
           setGate("redirecting");
-          router.replace("/");
+          router.replace(nextFromLocation());
         } else {
           setGate("allowed");
         }
@@ -237,6 +263,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
       setGate("pending");
       if (pathname === "/login" || pathname === "/cadastro") router.replace("/");
     } catch {
+      if (stale()) return;
       // CORRIGIDO (2026-12-10): FAIL CLOSED — erro na checagem não
       // libera a plataforma; mostra o erro com "TENTAR DE NOVO".
       setGateError("Não conseguimos verificar seu acesso. Toque em TENTAR DE NOVO");
@@ -250,6 +277,8 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
   }
 
   async function handleSignOut() {
+    genRef.current += 1;
+    allowedUidRef.current = null;
     // Sair DE VERDADE (antes só trocava de rota e o portão voltava
     // para a mesma tela — loop). Encerra a sessão e limpa o resíduo.
     decided.current = false;
@@ -264,6 +293,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
   }
 
   function retryDecide() {
+    genRef.current += 1;
     decided.current = false;
     setGateError("");
     setGate("checking");
@@ -272,7 +302,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
 
   if (gate === "error") {
     return (
-      <div className="fixed inset-0 z-[200] overflow-y-auto" style={{ background: "#020617", backgroundImage: "radial-gradient(820px 460px at 88% -10%, rgba(34,211,238,.16), transparent 62%), radial-gradient(720px 520px at -12% 108%, rgba(168,85,247,.18), transparent 62%), radial-gradient(560px 380px at 55% 115%, rgba(37,99,235,.12), transparent 65%)" }} role="dialog" aria-modal="true" aria-label="Erro ao carregar cadastro">
+      <div className="auth-dark fixed inset-0 z-[200] overflow-y-auto" style={{ background: "#020617", backgroundImage: "radial-gradient(820px 460px at 88% -10%, rgba(34,211,238,.16), transparent 62%), radial-gradient(720px 520px at -12% 108%, rgba(168,85,247,.18), transparent 62%), radial-gradient(560px 380px at 55% 115%, rgba(37,99,235,.12), transparent 65%)" }} role="dialog" aria-modal="true" aria-label="Erro ao carregar cadastro">
         <div className="min-h-full flex flex-col items-center justify-center px-4 py-10 page-enter">
           <div className="w-full max-w-lg space-y-5">
             <div className="fade-up">

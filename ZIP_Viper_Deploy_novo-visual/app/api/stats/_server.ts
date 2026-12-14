@@ -106,14 +106,16 @@ async function resolveOwner(sb: Sb, path: string): Promise<string | null> {
  * Página sem dono conhecido (publicada sem registro) não é contada —
  * o dashboard é por usuário e não haveria a quem atribuir.
  */
-export function recordSiteStat(path: string, kind: SiteStatKind, req: Request): void {
+export async function recordSiteStat(path: string, kind: SiteStatKind, req: Request): Promise<void> {
   try {
     if (!isSafeSitePath(path) || isObviousBot(req)) return;
     if (Date.now() < statsUnavailableUntil) return;
     if (!allowCount(path, kind, req)) return;
     const sb = getServiceSupabase();
     if (!sb) return;
-    void (async () => {
+    // Aguarda a gravação (quem chama limita a espera a ~800ms):
+    // fire-and-forget solto era morto pelo serverless ao responder.
+    await (async () => {
       const userId = await resolveOwner(sb, path);
       if (!userId) return;
       const { error } = await sb.rpc("increment_site_stat", {

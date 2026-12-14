@@ -17,11 +17,11 @@
 // lead do próprio usuário; rate limit por usuário/IP; HTML validado
 // contra scripts/iframes/handlers/javascript:/meta refresh.
 import { NextResponse } from "next/server";
-import { getSupabase } from "../../../../lib/supabase";
-import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { getServerAnonSupabase, getServiceSupabase } from "../../../../lib/supabase-server";
 import { forbiddenHtmlReason, isUuid, SITES_BUCKET, SITES_NOT_CONFIGURED_MSG, slugifySiteName } from "../../../../lib/sites";
 import { rewriteWhatsAppLinks } from "../../../../lib/stats";
 import { randomPathSuffix } from "../../../../lib/server-random";
+import { trialState } from "../../../../lib/trial-server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -92,7 +92,7 @@ export async function POST(req: Request) {
   if (!token) {
     return NextResponse.json({ error: "Faça login para publicar o site." }, { status: 401 });
   }
-  const anon = getSupabase();
+  const anon = getServerAnonSupabase();
   if (!anon) {
     return NextResponse.json({ error: SITES_NOT_CONFIGURED_MSG, notConfigured: true }, { status: 503 });
   }
@@ -121,12 +121,32 @@ export async function POST(req: Request) {
   if (profileError || !profile) {
     return NextResponse.json({ error: "Sem perfil no sistema. Fale com o dono da AURORA AI para liberar sua conta." }, { status: 403 });
   }
+  const isOwner = profile.role === "owner";
   const planActive =
-    profile.role === "owner" ||
+    isOwner ||
     profile.plan === "vitalicio" ||
     (typeof profile.plan_expires_at === "string" && new Date(profile.plan_expires_at).getTime() > Date.now());
-  if (profile.status !== "active" || !planActive) {
-    return NextResponse.json({ error: "Sua conta precisa estar aprovada e com plano ativo para publicar sites." }, { status: 403 });
+  // Dono publica sempre (status não trava o dono). Conta aprovada sem
+  // plano publica O site do teste grátis (depois de gerar com IA —
+  // trial_site_used): sem isto o teste gerava e não conseguia pôr no
+  // ar, que é justamente a prova que vende. Teto de 3 publicações no
+  // teste (correções/republicações), depois é plano.
+  let trialPublish = false;
+  if (!isOwner && profile.status === "active" && !planActive) {
+    const trial = await trialState(sb, uid);
+    if (trial?.siteUsed) {
+      const { count } = await sb
+        .from("sites").select("id", { count: "exact", head: true }).eq("user_id", uid);
+      trialPublish = (count ?? 0) < 3;
+    }
+  }
+  if (!isOwner && (profile.status !== "active" || (!planActive && !trialPublish))) {
+    return NextResponse.json({
+      error: profile.status !== "active"
+        ? "Sua conta precisa estar aprovada pelo dono para publicar sites."
+        : "Para publicar, gere seu site grátis do teste ou assine um plano. No teste você publica 1 site; com plano, sem limite.",
+      code: "paywall",
+    }, { status: 403 });
   }
 
   // Só vincula o lead quando o id é UUID do Supabase; ids locais ("l-...")

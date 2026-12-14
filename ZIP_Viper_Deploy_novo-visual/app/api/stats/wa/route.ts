@@ -28,7 +28,12 @@ export async function GET(req: Request) {
   }
   const text = (params.get("text") ?? "").slice(0, WA_TEXT_MAX);
   const slug = params.get("slug") ?? params.get("path") ?? "";
-  if (isSafeSitePath(slug)) recordSiteStat(slug, "whatsapp", req);
+  if (isSafeSitePath(slug)) {
+    await Promise.race([
+      recordSiteStat(slug, "whatsapp", req),
+      new Promise((r) => setTimeout(r, 800)),
+    ]);
+  }
   const target = `https://wa.me/${to}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
   return new Response(null, {
     status: 302,

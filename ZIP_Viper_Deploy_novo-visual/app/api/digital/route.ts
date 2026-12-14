@@ -14,6 +14,7 @@ import { requireApprovedUser } from "../../../lib/server-auth";
 import { SITES_BUCKET, forbiddenHtmlReason, slugifySiteName, isUuid } from "../../../lib/sites";
 import { buildMenuHtml, sanitizeMenu, MENU_LIMITS, type MenuRow } from "../../../lib/menu";
 import { randomPathSuffix } from "../../../lib/server-random";
+import { hasActivePaidPlan } from "../../../lib/trial-shared";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -69,6 +70,15 @@ export async function POST(req: Request) {
   const auth = await requireApprovedUser(req);
   if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
   const { uid, isOwner, sb } = auth.user;
+  // Paywall: publicar cardápio é recurso de plano ativo (o teste
+  // grátis é 1 busca + 1 site). Listar/apagar os próprios continua
+  // liberado para conta aprovada.
+  if (!isOwner && !hasActivePaidPlan(auth.user)) {
+    return NextResponse.json({
+      error: "Publicar cardápio digital é recurso de plano ativo. Assine um plano para publicar cardápios com QR Code sem limite.",
+      code: "paywall",
+    }, { status: 403 });
+  }
 
   let body: any = null;
   try { body = await req.json(); } catch {

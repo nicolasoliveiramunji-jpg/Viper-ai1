@@ -227,6 +227,39 @@ export default function Hunter() {
   const radiusOptions = useMemo<PickerOption[]>(
     () => ["5 km", "15 km", "30 km", "50 km", "100 km"].map(o => ({ value: o, label: o })), []);
 
+  // Resultados guardados na sessão: sair da tela e voltar (ou
+  // recarregar) não perde a busca — crucial no teste (1 busca só).
+  useEffect(() => {
+    try {
+      const raw = window.sessionStorage.getItem("aurora-hunter-results");
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (!d || !Array.isArray(d.results)) return;
+      setResults(d.results);
+      setSearched(true);
+      if (d.searchContext) setSearchContext(d.searchContext);
+      if (typeof d.source === "string") setSource(d.source);
+      if (Array.isArray(d.saved)) setSaved(d.saved);
+      if (d.filters) {
+        setSiteFilter(d.filters.siteFilter ?? "all");
+        setPhoneFilter(d.filters.phoneFilter ?? "all");
+        setRatingFilter(d.filters.ratingFilter ?? "all");
+        setWhatsappOnly(!!d.filters.whatsappOnly);
+        setMinScore(Number(d.filters.minScore) || 0);
+        if (d.filters.sort) setSort(d.filters.sort);
+      }
+    } catch { /* sem resultados guardados: abre limpo */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    if (!searched) return;
+    try {
+      window.sessionStorage.setItem("aurora-hunter-results", JSON.stringify({
+        results, searchContext, source, saved,
+        filters: { siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort },
+      }));
+    } catch { /* storage cheio: segue sem guardar */ }
+  }, [results, searched, searchContext, source, saved, siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort]);
   // Buscas salvas: uma só fonte (recordSearch/listSearches em
   // lib/data.ts, chave viper_searches) — sem espelho local separado.
   useEffect(() => {
@@ -753,7 +786,7 @@ export default function Hunter() {
         </div>
 
         {selectMode && (
-          <section className="aurora-solid sticky top-[4.35rem] z-30 rounded-2xl border border-cyan-400/35 p-3 shadow-pop anim-slide-up" aria-label="Salvar empresas selecionadas">
+          <section className="aurora-solid sticky top-[4.35rem] z-20 rounded-2xl border border-cyan-400/35 p-3 shadow-pop anim-slide-up" aria-label="Salvar empresas selecionadas">
             <div className="flex flex-wrap items-center gap-2">
               <b className="mr-1 text-sm text-white tabular-nums">{selected.size} selecionada{selected.size === 1 ? "" : "s"}</b>
               <button

@@ -25,7 +25,14 @@ export default function Central() {
     if (!client.trim()) { setErr("Informe o nome do cliente."); return; }
     if (!(v > 0)) { setErr("Informe um valor maior que zero (ex.: 100 ou 1.000,00)."); return; }
     if (!date) { setErr("Informe a data da venda."); return; }
+    if (date > localDateISO()) { setErr("A data da venda não pode ser no futuro."); return; }
     setBusy(true); setErr("");
+    // Celebração começa AQUI, depois de validar, no clique/toque E no
+    // Enter do teclado (antes era onPointerDown: teclado não tocava
+    // nada e clique inválido podia tocar). Dinheiro + Happy Nation
+    // juntos, sem vídeo e sem blip — como o dono aprovou.
+    playMoneyClick();
+    playHappyNation();
     try {
       const saved = await addSale({ client: client.trim(), amount: v, date });
       // Mostra na hora (lista + faturado) com a venda que o banco devolveu;
@@ -58,10 +65,9 @@ export default function Central() {
           <div className="divider" aria-hidden="true" />
           <label>Cliente<input ref={clientRef} value={client} onChange={e => setClient(e.target.value)} placeholder="Nome do cliente" /></label>
           <label>Valor (R$)<input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" /></label>
-          <label>Data<input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
+          <label>Data<input type="date" value={date} max={localDateISO()} onChange={e => setDate(e.target.value)} required /></label>
           {err && <p role="alert" className="text-sm text-red-300 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2">{err}</p>}
-          <button type="submit" data-money-sound className="btn btn-shine glow anim-glow w-full py-3 text-base" disabled={busy}
-            onPointerDown={() => { if (!busy && client.trim() && parseAmountBRL(amount) > 0 && date) { playMoneyClick(); playHappyNation(); } }}>
+          <button type="submit" data-money-sound className="btn btn-shine glow anim-glow w-full py-3 text-base" disabled={busy}>
             {busy ? "Registrando…" : "💸 Registrar venda"}
           </button>
           <p className="hint text-center">Só registrar: cliente, valor e data. Aparece em Sales e no faturamento.</p>

@@ -5,10 +5,10 @@
 // Bearer -> perfil active + plano ativo ou dono. O arquivo vai para
 // uploads/<uid>/... e a rota de geração apaga depois de usar.
 import { NextResponse } from "next/server";
-import { getSupabase } from "../../../../lib/supabase";
-import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { getServerAnonSupabase, getServiceSupabase } from "../../../../lib/supabase-server";
 import { SHOP_BUCKET, SHOP_NOT_CONFIGURED_MSG } from "../../../../lib/shop";
 import { randomPathSuffix } from "../../../../lib/server-random";
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   }
   const token = getBearerToken(req);
   if (!token) return NextResponse.json({ error: "Faça login para enviar o vídeo." }, { status: 401 });
-  const anon = getSupabase();
+  const anon = getServerAnonSupabase();
   if (!anon) return NextResponse.json({ error: "Serviço indisponível no momento." }, { status: 503 });
   const { data: userData, error: userError } = await anon.auth.getUser(token);
   const uid = userData?.user?.id;
@@ -53,8 +53,14 @@ export async function POST(req: Request) {
     isOwner ||
     profile.plan === "vitalicio" ||
     (typeof profile.plan_expires_at === "string" && new Date(profile.plan_expires_at).getTime() > Date.now());
-  if (profile.status !== "active" || !planActive) {
+  if (!isOwner && (profile.status !== "active" || !planActive)) {
     return NextResponse.json({ error: "Sua conta precisa estar aprovada e com plano ativo." }, { status: 403 });
+  }
+  // URL assinada é permissão de upload: teto por usuário/IP para não
+  // encher o bucket com vídeos de 50 MB abandonados.
+  if (!isOwner && (rateLimited(`shop-upload:user:${uid}`, 10, 60 * 60 * 1000) ||
+      rateLimited(`shop-upload:ip:${clientIp(req)}`, 20, 60 * 60 * 1000))) {
+    return NextResponse.json({ error: "Muitos envios de vídeo em pouco tempo. Aguarde um pouco e tente de novo." }, { status: 429 });
   }
   const path = `uploads/${uid}/${Date.now().toString(36)}-${randomPathSuffix()}.${ext}`;
   const { data, error } = await sb.storage.from(SHOP_BUCKET).createSignedUploadUrl(path);

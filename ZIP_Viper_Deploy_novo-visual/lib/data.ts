@@ -68,11 +68,24 @@ function ensureMigrated(c: NonNullable<Ctx>): Promise<void> {
   let p = migrated.get(c.uid);
   if (!p) {
     p = (async () => {
-      if (load<string>(flag, "") === "1") return;
+      if (load<string>(flag, "") === "1") return; // legado: tudo migrado
+      // Flag POR TABELA: se metas falham, vendas já migradas não
+      // duplicam na próxima tentativa (antes era tudo-ou-nada).
+      const done = (t: string) => load<string>(`viper_migrated_${t}_${c.uid}`, "") === "1";
+      const mark = (t: string) => save(`viper_migrated_${t}_${c.uid}`, "1");
       const sales = load<Sale[]>("viper_sales", []); const goals = load<Goal[]>("viper_goals", []); const leads = load<any[]>("viper_leads", []);
-      if (sales.length) fail((await timed(c.sb.from("sales").insert(sales.map(s => ({ user_id: c.uid, client_name: s.client, amount_cents: Math.round((s.amount || 0) * 100), sale_date: s.date }))))).error);
-      if (goals.length) fail((await timed(c.sb.from("goals").insert(goals.map(g => ({ user_id: c.uid, name: g.name, value_cents: Math.round(g.value * 100), period: g.period, deadline: g.deadline || null }))))).error);
-      if (leads.length) fail((await timed(c.sb.from("leads").insert(leads.map(l => ({ user_id: c.uid, name: l.name, niche: l.niche, city: l.city, state: l.state ?? null, phone: l.phone ?? null, whatsapp: l.whatsapp ?? null, instagram: l.instagram ?? null, website: l.website ?? null, rating: l.rating ?? null, reviews: l.reviews ?? null, has_site: l.hasSite ?? false, score: l.score ?? null, score_reasons: l.scoreReasons ?? null, stage: l.stage ?? "Novo lead", notes: l.notes ?? null, next_contact_at: l.next_contact_at ?? null }))))).error);
+      if (!done("sales")) {
+        if (sales.length) fail((await timed(c.sb.from("sales").insert(sales.map(s => ({ user_id: c.uid, client_name: s.client, amount_cents: Math.round((s.amount || 0) * 100), sale_date: s.date }))))).error);
+        mark("sales");
+      }
+      if (!done("goals")) {
+        if (goals.length) fail((await timed(c.sb.from("goals").insert(goals.map(g => ({ user_id: c.uid, name: g.name, value_cents: Math.round(g.value * 100), period: g.period, deadline: g.deadline || null }))))).error);
+        mark("goals");
+      }
+      if (!done("leads")) {
+        if (leads.length) fail((await timed(c.sb.from("leads").insert(leads.map(l => ({ user_id: c.uid, name: l.name, niche: l.niche, city: l.city, state: l.state ?? null, phone: l.phone ?? null, whatsapp: l.whatsapp ?? null, instagram: l.instagram ?? null, website: l.website ?? null, rating: l.rating ?? null, reviews: l.reviews ?? null, has_site: l.hasSite ?? false, score: l.score ?? null, score_reasons: l.scoreReasons ?? null, stage: l.stage ?? "Novo lead", notes: l.notes ?? null, next_contact_at: l.next_contact_at ?? null }))))).error);
+        mark("leads");
+      }
       save(flag, "1");
     })().catch((e) => { migrated.delete(c.uid); throw e; });
     migrated.set(c.uid, p);
@@ -102,6 +115,9 @@ export async function addSale(s: Sale): Promise<Sale> {
   if (!client) throw new Error("Informe o nome do cliente.");
   if (!Number.isFinite(s.amount) || s.amount <= 0) throw new Error("Informe um valor maior que zero.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date)) throw new Error("Informe a data da venda.");
+  const todayLocal = new Date();
+  const todayIso = `${todayLocal.getFullYear()}-${String(todayLocal.getMonth() + 1).padStart(2, "0")}-${String(todayLocal.getDate()).padStart(2, "0")}`;
+  if (s.date > todayIso) throw new Error("A data da venda não pode ser no futuro.");
   const sale: Sale = { client, amount: Math.round(s.amount * 100) / 100, date: s.date };
   const c = await ctx();
   if (!c) {

@@ -157,14 +157,12 @@ export function MobileDrawer() {
   }, []);
 
   async function logout() {
-    const sb = getSupabase();
     await hardSignOut();
     setOpen(false);
     router.push("/");
   }
 
   if (!open) return null;
-  const initial = (email ?? "?").trim().charAt(0).toUpperCase();
   return (
     <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button aria-label="Fechar menu" className="drawer-backdrop absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />

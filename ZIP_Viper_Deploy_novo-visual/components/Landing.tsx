@@ -41,6 +41,8 @@ export default function Landing() {
   // Reveal suave ao rolar (respeita reduced-motion via CSS).
   useEffect(() => {
     const els = Array.from(document.querySelectorAll<HTMLElement>("[data-reveal]"));
+    // Só esconde p/ revelar depois que o JS assumiu (sem JS, nada some).
+    document.querySelector(".landing")?.classList.add("js-reveal");
     if (!("IntersectionObserver" in window)) {
       els.forEach((el) => el.classList.add("is-visible"));
       return;
@@ -58,7 +60,7 @@ export default function Landing() {
   return (
     <div className="landing min-h-screen text-zinc-100">
       {/* Topo: logo à esquerda; Entrar + Se cadastrar no canto direito */}
-      <header className="sticky top-0 z-40 border-b border-white/[0.06] bg-[#020617]/85 backdrop-blur-md">
+      <header className="landing-header sticky top-0 z-40 border-b border-white/[0.06] backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-6">
           <Link href="/" className="flex items-center gap-2.5 min-w-0" aria-label="AURORA AI — início">
             <AuroraMark size={30} glow />
@@ -295,7 +297,7 @@ export default function Landing() {
         </div>
       </section>
 
-      <footer className="border-t border-white/[0.06]">
+      <footer className="landing-footer border-t border-white/[0.06]">
         <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-8 text-center sm:px-6 md:flex-row md:text-left">
           <div className="flex items-center gap-2.5">
             <AuroraMark size={24} />

@@ -51,7 +51,12 @@ export default function Sales() {
         </div>
       </div>
 
-      {loading && !sales.length ? <SkeletonList rows={3} /> : error ? <ErrorBox message={error} onRetry={reload} /> : (<>
+      {error && sales.length > 0 && (
+        <p role="status" className="text-sm text-amber-200 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2">
+          Não consegui atualizar agora — mostrando as vendas já carregadas. <button type="button" className="font-bold underline" onClick={reload}>Tentar de novo</button>
+        </p>
+      )}
+      {loading && !sales.length ? <SkeletonList rows={3} /> : error && !sales.length ? <ErrorBox message={error} onRetry={reload} /> : (<>
         {/* Terminal de faturamento: gráfico torto que sobe e desce */}
         <section className="card sales-terminal p-4 sm:p-5 fade-up-1" aria-label="Gráfico de faturamento">
           <div className="flex flex-wrap items-start justify-between gap-3">

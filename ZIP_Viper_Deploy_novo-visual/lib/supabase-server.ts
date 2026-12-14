@@ -3,6 +3,25 @@
 // registro de pagamentos fica só no log do servidor (nada é inventado).
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
+/**
+ * Cliente anon NOVO por requisição (servidor): sem persistência, sem
+ * refresh e sem estado compartilhado entre requisições/instâncias.
+ * O singleton de lib/supabase.ts é só do navegador (persistSession);
+ * reusá-lo no servidor misturava estado de auth entre pedidos.
+ */
+export function getServerAnonSupabase(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key || url.includes("SEU-PROJETO")) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: {
+      fetch: (input: RequestInfo | URL, init?: RequestInit) =>
+        fetch(input, { ...init, cache: "no-store" }),
+    },
+  });
+}
+
 export function getServiceSupabase(): SupabaseClient | null {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -136,4 +155,66 @@ export async function findConfirmedCaktoPayment(opts: { externalReference?: stri
   if (error || !data || data.length === 0) return { found: false };
   const row = data[0] as any;
   return { found: true, id: row.id ?? undefined, status: String(row.status), plan: String(row.plan), payerEmail: row.payer_email ?? null, userId: row.user_id ?? null, orderId: row.cakto_order_id ?? null };
+}
+
+/**
+ * Consumo ATÔMICO de um pagamento já gravado: UPDATE condicional
+ * (user_id IS NULL -> uid). Devolve "claimed" se ESTA chamada
+ * consumiu, "taken" se já estava consumido (por qualquer conta —
+ * o chamador confere de quem era antes) e "error" em falha de banco
+ * (fail-closed: não ativar sem consumir).
+ */
+export async function claimPaymentConsumption(
+  paymentId: string,
+  uid: string,
+): Promise<"claimed" | "taken" | "error"> {
+  const sb = getServiceSupabase();
+  if (!sb) return "error";
+  const { data, error } = await sb
+    .from("payments")
+    .update({ user_id: uid })
+    .eq("id", paymentId)
+    .is("user_id", null)
+    .select("id");
+  if (error) {
+    console.error("[payments] claim de consumo falhou", { message: error.message });
+    return "error";
+  }
+  return data && data.length > 0 ? "claimed" : "taken";
+}
+
+/**
+ * Cria a linha de consumo quando o pagamento foi confirmado direto na
+ * API do gateway e o webhook ainda não gravou nada: a linha nasce JÁ
+ * consumida (user_id = uid) ANTES da ativação, para um replay da
+ * mesma referência cair no "já consumido" em vez de reativar/estender.
+ */
+export async function createConsumedPayment(rec: MpPaymentRecord & { userId: string }): Promise<boolean> {
+  const sb = getServiceSupabase();
+  if (!sb) return false;
+  const { error } = await sb.from("payments").insert({
+    user_id: rec.userId,
+    plan: rec.plan,
+    kind: rec.kind,
+    status: rec.status,
+    mp_payment_id: rec.mpPaymentId ?? null,
+    mp_preapproval_id: rec.mpPreapprovalId ?? null,
+    mp_preference_id: rec.mpPreferenceId ?? null,
+    external_reference: rec.externalReference ?? null,
+    amount_cents: rec.amountCents ?? null,
+    payment_method: rec.paymentMethod ?? null,
+    payer_email: rec.payerEmail ?? null,
+    raw: rec.raw ?? null,
+    gateway: rec.gateway ?? "mercadopago",
+    cakto_order_id: rec.caktoOrderId ?? null,
+    cakto_product_id: rec.caktoProductId ?? null,
+    sunize_transaction_id: rec.sunizeTransactionId ?? null,
+    sunize_subscription_id: rec.sunizeSubscriptionId ?? null,
+    sunize_product_id: rec.sunizeProductId ?? null,
+  });
+  if (error) {
+    console.error("[payments] criar linha de consumo falhou", { message: error.message });
+    return false;
+  }
+  return true;
 }

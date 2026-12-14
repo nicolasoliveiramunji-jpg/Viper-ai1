@@ -1779,3 +1779,58 @@ html[data-theme="light"] .auth-dark input { background:#020617 !important; color
 .landing-sticky-cta { position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:45; }
 @media (min-width:768px){ .landing-sticky-cta{display:none} }
 @media (prefers-reduced-motion: reduce){ .landing-orb,.landing-mock,.landing-marquee-track,.landing-live-dot,.landing-score-bar>span{animation:none!important} .landing-rise{opacity:1;animation:none} }
+
+/* ===== Auditoria 2026-12-14 (UI/tema claro/perf) ===== */
+/* Contraste tema claro: zinc-500/600 estavam claros demais no branco. */
+html[data-theme="light"] .text-zinc-500 { color: #4e6282; }
+html[data-theme="light"] .text-zinc-600 { color: #40597a; }
+html[data-theme="light"] .placeholder\:text-zinc-500::placeholder { color: #5b7194; }
+/* Gradiente dos botões: começo mais escuro p/ texto branco legível. */
+:root { --grad: linear-gradient(120deg, #0891b2, #2563eb 52%, #9333ea); }
+/* Selects (Studio) no tema claro: nunca branco-no-branco. */
+html[data-theme="light"] select { color: #0a1830; background-color: #fff; }
+html[data-theme="light"] select option { color: #0a1830; background-color: #fff; }
+select option { color: #e6f0ff; background-color: #0a1830; }
+/* iOS: select <16px dá zoom ao focar (inputs já tinham a regra). */
+@media (max-width: 767px) { select { font-size: 16px; } }
+/* Header da landing visível nos dois temas (fundo sólido temático). */
+.landing-header { background: rgba(2,6,23,.92); }
+html[data-theme="light"] .landing-header { background: rgba(255,255,255,.95); border-bottom-color: rgba(10,24,48,.12); }
+html[data-theme="light"] .landing-header .text-white { color: #0a1830; }
+/* Reveal só esconde se o JS ligou (sem JS/IO, conteúdo aparece). */
+.landing [data-reveal] { opacity: 1; transform: none; }
+.landing.js-reveal [data-reveal] { opacity: 0; transform: translateY(18px); }
+.landing.js-reveal [data-reveal].is-visible { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .landing.js-reveal [data-reveal] { opacity: 1; transform: none; transition: none; }
+}
+/* CTA fixo mobile não cobre o rodapé da landing. */
+@media (max-width: 767px) {
+  .landing-footer { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom)); }
+}
+/* Toque: alvos mínimos de 44px. */
+.contact-btn, .seg button, .topbar-icon-btn { min-height: 44px; }
+.topbar-icon-btn { min-width: 44px; }
+.toast-close { min-width: 44px; min-height: 44px; margin: -.6rem -.4rem -.6rem 0; }
+.aurora-picker-search button { min-width: 44px; min-height: 44px; }
+/* Toast acima da barra fixa do Digital + safe-area (mobile). */
+@media (max-width: 767px) {
+  .toast { bottom: calc(10.5rem + env(safe-area-inset-bottom)); }
+}
+/* Picker: lista com teto em dvh; painel virado p/ cima perto do fim. */
+.aurora-picker-list { max-height: min(46dvh, 340px); }
+.aurora-picker-panel.flip-up { top: auto; bottom: calc(100% + 6px); transform-origin: bottom left; }
+/* Modal: altura em dvh + safe-area embaixo. */
+.lead-modal-panel { max-height: min(92dvh, 100dvh); padding-bottom: env(safe-area-inset-bottom); }
+/* TopBar em telas <340px: encolhe logo/botões, sem overflow. */
+@media (max-width: 339px) {
+  .aurora-topbar-logo { font-size: .8rem; letter-spacing: 0; }
+  .topbar-icon-btn { min-width: 40px; min-height: 40px; padding: .35rem; }
+}
+/* Perf no toque: orbs/marquee/blur-md desligados (compositor descansa). */
+@media (pointer: coarse) {
+  .landing-orb { animation: none !important; filter: none !important; opacity: .35; }
+  .landing-marquee-track { animation: none !important; }
+  .landing-mock { animation: none !important; }
+  .backdrop-blur-md, .backdrop-blur-lg { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+}

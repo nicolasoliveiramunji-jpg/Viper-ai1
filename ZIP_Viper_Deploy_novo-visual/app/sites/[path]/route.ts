@@ -70,7 +70,12 @@ export async function GET(req: Request, { params }: { params: { path: string } }
   // AURORA Digital (publicados por outra rota): contam cliques sem
   // precisar republicar. Idempotente p/ quem já foi reescrito na
   // publicação. Só troca href; nenhum script entra na página.
-  if (req.method === "GET") recordSiteStat(path, "view", req);
+  if (req.method === "GET") {
+    await Promise.race([
+      recordSiteStat(path, "view", req),
+      new Promise((r) => setTimeout(r, 800)),
+    ]);
+  }
   return new Response(rewriteWhatsAppLinks(html, path), {
     status: 200,
     headers: {

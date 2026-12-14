@@ -11,8 +11,7 @@
 // por IP, foto validada (tipo/tamanho). Sem tabela/bucket, 503
 // honesto — nunca finge que gerou.
 import { NextResponse } from "next/server";
-import { getSupabase } from "../../../../lib/supabase";
-import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { getServerAnonSupabase, getServiceSupabase } from "../../../../lib/supabase-server";
 import {
   buildShopCaption,
   buildShopScript,
@@ -27,6 +26,7 @@ import {
 } from "../../../../lib/shop";
 import { renderShopVideo, ShopVideoError } from "../../../../lib/shop-video";
 import { randomPathSuffix } from "../../../../lib/server-random";
+import { extForImageType, sniffImage } from "../../../../lib/image-sniff";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -136,15 +136,20 @@ export async function POST(req: Request) {
   if (!photoMatch) {
     return NextResponse.json({ error: "Envie a foto do produto (JPG, PNG ou WebP)." }, { status: 400 });
   }
-  const photoExt = (photoMatch[1] === "jpeg" ? "jpg" : photoMatch[1]) as "jpg" | "png" | "webp";
   const photoBuffer = Buffer.from(photoMatch[2], "base64");
   if (photoBuffer.length < 1000 || photoBuffer.length > MAX_PHOTO_BYTES) {
     return NextResponse.json({ error: "A foto precisa ter até 3 MB. Tente uma imagem menor." }, { status: 400 });
   }
+  // Magic bytes obrigatórios: tipo detectado manda, não o declarado.
+  const sniffedPhoto = sniffImage(photoBuffer);
+  if (!sniffedPhoto) {
+    return NextResponse.json({ error: "Envie a foto do produto em JPG, PNG ou WebP de verdade." }, { status: 400 });
+  }
+  const photoExt = extForImageType(sniffedPhoto) as "jpg" | "png" | "webp";
 
   const token = getBearerToken(req);
   if (!token) return NextResponse.json({ error: "Faça login para gerar o vídeo." }, { status: 401 });
-  const anon = getSupabase();
+  const anon = getServerAnonSupabase();
   if (!anon) return NextResponse.json({ error: "Serviço indisponível no momento. Tente de novo em instantes." }, { status: 503 });
   const { data: userData, error: userError } = await anon.auth.getUser(token);
   const uid = userData?.user?.id;
@@ -171,7 +176,7 @@ export async function POST(req: Request) {
     isOwner ||
     profile.plan === "vitalicio" ||
     (typeof profile.plan_expires_at === "string" && new Date(profile.plan_expires_at).getTime() > Date.now());
-  if (profile.status !== "active" || !planActive) {
+  if (!isOwner && (profile.status !== "active" || !planActive)) {
     return NextResponse.json({ error: "Sua conta precisa estar aprovada e com plano ativo para gerar vídeos." }, { status: 403 });
   }
 

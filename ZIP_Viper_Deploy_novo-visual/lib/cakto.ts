@@ -82,9 +82,23 @@ export function getBaseUrl(req: Request): string {
   const env = process.env.NEXT_PUBLIC_SITE_URL;
   if (env) return env.replace(/\/$/, "");
   const h = new Headers(req.headers);
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "";
-  const proto = h.get("x-forwarded-proto") ?? "https";
-  return host ? `${proto}://${host}` : "";
+  const host = (h.get("x-forwarded-host") ?? h.get("host") ?? "").split(",")[0].trim().toLowerCase();
+  // Host allowlist: x-forwarded-host é controlado por quem chama —
+  // sem isto, um Host forjado vira back_url/notification_url do
+  // gateway apontando para domínio do atacante. Só *.vercel.app,
+  // localhost (dev) ou hosts listados em ALLOWED_HOSTS (domínio
+  // próprio, separado por vírgula). Fora da lista: "" (o chamador
+  // responde erro em vez de montar URL com host não confiável).
+  const allowed = (process.env.ALLOWED_HOSTS ?? "")
+    .split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  const hostname = host.replace(/:\d+$/, "");
+  const ok =
+    /^[a-z0-9-]+\.vercel\.app$/.test(hostname) ||
+    hostname === "localhost" || hostname === "127.0.0.1" ||
+    allowed.includes(hostname) || allowed.includes(host);
+  if (!ok) return "";
+  const proto = hostname === "localhost" || hostname === "127.0.0.1" ? "http" : "https";
+  return `${proto}://${host}`;
 }
 
 /** Referência externa do pedido: viper-cakto:<plano>:<timestamp>:<aleatório>.
@@ -162,6 +176,7 @@ export async function getCaktoAccessToken(): Promise<string | null> {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ client_id: clientId, client_secret: clientSecret }),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!res.ok) return null;
     const data: any = await res.json().catch(() => null);
@@ -191,6 +206,7 @@ export async function getCaktoOrder(orderId: string): Promise<{ ok: boolean; sta
   try {
     const res = await fetch(`${CAKTO_API}/orders/${encodeURIComponent(orderId)}/`, {
       headers: { Authorization: `Bearer ${token}` },
+      signal: AbortSignal.timeout(10_000),
     });
     const data: any = await res.json().catch(() => null);
     return { ok: res.ok, status: res.status, data };
@@ -220,7 +236,15 @@ export function verifyCaktoWebhookSignature(opts: {
   bodySecret: string | null;
 }): { signatureOk: boolean; secretOk: boolean; verified: boolean } {
   const secret = envVar("CAKTO_WEBHOOK_SECRET");
-  const secretOk = !!secret && !!opts.bodySecret && opts.bodySecret === secret;
+  // Comparação em tempo constante (== vazava o secret por timing).
+  let secretOk = false;
+  if (secret && opts.bodySecret) {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const crypto = require("crypto") as typeof import("crypto");
+    const a = Buffer.from(secret, "utf8");
+    const b = Buffer.from(opts.bodySecret, "utf8");
+    secretOk = a.length === b.length && crypto.timingSafeEqual(a, b);
+  }
   let signatureOk = false;
   if (secret && opts.signature && opts.timestamp && opts.rawBody) {
     const ts = Number(opts.timestamp);
