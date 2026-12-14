@@ -11,6 +11,7 @@
 // (FORBIDDEN_HTML / forbiddenHtmlReason) da rota de publicação.
 import { forbiddenHtmlReason } from "./sites";
 import { SITE_STRINGS, htmlLangFor, languageNameFor, type SiteLang } from "./site-i18n";
+import { isPhotoPlace, photoPlaceInfo, type PhotoPlace } from "./photo-placement";
 
 // Cadeia de modelos QUALITY-FIRST, mas com o fallback rápido
 // GARANTIDO. Deploy 11 (2026-12-11) provou ao vivo que a cadeia longa
@@ -210,9 +211,15 @@ export interface AiGenerateInput {
   /** Instrução de ajuste sobre o site atual (até 600 chars). */
   editInstruction?: string;
   /** Fotos re-hospedadas no bucket `sites` (URLs exatas permitidas). */
-  /** Até 12 fotos; a primeira é o hero. `focus` (ex.: "50% 22%", "center top")
-   * vira object-position daquela foto — respeite exatamente quando presente. */
-  photos?: { url: string; alt?: string; focus?: string }[];
+  /** Até 12 fotos. `place` é o lugar escolhido pelo dono no Studio
+   * (hero/featured/about/services/team/gallery/contact): se alguma foto
+   * tem place, todos são respeitados exatamente (sem place = galeria;
+   * sem foto de capa, hero é arte CSS, nenhuma foto no hero). Sem
+   * nenhum place, vale o legado: a primeira foto é o hero. `focus`
+   * (ex.: "50% 22%", "center top") vira object-position daquela foto.
+   * `source`: upload/company = foto real da empresa; stock/ai =
+   * ilustrativa (nunca apresentar como espaço/equipe real). */
+  photos?: { url: string; alt?: string; focus?: string; place?: PhotoPlace; source?: string }[];
 }
 
 /** Erro tipado do provedor — nunca carrega o corpo da resposta nem a chave. */
@@ -320,6 +327,30 @@ export function resolveLanguage(country: string | undefined, uf: string): SiteLa
   };
 }
 
+type AiPhoto = NonNullable<AiGenerateInput["photos"]>[number];
+
+/**
+ * Lugar EFETIVO de cada foto (prompt + gate usam a mesma regra dos
+ * modelos prontos): se alguma foto tem `place`, respeita exatamente —
+ * foto sem lugar vai p/ galeria e duplicata de lugar singular
+ * (hero/featured/about/contact) também vai p/ galeria, p/ nenhuma se
+ * perder. Sem nenhum place: legado (1ª foto = hero, resto = galeria).
+ */
+function effectivePhotoPlaces(photos: AiPhoto[]): PhotoPlace[] {
+  if (!photos.some((ph) => isPhotoPlace(ph.place))) {
+    return photos.map((_, i) => (i === 0 ? "hero" : "gallery"));
+  }
+  const seenSingular = new Set<PhotoPlace>();
+  return photos.map((ph) => {
+    const place = isPhotoPlace(ph.place) ? ph.place : "gallery";
+    if (!photoPlaceInfo(place).multi) {
+      if (seenSingular.has(place)) return "gallery";
+      seenSingular.add(place);
+    }
+    return place;
+  });
+}
+
 /**
  * Monta o prompt de geração. O prompt carrega um sistema de design
  * completo — identidade visual por nicho, layout por seção com medidas,
@@ -361,35 +392,97 @@ export function buildAiPrompt(input: AiGenerateInput): string {
   // negócios diferentes ganham arquiteturas visuais diferentes, em vez
   // de todos repetirem o mesmo esqueleto mudando só a cor.
   const variantSeed = `${name}|${niche}`.split("").reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const hasPhotos = (input.photos ?? []).some((ph) =>
-    /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//.test(ph.url)
-  );
+  const photos = (input.photos ?? []).filter((ph) => /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//.test(ph.url)).slice(0, 12);
+  // Lugares escolhidos pelo dono: com place, a capa é a foto marcada
+  // "hero" (não necessariamente a foto 1); sem foto de capa, o hero é
+  // arte CSS e NENHUMA foto entra no hero. Sem nenhum place: legado.
+  const hasPlaces = photos.some((ph) => isPhotoPlace(ph.place));
+  const photoPlaces = effectivePhotoPlaces(photos);
+  const heroPhotoIdx = photoPlaces.indexOf("hero");
+  const heroPhoto = heroPhotoIdx >= 0 ? photos[heroPhotoIdx] : undefined;
+  const countPlace = (place: PhotoPlace) => photoPlaces.filter((pl) => pl === place).length;
   const heroVariants = [
     "EDITORIAL ASSIMÉTRICO (split deslocado): texto à esquerda ocupando ~58% com eyebrow, h1 enorme em caixa mista com UMA palavra em <em> itálico serifado na cor accent, lead curto, CTAs e linha meta (cidade · agendamento · serviço principal) separada por hairline; à direita painel visual em camadas deslocado para baixo (cartão glass do serviço principal sobreposto com margem negativa, monograma, formas do nicho) — nunca duas colunas simétricas espelhadas; no celular empilha mantendo o deslocamento.",
     "REVISTA PREMIUM: hero de revista — eyebrow + h1 gigante alinhado à esquerda com palavra <em> itálica, coluna estreita de apoio à direita (meta, índice numerado 01/02/03 dos serviços, cartão glass flutuante), hairline divisória, muito respiro, indicador de rolagem discreto (linha vertical + seta CSS) no canto inferior; sem palavra vazada/watermark atrás do título.",
     "GRADIENT-MESH SUTIL: malha de 2–3 manchas radiais accent/accent-2/surface de BAIXA opacidade (nunca arco-íris, nunca mancha saturada atrás do texto), cartão glass deslocado à esquerda com o h1 (palavra <em> itálica), cartão flutuante de serviço/agendamento sobreposto à direita, meta row embaixo; contraste do texto sempre garantido.",
-    ...(hasPhotos
+    ...(heroPhoto
       ? [
-          "FOTO EDITORIAL ASSIMÉTRICA: a PRIMEIRA foto fornecida domina o hero (full-bleed ou painel de ~55% deslocado), img absoluta inset:0, object-fit:cover e object-position do focus fornecido (ou center 30%); tratamento LEVE filter:saturate(1.08) contrast(1.04) — PROIBIDO escurecer a foto (nada de brightness abaixo de .9 nem overlay preto chapado); legibilidade só com scrim em gradiente localizado embaixo/à esquerda (linear-gradient transparente→--bg 78% apenas na faixa do texto) + text-shadow suave; h1 enorme em caixa mista com palavra <em> itálica ancorado embaixo à esquerda, eyebrow, meta row, CTAs, cartão glass flutuante de serviço/agendamento e indicador de rolagem; no celular min-height:min(88svh,660px) preservando o focus.",
+          `FOTO EDITORIAL ASSIMÉTRICA: a foto da CAPA (foto ${heroPhotoIdx + 1} da lista de fotos${hasPlaces ? ", a marcada como Capa / Hero pelo dono" : ", a primeira foto fornecida"}) domina o hero (full-bleed ou painel de ~55% deslocado), img absoluta inset:0, object-fit:cover e object-position do focus fornecido (ou center 30%); tratamento LEVE filter:saturate(1.08) contrast(1.04) — PROIBIDO escurecer a foto (nada de brightness abaixo de .9 nem overlay preto chapado); legibilidade só com scrim em gradiente localizado embaixo/à esquerda (linear-gradient transparente→--bg 78% apenas na faixa do texto) + text-shadow suave; h1 enorme em caixa mista com palavra <em> itálica ancorado embaixo à esquerda, eyebrow, meta row, CTAs, cartão glass flutuante de serviço/agendamento e indicador de rolagem; no celular min-height:min(88svh,660px) preservando o focus. Nenhuma OUTRA foto no hero.`,
         ]
-      : []),
+      : photos.length
+        ? [
+            "HERO SEM FOTO (arte CSS): nenhuma foto foi marcada como capa pelo dono, então o hero é 100% arte CSS — gradient-mesh, padrão do nicho, monograma grande, anéis/formas, cartão glass flutuante de serviço/agendamento e chips de serviço. PROIBIDO colocar qualquer foto fornecida no hero; cada foto aparece SÓ no lugar indicado na lista de fotos.",
+          ]
+        : []),
   ];
   const heroVariant = heroVariants[variantSeed % heroVariants.length];
 
   const cleanFree = (v?: string) => (v ?? "").replace(/[<>]/g, "").trim().slice(0, 600);
   const userPrompt = cleanFree(input.userPrompt);
   const editInstruction = cleanFree(input.editInstruction);
-  const photos = (input.photos ?? []).filter((ph) => /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//.test(ph.url)).slice(0, 12);
+  const photoTreatment = `Cada foto com alt descritivo específico, object-fit:cover, aspect-ratio definido e style="object-position:<focus>" usando o focus indicado de CADA foto (sem focus: center 30% no hero, center nas demais). Tratamento premium e leve: filter:saturate(1.06) contrast(1.03); PROIBIDO brightness abaixo de .9, overlay preto sobre a foto inteira ou foto lavada/cinza — scrim em gradiente só na faixa inferior/esquerda onde há texto, legenda curta opcional sobre esse scrim; hover scale(1.04) dentro de overflow:hidden com radius 20–28px; loading="lazy" fora do hero (hero sem lazy); NENHUMA outra URL externa`;
+  const sourceNote = (ph: AiPhoto) =>
+    ph.source === "stock" || ph.source === "ai"
+      ? " | origem: ilustrativa (NÃO é foto real da empresa — legenda nunca afirma que é o espaço/equipe real)"
+      : ph.source === "upload" || ph.source === "company"
+        ? " | origem: foto real da empresa"
+        : "";
+  const photosBlock = !photos.length
+    ? []
+    : hasPlaces
+      ? [
+          ``,
+          `FOTOS DO SITE — LUGARES ESCOLHIDOS PELO DONO (respeite EXATAMENTE; trocar uma foto de lugar reprova o site): use TODAS as ${photos.length} fotos fornecidas (até 12; se forem 8 ou mais, pelo menos 8 distintas aparecem), EXATAMENTE estas URLs em <img>, cada uma SÓ no lugar indicado ao lado dela abaixo${heroPhoto ? `; a capa do hero é a foto ${heroPhotoIdx + 1} (marcada Capa / Hero), mesmo que ela não seja a foto 1 — nenhuma outra foto no hero` : "; NENHUMA foto foi marcada como capa, então o hero usa arte CSS (mesh/padrão/monograma/cartão glass) e NENHUMA foto fornecida entra no hero"}. Foto sem lugar marcado e duplicata de lugar singular já vêm indicadas como Galeria na lista. Nenhuma foto fica de fora e nenhuma se repete como enchimento (a foto de Destaque pode aparecer no card de destaque da Início e de Serviços). ${photoTreatment}):`,
+          ...photos.map((ph, i) => {
+            const info = photoPlaceInfo(photoPlaces[i]);
+            return `- foto ${i + 1} [${info.label} → ${info.where}]: ${ph.url}${ph.focus ? ` | focus/object-position: ${cleanFree(ph.focus).slice(0, 40)}` : ""}${ph.alt ? ` | alt sugerido: ${cleanFree(ph.alt).slice(0, 120)}` : ""}${sourceNote(ph)}`;
+          }),
+        ]
+      : [
+          ``,
+          `FOTOS DO SITE — use TODAS as ${photos.length} fotos fornecidas (até 12; se forem 8 ou mais, pelo menos 8 distintas aparecem), EXATAMENTE estas URLs em <img>: a foto 1 é o HERO da aba Início; distribua as demais entre galeria masonry da Início (spans variados: uma larga 2 colunas, retratos 3/4, paisagens 4/3), split da aba Sobre e, se sobrarem, faixa visual em Serviços/Avaliações — nenhuma foto fornecida fica de fora e nenhuma se repete como enchimento. ${photoTreatment}):`,
+          ...photos.map((ph, i) => `- foto ${i + 1}${i === 0 ? " (HERO)" : ""}: ${ph.url}${ph.focus ? ` | focus/object-position: ${cleanFree(ph.focus).slice(0, 40)}` : ""}${ph.alt ? ` | alt sugerido: ${cleanFree(ph.alt).slice(0, 120)}` : ""}${sourceNote(ph)}`),
+        ];
   const ownerBlock = [
     ...(userPrompt ? [``, `PEDIDO DO DONO DO SITE (prioridade visual/conteúdo, sem violar regras duras): ${userPrompt}`] : []),
     ...(editInstruction ? [``, `AJUSTE PEDIDO (aplique sobre o site, mantendo dados, abas e regras duras): ${editInstruction}`] : []),
-    ...(photos.length ? [``, `FOTOS DO SITE — use TODAS as ${photos.length} fotos fornecidas (até 12; se forem 8 ou mais, pelo menos 8 distintas aparecem), EXATAMENTE estas URLs em <img>: a foto 1 é o HERO da aba Início; distribua as demais entre galeria masonry da Início (spans variados: uma larga 2 colunas, retratos 3/4, paisagens 4/3), split da aba Sobre e, se sobrarem, faixa visual em Serviços/Avaliações — nenhuma foto fornecida fica de fora e nenhuma se repete como enchimento. Cada foto com alt descritivo específico, object-fit:cover, aspect-ratio definido e style="object-position:<focus>" usando o focus indicado de CADA foto (sem focus: center 30% no hero, center nas demais). Tratamento premium e leve: filter:saturate(1.06) contrast(1.03); PROIBIDO brightness abaixo de .9, overlay preto sobre a foto inteira ou foto lavada/cinza — scrim em gradiente só na faixa inferior/esquerda onde há texto, legenda curta opcional sobre esse scrim; hover scale(1.04) dentro de overflow:hidden com radius 20–28px; loading="lazy" fora do hero (hero sem lazy); NENHUMA outra URL externa):`, ...photos.map((ph, i) => `- foto ${i + 1}${i === 0 ? " (HERO)" : ""}: ${ph.url}${ph.focus ? ` | focus/object-position: ${cleanFree(ph.focus).slice(0, 40)}` : ""}${ph.alt ? ` | alt sugerido: ${cleanFree(ph.alt).slice(0, 120)}` : ""}`)] : []),
+    ...photosBlock,
   ];
 
   const servicesBlock =
     services.length > 0
       ? services.map((s) => `- ${s}`).join("\n")
       : "(serviços não informados — crie 4 a 6 serviços ESPECÍFICOS e reais para este nicho, cada um com nome concreto e descrição de 1–2 frases; nunca nomes vagos como \"Corte\", \"Atendimento\" ou \"Pacote completo\"; nunca invente preços)";
+
+  /* Fragmentos das abas conforme os lugares das fotos (com place, cada
+   * aba cita só as fotos do seu lugar; sem place, texto legado). */
+  const heroAbaNote = heroPhoto
+    ? `, foto da capa (foto ${heroPhotoIdx + 1} da lista${hasPlaces ? ", marcada Capa / Hero pelo dono" : ""}) como imagem principal do hero com scrim em gradiente localizado — nenhuma outra foto no hero`
+    : photos.length
+      ? ", painel visual CSS no hero (mesh/padrão/monograma/cartão glass) — NENHUMA foto no hero, pois nenhuma foi marcada como capa"
+      : ", painel visual CSS";
+  const featuredAbaNote = hasPlaces
+    ? countPlace("featured")
+      ? " (a foto marcada como Destaque entra neste split)"
+      : " (sem foto de destaque marcada: painel visual/ícone, não roube foto de outro lugar)"
+    : "";
+  const galleryAbaNote = hasPlaces && countPlace("gallery")
+    ? ` + GALERIA masonry na Início só com as ${countPlace("gallery")} foto(s) marcadas como Galeria (spans variados: uma larga 2 colunas, retratos 3/4, paisagens 4/3, legenda curta opcional sobre scrim inferior)`
+    : "";
+  const servicesAbaNote = hasPlaces && countPlace("services")
+    ? ` As ${countPlace("services")} foto(s) marcadas como Serviços entram NESTA aba: thumb nas linhas de serviço (radius 20–28px, object-fit:cover, reveal, hover zoom) e/ou faixa/grid de fotos de serviços — nunca na galeria da Início.`
+    : "";
+  const aboutAbaNote = hasPlaces
+    ? `split editorial assimétrico (texto deslocado + ${countPlace("about") ? "a foto marcada como Sobre no split, ao lado do texto, com cartão glass sobreposto" : "painel visual CSS sobreposto com cartão glass — sem foto de Sobre marcada, não roube foto de outro lugar"}) com texto real e específico${countPlace("team") ? `, seção EQUIPE/AMBIENTE nesta aba com as ${countPlace("team")} foto(s) marcadas como Equipe / Ambiente (grade/masonry premium com reveal e hover zoom)` : ""}, e PROCESSO em timeline de 3 passos numerados 01/02/03 ligados por linha vertical/horizontal com marcadores (como agenda, o que acontece, como finaliza — concreto, sem promessas inventadas).`
+    : "split editorial assimétrico (texto deslocado + foto/painel sobreposto com cartão glass) com texto real e específico, galeria MASONRY das fotos fornecidas (colunas/spans variados, aspect-ratios misturados 3/4, 4/3 e uma larga, radius 22–28px), e PROCESSO em timeline de 3 passos numerados 01/02/03 ligados por linha vertical/horizontal com marcadores (como agenda, o que acontece, como finaliza — concreto, sem promessas inventadas).";
+  const contactAbaNote = hasPlaces && countPlace("contact")
+    ? " A foto marcada como Fundo do contato entra como FUNDO desta faixa (img absoluta inset:0 object-fit:cover + overlay em gradiente escuro/accent por cima p/ leitura, texto claro com text-shadow, conteúdo em position:relative acima do overlay)."
+    : "";
+  const photosCheckNote = !photos.length
+    ? ""
+    : hasPlaces
+      ? ` TODAS as ${photos.length} fotos fornecidas usadas NO LUGAR marcado de cada uma (${heroPhoto ? `foto ${heroPhotoIdx + 1} no hero e nenhuma outra foto no hero` : "nenhuma foto no hero — hero de arte CSS"}; destaque no card de destaque, sobre no split do Sobre, serviços na aba Serviços, equipe/ambiente na seção do Sobre, galeria na Início, contato como fundo da faixa de contato; pelo menos 8 distintas se 8+ fornecidas), alt em todas e style object-position com o focus de cada foto;`
+      : ` TODAS as ${photos.length} fotos fornecidas usadas (foto 1 no hero, demais em galeria masonry/sobre; pelo menos 8 distintas se 8+ fornecidas), alt em todas e style object-position com o focus de cada foto;`;
 
   return [
     `Você é um designer sênior e redator web premiado. Crie o site completo de um negócio real — um site premium, moderno e profissional, feito sob medida para ESTE negócio. Se trocar o nome por outro negócio do mesmo nicho, o texto não pode continuar fazendo sentido igual: cada frase deve ser específica deste lugar, deste nicho e desta cidade.`,
@@ -441,13 +534,13 @@ export function buildAiPrompt(input: AiGenerateInput): string {
     `LAYOUT EM ABAS (OBRIGATÓRIO — o site NÃO é uma página longa de rolagem; cada assunto é uma ABA que troca sem JavaScript):`,
     `MECANISMO EXATO DAS ABAS (CSS puro, sem script): logo após <body>, 7 inputs escondidos <input type="radio" name="viper-tab" id="tab-inicio" checked>, id="tab-servicos", id="tab-sobre", id="tab-avaliacoes", id="tab-faq", id="tab-horarios", id="tab-contato" (classe que os esconde visualmente mas mantém foco); depois <header> fixo (sticky) com monograma + nome + botão WhatsApp compacto; depois a BARRA DE ABAS <nav class="tabbar"> sticky logo abaixo do header, com 7 <label for="tab-inicio">…</label> etc. na ordem Início, Serviços, Sobre, Avaliações, Perguntas/FAQ, Horários, Contato (rótulos no idioma do site), rolável na horizontal no celular (overflow-x:auto, labels flex:none, sem quebra); depois <main> com 7 painéis <section class="panel panel-inicio" id="inicio">, panel-servicos id="servicos", panel-sobre id="sobre", panel-avaliacoes id="avaliacoes", panel-faq id="faq", panel-horarios id="horarios", panel-contato id="contato". CSS: .panel{display:none} e, para cada aba, #tab-servicos:checked ~ main .panel-servicos{display:block} (idem as 7) e #tab-servicos:checked ~ .tabbar label[for="tab-servicos"]{aba ativa com cor de destaque}. Os inputs PRECISAM ser irmãos anteriores de header/nav/main para o seletor ~ funcionar. Rodapé, barra CTA móvel e botão flutuante ficam FORA dos painéis (sempre visíveis). POLIMENTO DA BARRA DE ABAS: header e tabbar sticky com backdrop-filter:blur(14px), fundo translúcido da cor --bg, borda inferior hairline; labels em pill (padding 10px 18px, radius 999px, peso 650, cor --muted, transition), aba ativa em pill accent com texto --on-accent e sombra discreta, hover sobe a cor para --text; no celular a barra rola na horizontal sem scrollbar visível, com respiro nas pontas e labels sem quebrar; foco do radio escondido aparece como outline no label correspondente (:focus-visible). Botões internos que levam a outra aba são <label for="tab-servicos"> estilizados como botão (âncora #servicos NÃO troca de aba).`,
     `CONTEÚDO DE CADA ABA:`,
-    `1. ABA INÍCIO (#inicio): hero cinematográfico seguindo a composição indicada na direção de arte (eyebrow "NICHO · CIDADE" com linha, UM ÚNICO h1 ENORME clamp(3rem,8.5vw,6.2rem) em caixa MISTA com UMA palavra em <em> itálico serifado accent (obrigatório), subheadline com benefício concreto, botão primário WhatsApp ou label para a aba Contato, label secundário "Ver serviços" for="tab-servicos", META ROW sob os CTAs (cidade · agendamento · serviço principal, hairline acima, sem chips genéricos repetidos), cartão glass flutuante de serviço/agendamento sobreposto (backdrop-filter blur, borda translúcida, radius 22px — sem nota/contagem inventada) e indicador de rolagem discreto${photos.length ? ", primeira foto fornecida como imagem principal do hero com overlay" : ", painel visual CSS"}) + FAIXA MARQUEE obrigatória logo abaixo do hero (hairlines em cima/embaixo, nomes curtos dos serviços separados por ✦, rolando LENTO 48s com @keyframes translateX, pausa no hover, conteúdo duplicado com aria-hidden="true" na cópia, pausada em reduced-motion) + SERVIÇO EM DESTAQUE em split assimétrico (foto fornecida ou painel visual de um lado deslocado, texto do outro: número editorial 01, badge "Destaque", descrição concreta, CTA de agendamento) + FAIXA DE DIFERENCIAIS (3–4 itens curtos e verdadeiros derivados dos serviços/cidade/agendamento, sem números inventados) + FAIXA CTA final da aba (banda larga em gradiente accent com título curto de ação e botão WhatsApp/label Contato).`,
-    `2. ABA SERVIÇOS (#servicos): eyebrow + h2 forte caixa mista com palavra <em> itálica; LISTA EDITORIAL ASSIMÉTRICA como estrutura principal (linhas numeradas 01/02/03… em largura total com hairline, h3 grande à esquerda, descrição no meio, CTA "Agendar →" à direita; hover: fundo surface sobe, número vira accent, linha desliza — no celular empilha) COMBINADA com o primeiro serviço em split de destaque (foto/painel + texto, badge "Destaque"); onde usar cards, <article class="card"> radius 22–28px, borda translúcida, sombra em camadas, ícone SVG ou número, descrição concreta, preço SOMENTE se informado; hover translateY(-5px). Mínimo 4 article no site somando serviços e avaliações. Nada de grade uniforme de cards idênticos como única estrutura.`,
-    `3. ABA SOBRE (#sobre): split editorial assimétrico (texto deslocado + foto/painel sobreposto com cartão glass) com texto real e específico, galeria MASONRY das fotos fornecidas (colunas/spans variados, aspect-ratios misturados 3/4, 4/3 e uma larga, radius 22–28px), e PROCESSO em timeline de 3 passos numerados 01/02/03 ligados por linha vertical/horizontal com marcadores (como agenda, o que acontece, como finaliza — concreto, sem promessas inventadas).`,
+    `1. ABA INÍCIO (#inicio): hero cinematográfico seguindo a composição indicada na direção de arte (eyebrow "NICHO · CIDADE" com linha, UM ÚNICO h1 ENORME clamp(3rem,8.5vw,6.2rem) em caixa MISTA com UMA palavra em <em> itálico serifado accent (obrigatório), subheadline com benefício concreto, botão primário WhatsApp ou label para a aba Contato, label secundário "Ver serviços" for="tab-servicos", META ROW sob os CTAs (cidade · agendamento · serviço principal, hairline acima, sem chips genéricos repetidos), cartão glass flutuante de serviço/agendamento sobreposto (backdrop-filter blur, borda translúcida, radius 22px — sem nota/contagem inventada) e indicador de rolagem discreto${heroAbaNote}) + FAIXA MARQUEE obrigatória logo abaixo do hero (hairlines em cima/embaixo, nomes curtos dos serviços separados por ✦, rolando LENTO 48s com @keyframes translateX, pausa no hover, conteúdo duplicado com aria-hidden="true" na cópia, pausada em reduced-motion) + SERVIÇO EM DESTAQUE em split assimétrico (foto fornecida ou painel visual de um lado deslocado${featuredAbaNote}, texto do outro: número editorial 01, badge "Destaque", descrição concreta, CTA de agendamento) + FAIXA DE DIFERENCIAIS (3–4 itens curtos e verdadeiros derivados dos serviços/cidade/agendamento, sem números inventados)${galleryAbaNote} + FAIXA CTA final da aba (banda larga em gradiente accent com título curto de ação e botão WhatsApp/label Contato).`,
+    `2. ABA SERVIÇOS (#servicos): eyebrow + h2 forte caixa mista com palavra <em> itálica; LISTA EDITORIAL ASSIMÉTRICA como estrutura principal (linhas numeradas 01/02/03… em largura total com hairline, h3 grande à esquerda, descrição no meio, CTA "Agendar →" à direita; hover: fundo surface sobe, número vira accent, linha desliza — no celular empilha) COMBINADA com o primeiro serviço em split de destaque (foto/painel + texto, badge "Destaque"); onde usar cards, <article class="card"> radius 22–28px, borda translúcida, sombra em camadas, ícone SVG ou número, descrição concreta, preço SOMENTE se informado; hover translateY(-5px). Mínimo 4 article no site somando serviços e avaliações. Nada de grade uniforme de cards idênticos como única estrutura.${servicesAbaNote}`,
+    `3. ABA SOBRE (#sobre): ${aboutAbaNote}`,
     `4. ABA AVALIAÇÕES (#avaliacoes): 3 <article class="card"> premium radius 24–28px deslocados em alturas diferentes no desktop (margem superior variada), aspas grandes serifadas itálicas, fileira ★★★★★ accent, texto específico citando serviço e detalhe concreto, nome completo comum do país + serviço feito, hover com elevação. Nunca afirme que são avaliações reais coletadas e nunca invente média/contagem.`,
     `5. ABA PERGUNTAS (#faq): details/summary sem JavaScript, 4 perguntas específicas do nicho, respostas curtas e honestas, summary estilizado com marcador +/− em CSS e divisor hairline entre itens.`,
     `6. ABA HORÁRIOS (#horarios): cartão/tabela elegante (dia | horário) com linhas alternadas em surface/surface-2, horários típicos do país e do nicho; se exige agendamento, deixe claro sem inventar disponibilidade em tempo real.`,
-    `7. ABA CONTATO (#contato): cartão final grande com gradiente da cor de destaque e borda em gradiente, título forte, número visível quando houver, botão GRANDE de WhatsApp com o link exato, cidade/UF. Sem número: label para a aba Horários, nunca wa.me quebrado.`,
+    `7. ABA CONTATO (#contato): cartão final grande com gradiente da cor de destaque e borda em gradiente, título forte, número visível quando houver, botão GRANDE de WhatsApp com o link exato, cidade/UF. Sem número: label para a aba Horários, nunca wa.me quebrado.${contactAbaNote}`,
     `8. RODAPÉ RICO (fora dos painéis, sempre visível): 3 colunas no desktop (marca com monograma + nome EXATO do negócio + frase curta específica | navegação com labels para as abas | contato com cidade/UF, nicho e WhatsApp quando houver), divisor hairline em gradiente, linha final com © ano atual + nome do negócio + cidade. O nome do negócio aparece literalmente no rodapé.`,
     `9. BARRA CTA MÓVEL FIXA (fora dos painéis): no celular (<=768px), barra fixa embaixo (position:fixed, safe-area-inset-bottom, fundo surface com blur e borda superior) com dois botões lado a lado de altura >=52px — WhatsApp (link exato, cor accent) + "Serviços" (label for="tab-servicos"); sem WhatsApp, "Contato" (label for="tab-contato") + "Serviços". Body com padding-bottom no celular para a barra nunca cobrir conteúdo. No desktop essa barra some e, havendo WhatsApp, entra um botão flutuante pill fixo no canto (link exato, sombra forte). Com WhatsApp informado, o link wa.me exato aparece pelo menos 2 vezes (header/hero/contato/barra); sem WhatsApp, pelo menos 2 labels apontam para a aba Contato (barra de abas + CTA do hero).`,
     ``,
@@ -472,7 +565,7 @@ export function buildAiPrompt(input: AiGenerateInput): string {
     `2. Todo o CSS vai dentro de UMA tag <style> no <head>. NÃO use <script> em hipótese alguma. NÃO use <iframe>. NÃO use manipuladores de evento (onclick, onload, onmouseover ou qualquer atributo on*). NÃO use links javascript:. NÃO use <meta http-equiv="refresh">. FAQ usa details/summary, sem JavaScript.`,
     `3. NÃO use fonte externa nem <link> externo (nada de Google Fonts ou CDN). URLs permitidas: o link exato do WhatsApp${photos.length ? " e EXATAMENTE as URLs de foto fornecidas (em <img> com alt e object-fit:cover)" : "; nenhum <img>"}. O design é CSS puro + SVG inline simples: gradientes, padrões, cores, bordas, sombras e tipografia do sistema com caráter (Avenir Next/Arial Narrow condensado, Iowan Old Style/Palatino serifada editorial, Futura/Trebuchet — NUNCA Georgia como display).`,
     `4. A página é responsiva de verdade em 375px e no computador: sem overflow horizontal, nav compacta no celular, grades empilhando, botões de toque grandes e texto sempre legível.`,
-    `5. Antes de responder, confira silenciosamente CADA item (resposta fora disto é rejeitada e refeita): viewport + title + meta description presentes; exatamente um h1 em caixa mista com palavra <em> itálica serifada accent (sem text-transform:uppercase no h1, sem Georgia) e pelo menos 6 h2/h3 caixa mista; --radius 20–28px e nenhum card principal com radius abaixo de 12px; nenhuma cor #12100c/#17140f/#d4a017; nenhuma palavra watermark/-webkit-text-stroke; nenhum brightness abaixo de .9 em foto; pelo menos 4 <article class="card">; 7 inputs radio name="viper-tab" (tab-inicio…tab-contato) + 7 labels + painéis #inicio #servicos #sobre #avaliacoes #faq #horarios #contato com o CSS :checked ~ trocando os painéis; marquee, serviço em destaque, processo em 3 passos, faixa CTA, rodapé rico com o nome exato do negócio e barra CTA móvel presentes; CSS com position sticky/fixed, @media max-width:768px, clamp(), pelo menos 2 gradientes, box-shadow, border-radius, transition (pelo menos 3), @keyframes nomeados (pelo menos 5: heroIn, revealUp, meshDrift, floatY, shine/marquee), @supports (animation-timeline:view()) com .reveal ao rolar + fallback por tempo, hover com transform (elevação/tilt/zoom), shine no botão primário, mesh animado no hero, glass/badge flutuando, zoom de imagem no hover, pop na aba ativa, :focus-visible, prefers-reduced-motion desligando tudo e overflow-x:hidden no body; --bg/--text/--accent/--on-accent em hex com contraste >= 4.5:1 nos pares texto/fundo e on-accent/accent; todos os botões de WhatsApp com o link exato aparecendo pelo menos 2 vezes (ou nenhum wa.me e pelo menos 2 labels para a aba Contato, se não houver número);${photos.length ? ` TODAS as ${photos.length} fotos fornecidas usadas (foto 1 no hero, demais em galeria masonry/sobre; pelo menos 8 distintas se 8+ fornecidas), alt em todas e style object-position com o focus de cada foto;` : ""} nenhuma frase banida, nenhum lorem ipsum/placeholder; nenhum preço, média de avaliação ou contagem inventada; nenhum recurso externo; </footer>, </body> e </html> fechados.`,
+    `5. Antes de responder, confira silenciosamente CADA item (resposta fora disto é rejeitada e refeita): viewport + title + meta description presentes; exatamente um h1 em caixa mista com palavra <em> itálica serifada accent (sem text-transform:uppercase no h1, sem Georgia) e pelo menos 6 h2/h3 caixa mista; --radius 20–28px e nenhum card principal com radius abaixo de 12px; nenhuma cor #12100c/#17140f/#d4a017; nenhuma palavra watermark/-webkit-text-stroke; nenhum brightness abaixo de .9 em foto; pelo menos 4 <article class="card">; 7 inputs radio name="viper-tab" (tab-inicio…tab-contato) + 7 labels + painéis #inicio #servicos #sobre #avaliacoes #faq #horarios #contato com o CSS :checked ~ trocando os painéis; marquee, serviço em destaque, processo em 3 passos, faixa CTA, rodapé rico com o nome exato do negócio e barra CTA móvel presentes; CSS com position sticky/fixed, @media max-width:768px, clamp(), pelo menos 2 gradientes, box-shadow, border-radius, transition (pelo menos 3), @keyframes nomeados (pelo menos 5: heroIn, revealUp, meshDrift, floatY, shine/marquee), @supports (animation-timeline:view()) com .reveal ao rolar + fallback por tempo, hover com transform (elevação/tilt/zoom), shine no botão primário, mesh animado no hero, glass/badge flutuando, zoom de imagem no hover, pop na aba ativa, :focus-visible, prefers-reduced-motion desligando tudo e overflow-x:hidden no body; --bg/--text/--accent/--on-accent em hex com contraste >= 4.5:1 nos pares texto/fundo e on-accent/accent; todos os botões de WhatsApp com o link exato aparecendo pelo menos 2 vezes (ou nenhum wa.me e pelo menos 2 labels para a aba Contato, se não houver número);${photosCheckNote} nenhuma frase banida, nenhum lorem ipsum/placeholder; nenhum preço, média de avaliação ou contagem inventada; nenhum recurso externo; </footer>, </body> e </html> fechados.`,
     `6. Devolva SOMENTE o código HTML. Sem cercas de markdown (\`\`\`html), sem explicações antes ou depois, sem comentários sobre o que você fez.`,
   ].join("\n");
 }
@@ -556,7 +649,8 @@ function normalizeForMatch(value: string): string {
  * reveal animation-timeline:view(), transitions>=3, hover com
  * transform)/foco/reduced-motion/overflow-x, CTA de
  * WhatsApp repetido (ou labels de Contato), fotos fornecidas usadas
- * no hero com alt, contraste --text/--bg >= 4,5:1 quando parseável,
+ * com alt e no lugar marcado pelo dono (capa no hero; sem capa,
+ * nenhuma foto no hero; demais nos seus painéis), contraste --text/--bg >= 4,5:1 quando parseável,
  * nome do negócio no rodapé, wa.me exato, nada externo, nenhuma frase
  * genérica — e o acabamento anti-"bucha" (diagnóstico barbearia-
  * aurora-premium): sem Georgia display, sem h1 em caixa alta e com
@@ -768,20 +862,102 @@ export function generatedHtmlQualityIssues(html: string, input: AiGenerateInput)
   if (providedPhotos.size > 0) {
     const usedDistinct = new Set(imgSrcs.filter((src) => providedPhotos.has(src)));
     // Todas as fotos fornecidas entram (até 12); com 8+ fornecidas, o
-    // piso duro é 8 distintas entre hero/galeria/sobre.
+    // piso duro é 8 distintas (contagem inalterada pelos lugares).
     const requiredPhotos = Math.min(providedPhotos.size, 8);
+    const gatePhotos = (input.photos ?? []).slice(0, 12);
+    const gateHasPlaces = gatePhotos.some((ph) => isPhotoPlace(ph.place));
+    const gatePlaces = effectivePhotoPlaces(gatePhotos);
     if (usedDistinct.size < requiredPhotos) {
       issues.push(
-        `fotos fornecidas subutilizadas (${usedDistinct.size} de ${providedPhotos.size}; use todas — hero, galeria masonry e sobre${providedPhotos.size >= 8 ? ", pelo menos 8 distintas" : ""})`
+        `fotos fornecidas subutilizadas (${usedDistinct.size} de ${providedPhotos.size}; use todas${gateHasPlaces ? ", cada uma no lugar marcado pelo dono" : " — hero, galeria masonry e sobre"}${providedPhotos.size >= 8 ? ", pelo menos 8 distintas" : ""})`
       );
-    } else {
-      // A foto 1 abre o hero: aparece antes do painel de Serviços.
-      const firstPhoto = (input.photos ?? [])[0]?.url;
-      const servicosIdx = html.search(/id=["']servicos["']/i);
-      const firstIdx = firstPhoto ? html.indexOf(firstPhoto) : -1;
-      if (firstIdx < 0 || (servicosIdx > 0 && firstIdx > servicosIdx)) {
-        issues.push("primeira foto fornecida fora do hero/aba Início (a foto 1 abre o hero)");
+    }
+    /* Lugares das fotos: capa certa no hero + cada foto no seu painel.
+     * Só reprova foto PRESENTE no HTML (ausente já cai na contagem) e
+     * só quando os painéis são identificáveis pelos ids — sem painel
+     * identificável, não inventa defeito (a falta da seção já reprova). */
+    const panelIds = ["inicio", "servicos", "sobre", "avaliacoes", "faq", "horarios", "contato"];
+    const panelStart = (id: string) => html.search(new RegExp(`id=["']${id}["']`, "i"));
+    const panelRange = (id: string): [number, number] | null => {
+      const start = panelStart(id);
+      if (start < 0) return null;
+      const later = panelIds
+        .map((other) => panelStart(other))
+        .filter((idx) => idx > start)
+        .sort((a, b) => a - b);
+      const footerIdx = html.search(/<footer\b/i);
+      const end = later[0] ?? (footerIdx > start ? footerIdx : html.length);
+      return [start, end];
+    };
+    const occurrences = (url: string): number[] => {
+      const out: number[] = [];
+      let idx = html.indexOf(url);
+      while (idx >= 0) {
+        out.push(idx);
+        idx = html.indexOf(url, idx + url.length);
       }
+      return out;
+    };
+    const servicosIdx = panelStart("servicos");
+    const heroGateIdx = gatePlaces.indexOf("hero");
+    if (heroGateIdx >= 0) {
+      // A foto da capa (marcada hero, ou a foto 1 no legado) abre o
+      // hero: aparece antes do painel de Serviços — e é a PRIMEIRA
+      // foto fornecida antes dele (destaque/galeria vêm depois dela).
+      const heroUrl = gatePhotos[heroGateIdx].url;
+      const heroIdx = html.indexOf(heroUrl);
+      if ((heroIdx < 0 && usedDistinct.size >= requiredPhotos) || (heroIdx >= 0 && servicosIdx > 0 && heroIdx > servicosIdx)) {
+        issues.push(
+          gateHasPlaces
+            ? `foto da capa (foto ${heroGateIdx + 1}, marcada Capa / Hero) fora do hero/aba Início — ela abre o site, antes do painel de Serviços`
+            : "primeira foto fornecida fora do hero/aba Início (a foto 1 abre o hero)"
+        );
+      } else if (heroIdx >= 0 && servicosIdx > 0) {
+        const firstBefore = gatePhotos
+          .map((ph) => ({ url: ph.url, idx: html.indexOf(ph.url) }))
+          .filter((o) => o.idx >= 0 && o.idx < servicosIdx)
+          .sort((a, b) => a.idx - b.idx)[0];
+        if (firstBefore && firstBefore.url !== heroUrl) {
+          issues.push(
+            `foto fora do lugar no hero: a primeira foto da Início não é a capa (foto ${heroGateIdx + 1} marcada Capa / Hero) — nenhuma outra foto antes/no hero`
+          );
+        }
+      }
+    } else if (gateHasPlaces) {
+      // Sem foto de capa: hero é arte CSS. Qualquer foto fornecida
+      // antes da faixa marquee está dentro do hero — reprova. (Sem
+      // marquee identificável no body, não dá p/ afirmar: não reprova.)
+      const marqueeIdx = html.search(/class=["'][^"']*marquee/i);
+      if (marqueeIdx > 0 && gatePhotos.some((ph) => { const i = html.indexOf(ph.url); return i >= 0 && i < marqueeIdx; })) {
+        issues.push(
+          "foto fornecida dentro do hero, mas nenhuma foto foi marcada como capa — hero de arte CSS (mesh/monograma/cartão glass) e cada foto só no seu lugar"
+        );
+      }
+    }
+    if (gateHasPlaces) {
+      const placePanels: Partial<Record<PhotoPlace, string[]>> = {
+        featured: ["inicio", "servicos"],
+        about: ["sobre"],
+        services: ["servicos"],
+        team: ["sobre"],
+        gallery: ["inicio"],
+        contact: ["contato"],
+      };
+      gatePhotos.forEach((ph, i) => {
+        const place = gatePlaces[i];
+        const panels = placePanels[place];
+        if (!panels) return; // hero já conferido acima
+        const occ = occurrences(ph.url);
+        if (!occ.length) return; // ausente: contagem de distintas já reprova
+        const ranges = panels.map(panelRange).filter((r): r is [number, number] => !!r);
+        if (!ranges.length) return;
+        if (!occ.some((idx) => ranges.some(([a, b]) => idx >= a && idx < b))) {
+          const info = photoPlaceInfo(place);
+          issues.push(
+            `foto ${i + 1} fora do lugar marcado (${info.label} → ${info.where}) — respeite exatamente o lugar escolhido pelo dono`
+          );
+        }
+      });
     }
     // focus de cada foto precisa virar object-position no HTML/CSS.
     const normalizedHtml = html.replace(/\s+/g, " ").toLowerCase();

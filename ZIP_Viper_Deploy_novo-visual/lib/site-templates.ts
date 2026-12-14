@@ -16,10 +16,11 @@
 // listados, cidade, atendimento com hora marcada), horários padrão são
 // texto editável ("a confirmar"), nunca horário falso como se fosse real.
 import { SITE_STRINGS, htmlLangFor, type SiteLang } from "./site-i18n";
+import { isPhotoPlace, type PhotoPlace } from "./photo-placement";
 
 export type TemplateId = "dark-premium" | "light-clean" | "bold-color" | "minimal" | "luxury-gold" | "vibrant";
 
-export interface TemplatePhoto { url: string; alt?: string; attribution?: string; /** object-position da foto (ex.: "50% 22%"); 1ª foto = hero, até 12. */ focus?: string }
+export interface TemplatePhoto { url: string; alt?: string; attribution?: string; /** object-position da foto (ex.: "50% 22%"); até 12 fotos. */ focus?: string; /** Lugar escolhido pelo dono no Studio; se alguma foto tem place, todos são respeitados exatamente (sem place = galeria). Sem nenhum place, vale o posicional legado (1ª = hero). */ place?: PhotoPlace }
 export interface TemplateSiteData {
   name: string;
   niche?: string;
@@ -435,16 +436,16 @@ const NICHE_DIFFS: Record<string, { pt: [string, string][]; en: [string, string]
 /* Rótulos novos (fora de SITE_STRINGS) nos 6 idiomas. */
 interface ExtraStrings {
   featured: string; bookThis: string; askWhats: string; byAppointment: string;
-  listedServices: string; localCare: string; explore: string; menu: string;
+  listedServices: string; localCare: string; explore: string; menu: string; teamTitle: string;
   hoursSummary: string; waHello: (service: string) => string; waHelloGeneric: string;
 }
 const EXTRA: Record<SiteLang, ExtraStrings> = {
-  pt: { featured: "Destaque da casa", bookThis: "Agendar este serviço", askWhats: "Perguntar no WhatsApp", byAppointment: "Atendimento com hora marcada", listedServices: "serviços para você escolher", localCare: "perto de você", explore: "Explore", menu: "Menu", hoursSummary: "Horários", waHello: (s) => `Olá! Quero agendar: ${s}`, waHelloGeneric: "Olá! Vim pelo site e quero mais informações." },
-  en: { featured: "House favorite", bookThis: "Book this service", askWhats: "Ask on WhatsApp", byAppointment: "By appointment", listedServices: "services to choose from", localCare: "close to you", explore: "Explore", menu: "Menu", hoursSummary: "Hours", waHello: (s) => `Hi! I'd like to book: ${s}`, waHelloGeneric: "Hi! I found you through the website and would like more information." },
-  es: { featured: "Destacado de la casa", bookThis: "Reservar este servicio", askWhats: "Preguntar por WhatsApp", byAppointment: "Atención con cita previa", listedServices: "servicios para elegir", localCare: "cerca de ti", explore: "Explora", menu: "Menú", hoursSummary: "Horarios", waHello: (s) => `¡Hola! Quiero reservar: ${s}`, waHelloGeneric: "¡Hola! Vengo del sitio web y quiero más información." },
-  fr: { featured: "Le favori de la maison", bookThis: "Réserver ce service", askWhats: "Demander sur WhatsApp", byAppointment: "Sur rendez-vous", listedServices: "services au choix", localCare: "près de chez vous", explore: "Explorer", menu: "Menu", hoursSummary: "Horaires", waHello: (s) => `Bonjour ! Je souhaite réserver : ${s}`, waHelloGeneric: "Bonjour ! Je vous ai trouvé via le site et je souhaite plus d'informations." },
-  de: { featured: "Beliebt bei uns", bookThis: "Diese Leistung buchen", askWhats: "Per WhatsApp fragen", byAppointment: "Mit Termin", listedServices: "Leistungen zur Auswahl", localCare: "in Ihrer Nähe", explore: "Entdecken", menu: "Menü", hoursSummary: "Öffnungszeiten", waHello: (s) => `Hallo! Ich möchte buchen: ${s}`, waHelloGeneric: "Hallo! Ich habe Sie über die Website gefunden und hätte gern mehr Informationen." },
-  it: { featured: "Il preferito della casa", bookThis: "Prenota questo servizio", askWhats: "Chiedi su WhatsApp", byAppointment: "Su appuntamento", listedServices: "servizi tra cui scegliere", localCare: "vicino a te", explore: "Esplora", menu: "Menu", hoursSummary: "Orari", waHello: (s) => `Ciao! Vorrei prenotare: ${s}`, waHelloGeneric: "Ciao! Vi ho trovato tramite il sito e vorrei maggiori informazioni." },
+  pt: { teamTitle: "Equipe e ambiente", featured: "Destaque da casa", bookThis: "Agendar este serviço", askWhats: "Perguntar no WhatsApp", byAppointment: "Atendimento com hora marcada", listedServices: "serviços para você escolher", localCare: "perto de você", explore: "Explore", menu: "Menu", hoursSummary: "Horários", waHello: (s) => `Olá! Quero agendar: ${s}`, waHelloGeneric: "Olá! Vim pelo site e quero mais informações." },
+  en: { teamTitle: "Team and space", featured: "House favorite", bookThis: "Book this service", askWhats: "Ask on WhatsApp", byAppointment: "By appointment", listedServices: "services to choose from", localCare: "close to you", explore: "Explore", menu: "Menu", hoursSummary: "Hours", waHello: (s) => `Hi! I'd like to book: ${s}`, waHelloGeneric: "Hi! I found you through the website and would like more information." },
+  es: { teamTitle: "Equipo y ambiente", featured: "Destacado de la casa", bookThis: "Reservar este servicio", askWhats: "Preguntar por WhatsApp", byAppointment: "Atención con cita previa", listedServices: "servicios para elegir", localCare: "cerca de ti", explore: "Explora", menu: "Menú", hoursSummary: "Horarios", waHello: (s) => `¡Hola! Quiero reservar: ${s}`, waHelloGeneric: "¡Hola! Vengo del sitio web y quiero más información." },
+  fr: { teamTitle: "Équipe et ambiance", featured: "Le favori de la maison", bookThis: "Réserver ce service", askWhats: "Demander sur WhatsApp", byAppointment: "Sur rendez-vous", listedServices: "services au choix", localCare: "près de chez vous", explore: "Explorer", menu: "Menu", hoursSummary: "Horaires", waHello: (s) => `Bonjour ! Je souhaite réserver : ${s}`, waHelloGeneric: "Bonjour ! Je vous ai trouvé via le site et je souhaite plus d'informations." },
+  de: { teamTitle: "Team und Räume", featured: "Beliebt bei uns", bookThis: "Diese Leistung buchen", askWhats: "Per WhatsApp fragen", byAppointment: "Mit Termin", listedServices: "Leistungen zur Auswahl", localCare: "in Ihrer Nähe", explore: "Entdecken", menu: "Menü", hoursSummary: "Öffnungszeiten", waHello: (s) => `Hallo! Ich möchte buchen: ${s}`, waHelloGeneric: "Hallo! Ich habe Sie über die Website gefunden und hätte gern mehr Informationen." },
+  it: { teamTitle: "Team e ambiente", featured: "Il preferito della casa", bookThis: "Prenota questo servizio", askWhats: "Chiedi su WhatsApp", byAppointment: "Su appuntamento", listedServices: "servizi tra cui scegliere", localCare: "vicino a te", explore: "Esplora", menu: "Menu", hoursSummary: "Orari", waHello: (s) => `Ciao! Vorrei prenotare: ${s}`, waHelloGeneric: "Ciao! Vi ho trovato tramite il sito e vorrei maggiori informazioni." },
 };
 
 const TAB_KEYS = ["inicio", "servicos", "sobre", "avaliacoes", "faq", "horarios", "contato"] as const;
@@ -523,10 +524,41 @@ export function renderTemplateSite(templateId: TemplateId, data: TemplateSiteDat
   const hours = (data.hours ?? []).map((h) => h.trim()).filter(Boolean);
   const hourLines = hours.length ? hours : t.hoursDefault;
   const photos = (data.photos ?? []).filter((ph) => /^https:\/\//.test(ph.url)).slice(0, 12);
-  const heroPhoto = photos[0];
-  const featuredPhoto = photos[1];
-  const gallery = photos.slice(featuredPhoto ? 2 : 1, 8);
-  const aboutGallery = photos.slice(9).length ? photos.slice(9) : photos.slice(1);
+  /* Lugares das fotos: se ALGUMA foto tem `place` (escolha do dono no
+   * Studio), respeita EXATAMENTE — hero só a foto da capa (sem capa =
+   * arte CSS no hero, nunca rouba outra foto), destaque/sobre/contato
+   * a primeira do lugar, serviços/equipe/galeria todas do lugar, foto
+   * sem lugar vai p/ galeria e duplicata de lugar singular também vai
+   * p/ galeria (nenhuma foto se perde). Sem NENHUM place, comportamento
+   * posicional legado idêntico ao anterior. */
+  const hasPlaces = photos.some((ph) => isPhotoPlace(ph.place));
+  let heroPhoto: TemplatePhoto | undefined;
+  let featuredPhoto: TemplatePhoto | undefined;
+  let aboutPhoto: TemplatePhoto | undefined;
+  let contactPhoto: TemplatePhoto | undefined;
+  let servicesPhotos: TemplatePhoto[] = [];
+  let teamPhotos: TemplatePhoto[] = [];
+  let gallery: TemplatePhoto[] = [];
+  let aboutGallery: TemplatePhoto[] = [];
+  if (hasPlaces) {
+    for (const ph of photos) {
+      switch (ph.place) {
+        case "hero": if (!heroPhoto) heroPhoto = ph; else gallery.push(ph); break;
+        case "featured": if (!featuredPhoto) featuredPhoto = ph; else gallery.push(ph); break;
+        case "about": if (!aboutPhoto) aboutPhoto = ph; else gallery.push(ph); break;
+        case "contact": if (!contactPhoto) contactPhoto = ph; else gallery.push(ph); break;
+        case "services": servicesPhotos.push(ph); break;
+        case "team": teamPhotos.push(ph); break;
+        default: gallery.push(ph); break; // gallery + sem lugar
+      }
+    }
+  } else {
+    heroPhoto = photos[0];
+    featuredPhoto = photos[1];
+    gallery = photos.slice(featuredPhoto ? 2 : 1, 8);
+    aboutGallery = photos.slice(9).length ? photos.slice(9) : photos.slice(1);
+    aboutPhoto = photos[8] ?? featuredPhoto ?? heroPhoto;
+  }
   const year = new Date().getFullYear();
   const initial = esc(name.charAt(0).toUpperCase() || "S");
   const tabLabels = [t.tabs.home, t.tabs.services, t.tabs.about, t.tabs.reviews, t.tabs.faq, t.tabs.hours, t.tabs.contact];
@@ -709,6 +741,46 @@ h3{letter-spacing:-.01em}
 .gallery figure:hover img{transform:scale(1.07)}
 .gallery figure::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,${rgba(p.ac, 0.28)},transparent 55%);opacity:0;transition:opacity .3s;pointer-events:none}
 .gallery figure:hover::after{opacity:1}
+/* Fotos por lugar (Studio): thumbs nas linhas de serviço, faixa de
+   fotos de serviços, equipe/ambiente no Sobre e fundo do contato. */
+.service-row.has-photo{grid-template-columns:72px 148px 1fr auto}
+.service-thumb{position:relative;border-radius:calc(${p.radius} * .78);overflow:hidden;border:1px solid ${p.border};box-shadow:${p.shadow};aspect-ratio:4/3;background:linear-gradient(100deg,${p.surface} 40%,${acSoft} 50%,${p.surface} 60%);background-size:200% 100%;animation:shimmer 1.7s linear infinite}
+.service-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.06) contrast(1.03);transition:transform .7s cubic-bezier(.22,.8,.32,1)}
+.service-row:hover .service-thumb img{transform:scale(1.09)}
+.service-thumb::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,${rgba(p.ac, 0.22)},transparent 55%);opacity:0;transition:opacity .3s;pointer-events:none}
+.service-row:hover .service-thumb::after{opacity:1}
+.photo-strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:16px;margin-top:26px}
+.photo-strip figure{margin:0;border-radius:${p.radius};overflow:hidden;border:1px solid ${p.border};box-shadow:${p.shadow};position:relative;background:linear-gradient(100deg,${p.surface} 40%,${acSoft} 50%,${p.surface} 60%);background-size:200% 100%;animation:shimmer 1.7s linear infinite}
+.photo-strip img{width:100%;height:auto;aspect-ratio:4/3;object-fit:cover;display:block;filter:saturate(1.06) contrast(1.03);transition:transform .6s cubic-bezier(.22,.8,.32,1)}
+.photo-strip figure:nth-child(3n+1) img{aspect-ratio:16/10}
+.photo-strip figcaption{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:34px 18px 14px;color:#fff;font-size:.86rem;font-weight:720;background:linear-gradient(0deg,rgba(0,0,0,.55),transparent);transform:translateY(7px);opacity:.88;transition:transform .35s,opacity .35s}
+.photo-strip figure:hover img{transform:scale(1.07)}
+.photo-strip figure:hover figcaption{transform:none;opacity:1}
+.photo-strip figure::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,${rgba(p.ac, 0.28)},transparent 55%);opacity:0;transition:opacity .3s;pointer-events:none}
+.photo-strip figure:hover::after{opacity:1}
+.team-gallery{margin-top:26px}
+.contact-band.has-photo{background:#101214;color:#fff}
+.contact-band .contact-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.05) contrast(1.03)}
+.contact-band .contact-scrim{position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,0,0,.72),rgba(0,0,0,.46) 55%,${rgba(p.ac, 0.34)}),linear-gradient(0deg,rgba(0,0,0,.55),transparent 55%);pointer-events:none}
+.contact-band.has-photo>*{position:relative;z-index:2}
+.contact-band.has-photo>.contact-bg,.contact-band.has-photo>.contact-scrim{position:absolute;z-index:0}
+.contact-band.has-photo>.contact-scrim{z-index:1}
+.contact-band.has-photo .eyebrow{color:#fff}
+.contact-band.has-photo .eyebrow::before{background:linear-gradient(90deg,#fff,${p.ac})}
+.contact-band.has-photo .lead{color:#fff;opacity:.96;text-shadow:0 2px 18px rgba(0,0,0,.55)}
+.contact-band.has-photo h2{text-shadow:0 3px 26px rgba(0,0,0,.6)}
+.contact-band.has-photo .contact-meta{text-shadow:0 2px 14px rgba(0,0,0,.65)}
+@media (max-width:860px){
+  .service-row.has-photo{grid-template-columns:52px 104px 1fr}
+  .service-row.has-photo .row-cta{grid-column:3}
+}
+@media (max-width:640px){
+  .service-row.has-photo{grid-template-columns:44px 1fr;gap:14px}
+  .service-row.has-photo .row-body{grid-column:2}
+  .service-row.has-photo .service-thumb{grid-column:1/-1;aspect-ratio:16/9}
+  .service-row.has-photo .row-cta{grid-column:2}
+  .photo-strip{grid-template-columns:1fr 1fr;gap:10px}
+}
 .note{color:${p.muted};font-size:.87rem;margin-top:14px}
 details{background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:20px 24px;margin-top:12px;box-shadow:${p.shadow};transition:border-color .2s}
 details[open]{border-color:${rgba(p.ac, 0.55)}}
@@ -913,13 +985,25 @@ details[open] p{animation:fadeSlide .4s ease both}
   };
   const attribution = [photos.some((ph) => ph.attribution) ? t.illustrativePhotos : "", data.attribution, ...photos.map((ph) => ph.attribution)].filter(Boolean).join(" · ");
 
-  const serviceRow = (svc: string, i: number) => `
-<article class="service-row reveal">
+  const serviceRow = (svc: string, i: number) => {
+    // Fotos do lugar "services" viram thumb das linhas (na ordem);
+    // as que sobrarem vão p/ faixa de fotos abaixo da lista.
+    const thumb = servicesPhotos[i - 1];
+    return `
+<article class="service-row reveal${thumb ? " has-photo" : ""}">
   <span class="row-num">${String(i + 1).padStart(2, "0")}</span>
-  <div><h3>${esc(svc)}</h3><p>${esc(descriptionFor(svc, i))}</p></div>
+  ${thumb ? `<div class="service-thumb">${img(thumb)}</div>` : ""}
+  <div class="row-body"><h3>${esc(svc)}</h3><p>${esc(descriptionFor(svc, i))}</p></div>
   ${wa ? `<a class="row-cta" href="${esc(waLink(x.waHello(svc)))}">${esc(x.bookThis)}${icon("chat")}</a>`
        : `<label class="row-cta" for="tab-contato">${esc(x.bookThis)}${icon("chat")}</label>`}
 </article>`;
+  };
+  // Fotos de serviços além das linhas (ou sem linhas) — faixa própria,
+  // para nenhuma foto do lugar "services" ficar de fora.
+  const servicesStripPhotos = servicesPhotos.slice(Math.max(0, serviceList.length - 1));
+  const servicesStrip = servicesStripPhotos.length
+    ? `<div class="photo-strip">${servicesStripPhotos.map((ph) => `<figure class="reveal">${img(ph)}${ph.alt ? `<figcaption>${esc(ph.alt)}</figcaption>` : ""}</figure>`).join("")}</div>`
+    : "";
 
   const featuredCard = serviceList.length ? `
 <article class="featured reveal${featuredPhoto ? " has-photo" : ""}">
@@ -970,7 +1054,7 @@ details[open] p{animation:fadeSlide .4s ease both}
     ? `<div class="hero-media">${img(heroPhoto, "", true)}${place ? `<span class="hero-badge">${icon("pin")}${esc(place)}</span>` : ""}${glassCard}</div>`
     : `<div class="hero-media"><div class="hero-art" aria-hidden="true"><span class="ring r2"></span><span class="ring r1"></span><span class="big-initial">${initial}</span></div>${serviceList[1] ? `<span class="float-chip fc1">${icon(iconForService(serviceList[1], art, 1))}${esc(serviceList[1])}</span>` : ""}${glassCard}</div>`;
 
-  const aboutMedia = photos[8] ?? featuredPhoto ?? heroPhoto;
+  const aboutMedia = aboutPhoto;
   const galleryFigure = (ph: TemplatePhoto) =>
     `<figure class="reveal">${img(ph)}${ph.alt ? `<figcaption>${esc(ph.alt)}</figcaption>` : ""}</figure>`;
   const marqueeItems = serviceList.map((s) => `<span>${esc(s)}<i></i></span>`).join("");
@@ -1024,6 +1108,7 @@ ${gallery.length ? `<div class="section-head reveal"><span class="eyebrow">${esc
 <p class="lead">${esc(t.servicesIntro)}</p>
 ${featuredCard}
 ${serviceList.length > 1 ? `<div class="service-list">${serviceList.slice(1).map((svc, i) => serviceRow(svc, i + 1)).join("")}</div>` : ""}
+${servicesStrip}
 ${wa ? `<div class="cta-row">${waBtn(t.bookWhatsApp)}</div>` : ""}
 </section>
 <section class="panel panel-sobre" id="sobre">
@@ -1039,6 +1124,7 @@ ${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp)}</div>` : ""}
 </div>
 <div class="section-head reveal"><span class="eyebrow">${esc(t.tabs.services)}</span><h2>${esc(t.howItWorksTitle)}</h2></div>
 <div class="steps">${stepCards}</div>
+${teamPhotos.length ? `<div class="section-head reveal"><span class="eyebrow">${esc(t.tabs.about)}</span><h2>${esc(x.teamTitle)}</h2></div><div class="gallery team-gallery">${teamPhotos.map(galleryFigure).join("")}</div>` : ""}
 ${aboutGallery.length ? `<div class="section-head reveal"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${aboutGallery.map(galleryFigure).join("")}</div>` : ""}
 </section>
 <section class="panel panel-avaliacoes" id="avaliacoes">
@@ -1061,7 +1147,8 @@ ${wa ? `<div class="cta-row">${waBtn(x.askWhats)}</div>` : ""}
 </div>
 </section>
 <section class="panel panel-contato" id="contato">
-<div class="contact-band reveal">
+<div class="contact-band reveal${contactPhoto ? " has-photo" : ""}">
+${contactPhoto ? `${img(contactPhoto, "contact-bg")}<span class="contact-scrim" aria-hidden="true"></span>` : ""}
 <span class="eyebrow">${esc(t.tabs.contact)}</span>
 <h2>${esc(t.contactTitle)}</h2>
 <p class="lead">${esc(t.contactSub)}</p>

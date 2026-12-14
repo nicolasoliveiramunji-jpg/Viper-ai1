@@ -363,9 +363,11 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
               </div>
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              {menu.logoUrl && <img src={menu.logoUrl} alt="Logo" className="w-14 h-14 rounded-2xl object-cover border border-white/10" />}
+              {menu.logoUrl
+                ? <img src={menu.logoUrl} alt="Logo" className="w-14 h-14 rounded-2xl object-cover border border-white/10" />
+                : <span className="w-14 h-14 grid place-items-center rounded-2xl border-2 border-dashed border-cyan-300/50 bg-cyan-400/[.06] text-xl" aria-hidden="true">📸</span>}
               <label className="btn-ghost cursor-pointer text-sm">
-                {uploadingKey === "logo" ? "Enviando…" : menu.logoUrl ? "Trocar logo/foto" : "Adicionar logo/foto (opcional)"}
+                {uploadingKey === "logo" ? "Enviando…" : menu.logoUrl ? "Trocar logo/foto" : "📸 Coloque uma foto aqui — logo/capa (opcional)"}
                 <input
                   type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
                   onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f, (url) => patchMenu({ logoUrl: url }), "logo"); e.target.value = ""; }}
@@ -433,14 +435,19 @@ img{width:340px;height:340px}.cta{font-size:26px;font-weight:800;margin-top:28px
                         aria-label="Descrição do item"
                       />
                       <div className="flex flex-wrap items-center gap-2">
-                        {item.photoUrl && <img src={item.photoUrl} alt="" className="w-10 h-10 rounded-lg object-cover border border-white/10" />}
+                        {item.photoUrl
+                          ? <img src={item.photoUrl} alt="" className="w-10 h-10 rounded-lg object-cover border border-white/10" />
+                          : <span className="w-10 h-10 grid place-items-center rounded-lg border-2 border-dashed border-cyan-300/50 bg-cyan-400/[.06]" aria-hidden="true">📸</span>}
                         <label className="btn-ghost cursor-pointer !py-1.5 !px-3 !text-xs">
-                          {uploadingKey === item.id ? "Enviando…" : item.photoUrl ? "Trocar foto" : "Foto do item"}
+                          {uploadingKey === item.id ? "Enviando…" : item.photoUrl ? "Trocar foto" : "📸 Coloque uma foto aqui"}
                           <input
                             type="file" accept="image/jpeg,image/png,image/webp" className="hidden"
                             onChange={(e) => { const f = e.target.files?.[0]; if (f) uploadPhoto(f, (url) => patchItem(cat.id, item.id, { photoUrl: url }), item.id); e.target.value = ""; }}
                           />
                         </label>
+                        {item.photoUrl && (
+                          <button type="button" className="btn-ghost !py-1.5 !px-2.5 !text-xs" onClick={() => patchItem(cat.id, item.id, { photoUrl: "" })}>Remover foto</button>
+                        )}
                         <button
                           type="button" className="chip" aria-pressed={item.highlight}
                           onClick={() => patchItem(cat.id, item.id, { highlight: !item.highlight })}

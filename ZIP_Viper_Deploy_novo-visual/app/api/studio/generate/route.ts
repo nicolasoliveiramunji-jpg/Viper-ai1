@@ -22,6 +22,7 @@ import { getSupabase } from "../../../../lib/supabase";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { generateSiteHtml, GeminiError, type AiGenerateInput } from "../../../../lib/ai-generate";
 import { isSiteLang } from "../../../../lib/site-i18n";
+import { isPhotoPlace } from "../../../../lib/photo-placement";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -131,14 +132,27 @@ export async function POST(req: Request) {
   let photos: AiGenerateInput["photos"];
   if (body?.photos !== undefined) {
     const photoUrl = /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//;
-    if (!Array.isArray(body.photos) || body.photos.length > 6 ||
+    if (!Array.isArray(body.photos) || body.photos.length > 12 ||
         body.photos.some((ph: any) => !ph || typeof ph.url !== "string" || !photoUrl.test(ph.url))) {
-      return NextResponse.json({ error: "Fotos inválidas: envie até 6 fotos enviadas pelo Studio." }, { status: 400 });
+      return NextResponse.json({ error: "Fotos inválidas: envie até 12 fotos enviadas pelo Studio." }, { status: 400 });
     }
-    photos = body.photos.map((ph: any) => ({
-      url: ph.url,
-      ...(typeof ph.alt === "string" && ph.alt.trim() ? { alt: ph.alt.trim().slice(0, 160) } : {}),
-    }));
+    // Lugar (place), foco e origem de cada foto: só valores validados
+    // passam p/ a geração — place fora da lista é ignorado (foto vira
+    // galeria), focus só com caracteres seguros de object-position e
+    // source só da whitelist conhecida.
+    const PHOTO_SOURCES = ["upload", "company", "stock", "ai"];
+    photos = body.photos.map((ph: any) => {
+      const focus = typeof ph.focus === "string"
+        ? ph.focus.replace(/[^a-zA-Z0-9% .\-]/g, "").trim().slice(0, 40)
+        : "";
+      return {
+        url: ph.url,
+        ...(typeof ph.alt === "string" && ph.alt.trim() ? { alt: ph.alt.trim().slice(0, 160) } : {}),
+        ...(isPhotoPlace(ph.place) ? { place: ph.place } : {}),
+        ...(focus ? { focus } : {}),
+        ...(typeof ph.source === "string" && PHOTO_SOURCES.includes(ph.source) ? { source: ph.source } : {}),
+      };
+    });
   }
   const themeRaw = body?.theme;
   let theme: AiGenerateInput["theme"];

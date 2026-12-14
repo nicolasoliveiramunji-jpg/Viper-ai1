@@ -7,6 +7,7 @@ import { publishSite } from "../../lib/sites";
 import { waDigits } from "../../lib/score";
 import { SITE_LANGUAGES, SITE_STRINGS, htmlLangFor, languageForCountry, type SiteLang } from "../../lib/site-i18n";
 import { SITE_TEMPLATES, renderTemplateSite, type TemplateId } from "../../lib/site-templates";
+import { PHOTO_PLACES, autoDistribute, photoPlaceInfo, photoPlaceLabel, suggestPlace, type PhotoPlace } from "../../lib/photo-placement";
 
 const STEPS = [["Empresa", "Dados do negócio"], ["Modelo", "Modelo pronto, cores e fotos"], ["Texto", "O que o site diz"], ["Publicar", "Editar, revisar e publicar"]] as const;
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
@@ -63,11 +64,12 @@ function stockQueryFor(niche: string): string {
 }
 const esc = (s: string) => s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
 
-/** Photo Hub: 4 fontes, até 12 fotos; a PRIMEIRA é a capa (hero). */
+/** Photo Hub: 4 fontes, até 12 fotos; cada foto tem um LUGAR no site. */
 const MAX_PHOTOS = 12;
 type PhotoSource = "upload" | "company" | "stock" | "ai";
 type PhotoFocus = "center" | "top" | "bottom";
-interface StudioPhoto { url: string; alt: string; source: PhotoSource; attribution?: string; focus?: PhotoFocus }
+interface StudioPhoto { url: string; alt: string; source: PhotoSource; attribution?: string; focus?: PhotoFocus; place: PhotoPlace }
+type NewPhoto = Omit<StudioPhoto, "place"> & { place?: PhotoPlace };
 const PHOTO_BADGES: Record<PhotoSource, string> = {
   upload: "Empresa",
   company: "Empresa · link",
@@ -121,6 +123,8 @@ export default function Studio() {
   const [photoLink, setPhotoLink] = useState("");
   const [dropActive, setDropActive] = useState(false);
   const [dragPhotoIdx, setDragPhotoIdx] = useState<number | null>(null);
+  const [slotPicker, setSlotPicker] = useState<PhotoPlace | null>(null);
+  const pendingPlaceRef = useRef<PhotoPlace | null>(null);
   const [askChecked, setAskChecked] = useState<boolean[]>(ASK_PHOTOS.map(() => true));
   const [askCopied, setAskCopied] = useState(false);
   const [customBg, setCustomBg] = useState("");
@@ -161,7 +165,7 @@ export default function Studio() {
     setName(""); setNiche("Barbearia"); setCity(""); setUf(""); setWhats("");
     setHeadline(""); setAbout(""); setServices("");
     setUserPrompt(""); setLanguage("pt"); setTemplateId(null); updatePhotos(() => []); setPhotoError(null); setPhotoNotice(null);
-    setPhotoLink(""); setAskChecked(ASK_PHOTOS.map(() => true)); setAskCopied(false);
+    setPhotoLink(""); setAskChecked(ASK_PHOTOS.map(() => true)); setAskCopied(false); setSlotPicker(null); pendingPlaceRef.current = null;
     setCustomBg(""); setCustomAc(""); setHoursText(""); setEditInstruction("");
     setStep(1);
     try {
@@ -186,7 +190,7 @@ export default function Studio() {
     return opts;
   }, [city]);
   const nicheOffList = niche.trim() !== "" && !ALL_NICHES.includes(niche);
-  const photoKey = photos.map(p => `${p.url}:${p.focus ?? "center"}`).join("|");
+  const photoKey = photos.map(p => `${p.url}:${p.focus ?? "center"}:${p.place}`).join("|");
   useEffect(() => { if (publishedUrl) setPublishedStale(true); if (aiHtml) setAiStale(true); setPublishError(null); },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [name, niche, city, uf, whats, theme, headline, about, services, language, userPrompt, templateId, photoKey, customBg, customAc, hoursText]);
@@ -229,10 +233,9 @@ export default function Studio() {
     const items = (list.length ? list : ["Atendimento personalizado"]).map(s => `<li>${esc(s)}</li>`).join("");
     return `<!doctype html><html lang="${htmlLangFor(language)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(biz)}</title><style>*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:${bg};color:${th.fg}}header,section,footer{max-width:960px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center}a.btn{display:inline-block;background:${ac};color:${bg};padding:12px 22px;border-radius:12px;font-weight:700;text-decoration:none}h1{font-size:clamp(1.8rem,5vw,3rem);margin:.2em 0}ul{padding-left:1.1em;line-height:1.9}small{opacity:.6}</style></head><body><header><b>${esc(biz)}</b><span style="color:${ac}">${esc(niche)}</span></header><section><small>${esc(niche)}${city.trim() ? " · " + esc(city.trim()) : ""}</small><h1>${esc(title)}</h1><p style="max-width:560px;opacity:.85;line-height:1.6">${esc(desc)}</p>${wa ? `<a class="btn" href="https://wa.me/${wa}">${esc(strings.chatWhatsApp)}</a>` : ""}</section><section><h2>${esc(strings.ourServices)}</h2><ul>${items}</ul></section><footer><small>© ${new Date().getFullYear()} ${esc(biz)}</small></footer></body></html>`;
   }
-  // Todas as fotos (até 12) vão para o modelo/IA na ordem do hub —
-  // a primeira é a capa (hero); o corte (focus) vai junto.
+  // Todas as fotos (até 12) vão para o modelo/IA com lugar + corte.
   const photoPayload = useMemo(
-    () => photos.map(p => ({ url: p.url, alt: p.alt, attribution: p.attribution, source: p.source, focus: p.focus ?? "center" as PhotoFocus })),
+    () => photos.map(p => ({ url: p.url, alt: p.alt, attribution: p.attribution, source: p.source, place: p.place, focus: p.focus ?? "center" as PhotoFocus })),
     [photos],
   );
   /** HTML do modelo pronto escolhido — recalcula ao vivo com os dados. */
@@ -327,15 +330,62 @@ export default function Studio() {
     photosRef.current = fn(photosRef.current);
     setPhotos(photosRef.current);
   }
-  /** Acrescenta fotos novas (sem repetir URL) respeitando o teto de 12. */
-  function addPhotos(fresh: StudioPhoto[]): number {
+  /** Acrescenta fotos novas (sem repetir URL) respeitando o teto de 12.
+   *  Lugar: o do slot tocado (pendingPlace) ou sugestão automática. */
+  function addPhotos(fresh: NewPhoto[]): number {
     const prev = photosRef.current;
     const seen = new Set(prev.map(x => x.url));
     const room = MAX_PHOTOS - prev.length;
-    const next = fresh.filter(x => x.url && !seen.has(x.url)).slice(0, Math.max(0, room));
-    if (next.length) updatePhotos(() => [...prev, ...next]);
-    return next.length;
+    const incoming = fresh.filter(x => x.url && !seen.has(x.url)).slice(0, Math.max(0, room));
+    if (!incoming.length) return 0;
+    const target = pendingPlaceRef.current;
+    pendingPlaceRef.current = null;
+    let current = [...prev];
+    const placed: StudioPhoto[] = [];
+    incoming.forEach((x, k) => {
+      let place: PhotoPlace;
+      if (x.place) place = x.place;
+      else if (target && (photoPlaceInfo(target).multi || k === 0)) place = target;
+      else place = suggestPlace(current, x);
+      // Lugar de foto única: quem estava lá vai para a galeria.
+      if (!photoPlaceInfo(place).multi) {
+        current = current.map(y => (y.place === place ? { ...y, place: "gallery" as PhotoPlace } : y));
+      }
+      const photo: StudioPhoto = { ...x, place };
+      placed.push(photo);
+      current = [...current, photo];
+    });
+    updatePhotos(() => current);
+    return placed.length;
   }
+  /** Muda o lugar de uma foto (singular desloca a anterior p/ galeria). */
+  function setPhotoPlace(i: number, place: PhotoPlace) {
+    updatePhotos(prev => prev.map((x, j) => {
+      if (j === i) return { ...x, place };
+      if (!photoPlaceInfo(place).multi && x.place === place) return { ...x, place: "gallery" as PhotoPlace };
+      return x;
+    }));
+    setPhotoNotice(`✓ Foto ${i + 1} agora vai para: ${photoPlaceLabel(place)}.`);
+  }
+  function autoDistributePhotos() {
+    if (!photosRef.current.length) return;
+    const places = autoDistribute(photosRef.current);
+    updatePhotos(prev => prev.map((x, i) => ({ ...x, place: places[i] })));
+    setPhotoError(null);
+    setPhotoNotice("✓ Fotos distribuídas automaticamente — confira no mapa e ajuste tocando nos lugares.");
+  }
+  /** Tira a foto do lugar (vai p/ galeria); na galeria, remove de vez. */
+  function removeFromSlot(i: number) {
+    const photo = photosRef.current[i];
+    if (!photo) return;
+    if (photo.place === "gallery") {
+      updatePhotos(prev => prev.filter((_, j) => j !== i));
+      setPhotoNotice("Foto removida do site.");
+    } else {
+      setPhotoPlace(i, "gallery");
+    }
+  }
+  const photosAt = (place: PhotoPlace) => photos.map((p, i) => ({ p, i })).filter(x => x.p.place === place);
   function movePhoto(i: number, dir: -1 | 1) {
     updatePhotos(prev => {
       const j = i + dir;
@@ -345,10 +395,8 @@ export default function Studio() {
       return next;
     });
   }
-  /** ★ Capa: a foto escolhida vai para a frente (vira o hero). */
-  function makeHero(i: number) {
-    updatePhotos(prev => (i <= 0 || i >= prev.length ? prev : [prev[i], ...prev.filter((_, j) => j !== i)]));
-  }
+  /** ★ Capa: a foto escolhida vira o hero (lugar, não posição). */
+  function makeHero(i: number) { setPhotoPlace(i, "hero"); }
   function setPhotoFocus(i: number, focus: PhotoFocus) {
     updatePhotos(prev => prev.map((x, j) => (j === i ? { ...x, focus } : x)));
   }
@@ -633,11 +681,110 @@ export default function Studio() {
                 <span className="w-9 h-9 grid place-items-center rounded-xl bg-cyan-400/15 border border-cyan-300/30 text-base shrink-0" aria-hidden="true">📸</span>
                 <div className="min-w-0 flex-1">
                   <p className="text-sm font-bold text-white leading-tight">Painel de fotos da empresa</p>
-                  <p className="text-[11px] text-zinc-500 leading-snug">{photos.length === 0 ? "Nenhuma foto ainda — comece pela fonte 1" : photos.length === 1 ? "1 foto no site (é a capa ★)" : `${photos.length} fotos no site · a 1ª é a capa ★`}</p>
+                  <p className="text-[11px] text-zinc-500 leading-snug">{photos.length === 0 ? "Nenhuma foto ainda — toque num lugar do mapa ou use a fonte 1" : `${photos.length} foto(s) no site · capa: ${photosAt("hero").length ? "✓" : "vazia"}`}</p>
                 </div>
                 <span className="badge badge-green shrink-0" aria-label={`${photos.length} de ${MAX_PHOTOS} fotos`}>{photos.length}/{MAX_PHOTOS}</span>
               </div>
-              <p className="hint">Foto <b>real da empresa</b> vende muito mais que ilustrativa. Use as 4 fontes na ordem: <b>1</b> enviar do aparelho, <b>2</b> importar do link do site, <b>3</b> pedir no WhatsApp e, só se faltar, <b>4</b> ilustrativa/IA. A primeira foto vira a capa animada do site.</p>
+              <p className="hint">Foto <b>real da empresa</b> vende muito mais que ilustrativa. <b>Toque num lugar do mapa</b> para colocar a foto exatamente ali, ou use as 4 fontes abaixo (1 enviar, 2 link, 3 pedir, 4 ilustrativa/IA) — o lugar é sugerido sozinho e dá para mudar depois.</p>
+
+              {/* Mapa do site: onde cada foto entra (toque p/ colocar) */}
+              <div className="rounded-2xl border border-cyan-300/25 bg-cyan-400/[.04] p-3 space-y-2.5" aria-label="Mapa do site — lugares das fotos">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <p className="text-sm font-bold text-white">🗺️ Mapa do site — onde vai cada foto</p>
+                  <button type="button" className="btn-ghost !py-1.5 !px-2.5 text-[11px] ml-auto" disabled={!photos.length} onClick={autoDistributePhotos}>✨ Distribuir automaticamente</button>
+                </div>
+                <p className="hint">Toque num lugar vazio para colocar uma foto ali. Arraste uma foto da grade abaixo até o lugar, se preferir.</p>
+                <div className="rounded-xl border border-white/10 overflow-hidden">
+                  <div className="flex items-center gap-1.5 px-2.5 py-1.5 bg-white/[.04] border-b border-white/10" aria-hidden="true">
+                    <span className="w-4 h-4 rounded-md bg-cyan-400/70 shrink-0" />
+                    <span className="text-[11px] font-bold text-white truncate">{biz}</span>
+                    <span className="ml-auto flex gap-1">{["Início", "Serviços", "Sobre", "Contato"].map(t => <span key={t} className="text-[9px] px-1.5 py-0.5 rounded-full border border-white/15 text-zinc-400">{t}</span>)}</span>
+                  </div>
+                  <div className="p-2 space-y-2">
+                    {(() => {
+                      const slot = (place: PhotoPlace, h: string, big = false) => {
+                        const info = photoPlaceInfo(place);
+                        const here = photosAt(place);
+                        const first = here[0];
+                        return (
+                          <div key={place}
+                            onDragOver={e => e.preventDefault()}
+                            onDrop={e => { e.preventDefault(); if (dragPhotoIdx !== null) { setPhotoPlace(dragPhotoIdx, place); setDragPhotoIdx(null); } }}
+                            className={`relative ${h} rounded-xl overflow-hidden`}>
+                            {first ? (
+                              <>
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={first.p.url} alt={first.p.alt} className="absolute inset-0 w-full h-full object-cover"
+                                  style={{ objectPosition: first.p.focus === "top" ? "50% 0%" : first.p.focus === "bottom" ? "50% 100%" : "50% 50%" }} />
+                                <span className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/75 to-transparent" aria-hidden="true" />
+                                <span className="absolute left-2 bottom-1.5 text-[11px] font-bold" style={{ color: "#fff" }}>{info.icon} {info.label}{here.length > 1 ? ` · ${here.length} fotos` : ""}</span>
+                                <span className="absolute right-1.5 bottom-1.5 flex gap-1">
+                                  <button type="button" onClick={() => setSlotPicker(place)} aria-label={`Trocar foto de ${info.label}`}
+                                    className="text-[10px] font-bold px-2 py-1 rounded-full bg-black/70 backdrop-blur" style={{ color: "#fff" }}>Trocar</button>
+                                  <button type="button" onClick={() => removeFromSlot(first.i)} aria-label={`Remover foto de ${info.label}`}
+                                    className="text-[10px] font-bold px-2 py-1 rounded-full bg-black/70 backdrop-blur" style={{ color: "#fff" }}>Remover</button>
+                                </span>
+                              </>
+                            ) : (
+                              <button type="button" onClick={() => setSlotPicker(place)}
+                                aria-label={`Colocar uma foto em ${info.label}`}
+                                className="absolute inset-0 w-full grid place-items-center rounded-xl border-2 border-dashed border-cyan-300/50 bg-cyan-400/[.06] hover:bg-cyan-400/[.12] hover:border-cyan-300 transition cursor-pointer">
+                                <span className="text-center px-2">
+                                  <span className={`block ${big ? "text-2xl" : "text-lg"}`} aria-hidden="true">📸</span>
+                                  <span className="block text-[12px] font-bold text-cyan-200 leading-tight">Coloque uma foto aqui</span>
+                                  <span className="block text-[10px] text-zinc-400 leading-tight">{info.icon} {info.label} · {info.desc}</span>
+                                </span>
+                              </button>
+                            )}
+                          </div>
+                        );
+                      };
+                      const strip = (place: PhotoPlace) => {
+                        const info = photoPlaceInfo(place);
+                        const here = photosAt(place);
+                        return (
+                          <div key={place}
+                            onDragOver={e => e.preventDefault()}
+                            onDrop={e => { e.preventDefault(); if (dragPhotoIdx !== null) { setPhotoPlace(dragPhotoIdx, place); setDragPhotoIdx(null); } }}
+                            className="rounded-xl border border-white/10 p-1.5">
+                            <p className="text-[10px] font-bold text-zinc-400 px-1 pb-1">{info.icon} {info.label}{here.length ? ` · ${here.length}` : ""}</p>
+                            <div className="flex gap-1.5 overflow-x-auto pb-0.5">
+                              {here.map(({ p, i }) => (
+                                <span key={p.url} className="relative shrink-0 w-16 h-14 rounded-lg overflow-hidden group">
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={p.url} alt={p.alt} className="w-full h-full object-cover" />
+                                  <button type="button" onClick={() => removeFromSlot(i)} aria-label={`Remover foto ${i + 1} de ${info.label}`}
+                                    className="absolute top-0.5 right-0.5 w-5 h-5 grid place-items-center rounded-full bg-black/70 text-[10px]" style={{ color: "#fff" }}>✕</button>
+                                </span>
+                              ))}
+                              <button type="button" onClick={() => setSlotPicker(place)} aria-label={`Colocar uma foto em ${info.label}`}
+                                className="shrink-0 w-16 h-14 grid place-items-center rounded-lg border-2 border-dashed border-cyan-300/50 bg-cyan-400/[.06] hover:bg-cyan-400/[.12] transition cursor-pointer">
+                                <span className="text-center leading-none">
+                                  <span className="block text-base" aria-hidden="true">📸</span>
+                                  <span className="block text-[9px] font-bold text-cyan-200 mt-0.5">Coloque<br />uma foto</span>
+                                </span>
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      };
+                      return (
+                        <>
+                          {slot("hero", "h-28", true)}
+                          <div className="grid grid-cols-2 gap-2">{slot("featured", "h-20")}{slot("about", "h-20")}</div>
+                          {strip("services")}
+                          {strip("team")}
+                          {strip("gallery")}
+                          {slot("contact", "h-16")}
+                        </>
+                      );
+                    })()}
+                  </div>
+                </div>
+                {photos.length > 0 && !photosAt("hero").length && (
+                  <p className="hint text-amber-300">⚠ A capa está vazia — o site abre sem foto grande. Toque na capa para escolher uma.</p>
+                )}
+              </div>
               {photoError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{photoError}</p>}
               {photoNotice && <p className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2.5 text-sm text-emerald-200 leading-snug">{photoNotice}</p>}
               {photos.length > 0 && (
@@ -659,12 +806,12 @@ export default function Studio() {
                         });
                         setDragPhotoIdx(null);
                       }}
-                      className={`relative rounded-xl overflow-hidden border ${i === 0 ? "border-emerald-400/70" : "border-white/10"} ${dragPhotoIdx === i ? "opacity-50" : ""}`}>
+                      className={`relative rounded-xl overflow-hidden border ${p.place === "hero" ? "border-emerald-400/70" : "border-white/10"} ${dragPhotoIdx === i ? "opacity-50" : ""}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={p.url} alt={p.alt} draggable={false} className="w-full h-24 object-cover block"
                         style={{ objectPosition: p.focus === "top" ? "50% 0%" : p.focus === "bottom" ? "50% 100%" : "50% 50%" }} />
                       <span className="absolute top-1 left-1 flex gap-1">
-                        {i === 0 && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-400 text-black">★ Capa</span>}
+                        {p.place === "hero" && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-400 text-black">★ Capa</span>}
                         <span title={PHOTO_BADGE_TITLES[p.source]} className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/70" style={{ color: "#fff" }}>{PHOTO_BADGES[p.source]}</span>
                       </span>
                       <button type="button" aria-label={`Remover foto ${i + 1}`}
@@ -672,8 +819,8 @@ export default function Studio() {
                         onClick={() => updatePhotos(prev => prev.filter((_, j) => j !== i))}>✕</button>
                       <figcaption className="px-1.5 py-1.5 bg-black/60 space-y-1.5">
                         <span className="flex items-center gap-1">
-                          <button type="button" disabled={i === 0} onClick={() => makeHero(i)}
-                            aria-label={i === 0 ? "Esta já é a foto de capa" : `Tornar a foto ${i + 1} a capa do site`}
+                          <button type="button" disabled={p.place === "hero"} onClick={() => makeHero(i)}
+                            aria-label={p.place === "hero" ? "Esta já é a foto de capa" : `Tornar a foto ${i + 1} a capa do site`}
                             title="Tornar capa (primeira foto / hero)"
                             className="text-[11px] font-bold px-1.5 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>★ Capa</button>
                           <button type="button" disabled={i === 0} onClick={() => movePhoto(i, -1)} aria-label={`Mover foto ${i + 1} para antes`}
@@ -692,13 +839,22 @@ export default function Studio() {
                             </select>
                           </label>
                         </span>
+                        <label className="flex items-center gap-1.5 text-[10px] font-bold" style={{ color: "#d4d4d8" }}>
+                          📍 Lugar
+                          <select value={p.place} onChange={e => setPhotoPlace(i, e.target.value as PhotoPlace)}
+                            aria-label={`Lugar da foto ${i + 1} no site`}
+                            className="flex-1 min-w-0 text-[11px] rounded-md bg-white/10"
+                            style={{ width: "auto", marginTop: 0, padding: "0.25rem 0.3rem", color: "#fff" }}>
+                            {PHOTO_PLACES.map(pl => <option key={pl.id} value={pl.id}>{pl.icon} {pl.label}</option>)}
+                          </select>
+                        </label>
                         <span className="block text-[10px] leading-tight truncate" style={{ color: "#a1a1aa" }} title={p.alt}>{i + 1}. {p.alt}</span>
                       </figcaption>
                     </figure>
                   ))}
                 </div>
               )}
-              {photos.length > 1 && <p className="hint">Arraste as fotos para reordenar (ou use ↑ ↓). “Corte” escolhe qual parte da foto aparece quando ela é recortada no site.</p>}
+              {photos.length > 1 && <p className="hint">Arraste uma foto até um lugar do mapa (ou use 📍 Lugar em cada foto). ↑ ↓ reordena dentro da galeria. “Corte” escolhe qual parte aparece no recorte.</p>}
               <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/[.04] p-3.5 space-y-2 transition hover:border-emerald-400/60">
                 <p className="flex items-center gap-2 text-sm font-bold text-white">
                   <span className="w-6 h-6 grid place-items-center rounded-full bg-emerald-400 text-black text-xs font-black shrink-0" aria-hidden="true">1</span>
@@ -918,6 +1074,59 @@ export default function Studio() {
         </div>
         <style>{`@media print { body * { visibility: hidden !important; } .proposal-print-area, .proposal-print-area * { visibility: visible !important; } .proposal-print-area { position: absolute !important; top: 0; left: 0; width: 100%; background: #fff !important; color: #111 !important; border-color: #ccc !important; box-shadow: none !important; } .proposal-print-area p { background: #fff !important; color: #111 !important; border-color: #ccc !important; } .no-print { display: none !important; } .space-y-5 > :not(.proposal-print-area) { display: none !important; } }`}</style>
       </section>
+
+      {slotPicker && (
+        <div className="fixed inset-0 z-50 grid place-items-end sm:place-items-center bg-black/70 backdrop-blur-sm p-0 sm:p-4" role="dialog" aria-modal="true"
+          aria-label={`Colocar foto em ${photoPlaceLabel(slotPicker)}`}
+          onClick={() => setSlotPicker(null)}>
+          <div className="w-full sm:max-w-md max-h-[88svh] overflow-y-auto rounded-t-3xl sm:rounded-3xl border border-white/15 bg-[#0a1830] p-4 space-y-3 shadow-2xl"
+            onClick={e => e.stopPropagation()}>
+            <div className="flex items-start gap-2">
+              <span className="text-2xl" aria-hidden="true">📸</span>
+              <div className="min-w-0 flex-1">
+                <p className="font-bold text-white leading-tight">Coloque uma foto aqui</p>
+                <p className="text-xs text-zinc-400">{photoPlaceInfo(slotPicker).icon} {photoPlaceLabel(slotPicker)} · {photoPlaceInfo(slotPicker).desc}</p>
+              </div>
+              <button type="button" className="btn-ghost !py-1.5 !px-2.5 text-xs shrink-0" onClick={() => setSlotPicker(null)} aria-label="Fechar">✕</button>
+            </div>
+            {photos.length > 0 && (
+              <div>
+                <p className="text-xs font-bold text-zinc-400 mb-1.5">Usar uma foto que já está no site</p>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {photos.map((p, i) => (
+                    <button key={p.url} type="button" disabled={p.place === slotPicker && !photoPlaceInfo(slotPicker).multi}
+                      onClick={() => { setPhotoPlace(i, slotPicker); setSlotPicker(null); }}
+                      aria-label={`Usar foto ${i + 1} (${PHOTO_BADGES[p.source]}, hoje em ${photoPlaceLabel(p.place)}) em ${photoPlaceLabel(slotPicker)}`}
+                      className="relative h-16 rounded-lg overflow-hidden border border-white/15 hover:border-cyan-300 transition disabled:opacity-40 cursor-pointer">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={p.url} alt={p.alt} className="w-full h-full object-cover" />
+                      <span className="absolute inset-x-0 bottom-0 text-[8px] font-bold bg-black/65 py-0.5 truncate px-1" style={{ color: "#fff" }}>{photoPlaceInfo(p.place).short}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            <div className="space-y-2">
+              <p className="text-xs font-bold text-zinc-400">Ou trazer uma foto nova para este lugar</p>
+              <label className="block text-center cursor-pointer rounded-xl border-2 border-dashed border-emerald-400/50 bg-emerald-500/[.06] px-3 py-3.5 hover:bg-emerald-500/10 transition">
+                <span className="block text-sm font-bold text-white">{photoBusy === "upload" ? "Enviando…" : "📷 Enviar foto da empresa"}</span>
+                <span className="hint block mt-0.5">Do aparelho ou computador — entra direto em {photoPlaceLabel(slotPicker)}</span>
+                <input type="file" accept="image/*" multiple className="hidden" disabled={!!photoBusy}
+                  onChange={e => { pendingPlaceRef.current = slotPicker; setSlotPicker(null); uploadPhotos(e.target.files); e.target.value = ""; }} />
+              </label>
+              <button type="button" className="btn-ghost w-full" disabled={!!photoBusy}
+                onClick={() => { pendingPlaceRef.current = slotPicker; setSlotPicker(null); searchStockPhotos(); }}>
+                {photoBusy === "stock" ? "Buscando…" : `🔎 Buscar foto ilustrativa de ${niche || "negócios do nicho"}`}
+              </button>
+              <button type="button" className="btn-ghost w-full" disabled={!!photoBusy}
+                onClick={() => { pendingPlaceRef.current = slotPicker; setSlotPicker(null); generateAiPhoto(); }}>
+                {photoBusy === "ai" ? "Gerando…" : "✨ Gerar foto ilustrativa com IA"}
+              </button>
+              <p className="hint">Também dá para importar do link do site da empresa ou pedir no WhatsApp nas fontes 2 e 3 do painel — depois é só tocar no lugar e escolher a foto.</p>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
