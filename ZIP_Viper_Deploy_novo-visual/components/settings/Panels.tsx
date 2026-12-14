@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSupabase } from "../../lib/supabase";
+import { getSupabase, hardSignOut} from "../../lib/supabase";
 import { applyPrefs } from "../PrefsApplier";
 import ThemeToggle from "../ThemeToggle";
 import Avatar from "../Avatar";
@@ -212,7 +212,7 @@ export function SegurancaPanel() {
   }
   async function signOutEverywhere() {
     const sb = getSupabase(); if (!sb) return;
-    setBusy(true); await sb.auth.signOut({ scope: "global" }).catch(() => {}); router.push("/login");
+    setBusy(true); await sb.auth.signOut({ scope: "global" }).catch(() => {}); await hardSignOut(); router.push("/login");
   }
   return (
     <Section title="Segurança" description="Como você entra e como proteger a sua conta.">

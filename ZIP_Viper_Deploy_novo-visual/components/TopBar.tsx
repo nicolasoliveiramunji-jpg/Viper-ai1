@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSupabase } from "../lib/supabase";
+import { getSupabase, hardSignOut} from "../lib/supabase";
 import NotificationsBell from "./NotificationsBell";
 import InstallApp from "./InstallApp";
 import MusicToggle from "./MusicToggle";
@@ -79,7 +79,7 @@ export default function TopBar() {
 
   async function logout() {
     const sb = getSupabase();
-    if (sb) await sb.auth.signOut().catch(() => {});
+    await hardSignOut();
     setLoggedIn(false);
     router.push("/login");
   }

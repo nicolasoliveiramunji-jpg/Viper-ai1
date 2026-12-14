@@ -15,7 +15,7 @@
 // - "SAIR DA CONTA" desloga e volta para o login.
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getSupabase } from "../lib/supabase";
+import { getSupabase, hardSignOut } from "../lib/supabase";
 import { ensureOwnProfile, loadOwnProfile } from "../lib/profile";
 import { PLANS } from "../lib/plans";
 import AuroraMark from "./AuroraMark";
@@ -114,8 +114,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
   async function signOut() {
     setSigningOut(true);
     try {
-      const sb = getSupabase();
-      await sb?.auth.signOut();
+      await hardSignOut();
     } catch { /* sair local mesmo assim */ }
     try { window.sessionStorage.removeItem("viper-splash-seen"); } catch { /* segue */ }
     onSignOut();

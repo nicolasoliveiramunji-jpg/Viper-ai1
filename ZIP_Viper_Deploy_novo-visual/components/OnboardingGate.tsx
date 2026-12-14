@@ -1,8 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { getSupabase } from "../lib/supabase";
-import { ensureOwnProfile, loadOwnProfile } from "../lib/profile";
+import { getSupabase, hardSignOut, validateSessionUser } from "../lib/supabase";
+import { ensureOwnProfileResult, loadOwnProfile } from "../lib/profile";
 import { withTimeout, SLOW_NETWORK_MSG } from "../lib/timeout";
 import PendingApproval from "./PendingApproval";
 import AuroraMark from "./AuroraMark";
@@ -167,6 +167,20 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
         return;
       }
       setEmail(read.session.user.email ?? null);
+      // Conta apagada no Supabase deixa token fantasma no aparelho:
+      // getSession devolve o usuário, mas ele não existe mais e a
+      // criação do perfil quebra na FK (loop na tela de erro).
+      // Valida no servidor; só destrói a sessão com prova de
+      // invalidade — rede ruim ("unknown") nunca expulsa o dono.
+      const validity = await withTimeout(validateSessionUser(), 8000, SLOW_NETWORK_MSG).catch(() => "unknown" as const);
+      if (validity === "invalid") {
+        await hardSignOut();
+        setEmail(null);
+        setPlan(null);
+        setGate("redirecting");
+        router.replace("/login?motivo=sessao-removida");
+        return;
+      }
       // Cobre o retorno do Google OAuth (não passa pelo /login):
       // garante a linha `profiles` do usuário logado.
       // Primeiro lê (a linha já existe na maioria dos logins); só cria
@@ -178,7 +192,16 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
       // novo, nunca uma espera infinita.
       let profile = await withTimeout(loadOwnProfile(), 8000, SLOW_NETWORK_MSG).catch(() => null);
       if (!profile) {
-        profile = await withTimeout(ensureOwnProfile(), 10000, SLOW_NETWORK_MSG).catch(() => null);
+        const ensured = await withTimeout(ensureOwnProfileResult(), 10000, SLOW_NETWORK_MSG).catch(() => null);
+        if (ensured?.reason === "invalid-session") {
+          await hardSignOut();
+          setEmail(null);
+          setPlan(null);
+          setGate("redirecting");
+          router.replace("/login?motivo=sessao-removida");
+          return;
+        }
+        profile = ensured?.profile ?? null;
         if (!profile) profile = await withTimeout(loadOwnProfile(), 8000, SLOW_NETWORK_MSG).catch(() => null);
       }
       if (!profile) {
@@ -221,11 +244,15 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
     router.refresh();
   }
 
-  function handleSignOut() {
+  async function handleSignOut() {
+    // Sair DE VERDADE (antes só trocava de rota e o portão voltava
+    // para a mesma tela — loop). Encerra a sessão e limpa o resíduo.
     decided.current = false;
     setGate("checking");
     setEmail(null);
     setPlan(null);
+    setGateError("");
+    await hardSignOut();
     router.replace("/login");
   }
 
@@ -254,7 +281,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
             </p>
             <div className="space-y-3 fade-up-2">
               <button className="btn btn-shine w-full py-3.5" onClick={retryDecide}>TENTAR DE NOVO</button>
-              <button className="btn-ghost w-full py-3" onClick={handleSignOut}>SAIR DA CONTA</button>
+              <button className="btn-ghost w-full py-3" onClick={() => void handleSignOut()}>SAIR DA CONTA</button>
             </div>
             <p className="text-center mono text-[11px] tracking-[.2em] text-zinc-600 pt-2">AURORA AI · APROVAÇÃO DO DONO</p>
           </div>
@@ -287,7 +314,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
         plan={plan}
         status={gate}
         onApproved={handleApproved}
-        onSignOut={handleSignOut}
+        onSignOut={() => void handleSignOut()}
       />
     );
   }

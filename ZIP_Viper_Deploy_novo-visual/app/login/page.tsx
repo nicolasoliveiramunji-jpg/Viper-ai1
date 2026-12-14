@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { getSupabase } from "../../lib/supabase";
 import { ensureOwnProfile } from "../../lib/profile";
@@ -43,6 +43,17 @@ export default function Login() {
   const [googleBusy, setGoogleBusy] = useState(false);
   const [resetBusy, setResetBusy] = useState(false);
   const router = useRouter();
+
+  // Conta apagada pelo dono: o portão encerra a sessão fantasma e
+  // manda para cá com o motivo — mensagem clara, sem loop.
+  useEffect(() => {
+    try {
+      if (new URLSearchParams(window.location.search).get("motivo") === "sessao-removida") {
+        say("Esta conta foi removida da AURORA AI e a sessão foi encerrada. Entre com outra conta ou crie uma nova.", "info");
+      }
+    } catch { /* sem URL legível: segue */ }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function say(text: string, kind: "error" | "info" = "error") {
     setMsg(text);

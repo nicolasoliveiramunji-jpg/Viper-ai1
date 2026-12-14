@@ -44,9 +44,17 @@ function displayName(user: any): string | null {
  * novo uma vez (a sessão pode ainda não estar pronta) e registra o
  * motivo no console, em vez de sumir.
  */
+export type EnsureProfileResult =
+  | { profile: OwnProfile; reason: "ok" }
+  | { profile: null; reason: "no-session" | "invalid-session" | "error" };
+
 export async function ensureOwnProfile(): Promise<OwnProfile | null> {
+  return (await ensureOwnProfileResult()).profile;
+}
+
+export async function ensureOwnProfileResult(): Promise<EnsureProfileResult> {
   const sb = getSupabase();
-  if (!sb) return null;
+  if (!sb) return { profile: null, reason: "error" };
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
       // CORRIGIDO (2026-12-09): getSession sem prazo podia travar o
@@ -72,21 +80,28 @@ export async function ensureOwnProfile(): Promise<OwnProfile | null> {
             plan: null,
           },
           { onConflict: "id", ignoreDuplicates: true }
-        ) as unknown as Promise<{ error: { message: string } | null }>,
+        ) as unknown as Promise<{ error: { message: string; code?: string } | null }>,
         8000,
         SLOW_NETWORK_MSG
       );
       if (error) {
         console.warn("[viper] ensureOwnProfile: não foi possível criar o perfil", error.message);
-        return null;
+        // 23503 = FK: profiles.id aponta para auth.users apagado —
+        // sessão fantasma de conta removida, não adianta tentar de novo.
+        const code = (error as { code?: string }).code;
+        if (code === "23503") return { profile: null, reason: "invalid-session" };
+        return { profile: null, reason: "error" };
       }
-      return await loadOwnProfile();
+      const loaded = await loadOwnProfile();
+      return loaded
+        ? { profile: loaded, reason: "ok" }
+        : { profile: null, reason: "error" };
     } catch (e) {
       console.warn("[viper] ensureOwnProfile falhou", e);
       await new Promise((r) => setTimeout(r, 700));
     }
   }
-  return null;
+  return { profile: null, reason: "no-session" };
 }
 
 /** Lê a linha do próprio usuário (RLS "proprio perfil" permite). */

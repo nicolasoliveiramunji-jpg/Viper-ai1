@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Avatar from "./Avatar";
 import { useOwnProfile } from "../lib/profile";
-import { getSupabase } from "../lib/supabase";
+import { getSupabase, hardSignOut} from "../lib/supabase";
 
 export default function AccountMenu() {
   const router = useRouter();
@@ -103,7 +103,7 @@ export default function AccountMenu() {
             onClick={async () => {
               setOpen(false);
               const sb = getSupabase();
-              if (sb) await sb.auth.signOut().catch(() => {});
+              await hardSignOut();
               router.push("/login");
             }}
             className="list-row min-h-[44px] w-full px-3 text-left text-sm font-semibold text-zinc-300 transition hover:text-white"

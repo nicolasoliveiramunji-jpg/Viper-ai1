@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { PLANS, formatPlanPrice } from "../lib/plans";
 import { useOwnProfile } from "../lib/profile";
-import { getSupabase } from "../lib/supabase";
+import { getSupabase, hardSignOut} from "../lib/supabase";
 import AuroraMark from "./AuroraMark";
 import Avatar from "./Avatar";
 
@@ -158,7 +158,7 @@ export function MobileDrawer() {
 
   async function logout() {
     const sb = getSupabase();
-    if (sb) await sb.auth.signOut().catch(() => {});
+    await hardSignOut();
     setOpen(false);
     router.push("/login");
   }

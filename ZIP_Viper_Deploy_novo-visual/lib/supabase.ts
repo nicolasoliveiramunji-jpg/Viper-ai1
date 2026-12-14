@@ -47,3 +47,63 @@ export function getSupabase(): SupabaseClient | null {
   });
   return client;
 }
+
+/**
+ * Sessão guardada de conta APAGADA no Supabase (limpeza 2026-12-14):
+ * getSession() lê só o localStorage e devolve o usuário fantasma;
+ * getUser() valida no servidor. Sem esta checagem, o portão tentava
+ * criar `profiles` para um auth.users inexistente (FK quebrava) e
+ * caía em loop na tela de erro.
+ * Retorna "invalid" só com prova do servidor (401/403/usuário
+ * inexistente); erro de rede/timeout retorna "unknown" e NUNCA
+ * destrói uma sessão boa (dono em rede ruim continua logado).
+ */
+export async function validateSessionUser(): Promise<"valid" | "invalid" | "unknown" | "none"> {
+  const sb = getSupabase();
+  if (!sb) return "none";
+  try {
+    const { data: sessionData } = await sb.auth.getSession();
+    if (!sessionData.session) return "none";
+    const { data, error } = await sb.auth.getUser();
+    if (data?.user) return "valid";
+    const status = (error as { status?: number } | null)?.status;
+    const msg = (error?.message ?? "").toLowerCase();
+    if (
+      status === 401 || status === 403 ||
+      msg.includes("user not found") || msg.includes("invalid jwt") ||
+      msg.includes("session_not_found") || msg.includes("session not found") ||
+      msg.includes("refresh token not found") || msg.includes("invalid refresh token")
+    ) return "invalid";
+    return "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
+/**
+ * Sair DE VERDADE: encerra no Supabase (escopo local — funciona até
+ * para conta já apagada) e apaga qualquer resíduo de sessão do
+ * armazenamento do navegador. Antes, o botão "SAIR DA CONTA" da
+ * tela de erro só trocava de rota: a sessão continuava viva, o
+ * portão re-decidia e voltava para a mesma tela (loop).
+ */
+export async function hardSignOut(): Promise<void> {
+  const sb = getSupabase();
+  try {
+    await Promise.race([
+      sb?.auth.signOut({ scope: "local" }) ?? Promise.resolve(),
+      new Promise((r) => setTimeout(r, 4000)),
+    ]);
+  } catch { /* limpa local mesmo assim */ }
+  try {
+    for (const store of [window.localStorage, window.sessionStorage]) {
+      const keys: string[] = [];
+      for (let i = 0; i < store.length; i++) {
+        const k = store.key(i);
+        if (k && (k.startsWith("sb-") || k.includes("supabase.auth"))) keys.push(k);
+      }
+      keys.forEach((k) => store.removeItem(k));
+    }
+    window.sessionStorage.removeItem("viper-splash-seen");
+  } catch { /* sem storage: segue */ }
+}
