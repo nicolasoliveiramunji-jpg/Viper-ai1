@@ -1417,13 +1417,11 @@ html[data-theme="light"] .sales-pct-flat { color: #47617f; }
     radial-gradient(80% 55% at 50% 0%, rgba(34,211,238,.22), transparent 65%),
     radial-gradient(70% 55% at 85% 100%, rgba(168,85,247,.24), transparent 65%),
     rgba(1,4,15,.82);
-  backdrop-filter: blur(10px) saturate(1.25);
   animation: drawer-fade .25s ease-out both;
 }
 .sale-confetti { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
 .sale-confetti-piece {
   position: absolute; top: -6vh; display: block; border-radius: 2px; opacity: 0;
-  box-shadow: 0 0 10px rgba(255,255,255,.18);
   animation-name: sale-confetti-fall; animation-timing-function: cubic-bezier(.16,.72,.35,1);
   animation-fill-mode: forwards; will-change: transform, opacity;
 }
@@ -1435,10 +1433,11 @@ html[data-theme="light"] .sales-pct-flat { color: #47617f; }
   100% { opacity: 0; transform: translate3d(var(--confetti-drift, 0px),112vh,0) rotate(var(--confetti-rotation, 540deg)); }
 }
 /* Dinheiro caindo na conta: notas/moedas chovendo sobre a festa */
+.sale-paused .sale-confetti-piece, .sale-paused .sale-money-piece { animation-play-state: paused !important; }
+@media (max-width: 640px) { .sale-money-piece:nth-child(n+9), .sale-confetti-piece:nth-child(n+13) { display: none; } }
 .sale-money-rain { position: absolute; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
 .sale-money-piece {
   position: absolute; top: -12vh; display: block; line-height: 1; opacity: 0;
-  filter: drop-shadow(0 6px 14px rgba(0,0,0,.45));
   animation-name: sale-money-fall; animation-timing-function: cubic-bezier(.22,.61,.36,1);
   animation-fill-mode: forwards; will-change: transform, opacity;
 }
@@ -1486,8 +1485,7 @@ html[data-theme="light"] .sales-pct-flat { color: #47617f; }
   background:
     radial-gradient(45% 70% at 25% 50%, rgba(34,211,238,.34), transparent 70%),
     radial-gradient(45% 70% at 72% 45%, rgba(168,85,247,.34), transparent 70%);
-  filter: blur(18px); transform: rotate(-7deg);
-  animation: sale-aurora-drift 5.5s ease-in-out infinite alternate;
+  transform: rotate(-7deg);
 }
 @keyframes sale-aurora-drift {
   from { transform: translate3d(-3%,0,0) rotate(-8deg) scale(1); }
@@ -1575,6 +1573,9 @@ html[data-theme="light"] .sales-pct-flat { color: #47617f; }
   text-underline-offset: 4px; text-decoration-color: rgba(103,232,249,.45);
 }
 .sale-celebration-next-phrase:hover { color: #a5f3fc; }
+.sale-celebration-music { display: flex; align-items: center; gap: .6rem; justify-content: center; margin: .9rem auto 0; font-size: .8rem; font-weight: 800; color: #a5f3fc; }
+.sale-celebration-music-frame { width: 112px; height: 63px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(103,232,249,.4); flex: none; }
+.sale-celebration-music-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
 .sale-celebration-actions {
   margin-top: .65rem; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .65rem;
 }

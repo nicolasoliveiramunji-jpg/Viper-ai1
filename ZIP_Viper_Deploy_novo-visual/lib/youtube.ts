@@ -164,6 +164,8 @@ export interface YouTubePlayer {
   getVolume(): number;
   getVideoData(): YouTubeVideoData;
   getPlayerState(): number;
+  seekTo(seconds: number, allowSeekAhead: boolean): void;
+  getCurrentTime(): number;
   getPlaylist(): string[] | null;
   loadVideoById(videoId: string): void;
   loadPlaylist(options: { list: string; index?: number }): void;
