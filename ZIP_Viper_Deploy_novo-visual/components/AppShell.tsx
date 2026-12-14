@@ -1,22 +1,40 @@
 "use client";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Nav, { MobileNav } from "./Nav";
 import TopBar from "./TopBar";
+import { getSupabase } from "../lib/supabase";
 
 /**
  * Casca da plataforma (menu lateral, topo, nav mobile).
- * CORRIGIDO (2026-12-13, pedido do dono): em /login e /privacidade a
- * casca NÃO aparece — sem acesso, a pessoa vê só o painel de entrar
- * (nada de menu Hunter/Leads/Studio, Instalar app, Música,
- * notificações ou Registrar venda atrás do login). Quem decide se
- * pode ver a plataforma é o OnboardingGate; aqui só some a casca
- * nas rotas públicas (/login, /privacidade, /pagamento/*,
- * /redefinir-senha — F-01/F-02).
+ * Sem acesso, a pessoa vê só a página pública (landing na "/",
+ * /login, /cadastro, /privacidade, /pagamento/*, /redefinir-senha)
+ * — nada de menu Hunter/Leads/Studio atrás do login. Na "/" a casca
+ * só monta com sessão (logado = Central de comando; deslogado =
+ * landing em largura total). Quem decide o acesso é o
+ * OnboardingGate; aqui só some a casca nas rotas públicas.
  */
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const [hasSession, setHasSession] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const sb = getSupabase();
+    if (!sb) { setHasSession(true); return; }
+    let alive = true;
+    sb.auth.getSession()
+      .then(({ data }) => { if (alive) setHasSession(!!data.session); })
+      .catch(() => { if (alive) setHasSession(false); });
+    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
+      if (alive) setHasSession(!!session);
+    });
+    return () => { alive = false; sub.subscription.unsubscribe(); };
+  }, [pathname]);
+
   if (
     pathname === "/login" ||
+    pathname === "/cadastro" ||
     pathname === "/privacidade" ||
     pathname === "/redefinir-senha" ||
     pathname.startsWith("/pagamento/")
@@ -26,6 +44,10 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div key={pathname} className="page-enter p-4 md:p-8 max-w-6xl mx-auto">{children}</div>
       </main>
     );
+  }
+  if (pathname === "/" && hasSession !== true) {
+    // Landing pública (ou ainda verificando): largura total, sem casca.
+    return <main className="min-h-screen">{children}</main>;
   }
   return (
     <div className="flex">

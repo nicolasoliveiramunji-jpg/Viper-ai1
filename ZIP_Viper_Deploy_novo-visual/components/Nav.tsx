@@ -160,7 +160,7 @@ export function MobileDrawer() {
     const sb = getSupabase();
     await hardSignOut();
     setOpen(false);
-    router.push("/login");
+    router.push("/");
   }
 
   if (!open) return null;

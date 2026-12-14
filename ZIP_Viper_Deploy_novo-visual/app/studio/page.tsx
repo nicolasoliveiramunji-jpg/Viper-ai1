@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PageHeader from "../../components/ui/PageHeader";
+import TrialBanner, { TrialPaywallModal } from "../../components/TrialBanner";
+import { notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../../lib/trial-shared";
 import { ALL_NICHES, NICHE_GROUPS } from "../../lib/niches";
 import { listLeads, setLeadHasSite, type LeadRec } from "../../lib/data";
 import { publishSite } from "../../lib/sites";
@@ -111,6 +113,7 @@ export default function Studio() {
   const [aiHtml, setAiHtml] = useState<string | null>(null);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [trialPaywall, setTrialPaywall] = useState(false);
   const [aiStale, setAiStale] = useState(false);
   const [markWarning, setMarkWarning] = useState<string | null>(null);
   const [ufWarning, setUfWarning] = useState<string | null>(null);
@@ -328,6 +331,7 @@ export default function Studio() {
       let data: any = null;
       try { data = await res.json(); } catch { /* corpo vazio */ }
       if (!res.ok) {
+        if (data?.code === TRIAL_EXHAUSTED_CODE) { setTrialPaywall(true); notifyTrialChanged(); }
         const msg = typeof data?.error === "string" && data.error ? data.error : "Não foi possível gerar o site com IA agora. Tente de novo — ou use um modelo pronto.";
         setAiError(res.status === 503 ? `${msg} Você pode continuar com um modelo pronto — funciona sem a IA.` : msg);
         return;
@@ -336,6 +340,7 @@ export default function Studio() {
         setAiError("A IA não devolveu o site. Tente de novo — ou use um modelo pronto.");
         return;
       }
+      if (data?.trial) notifyTrialChanged();
       setAiHtml(data.html); setAiError(null); setAiStale(false);
       if (adjust) setEditInstruction("");
     } finally { setAiGenerating(false); }
@@ -584,6 +589,8 @@ export default function Studio() {
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="AURORA Studio · Sites com abas, modelos e IA" title="AURORA Studio" description="Descreva como você quer o site, use um modelo pronto ou gere com IA — com abas, fotos, agendamento e loja pelo WhatsApp e idioma do país. Confira a prévia e publique." />
+      <TrialBanner />
+      {trialPaywall && <TrialPaywallModal kind="site" onClose={() => setTrialPaywall(false)} />}
       {lead && (
         <div className="card-premium p-3 sm:p-4 flex flex-wrap items-center gap-3 fade-up">
           <span className="grid place-items-center w-10 h-10 shrink-0 rounded-xl bg-cyan-400 text-black font-bold text-lg shadow-[0_0_20px_-4px_rgba(34,211,238,.7)]" aria-hidden="true">✦</span>

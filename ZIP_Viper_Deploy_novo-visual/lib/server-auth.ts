@@ -9,6 +9,8 @@ export interface ApprovedUser {
   email: string | null;
   role: string;
   status: string;
+  plan: string | null;
+  plan_expires_at: string | null;
   isOwner: boolean;
   sb: NonNullable<ReturnType<typeof getServiceSupabase>>;
 }
@@ -30,7 +32,7 @@ export async function requireApprovedUser(
   if (!sb) return { error: "Serviço indisponível no momento.", status: 503 };
   const { data: profile, error } = await sb
     .from("profiles")
-    .select("role, status")
+    .select("role, status, plan, plan_expires_at")
     .eq("id", uid)
     .single();
   if (error || !profile) {
@@ -46,6 +48,8 @@ export async function requireApprovedUser(
       email: userData.user?.email ?? null,
       role: profile.role,
       status: profile.status,
+      plan: profile.plan ?? null,
+      plan_expires_at: profile.plan_expires_at ?? null,
       isOwner,
       sb,
     },

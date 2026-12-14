@@ -69,6 +69,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
         setGate("checking");
         setEmail(null);
         setPlan(null);
+        void decide();
         return;
       }
       if (event === "SIGNED_IN" && session) {
@@ -105,6 +106,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
   async function decide() {
     if (decided.current) return;
     decided.current = true;
+    const pathname = typeof window !== "undefined" ? window.location.pathname : "/";
     // ROTAS PÚBLICAS: /privacidade (Google exige o link no Branding do
     // OAuth), /pagamento/* (retorno do checkout — quem comprou pelo
     // link de afiliado sem conta precisa ver a confirmação; a
@@ -155,14 +157,17 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
         return;
       }
       if (!read.session) {
-        // Sem sessão confirmada por leitura COMPLETA: vai para o login.
-        // "redirecting" cobre a tela com um placeholder preto enquanto o
-        // replace acontece, para Nav/TopBar não piscarem por um frame.
-        if (pathname !== "/login") {
+        // Sem sessão confirmada por leitura COMPLETA.
+        // Landing pública (2026-12-14): "/" deslogado mostra a página
+        // de apresentação (hero + teste grátis), não o login. Login e
+        // cadastro são páginas separadas (/login, /cadastro) e também
+        // abrem deslogados. Qualquer rota da plataforma sem sessão
+        // continua indo para o login.
+        if (pathname === "/" || pathname === "/login" || pathname === "/cadastro") {
+          setGate("allowed");
+        } else {
           setGate("redirecting");
           router.replace("/login");
-        } else {
-          setGate("allowed"); // já no login, sem sessão: a tela de login cuida
         }
         return;
       }
@@ -207,7 +212,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
       if (!profile) {
         setGateError("Não conseguimos criar nem ler o seu cadastro no banco de dados. Sem essa linha, o dono não consegue te aprovar. Verifique a conexão e toque em “Tentar de novo” — se o erro persistir, fale com o dono da AURORA AI.");
         setGate("error");
-        if (pathname === "/login") router.replace("/");
+        if (pathname === "/login" || pathname === "/cadastro") router.replace("/");
         return;
       }
       setPlan(profile.plan ?? null);
@@ -216,7 +221,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
       if (profile.role === "owner" || profile.status === "active") {
         // Já no login e liberado: cobre a tela enquanto redireciona
         // para a plataforma (sem piscar a tela de login por um frame).
-        if (pathname === "/login") {
+        if (pathname === "/login" || pathname === "/cadastro") {
           setGate("redirecting");
           router.replace("/");
         } else {
@@ -226,11 +231,11 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
       }
       if (profile.status === "blocked") {
         setGate("blocked");
-        if (pathname === "/login") router.replace("/");
+        if (pathname === "/login" || pathname === "/cadastro") router.replace("/");
         return;
       }
       setGate("pending");
-      if (pathname === "/login") router.replace("/");
+      if (pathname === "/login" || pathname === "/cadastro") router.replace("/");
     } catch {
       // CORRIGIDO (2026-12-10): FAIL CLOSED — erro na checagem não
       // libera a plataforma; mostra o erro com "TENTAR DE NOVO".
@@ -253,7 +258,9 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
     setPlan(null);
     setGateError("");
     await hardSignOut();
-    router.replace("/login");
+    router.replace("/");
+    decided.current = false;
+    void decide();
   }
 
   function retryDecide() {

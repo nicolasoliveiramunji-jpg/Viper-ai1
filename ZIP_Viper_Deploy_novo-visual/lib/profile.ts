@@ -20,6 +20,8 @@ export interface OwnProfile {
   plan_started_at: string | null;
   plan_expires_at: string | null;
   avatar_url?: string | null;
+  trial_search_used?: boolean | null;
+  trial_site_used?: boolean | null;
 }
 
 /** Nome legível do usuário a partir dos metadados do Auth. */
@@ -126,8 +128,13 @@ export async function loadOwnProfile(): Promise<OwnProfile | null> {
         SLOW_NETWORK_MSG
       );
     let { data, error } = await read(
-      "id, name, role, status, plan, plan_started_at, plan_expires_at, avatar_url"
+      "id, name, role, status, plan, plan_started_at, plan_expires_at, avatar_url, trial_search_used, trial_site_used"
     );
+    if (error) {
+      ({ data, error } = await read(
+        "id, name, role, status, plan, plan_started_at, plan_expires_at, avatar_url"
+      ));
+    }
     if (error) {
       ({ data, error } = await read(
         "id, name, role, status, plan, plan_started_at, plan_expires_at"
@@ -196,11 +203,13 @@ export function useOwnProfile(): {
     const onPlanChanged = () => setTick((t) => t + 1);
     window.addEventListener("viper-plan-changed", onPlanChanged);
     window.addEventListener("viper-avatar-changed", onPlanChanged);
+    window.addEventListener("viper-trial-changed", onPlanChanged);
     return () => {
       alive = false;
       sub?.data.subscription.unsubscribe();
       window.removeEventListener("viper-plan-changed", onPlanChanged);
       window.removeEventListener("viper-avatar-changed", onPlanChanged);
+      window.removeEventListener("viper-trial-changed", onPlanChanged);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick]);

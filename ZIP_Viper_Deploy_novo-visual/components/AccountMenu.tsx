@@ -104,7 +104,7 @@ export default function AccountMenu() {
               setOpen(false);
               const sb = getSupabase();
               await hardSignOut();
-              router.push("/login");
+              router.push("/");
             }}
             className="list-row min-h-[44px] w-full px-3 text-left text-sm font-semibold text-zinc-300 transition hover:text-white"
           >

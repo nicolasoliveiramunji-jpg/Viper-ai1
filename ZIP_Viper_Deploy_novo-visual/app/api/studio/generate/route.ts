@@ -23,6 +23,8 @@ import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { generateSiteHtml, GeminiError, type AiGenerateInput } from "../../../../lib/ai-generate";
 import { isSiteLang } from "../../../../lib/site-i18n";
 import { isPhotoPlace } from "../../../../lib/photo-placement";
+import { hasActivePaidPlan, trialExhaustedMessage, TRIAL_EXHAUSTED_CODE } from "../../../../lib/trial-shared";
+import { claimTrial, refundTrial } from "../../../../lib/trial-server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -249,17 +251,35 @@ export async function POST(req: Request) {
   if (profileError || !profile) {
     return NextResponse.json({ error: "Sem perfil no sistema. Fale com o dono da AURORA AI para liberar sua conta." }, { status: 403 });
   }
-  const planActive =
-    profile.role === "owner" ||
-    profile.plan === "vitalicio" ||
-    (typeof profile.plan_expires_at === "string" && new Date(profile.plan_expires_at).getTime() > Date.now());
-  if (profile.status !== "active" || !planActive) {
-    return NextResponse.json({ error: "Sua conta precisa estar aprovada e com plano ativo para gerar sites com IA." }, { status: 403 });
+  if (profile.status !== "active") {
+    return NextResponse.json({ error: "Sua conta precisa estar aprovada pelo dono para gerar sites com IA." }, { status: 403 });
   }
+  // Teste grátis (2026-12-14): dono/plano pago gera sem limite;
+  // conta aprovada sem plano tem 1 geração grátis na vida da conta.
+  // Claim atômico antes da IA; falha do provedor devolve o crédito.
+  const unlimited = hasActivePaidPlan(profile);
+  let trialClaimed = false;
+  if (!unlimited) {
+    const claim = await claimTrial(sb, uid, "site");
+    if (claim === "exhausted") {
+      return NextResponse.json(
+        { error: trialExhaustedMessage("site"), code: TRIAL_EXHAUSTED_CODE, trial: { siteRemaining: 0 } },
+        { status: 403 }
+      );
+    }
+    if (claim === "unavailable") {
+      return NextResponse.json({ error: "O teste grátis está indisponível no momento. Tente de novo em instantes." }, { status: 503 });
+    }
+    trialClaimed = true;
+  }
+  const refundIfTrial = async () => {
+    if (trialClaimed) await refundTrial(sb, uid, "site");
+  };
 
   // (c) Chave do Gemini: sem ela, 503 honesto — nunca inventar site.
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
+    await refundIfTrial();
     return NextResponse.json({ error: AI_NOT_CONFIGURED_MSG }, { status: 503 });
   }
 
@@ -306,6 +326,7 @@ export async function POST(req: Request) {
     } else {
       console.error("[studio/generate] falha inesperada na geração");
     }
+    await refundIfTrial();
     if (err instanceof GeminiError && err.kind !== "validation") {
       return NextResponse.json(
         { error: PROVIDER_BUSY_MSG, code: "provider-busy" },
@@ -318,5 +339,5 @@ export async function POST(req: Request) {
     );
   }
 
-  return NextResponse.json({ html, model, generated: true });
+  return NextResponse.json({ html, model, generated: true, ...(trialClaimed ? { trial: { siteRemaining: 0 } } : {}) });
 }

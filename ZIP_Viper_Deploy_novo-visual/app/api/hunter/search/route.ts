@@ -23,6 +23,8 @@ import {
 } from "../../../../lib/foursquare";
 import { leadScore, type Lead } from "../../../../lib/score";
 import { requireApprovedUser } from "../../../../lib/server-auth";
+import { hasActivePaidPlan, trialExhaustedMessage, TRIAL_EXHAUSTED_CODE } from "../../../../lib/trial-shared";
+import { claimTrial, refundTrial } from "../../../../lib/trial-server";
 import { clientIp, rateLimited } from "../../../../lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -231,8 +233,33 @@ export async function GET(req: Request) {
     return NextResponse.json({ results: [], error: "Escolha ao menos um país, estado ou cidade para buscar." }, { status: 400 });
   }
 
+  // Teste grátis (2026-12-14): dono/plano pago busca sem limite;
+  // conta aprovada sem plano tem 1 busca grátis na vida da conta.
+  // O crédito é reservado ANTES do trabalho caro (claim atômico) e
+  // devolvido se o mapa/serviço falhar — erro nosso não queima o teste.
+  const unlimited = auth.user.isOwner || hasActivePaidPlan(auth.user);
+  let trialClaimed = false;
+  if (!unlimited) {
+    const claim = await claimTrial(auth.user.sb, auth.user.uid, "search");
+    if (claim === "exhausted") {
+      return NextResponse.json(
+        { results: [], error: trialExhaustedMessage("search"), code: TRIAL_EXHAUSTED_CODE, trial: { searchRemaining: 0 } },
+        { status: 403 }
+      );
+    }
+    if (claim === "unavailable") {
+      return NextResponse.json({ results: [], error: "O teste grátis está indisponível no momento. Tente de novo em instantes." }, { status: 503 });
+    }
+    trialClaimed = true;
+  }
+  const refundIfTrial = async () => {
+    if (trialClaimed) await refundTrial(auth.user.sb, auth.user.uid, "search");
+  };
+  const trialInfo = unlimited ? undefined : { searchRemaining: 0 };
+
   const coords = await geocode(city, state, country);
   if (!coords) {
+    await refundIfTrial();
     return NextResponse.json({ results: [], error: `Não consegui localizar "${[city, state, country].filter(Boolean).join(", ") || "essa região"}" no mapa. Confira a cidade e tente de novo.` }, { status: 502 });
   }
   const fallbackCity = city || coords.displayName.split(",")[0]?.trim() || state || country;
@@ -247,6 +274,7 @@ export async function GET(req: Request) {
       // Dica de configuração fica só no log do servidor — o usuário final
       // vê apenas a mensagem simples.
       console.warn(`[hunter] nicho "${niche}" sem cobertura OSM e sem FSQ_API_KEY (configurar a chave gratuita do Foursquare no Vercel — ver lib/foursquare.ts).`);
+      await refundIfTrial();
       return NextResponse.json({
         results: [],
         unsupported: true,
@@ -261,6 +289,7 @@ export async function GET(req: Request) {
         radiusM: radius * 1000, limit: MAX_RESULTS, timeoutMs: OVERPASS_TIMEOUT_MS,
       });
     } catch {
+      await refundIfTrial();
       return NextResponse.json({ results: [], error: "O Foursquare não respondeu agora. Tente de novo em instantes." }, { status: 502 });
     }
     const seen = new Set<string>();
@@ -273,12 +302,13 @@ export async function GET(req: Request) {
       results.push({ ...lead, score: s.score, reasons: s.reasons });
       if (results.length >= MAX_RESULTS) break;
     }
-    return NextResponse.json({ results, source: "foursquare" });
+    return NextResponse.json({ results, source: "foursquare", ...(trialInfo ? { trial: trialInfo } : {}) });
   }
 
   const ql = buildOverpassQL(mapping, coords.lat, coords.lon, radius * 1000);
   const elements = await queryOverpass(ql, startedAt);
   if (elements === null) {
+    await refundIfTrial();
     return NextResponse.json({ results: [], error: "O mapa não respondeu agora. Tente de novo em instantes." }, { status: 502 });
   }
 
@@ -300,5 +330,5 @@ export async function GET(req: Request) {
   if (apiKey && results.length > 0 && Date.now() - startedAt <= ROUTE_DEADLINE_MS - ENRICH_TIMEOUT_MS) {
     await enrichResults(results, apiKey, fallbackCity, state, coords.lat, coords.lon);
   }
-  return NextResponse.json({ results, source: "openstreetmap" });
+  return NextResponse.json({ results, source: "openstreetmap", ...(trialInfo ? { trial: trialInfo } : {}) });
 }

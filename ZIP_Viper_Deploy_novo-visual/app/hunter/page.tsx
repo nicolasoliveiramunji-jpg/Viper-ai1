@@ -14,6 +14,8 @@ import { leadScore, scoreLabel, waDigits, type Lead } from "../../lib/score";
 import { listLeads, listSearches, recordSearch, saveLead, type SearchRec } from "../../lib/data";
 import { isBrazilianMobile } from "../../lib/osm-search";
 import { authedFetch } from "../../lib/authed-fetch";
+import TrialBanner, { TrialPaywallModal } from "../../components/TrialBanner";
+import { notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../../lib/trial-shared";
 
 /** Resultado da busca real: Lead + score e motivos calculados no servidor. */
 type HunterResult = Lead & { score: number; reasons: string[] };
@@ -63,6 +65,7 @@ export default function Hunter() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [unsupportedNiche, setUnsupportedNiche] = useState(false);
+  const [trialPaywall, setTrialPaywall] = useState(false);
   const [savedSearches, setSavedSearches] = useState<SearchRec[]>([]);
   const [siteFilter, setSiteFilter] = useState<SiteFilter>("all");
   const [phoneFilter, setPhoneFilter] = useState<PhoneFilter>("all");
@@ -245,11 +248,13 @@ export default function Hunter() {
       const res = await authedFetch(`/api/hunter/search?${params.toString()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
+        if (data?.code === TRIAL_EXHAUSTED_CODE) { setTrialPaywall(true); notifyTrialChanged(); }
         setSearchError(typeof data?.error === "string" && data.error ? data.error : "Não consegui buscar empresas agora. Tente de novo.");
         setUnsupportedNiche(!!data?.unsupported);
         setResults([]); setSearched(true); setSearching(false);
         return;
       }
+      if (data?.trial) notifyTrialChanged();
       const r: HunterResult[] = Array.isArray(data?.results) ? data.results : [];
       setSource(typeof data?.source === "string" && data.source ? data.source : "openstreetmap");
       try { await recordSearch(n, c, st, r.length, co); } catch (e) { t.show("A busca foi feita, mas não foi possível registrá-la na sua conta.", "error"); }
@@ -440,6 +445,7 @@ export default function Hunter() {
   return (
     <div className="space-y-4 sm:space-y-5 page-enter">
       <PageHeader eyebrow="AURORA Hunter · Prospecção" title="AURORA Hunter" description="Encontre empresas reais, veja quem tem mais chance de virar cliente e salve os melhores leads. Telefone, site e avaliação só aparecem quando a fonte informa — confirme antes de ligar." />
+      <TrialBanner />
 
       <div className="grid lg:grid-cols-[1fr_auto] gap-4 items-start">
         <section className="card card-premium p-4 sm:p-6 fade-up" aria-label="Filtros da busca">
@@ -813,6 +819,7 @@ export default function Hunter() {
           </div>
         )}
       </>)}
+      {trialPaywall && <TrialPaywallModal kind="search" onClose={() => setTrialPaywall(false)} />}
       <Toast toast={t.toast} onClose={t.close} />
     </div>
   );

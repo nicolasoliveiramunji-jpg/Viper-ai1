@@ -212,7 +212,7 @@ export function SegurancaPanel() {
   }
   async function signOutEverywhere() {
     const sb = getSupabase(); if (!sb) return;
-    setBusy(true); await sb.auth.signOut({ scope: "global" }).catch(() => {}); await hardSignOut(); router.push("/login");
+    setBusy(true); await sb.auth.signOut({ scope: "global" }).catch(() => {}); await hardSignOut(); router.push("/");
   }
   return (
     <Section title="Segurança" description="Como você entra e como proteger a sua conta.">

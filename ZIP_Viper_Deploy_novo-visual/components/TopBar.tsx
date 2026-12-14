@@ -81,7 +81,7 @@ export default function TopBar() {
     const sb = getSupabase();
     await hardSignOut();
     setLoggedIn(false);
-    router.push("/login");
+    router.push("/");
   }
 
   // MOBILE: fundo SÓLIDO (sem /85). No celular o blur é desligado por
