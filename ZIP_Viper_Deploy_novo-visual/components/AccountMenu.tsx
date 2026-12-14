@@ -64,7 +64,7 @@ export default function AccountMenu() {
         <div
           role="menu"
           aria-label="Minha conta"
-          className="card-premium absolute right-0 top-[calc(100%+8px)] z-50 w-[min(16rem,calc(100vw-2rem))] p-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,.7)]"
+          className="card-premium dropdown-pop absolute right-0 top-[calc(100%+8px)] z-50 w-[min(16rem,calc(100vw-2rem))] p-2 shadow-[0_24px_48px_-16px_rgba(0,0,0,.7)]"
           style={{ animation: "modal-in .22s cubic-bezier(.22,1,.36,1) both" }}
         >
           <div className="flex items-center gap-3 px-2.5 py-2">

@@ -1,23 +1,36 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 
-/** Número que conta de 0 até o valor final ao entrar na tela. Respeita
- *  prefers-reduced-motion (mostra o valor direto, sem animação). */
-export default function AnimatedNumber({ value, format, duration = 900 }: { value: number; format?: (n: number) => string; duration?: number }) {
+/** Número que conta até o valor final (real, vindo das props) ao entrar
+ *  na tela e desliza do valor anterior quando o valor muda. Respeita
+ *  prefers-reduced-motion e a preferência .no-motion (valor direto). */
+export default function AnimatedNumber({ value, format, duration = 1150 }: { value: number; format?: (n: number) => string; duration?: number }) {
   const [shown, setShown] = useState(0);
+  const fromRef = useRef(0);
   const raf = useRef<number | null>(null);
   useEffect(() => {
     const reduced =
       typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced || duration <= 0) { setShown(value); return; }
+      ((typeof window.matchMedia === "function" &&
+        window.matchMedia("(prefers-reduced-motion: reduce)").matches) ||
+        document.documentElement.classList.contains("no-motion"));
+    if (reduced || duration <= 0 || !Number.isFinite(value)) {
+      fromRef.current = value;
+      setShown(value);
+      return;
+    }
+    const from = fromRef.current;
+    if (from === value) { setShown(value); return; }
     const start = performance.now();
     const tick = (now: number) => {
       const p = Math.min(1, (now - start) / duration);
-      const eased = 1 - Math.pow(1 - p, 3);
-      setShown(value * eased);
+      // easeOutExpo: arranca rápido e pousa suave no número exato.
+      const eased = p === 1 ? 1 : 1 - Math.pow(2, -10 * p);
+      const current = from + (value - from) * eased;
+      fromRef.current = current;
+      setShown(current);
       if (p < 1) raf.current = requestAnimationFrame(tick);
+      else fromRef.current = value;
     };
     raf.current = requestAnimationFrame(tick);
     return () => { if (raf.current) cancelAnimationFrame(raf.current); };

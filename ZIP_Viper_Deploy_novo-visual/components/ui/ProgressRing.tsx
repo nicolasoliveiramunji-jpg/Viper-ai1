@@ -1,4 +1,5 @@
 import { brl } from "../../lib/stats";
+import AnimatedNumber from "./AnimatedNumber";
 // Anel de progresso de meta: valor faturado, porcentagem e barra.
 export default function ProgressRing({ title, period, target, done, onSetGoal, onRemove }: { title: string; period: string; target?: number; done: number; onSetGoal?: () => void; onRemove?: () => void }) {
   const has = !!target && target > 0;
@@ -10,9 +11,9 @@ export default function ProgressRing({ title, period, target, done, onSetGoal, o
       <div className="relative mt-3 anim-pop" style={{ width: size, height: size }} role="img" aria-label={has ? `${title}: ${pct}% da meta` : `${title}: sem meta definida`}>
         <svg width={size} height={size} viewBox="0 0 116 116" className="-rotate-90">
           <circle cx="58" cy="58" r={r} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="9" />
-          <circle cx="58" cy="58" r={r} fill="none" stroke={pct >= 100 ? "#22d3ee" : "#06b6d4"} strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} className="ring-anim" style={{ filter: "drop-shadow(0 0 8px rgba(34,211,238,.45))" }} />
+          <circle cx="58" cy="58" r={r} fill="none" stroke={pct >= 100 ? "#22d3ee" : "#06b6d4"} strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} className="ring-anim ring-draw" style={{ "--ring-c": c, "--ring-off": c * (1 - pct / 100), filter: "drop-shadow(0 0 8px rgba(34,211,238,.45))" } as React.CSSProperties} />
         </svg>
-        <div className="absolute inset-0 grid place-items-center"><b className="mono text-2xl text-cyan-400">{has ? `${pct}%` : "—"}</b></div>
+        <div className="absolute inset-0 grid place-items-center"><b className="mono text-2xl text-cyan-400">{has ? <AnimatedNumber value={pct} format={n => `${Math.round(n)}%`} duration={900} /> : "—"}</b></div>
       </div>
       <b className="mt-3">{title}</b>
       {has ? (

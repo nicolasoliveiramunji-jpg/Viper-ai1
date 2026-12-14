@@ -10,6 +10,10 @@
 // padrão (barbearia dourado escuro, salão rosé serifado, academia lima
 // caixa-alta, pet teal arredondado, restaurante terracota, saúde azul…).
 // Cor customizada do usuário sempre vence o nicho.
+// Animação: sistema CSS puro MUITO animado (coreografia do hero por
+// palavra, reveal ao rolar em toda seção + rodapé, parallax em camadas,
+// marquee dupla, tilt/glow nos cards, FAQ suave) — zero JS, só
+// transform/opacity no caminho quente, reduced-motion desliga tudo.
 // Honestidade: nenhum depoimento inventado (a aba Avaliações convida o
 // cliente a avaliar), nenhum preço inventado, nenhuma estatística
 // inventada (a faixa de números só usa dados reais: nº de serviços
@@ -787,8 +791,10 @@ header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px
 .brand{min-width:0;flex:1}.brand b{display:block;font-size:1.04rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
 .brand small{color:${p.muted};font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
 .btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:56px;padding:15px 32px;border-radius:999px;background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};font-weight:850;font-size:1rem;text-decoration:none;box-shadow:0 16px 34px -14px ${rgba(p.ac, 0.8)},inset 0 1px 0 rgba(255,255,255,.3);transition:transform .18s,box-shadow .18s;cursor:pointer;text-align:center}
-.btn:hover{transform:translateY(-2px);box-shadow:0 22px 42px -14px ${rgba(p.ac, 0.9)},inset 0 1px 0 rgba(255,255,255,.3)}
-.btn:active{transform:translateY(0) scale(.98)}
+.btn:hover{transform:translateY(-3px) scale(1.035);box-shadow:0 24px 46px -14px ${rgba(p.ac, 0.95)},inset 0 1px 0 rgba(255,255,255,.3)}
+.btn::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.6),transparent 62%);transform:scale(.25);opacity:0;transition:transform .45s cubic-bezier(.22,.8,.32,1),opacity .45s;pointer-events:none}
+.btn:active::before{transform:scale(1.7);opacity:.85;transition:transform .18s ease-out,opacity .18s ease-out}
+.btn:active{transform:translateY(0) scale(.965)}
 .btn::after{content:"";position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-170%) skewX(-20deg);transition:transform .55s ease;pointer-events:none}
 .btn:hover::after{transform:translateX(330%) skewX(-20deg)}
 .btn .ic{width:20px;height:20px}
@@ -798,14 +804,18 @@ header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px
 .btn-wa{background:linear-gradient(135deg,#2be07a,#12b76a);color:#04240f;box-shadow:0 16px 34px -14px rgba(18,183,106,.8)}
 .tabbar{position:sticky;top:67px;z-index:39;display:flex;gap:8px;overflow-x:auto;padding:11px 16px;background:${rgba(validHex(p.bg) ?? "#000000", 0.88)};backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);border-bottom:1px solid ${p.border};scrollbar-width:none}
 .tabbar::-webkit-scrollbar{display:none}
-.tabbar label{flex:0 0 auto;cursor:pointer;padding:9px 19px;border-radius:999px;border:1.5px solid ${p.border};color:${p.muted};font-weight:750;font-size:.92rem;transition:all .18s;background:${acSofter}}
+.tabbar label{position:relative;overflow:hidden;flex:0 0 auto;cursor:pointer;padding:9px 19px;border-radius:999px;border:1.5px solid ${p.border};color:${p.muted};font-weight:750;font-size:.92rem;transition:all .18s;background:${acSofter}}
 .tabbar label:hover{color:${p.fg};border-color:${p.ac};transform:translateY(-1px)}
-${tabKeys.map((k) => `#tab-${k}:checked ~ .tabbar label[for="tab-${k}"]{background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};border-color:transparent;box-shadow:0 10px 24px -10px ${rgba(p.ac, 0.85)};animation:tabPop .38s cubic-bezier(.22,.8,.32,1)}}`).join("\n")}
+${tabKeys.map((k) => `#tab-${k}:checked ~ .tabbar label[for="tab-${k}"]{background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};border-color:transparent;box-shadow:0 10px 24px -10px ${rgba(p.ac, 0.85)};animation:tabPop .42s cubic-bezier(.22,.8,.32,1)}#tab-${k}:checked ~ .tabbar label[for="tab-${k}"]::after{transform:scaleX(1)}#tab-${k}:checked ~ main .panel-${k}{animation:panelIn .6s cubic-bezier(.22,.8,.32,1) both}`).join("\n")}
 ${tabKeys.map((k) => `#tab-${k}:focus-visible ~ .tabbar label[for="tab-${k}"]{outline:2.5px solid ${p.ac};outline-offset:2px}`).join("\n")}
-.panel{display:none;max-width:1160px;margin:0 auto;padding:44px 20px 80px;animation:fade .55s cubic-bezier(.22,.8,.32,1) both}
-.panel>*{animation:rise .7s cubic-bezier(.22,.8,.32,1) both}
-.panel>*:nth-child(2){animation-delay:.06s}.panel>*:nth-child(3){animation-delay:.12s}.panel>*:nth-child(4){animation-delay:.18s}.panel>*:nth-child(5){animation-delay:.24s}.panel>*:nth-child(n+6){animation-delay:.3s}
-@keyframes rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+.tabbar label::after{content:"";position:absolute;left:16px;right:16px;bottom:5px;height:2.5px;border-radius:2px;background:currentColor;opacity:.75;transform:scaleX(0);transform-origin:left;transition:transform .4s cubic-bezier(.22,.8,.32,1)}
+.panel{display:none;position:relative;max-width:1160px;margin:0 auto;padding:44px 20px 80px}
+.panel>*{animation:rise .75s cubic-bezier(.22,.8,.32,1) both}
+.panel>*:nth-child(even){animation-name:riseLeft}
+.panel>*:nth-child(2){animation-delay:.07s}.panel>*:nth-child(3){animation-delay:.14s}.panel>*:nth-child(4){animation-delay:.21s}.panel>*:nth-child(5){animation-delay:.28s}.panel>*:nth-child(6){animation-delay:.35s}.panel>*:nth-child(7){animation-delay:.42s}.panel>*:nth-child(n+8){animation-delay:.49s}
+@keyframes rise{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes riseLeft{from{opacity:0;transform:translateX(-30px)}to{opacity:1;transform:none}}
+@keyframes panelIn{from{opacity:0;transform:translateY(18px) scale(.995)}to{opacity:1;transform:none}}
 ${tabKeys.map((k) => `#tab-${k}:checked ~ main .panel-${k}{display:block}`).join("\n")}
 @keyframes fade{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;text-transform:uppercase;letter-spacing:.17em;font-size:.74rem;font-weight:850;color:${p.ac}}
@@ -840,7 +850,7 @@ h3{letter-spacing:-.01em}
 .hero-art .ring.r1{width:340px;height:340px}.hero-art .ring.r2{width:470px;height:470px;border-style:dashed;opacity:.55}
 .float-chip{position:absolute;z-index:2;display:inline-flex;align-items:center;gap:7px;max-width:78%;padding:9px 15px;border-radius:999px;background:${rgba(validHex(p.bg) ?? "#000000", 0.78)};border:1px solid ${p.border};font-weight:750;font-size:.83rem;backdrop-filter:blur(8px);box-shadow:${p.shadow};white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .float-chip .ic{width:16px;height:16px;color:${p.ac}}
-.fc1{top:22px;left:20px}.fc2{bottom:24px;right:20px}
+.fc1{top:22px;left:20px}.fc2{top:22px;right:20px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:22px}
 .chip{display:inline-flex;align-items:center;gap:7px;padding:7px 15px;border-radius:999px;border:1px solid ${p.border};background:${acSofter};font-size:.83rem;font-weight:750;color:${p.fg}}
 .chip .ic{width:15px;height:15px;color:${p.ac}}
@@ -848,21 +858,28 @@ h3{letter-spacing:-.01em}
 .trust{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:24px;color:${p.muted};font-size:.9rem;font-weight:650}
 .trust span{display:inline-flex;align-items:center;gap:7px}
 .trust .ic{width:17px;height:17px;color:${p.ac}}
-.marquee{margin-top:22px;border-radius:calc(${p.radius} + 6px);border:1px solid ${p.border};background:linear-gradient(90deg,${acSoft},${acSofter});overflow:hidden;padding:15px 0;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
-.marquee-track{display:flex;gap:0;width:max-content;animation:scroll 48s linear infinite}
+.marquee{margin-top:22px;border-radius:calc(${p.radius} + 6px);border:1px solid ${p.border};background:linear-gradient(90deg,${acSoft},${acSofter});overflow:hidden;padding:13px 0 11px;display:grid;gap:7px;mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 6%,#000 94%,transparent)}
+.marquee-track{display:flex;gap:0;width:max-content;animation:scroll 24s linear infinite;will-change:transform}
+.marquee-track.rev{animation:scrollRev 31s linear infinite}
 .marquee:hover .marquee-track{animation-play-state:paused}
 .marquee-track span{display:inline-flex;align-items:center;gap:26px;padding-right:26px;font-family:${p.headingFont};font-weight:780;font-size:1.05rem;white-space:nowrap;text-transform:none;letter-spacing:-.01em}
+.marquee-track.rev span{font-size:.98rem;color:transparent;-webkit-text-stroke:1px ${rgba(p.ac, 0.85)}}
 .marquee-track i{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,${p.ac},${p.ac2});flex:0 0 auto}
+.marquee-track.rev i{background:linear-gradient(135deg,${p.ac2},${p.ac});border-radius:2px;transform:rotate(45deg)}
+@keyframes scrollRev{from{transform:translateX(-50%)}to{transform:translateX(0)}}
 @keyframes scroll{to{transform:translateX(-50%)}}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-top:22px}
-.stat{background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:22px 20px;text-align:center;box-shadow:${p.shadow};position:relative;overflow:hidden}
+.stat{background:linear-gradient(${p.surface},${p.surface}) padding-box,linear-gradient(135deg,${p.ac},${p.ac2},${p.ac}) border-box;background-size:100% 100%,300% 300%;border:1.5px solid transparent;animation:borderFlow 6s linear infinite;transition:transform .35s cubic-bezier(.22,.8,.32,1),box-shadow .35s;border-radius:${p.radius};padding:22px 20px;text-align:center;box-shadow:${p.shadow};position:relative;overflow:hidden}
+.stat:hover{transform:translateY(-6px) scale(1.03);box-shadow:0 28px 52px -22px ${rgba(p.ac, 0.6)}}
 .stat::before{content:"";position:absolute;inset:0 0 auto;height:3.5px;background:linear-gradient(90deg,${p.ac},${p.ac2})}
 .stat b{display:block;font-family:${p.headingFont};font-size:clamp(1.5rem,4vw,2.15rem);font-weight:900;line-height:1.1;color:${p.ac}}
 .stat span{color:${p.muted};font-size:.86rem;font-weight:650}
+.grid,.steps,.book-grid,.shop-grid{perspective:1100px}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));margin-top:26px}
-.card{position:relative;background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:30px 28px;box-shadow:${p.shadow},inset 0 1px 0 rgba(255,255,255,.06);transition:transform .3s cubic-bezier(.22,.8,.32,1),border-color .3s,box-shadow .3s;display:flex;flex-direction:column;overflow:hidden}
+.card{position:relative;background:linear-gradient(${p.surface},${p.surface}) padding-box,linear-gradient(135deg,${p.ac},${p.ac2},${p.ac},${p.ac2}) border-box;background-size:100% 100%,300% 300%;border:1.5px solid transparent;animation:borderFlow 7s linear infinite;border-radius:${p.radius};padding:30px 28px;box-shadow:${p.shadow},inset 0 1px 0 rgba(255,255,255,.06);transition:transform .3s cubic-bezier(.22,.8,.32,1),border-color .3s,box-shadow .3s;display:flex;flex-direction:column;overflow:hidden}
 .card::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:0;transition:opacity .25s;pointer-events:none}
-.card:hover{transform:translateY(-6px) rotate(-.4deg) scale(1.01);border-color:${rgba(p.ac, 0.65)};box-shadow:0 30px 60px -24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.card:hover{transform:translateY(-9px) rotateX(3.5deg) rotateY(-3.5deg) scale(1.02);box-shadow:0 34px 64px -24px ${rgba(p.ac, 0.55)},0 30px 60px -24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.grid>.card:nth-child(even):hover,.book-grid>.card:nth-child(even):hover,.shop-grid>.card:nth-child(even):hover{transform:translateY(-9px) rotateX(3.5deg) rotateY(3.5deg) scale(1.02)}
 .card:hover::before{opacity:.5}
 .card::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.14),transparent);transform:translateX(-190%) skewX(-20deg);transition:transform .7s ease;pointer-events:none;z-index:1}
 .card:hover::after{transform:translateX(360%) skewX(-20deg)}
@@ -877,13 +894,17 @@ h3{letter-spacing:-.01em}
 .card-link .ic{width:18px;height:18px;transition:transform .18s}
 .card-link:hover .ic{transform:translateX(4px)}
 .service-list{margin-top:30px;border-top:1px solid ${p.border}}
-.service-row{display:grid;grid-template-columns:72px 1fr auto;gap:22px;align-items:center;padding:28px 18px;border-bottom:1px solid ${p.border};border-radius:20px;transition:background .3s,transform .3s cubic-bezier(.22,.8,.32,1)}
-.service-row:hover{background:${acSofter};transform:translateX(6px)}
+.service-row{position:relative;overflow:hidden;display:grid;grid-template-columns:72px 1fr auto;gap:22px;align-items:center;padding:28px 18px;border-bottom:1px solid ${p.border};border-radius:20px;transition:background .3s,transform .3s cubic-bezier(.22,.8,.32,1)}
+.service-row::before{content:"";position:absolute;left:0;top:12%;bottom:12%;width:4px;border-radius:4px;background:linear-gradient(180deg,${p.ac},${p.ac2});transform:scaleY(0);transform-origin:top;transition:transform .4s cubic-bezier(.22,.8,.32,1)}
+.service-row:hover{background:${acSofter};transform:translateX(10px)}
+.service-row:hover::before{transform:scaleY(1)}
+.service-row .row-body h3{transition:transform .35s cubic-bezier(.22,.8,.32,1)}
+.service-row:hover .row-body h3{transform:translateX(5px)}
 .service-row .row-num{font-family:${SERIF};font-style:italic;font-size:1.7rem;font-weight:600;color:${p.ac};line-height:1}
 .service-row h3{margin:0 0 .3em;font-family:${p.headingFont};font-size:clamp(1.3rem,2.6vw,1.7rem);line-height:1.15;letter-spacing:${tracking}}
 .service-row p{margin:0;color:${p.muted};max-width:620px}
 .row-cta{display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:999px;border:1.5px solid ${rgba(p.ac, 0.55)};color:${p.fg};font-weight:850;text-decoration:none;cursor:pointer;white-space:nowrap;transition:background .25s,transform .25s}
-.row-cta:hover{background:${p.ac};color:${p.onAc};transform:translateY(-2px)}
+.row-cta:hover{background:${p.ac};color:${p.onAc};transform:translateY(-2px) scale(1.045)}
 .row-cta .ic{width:17px;height:17px}
 .featured{position:relative;margin-top:26px;border-radius:calc(${p.radius} + 10px);padding:clamp(30px,5vw,48px);background:${p.heroGrad},linear-gradient(135deg,${acSoft},${acSofter});border:1.5px solid ${rgba(p.ac, 0.55)};box-shadow:${p.shadow};overflow:hidden;display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center}
 .featured.has-photo{grid-template-columns:.92fr 1.08fr;padding:0;gap:0}
@@ -968,7 +989,11 @@ summary{cursor:pointer;font-weight:780;list-style:none;display:flex;align-items:
 summary::-webkit-details-marker{display:none}
 summary::after{content:"+";flex:0 0 auto;width:30px;height:30px;display:grid;place-items:center;border-radius:50%;background:${acSoft};color:${p.ac};font-weight:900;font-size:1.1rem;transition:transform .25s}
 details[open] summary::after{content:"−";transform:rotate(180deg)}
-details p{color:${p.muted};margin:.7em 0 0;max-width:760px}
+.faq-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .5s cubic-bezier(.22,.8,.32,1)}
+details[open] .faq-body{grid-template-rows:1fr}
+.faq-body>p{overflow:hidden;min-height:0;color:${p.muted};margin:0;max-width:760px}
+details[open] .faq-body>p{margin-top:.7em}
+@supports selector(::details-content){details::details-content{display:grid;grid-template-rows:0fr;content-visibility:hidden;transition:grid-template-rows .5s cubic-bezier(.22,.8,.32,1),content-visibility .5s allow-discrete}details[open]::details-content{grid-template-rows:1fr;content-visibility:visible}}
 .hours-wrap{display:grid;grid-template-columns:.9fr 1.1fr;gap:20px;margin-top:26px;align-items:stretch}
 .hours-side{border-radius:calc(${p.radius} + 8px);padding:34px 30px;background:linear-gradient(150deg,${p.ac},${p.ac2});color:${p.onAc};box-shadow:${p.shadow};position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:flex-start;justify-content:center}
 .hours-side::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:.35}
@@ -1096,85 +1121,241 @@ footer h4{margin:0 0 16px;font-size:.78rem;letter-spacing:.16em;text-transform:u
   .book-grid{grid-template-columns:1fr}
 }
 
-/* ===== Sistema de animação (CSS puro, transform/opacity) =====
-   Reveal ao rolar via animation-timeline:view() onde há suporte;
-   sem suporte, entrada escalonada por tempo ao abrir a aba. */
+/* ===== Sistema de animação MUITO animado (CSS puro, zero JS) =====
+   Coreografia do hero por palavra, reveal ao rolar em toda seção e no
+   rodapé, parallax em camadas, marquee dupla, tilt/glow, FAQ suave.
+   Caminho quente só transform/opacity; reveal usa fill backwards p/
+   nunca travar hover (tilt/slide) depois de entrar. Sem suporte a
+   animation-timeline, tudo cai p/ entrada escalonada por tempo. */
 @property --n{syntax:"<integer>";initial-value:0;inherits:false}
-@keyframes heroIn{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
-@keyframes revealUp{from{opacity:0;transform:translateY(30px) scale(.985)}to{opacity:1;transform:none}}
-@keyframes meshDrift{from{transform:translate3d(-2.5%,-1.5%,0) scale(1)}to{transform:translate3d(2.5%,2%,0) scale(1.08)}}
-@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
-@keyframes kenBurns{from{transform:scale(1.05) translateY(0)}to{transform:scale(1.15) translateY(-1.6%)}}
+@keyframes heroIn{from{opacity:0;transform:translateY(28px)}to{opacity:1;transform:none}}
+@keyframes wordIn{0%{opacity:0;transform:translateY(.62em) rotate(3deg) scale(.94)}60%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes badgePop{0%{opacity:0;transform:scale(.55) rotate(-4deg)}65%{opacity:1;transform:scale(1.1) rotate(1.5deg)}100%{opacity:1;transform:none}}
+@keyframes btnIn{from{opacity:0;transform:translateY(24px) scale(.94)}to{opacity:1;transform:none}}
+@keyframes headerIn{from{opacity:0;transform:translateY(-100%)}to{opacity:1;transform:none}}
+@keyframes labelIn{from{opacity:0;transform:translateY(12px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes revealUp{from{opacity:0;transform:translateY(38px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes revealLeft{from{opacity:0;transform:translateX(-48px)}to{opacity:1;transform:none}}
+@keyframes revealRight{from{opacity:0;transform:translateX(48px)}to{opacity:1;transform:none}}
+@keyframes revealZoom{from{opacity:0;transform:translateY(26px) scale(.92)}to{opacity:1;transform:none}}
+@keyframes meshDrift{from{transform:translate3d(-3%,-2%,0) scale(1)}to{transform:translate3d(3%,2.5%,0) scale(1.1)}}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes floatY2{0%,100%{transform:translateY(0) rotate(-1.4deg)}50%{transform:translateY(-11px) rotate(1.4deg)}}
+@keyframes orbFloat{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(14px,-20px,0) scale(1.12)}}
+@keyframes kenBurns{from{transform:scale(1.08) translate(0,0) rotate(0deg)}to{transform:scale(1.25) translate(-1.8%,-2.4%) rotate(.6deg)}}
 @keyframes spinSlow{to{transform:rotate(360deg)}}
-@keyframes tabPop{0%{transform:scale(.92)}55%{transform:scale(1.06)}100%{transform:scale(1)}}
-@keyframes pulseRing{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.22);opacity:0}}
-@keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.55}}
+@keyframes tabPop{0%{transform:scale(.9)}55%{transform:scale(1.08)}100%{transform:scale(1)}}
+@keyframes pulseRing{0%{transform:scale(1);opacity:.8}100%{transform:scale(1.24);opacity:0}}
+@keyframes ringPulse{0%{transform:scale(.9);opacity:.85}70%,100%{transform:scale(1.03);opacity:0}}
+@keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.6);opacity:.5}}
 @keyframes shimmer{from{background-position:180% 0}to{background-position:-80% 0}}
+@keyframes shineLoop{0%{transform:translateX(-180%) skewX(-20deg)}42%,100%{transform:translateX(340%) skewX(-20deg)}}
 @keyframes lineGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
-@keyframes ctaIn{from{opacity:0;transform:translateY(140%)}to{opacity:1;transform:none}}
 @keyframes countUp{from{--n:0}to{--n:var(--target)}}
-@keyframes fadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes popIn{0%{opacity:0;transform:scale(.7)}60%{transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}
-/* Coreografia do hero: cada bloco entra escalonado */
-.hero-copy>*{animation:heroIn .85s cubic-bezier(.22,.8,.32,1) both}
-.hero-copy>*:nth-child(2){animation-delay:.09s}.hero-copy>*:nth-child(3){animation-delay:.18s}
-.hero-copy>*:nth-child(4){animation-delay:.27s}.hero-copy>*:nth-child(5){animation-delay:.36s}
-/* Gradient-mesh vivo sobre o hero (glow accent à deriva) */
-.hero::after{content:"";position:absolute;inset:-18%;z-index:1;pointer-events:none;background:radial-gradient(430px 300px at 78% 16%,${rgba(p.ac, dark ? 0.26 : 0.20)},transparent 65%),radial-gradient(390px 290px at 10% 90%,${rgba(p.ac2, dark ? 0.22 : 0.16)},transparent 65%);animation:meshDrift 14s ease-in-out infinite alternate}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes popIn{0%{opacity:0;transform:scale(.65)}60%{transform:scale(1.13)}100%{opacity:1;transform:scale(1)}}
+@keyframes badgeFloat{0%{opacity:0;transform:translateY(14px) scale(.6)}9%{opacity:1;transform:translateY(0) scale(1.09)}14%{transform:translateY(0) scale(1)}57%{transform:translateY(-9px) scale(1)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes glassFloat{0%{opacity:0;transform:translateY(28px) scale(.93)}10%{opacity:1;transform:translateY(0) scale(1.02)}15%{transform:translateY(0) scale(1)}57%{transform:translateY(-9px) scale(1)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes gradText{to{background-position:220% 0}}
+@keyframes borderFlow{to{background-position:0 0,300% 0}}
+@keyframes gradSlide{to{background-position:200% 0}}
+@keyframes waveSlide{to{background-position:22px 0}}
+@keyframes cueBounce{0%,100%{transform:translateY(0)}50%{transform:translateY(8px)}}
+@keyframes starLife{0%{opacity:0;transform:scale(.6) rotate(-6deg)}18%{opacity:1;transform:scale(1.12) rotate(2deg)}26%,100%{opacity:1;transform:scale(1) rotate(0deg)}55%{transform:scale(1.05) rotate(-1deg)}}
+@keyframes ctaGlow{0%,100%{box-shadow:0 16px 34px -14px ${rgba(p.ac, 0.65)},inset 0 1px 0 rgba(255,255,255,.3)}50%{box-shadow:0 20px 48px -10px ${rgba(p.ac, 1)},inset 0 1px 0 rgba(255,255,255,.45)}}
+@keyframes ctaGlowWa{0%,100%{box-shadow:0 16px 34px -14px rgba(18,183,106,.65),inset 0 1px 0 rgba(255,255,255,.3)}50%{box-shadow:0 20px 48px -10px rgba(18,183,106,1),inset 0 1px 0 rgba(255,255,255,.45)}}
+@keyframes mobileCtaLife{0%{opacity:0;transform:translateY(150%)}7%{opacity:1;transform:translateY(-8px)}11%{transform:translateY(3px)}15%,62%{opacity:1;transform:translateY(0) rotate(0deg)}66%{transform:translateY(-3px) rotate(-1.15deg)}70%{transform:translateY(-3px) rotate(1.15deg)}74%{transform:translateY(-1px) rotate(-.7deg)}78%,100%{opacity:1;transform:translateY(0) rotate(0deg)}}
+/* --- Entrada do topo: header desce, abas pipocam escalonadas --- */
+header{animation:headerIn .7s cubic-bezier(.22,.8,.32,1) both}
+.tabbar{animation:fadeSlide .6s .18s cubic-bezier(.22,.8,.32,1) backwards}
+.tabbar label{animation:labelIn .55s cubic-bezier(.22,.8,.32,1) backwards}
+.tabbar label:nth-child(2){animation-delay:.24s}.tabbar label:nth-child(3){animation-delay:.3s}.tabbar label:nth-child(4){animation-delay:.36s}.tabbar label:nth-child(5){animation-delay:.42s}.tabbar label:nth-child(6){animation-delay:.48s}.tabbar label:nth-child(7){animation-delay:.54s}.tabbar label:nth-child(n+8){animation-delay:.6s}
+.logo{animation:popIn .65s .15s cubic-bezier(.34,1.56,.64,1) backwards;transition:transform .4s cubic-bezier(.22,.8,.32,1)}
+header:hover .logo,.footer-brand:hover .logo{transform:rotate(-8deg) scale(1.09)}
+/* --- Coreografia do hero: badge pop, palavras, lead, CTAs, meta --- */
+.hero-copy>*{animation:heroIn .9s cubic-bezier(.22,.8,.32,1) both}
+.hero-copy>*:nth-child(2){animation-delay:.1s}.hero-copy>*:nth-child(3){animation-delay:.42s}
+.hero-copy>*:nth-child(4){animation-delay:.54s}.hero-copy>*:nth-child(5){animation-delay:.68s}.hero-copy>*:nth-child(6){animation-delay:.8s}
+.hero-copy>.eyebrow{animation:badgePop .7s cubic-bezier(.34,1.56,.64,1) both}
+.hero-copy .eyebrow::after{content:"";width:7px;height:7px;border-radius:50%;background:${p.ac2};animation:pulseDot 1.7s ease-in-out infinite}
+h1 .hw{display:inline-block;animation:wordIn .85s cubic-bezier(.22,.8,.32,1) both;animation-delay:calc(.16s + var(--i) * .1s)}
+.meta-row span{animation:heroIn .7s cubic-bezier(.22,.8,.32,1) backwards}
+.meta-row span:nth-child(1){animation-delay:.78s}.meta-row span:nth-child(2){animation-delay:.88s}.meta-row span:nth-child(3){animation-delay:.98s}.meta-row span:nth-child(4){animation-delay:1.08s}
+.cta-row .btn{animation:btnIn .7s cubic-bezier(.22,.8,.32,1) backwards}
+.cta-row .btn:nth-child(2){animation-delay:.12s}.cta-row .btn:nth-child(3){animation-delay:.24s}
+/* CTA magnético: brilho em loop + anel pulsante + glow + hover scale */
+.hero-copy .cta-row .btn,.contact-band .btn{animation:btnIn .7s cubic-bezier(.22,.8,.32,1) backwards,ctaGlow 2.6s ease-in-out 1.3s infinite}
+.hero-copy .cta-row .btn-wa{animation:btnIn .7s cubic-bezier(.22,.8,.32,1) backwards,ctaGlowWa 2.6s ease-in-out 1.3s infinite}
+.hero-copy .cta-row .btn:nth-child(2){animation-delay:.62s,1.45s}
+.hero-copy .cta-row .btn::after,.contact-band .btn::after{animation:shineLoop 3.4s ease-in-out infinite}
+.hero-copy .cta-row .btn:hover::after,.contact-band .btn:hover::after{animation-duration:.85s}
+.hero-copy .cta-row .btn:first-child::before{border:2px solid rgba(255,255,255,.75);background:none;animation:ringPulse 2.4s ease-out infinite}
+.hero-copy .cta-row .btn:first-child:active::before{animation:none;background:radial-gradient(circle at 50% 50%,rgba(255,255,255,.6),transparent 62%);border:none}
+.scroll-cue{animation:cueBounce 2s ease-in-out infinite}
+.scroll-cue::before{content:"";position:absolute;bottom:5px;width:7px;height:7px;border-right:2px solid ${p.ac};border-bottom:2px solid ${p.ac};transform:rotate(45deg)}
+/* --- Texto em gradiente animado (acento dos títulos + inicial) --- */
+h1 em,h2 em{background:linear-gradient(100deg,${p.ac},${p.ac2},${p.ac});background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:gradText 4.5s linear infinite}
+.hero-art .big-initial{background-size:220% 220%;animation:floatY 8s ease-in-out infinite,gradText 7s linear infinite}
+/* --- Camadas do hero: mesh, padrão, orbes flutuantes, foto viva --- */
+.hero::after{content:"";position:absolute;inset:-18%;z-index:1;pointer-events:none;background:radial-gradient(430px 300px at 78% 16%,${rgba(p.ac, dark ? 0.26 : 0.20)},transparent 65%),radial-gradient(390px 290px at 10% 90%,${rgba(p.ac2, dark ? 0.22 : 0.16)},transparent 65%);animation:meshDrift 13s ease-in-out infinite alternate}
 .hero-media{z-index:0}
-.hero-media img{animation:kenBurns 13s ease-in-out infinite alternate;will-change:transform}
-.glass-card{animation:floatY 5.5s ease-in-out infinite}
-.hero-badge{animation:floatY 6.5s ease-in-out .8s infinite}
-.float-chip{animation:floatY 6s ease-in-out infinite}
-.fc2{animation-delay:1.4s}
-.hero-art .ring.r2{animation:spinSlow 46s linear infinite}
-.hero-art .ring.r1{animation:floatY 7s ease-in-out infinite}
-.hero-art .big-initial{animation:floatY 8s ease-in-out infinite}
-.featured .icon-wrap{animation:floatY 6s ease-in-out infinite}
-.featured-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulseDot 1.8s ease-in-out infinite}
-.logo{transition:transform .4s cubic-bezier(.22,.8,.32,1)}
-header:hover .logo{transform:rotate(-7deg) scale(1.07)}
-.eyebrow::before{transform-origin:left;animation:lineGrow .8s cubic-bezier(.22,.8,.32,1) both}
-.stars{animation:popIn .65s cubic-bezier(.22,.8,.32,1) both}
-details[open] p{animation:fadeSlide .4s ease both}
-.steps::before{transform-origin:left;animation:lineGrow 1.3s .35s cubic-bezier(.22,.8,.32,1) both}
-.service-row .row-num{transition:transform .3s cubic-bezier(.22,.8,.32,1)}
-.service-row:hover .row-num{transform:scale(1.14) rotate(-3deg)}
-.row-cta .ic{transition:transform .25s}
-.row-cta:hover .ic{transform:translateX(3px)}
+.hero-media img{animation:kenBurns 16s ease-in-out infinite alternate;will-change:transform}
+.contact-band .contact-bg{animation:kenBurns 18s ease-in-out infinite alternate}
+.orb{position:absolute;z-index:1;border-radius:50%;pointer-events:none;opacity:.8;background:radial-gradient(circle at 32% 32%,rgba(255,255,255,.55),${rgba(p.ac, 0.55)} 42%,transparent 72%)}
+.orb.o1{width:122px;height:122px;top:7%;left:45%;animation:orbFloat 7s ease-in-out infinite}
+.orb.o2{width:66px;height:66px;top:62%;left:2.5%;background:radial-gradient(circle at 32% 32%,rgba(255,255,255,.55),${rgba(p.ac2, 0.55)} 42%,transparent 72%);animation:orbFloat 9s ease-in-out -2.5s infinite reverse}
+.orb.o3{width:40px;height:40px;top:16%;right:5.5%;animation:orbFloat 6s ease-in-out -1.2s infinite}
+.glass-card{animation:glassFloat 6s ease-in-out .75s infinite both}
+.hero-badge{animation:badgeFloat 6.5s ease-in-out .55s infinite both}
+.float-chip{animation:badgeFloat 6.5s ease-in-out .45s infinite both}
+.float-chip.fc2{animation-delay:.85s}
+.float-chip.fc1{max-width:54%}.float-chip.fc2{max-width:42%}
+.hero-art .ring.r2{animation:spinSlow 42s linear infinite}
+.hero-art .ring.r1{animation:floatY2 7.5s ease-in-out infinite}
+.featured .icon-wrap{animation:floatY2 6s ease-in-out infinite}
+.featured-tag{animation:floatY 5s ease-in-out infinite}
+.featured-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulseDot 1.7s ease-in-out infinite}
+/* Acento flutuante das seções + blobs nos blocos grandes */
+.section-head{position:relative;z-index:0}
+.section-head::after{content:"";position:absolute;z-index:-1;right:-30px;top:-34px;width:132px;height:132px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,${rgba(p.ac, dark ? 0.30 : 0.22)},transparent 68%);animation:floatY2 9s ease-in-out infinite}
+.featured::after,.book-meta::after{content:"";position:absolute;right:-70px;top:-90px;width:260px;height:260px;border-radius:50%;pointer-events:none;background:radial-gradient(circle,${rgba(p.ac2, dark ? 0.34 : 0.24)},transparent 68%);animation:orbFloat 10s ease-in-out infinite}
+.featured::after,.book-meta::after{z-index:0}
+.featured-body,.featured-media,.book-meta>*{position:relative;z-index:1}
+.eyebrow::before{transform-origin:left;animation:lineGrow .85s cubic-bezier(.22,.8,.32,1) both}
+.stars{animation:starLife 4.5s ease-in-out infinite}
+details{transition:border-color .25s,transform .3s cubic-bezier(.22,.8,.32,1)}
+details:hover{transform:translateY(-2px)}
+details[open] .faq-body>p{animation:fadeSlide .45s ease both}
+.steps::before{transform-origin:left;animation:lineGrow 1.4s .35s cubic-bezier(.22,.8,.32,1) both}
+.step{transition:transform .35s cubic-bezier(.22,.8,.32,1),box-shadow .35s}
+.step:hover{transform:translateY(-7px) rotateX(3deg) scale(1.02);box-shadow:0 30px 56px -24px ${rgba(p.ac, 0.55)}}
+.step b{animation:popIn .6s cubic-bezier(.34,1.56,.64,1) backwards}
+.step:nth-child(2) b{animation-delay:.12s}.step:nth-child(3) b{animation-delay:.24s}.step:nth-child(n+4) b{animation-delay:.36s}
+.step b::after{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid ${rgba(p.ac, 0.7)};animation:pulseRing 2.6s ease-out infinite;pointer-events:none}
+.service-row .row-num{transition:transform .35s cubic-bezier(.22,.8,.32,1)}
+.service-row:hover .row-num{transform:scale(1.18) rotate(-4deg)}
+.row-cta .ic{transition:transform .3s cubic-bezier(.22,.8,.32,1)}
+.row-cta:hover .ic{transform:translateX(5px) rotate(-8deg)}
+.card-link .ic{transition:transform .3s cubic-bezier(.22,.8,.32,1)}
+.card-link:hover .ic{transform:translateX(5px)}
+.chip,.day-chip,.slot-chip{animation:popIn .55s cubic-bezier(.34,1.56,.64,1) backwards}
+.chip:nth-child(2),.day-chip:nth-child(2),.slot-chip:nth-child(2){animation-delay:.07s}
+.chip:nth-child(3),.day-chip:nth-child(3),.slot-chip:nth-child(3){animation-delay:.14s}
+.chip:nth-child(n+4),.day-chip:nth-child(n+4),.slot-chip:nth-child(n+4){animation-delay:.21s}
 .chip{transition:transform .25s,border-color .25s}
-.chip:hover{transform:translateY(-2px);border-color:${p.ac}}
-.gallery figcaption{transform:translateY(7px);opacity:.88;transition:transform .35s,opacity .35s}
+.chip:hover{transform:translateY(-3px) scale(1.05);border-color:${p.ac}}
+.day-chip{transition:transform .25s}
+.day-chip:hover{transform:translateY(-3px) rotate(-2deg) scale(1.06)}
+.slot-chip:hover{transform:translateY(-3px) scale(1.07)}
+.hours-card .hour-row{animation:fadeSlide .6s cubic-bezier(.22,.8,.32,1) backwards;transition:background .25s,padding-left .3s cubic-bezier(.22,.8,.32,1)}
+.hours-card .hour-row:nth-child(2){animation-delay:.08s}.hours-card .hour-row:nth-child(3){animation-delay:.16s}.hours-card .hour-row:nth-child(4){animation-delay:.24s}.hours-card .hour-row:nth-child(n+5){animation-delay:.32s}
+.hours-card .hour-row:hover{background:${acSofter};padding-left:10px}
+.product-price{animation:popIn .6s .18s cubic-bezier(.34,1.56,.64,1) backwards;transition:transform .35s cubic-bezier(.22,.8,.32,1)}
+.product-card:hover .product-price{transform:scale(1.1) rotate(-3deg)}
+.product-art .ic{animation:floatY2 5.5s ease-in-out infinite}
+.gallery figcaption{transform:translateY(7px);opacity:.88;transition:transform .45s cubic-bezier(.22,.8,.32,1),opacity .45s}
 .gallery figure:hover figcaption{transform:none;opacity:1}
-.marquee-track{will-change:transform}
-.float-wa::before{content:"";position:absolute;inset:0;border-radius:999px;border:2px solid rgba(43,224,122,.75);animation:pulseRing 2.3s ease-out infinite;pointer-events:none}
-.contact-band::after{content:"";position:absolute;inset:-25%;pointer-events:none;background:radial-gradient(460px 300px at 82% 8%,rgba(255,255,255,.28),transparent 65%),radial-gradient(420px 300px at 8% 96%,rgba(255,255,255,.18),transparent 65%);animation:meshDrift 12s ease-in-out infinite alternate}
-.hours-side::after{content:"";position:absolute;inset:-25%;pointer-events:none;background:radial-gradient(360px 260px at 88% 0%,rgba(255,255,255,.30),transparent 65%);animation:meshDrift 11s ease-in-out infinite alternate}
+.float-wa{animation:popIn .65s .8s cubic-bezier(.34,1.56,.64,1) backwards}
+.float-wa::before{content:"";position:absolute;inset:0;border-radius:999px;border:2px solid rgba(43,224,122,.8);animation:pulseRing 2.2s ease-out infinite;pointer-events:none}
+.float-wa:hover{transform:translateY(-3px) scale(1.04)}
+.contact-band::after{content:"";position:absolute;inset:-25%;pointer-events:none;background:radial-gradient(460px 300px at 82% 8%,rgba(255,255,255,.28),transparent 65%),radial-gradient(420px 300px at 8% 96%,rgba(255,255,255,.18),transparent 65%);animation:meshDrift 11s ease-in-out infinite alternate}
+.hours-side::after{content:"";position:absolute;inset:-25%;pointer-events:none;background:radial-gradient(360px 260px at 88% 0%,rgba(255,255,255,.30),transparent 65%);animation:meshDrift 10s ease-in-out infinite alternate}
+/* Divisor ondulado deslizante + linha gradiente do rodapé */
+.wave-divider{height:15px;margin:46px 6px 0;background-image:radial-gradient(circle,${rgba(p.ac, 0.75)} 2.3px,transparent 2.8px);background-size:22px 15px;background-repeat:repeat-x;background-position:0 50%;animation:waveSlide 1.6s linear infinite;mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,#000 12%,#000 88%,transparent)}
+footer{position:relative}
+footer::before{content:"";position:absolute;left:0;right:0;top:-1px;height:3px;background:linear-gradient(90deg,${p.ac},${p.ac2},${p.ac});background-size:200% 100%;animation:gradSlide 5s linear infinite}
 /* Shimmer atrás das fotos enquanto carregam */
 .hero-media,.featured-media,.split-media{background:linear-gradient(100deg,${p.surface} 40%,${acSoft} 50%,${p.surface} 60%);background-size:200% 100%;animation:shimmer 1.7s linear infinite}
 .gallery img{background:linear-gradient(100deg,${p.surface} 40%,${acSoft} 50%,${p.surface} 60%);background-size:200% 100%;animation:shimmer 1.7s linear infinite}
-/* Reveal: fallback por tempo (aba abre -> blocos sobem escalonados) */
-.reveal{animation:revealUp .75s cubic-bezier(.22,.8,.32,1) both}
-.grid>.reveal:nth-child(2),.steps>.reveal:nth-child(2),.stats>.reveal:nth-child(2){animation-delay:.08s}
-.grid>.reveal:nth-child(3),.steps>.reveal:nth-child(3),.stats>.reveal:nth-child(3){animation-delay:.16s}
-.grid>.reveal:nth-child(n+4),.steps>.reveal:nth-child(n+4){animation-delay:.24s}
-.service-list>.reveal:nth-child(2){animation-delay:.07s}
-.service-list>.reveal:nth-child(3){animation-delay:.14s}
-.service-list>.reveal:nth-child(n+4){animation-delay:.21s}
-/* Reveal ao rolar (Chrome/Edge/Safari novos) + parallax do hero +
-   contador animado só do número honesto (nº de serviços listados) */
+/* Hover de imagem: zoom + giro leve (só mouse/trackpad fino) */
+@media (hover:hover) and (pointer:fine){
+  .gallery figure:hover img,.photo-strip figure:hover img{transform:scale(1.11) rotate(.7deg)}
+  .featured:hover .featured-media img,.split-media:hover img{transform:scale(1.1) rotate(.6deg)}
+  .product-card:hover .product-media img{transform:scale(1.11) rotate(.7deg)}
+  .service-row:hover .service-thumb img{transform:scale(1.12) rotate(.7deg)}
+  .gallery figcaption,.photo-strip figcaption{transform:translateY(108%);opacity:0}
+  .gallery figure:hover figcaption,.photo-strip figure:hover figcaption{transform:none;opacity:1}
+  .gallery figure::after,.photo-strip figure::after{transform:translateY(48%);transition:transform .5s cubic-bezier(.22,.8,.32,1),opacity .4s}
+  .gallery figure:hover::after,.photo-strip figure:hover::after{transform:none;opacity:1}
+}
+/* Reveal: fallback por tempo (aba abre -> blocos sobem escalonados).
+   Cards/stats combinam reveal + borda gradiente animada. */
+.reveal{animation:revealUp .8s cubic-bezier(.22,.8,.32,1) backwards}
+.reveal-left{animation-name:revealLeft}
+.reveal-right{animation-name:revealRight}
+.reveal-zoom{animation-name:revealZoom}
+.card.reveal{animation:revealUp .8s cubic-bezier(.22,.8,.32,1) backwards,borderFlow 7s linear infinite}
+.card.reveal-zoom{animation-name:revealZoom,borderFlow}
+.stat.reveal{animation:revealUp .8s cubic-bezier(.22,.8,.32,1) backwards,borderFlow 6s linear infinite}
+.grid>.reveal:nth-child(2),.steps>.reveal:nth-child(2),.stats>.reveal:nth-child(2),.book-grid>.reveal:nth-child(2),.shop-grid>.reveal:nth-child(2){animation-delay:.09s,0s}
+.grid>.reveal:nth-child(3),.steps>.reveal:nth-child(3),.stats>.reveal:nth-child(3),.book-grid>.reveal:nth-child(3),.shop-grid>.reveal:nth-child(3){animation-delay:.18s,0s}
+.grid>.reveal:nth-child(n+4),.steps>.reveal:nth-child(n+4),.book-grid>.reveal:nth-child(n+4),.shop-grid>.reveal:nth-child(n+4){animation-delay:.27s,0s}
+.service-list>.reveal:nth-child(2){animation-delay:.08s}
+.service-list>.reveal:nth-child(3){animation-delay:.16s}
+.service-list>.reveal:nth-child(n+4){animation-delay:.24s}
+.gallery>.reveal:nth-child(2),.photo-strip>.reveal:nth-child(2){animation-delay:.09s}
+.gallery>.reveal:nth-child(3),.photo-strip>.reveal:nth-child(3){animation-delay:.18s}
+.gallery>.reveal:nth-child(n+4),.photo-strip>.reveal:nth-child(n+4){animation-delay:.27s}
+.footer-inner>.reveal:nth-child(2){animation-delay:.12s}
+.footer-inner>.reveal:nth-child(3){animation-delay:.24s}
+.stat b{animation:popIn .7s .25s cubic-bezier(.34,1.56,.64,1) backwards}
+/* Reveal ao rolar + contador honesto preso ao scroll (só números
+   reais: nº de serviços/produtos listados) onde há suporte. */
 @supports (animation-timeline:view()){
-  .reveal{animation:revealUp linear both;animation-timeline:view();animation-range:entry 0% entry 55%;animation-delay:0s!important}
-  .stat b.count{position:relative;counter-reset:num var(--n);animation:countUp 1.35s .3s cubic-bezier(.22,.8,.32,1) both}
+  .reveal{animation:revealUp linear backwards;animation-timeline:view();animation-range:entry 0% entry 60%;animation-delay:0s!important}
+  .reveal-left{animation-name:revealLeft}
+  .reveal-right{animation-name:revealRight}
+  .reveal-zoom{animation-name:revealZoom}
+  .card.reveal{animation:revealUp linear backwards,borderFlow 7s linear infinite;animation-timeline:view(),auto;animation-range:entry 0% entry 60%,normal;animation-delay:0s,0s}
+  .stat.reveal{animation:revealUp linear backwards,borderFlow 6s linear infinite;animation-timeline:view(),auto;animation-range:entry 0% entry 60%,normal;animation-delay:0s,0s}
+  .section-head::after{animation:accentParallax linear both;animation-timeline:view();animation-range:entry 0% exit 100%}
+  @keyframes accentParallax{from{transform:translateY(38px)}to{transform:translateY(-38px)}}
+  .stat b.count{position:relative;counter-reset:num var(--n);animation:countUp linear both;animation-timeline:view();animation-range:entry 0% entry 60%}
   .stat b.count span{opacity:0}
   .stat b.count::after{content:counter(num);position:absolute;inset:0;display:grid;place-items:center}
 }
+/* Parallax em camadas ao rolar (foto, padrão, mesh e orbes em
+   velocidades diferentes) onde há suporte. */
 @supports (animation-timeline:scroll()){
-  .hero-media img{animation:heroParallax linear both;animation-timeline:scroll(root block);animation-range:0 720px}
-  @keyframes heroParallax{from{transform:scale(1.17) translateY(-3.2%)}to{transform:scale(1.17) translateY(3.2%)}}
+  .hero-media img{animation:heroParallax linear both;animation-timeline:scroll(root block);animation-range:0 760px}
+  @keyframes heroParallax{from{transform:scale(1.27) translateY(-4.6%) rotate(-.4deg)}to{transform:scale(1.27) translateY(4.6%) rotate(.4deg)}}
+  .hero::before{animation:patternParallax linear both;animation-timeline:scroll(root block);animation-range:0 760px}
+  @keyframes patternParallax{from{transform:translateY(-26px) scale(1.08)}to{transform:translateY(46px) scale(1.08)}}
+  .hero::after{animation:meshParallax linear both;animation-timeline:scroll(root block);animation-range:0 760px}
+  @keyframes meshParallax{from{transform:translate3d(-3%,-4%,0) scale(1)}to{transform:translate3d(3%,5%,0) scale(1.12)}}
+  .orb.o1{animation:orbParallax1 linear both;animation-timeline:scroll(root block);animation-range:0 760px}
+  .orb.o2{animation:orbParallax2 linear both;animation-timeline:scroll(root block);animation-range:0 760px}
+  .orb.o3{animation:orbParallax3 linear both;animation-timeline:scroll(root block);animation-range:0 760px}
+  @keyframes orbParallax1{from{transform:translate3d(0,26px,0) scale(1)}to{transform:translate3d(-24px,-84px,0) scale(1.14)}}
+  @keyframes orbParallax2{from{transform:translate3d(0,-18px,0) scale(1)}to{transform:translate3d(20px,64px,0) scale(.92)}}
+  @keyframes orbParallax3{from{transform:translate3d(0,16px,0) scale(1)}to{transform:translate3d(12px,-58px,0) scale(1.2)}}
 }
+/* CTA fixo mobile: entra quicando e balança de tempos em tempos */
 @media (max-width:640px){
-  .mobile-cta{animation:ctaIn .6s .45s cubic-bezier(.22,.8,.32,1) both}
+  .mobile-cta{animation:mobileCtaLife 7s cubic-bezier(.22,.8,.32,1) .45s infinite both}
+  .mobile-cta .mc-wa{position:relative;overflow:hidden}
+  .mobile-cta .mc-wa::before{content:"";position:absolute;inset:0;border-radius:inherit;border:2px solid rgba(255,255,255,.75);animation:ringPulse 2.4s ease-out infinite;pointer-events:none}
+  .mobile-cta .mc-wa::after{content:"";position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.45),transparent);animation:shineLoop 3.4s ease-in-out infinite;pointer-events:none}
+  .mobile-cta a,.mobile-cta label{transition:transform .18s}
+  .mobile-cta a:active,.mobile-cta label:active{transform:scale(.95)}
+  .orb.o1{width:76px;height:76px;top:4%;left:auto;right:7%}
+  .orb.o2{display:none}
+  .float-chip.fc2{display:none}
+  .hero-media img{animation-duration:20s}
+  .card.reveal{animation-duration:.8s,14s}
+  .stat.reveal{animation-duration:.8s,12s}
+  .wave-divider{margin-top:34px}
+  .section-head::after{width:92px;height:92px;right:-16px}
+}
+/* Toque/sem hover: sem tilt nem slide preso no tap */
+@supports not (-webkit-text-stroke:1px black){.marquee-track.rev span{color:${p.muted}}}
+@media (hover:none),(pointer:coarse){
+  .card.reveal{animation-duration:.8s,16s}
+  .stat.reveal{animation-duration:.8s,14s}
+  .card:hover,.grid>.card:nth-child(even):hover,.book-grid>.card:nth-child(even):hover,.shop-grid>.card:nth-child(even):hover,.step:hover{transform:none}
+  .service-row:hover{transform:none}
+  .btn:hover{transform:none}
+  .stat:hover{transform:none}
 }
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
@@ -1195,13 +1376,21 @@ details[open] p{animation:fadeSlide .4s ease both}
     `<img${cls ? ` class="${cls}"` : ""} src="${esc(ph.url)}" alt="${esc(ph.alt || name)}" style="object-position:${esc(focusOf(ph, eager ? "center 30%" : "center"))}"${eager ? "" : ' loading="lazy"'}>`;
   /* Palavra de acento do h1: a palavra significativa mais longa da
    * primeira parte do título vira <em> itálico serifado accent. */
+  /* Título do hero palavra por palavra (stagger via --i, CSS puro);
+   * a palavra significativa mais longa vira o <em> gradiente animado. */
   const accentHeadline = (text: string) => {
     const head = text.split("·")[0].trim() || text;
     const words = head.split(/\s+/).filter((w) => w.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, "").length >= 4);
     const word = words.sort((a, b) => b.length - a.length)[0];
-    if (!word) return esc(text);
-    const idx = text.indexOf(word);
-    return `${esc(text.slice(0, idx))}<em>${esc(word)}</em>${esc(text.slice(idx + word.length))}`;
+    const bare = (w: string) => w.replace(/[^A-Za-zÀ-ÖØ-öø-ÿ]/g, "");
+    let wi = 0;
+    let accentUsed = false;
+    return text.split(/(\s+)/).map((part) => {
+      if (!part.trim()) return part;
+      const isAccent = !!word && !accentUsed && bare(part) === bare(word);
+      if (isAccent) accentUsed = true;
+      return `<span class="hw" style="--i:${wi++}">${isAccent ? `<em>${esc(part)}</em>` : esc(part)}</span>`;
+    }).join("");
   };
   const attribution = [photos.some((ph) => ph.attribution) ? t.illustrativePhotos : "", data.attribution, ...photos.map((ph) => ph.attribution)].filter(Boolean).join(" · ");
 
@@ -1222,11 +1411,11 @@ details[open] p{animation:fadeSlide .4s ease both}
   // para nenhuma foto do lugar "services" ficar de fora.
   const servicesStripPhotos = servicesPhotos.slice(Math.max(0, serviceList.length - 1));
   const servicesStrip = servicesStripPhotos.length
-    ? `<div class="photo-strip">${servicesStripPhotos.map((ph) => `<figure class="reveal">${img(ph)}${ph.alt ? `<figcaption>${esc(ph.alt)}</figcaption>` : ""}</figure>`).join("")}</div>`
+    ? `<div class="photo-strip">${servicesStripPhotos.map((ph) => `<figure class="reveal reveal-zoom">${img(ph)}${ph.alt ? `<figcaption>${esc(ph.alt)}</figcaption>` : ""}</figure>`).join("")}</div>`
     : "";
 
   const featuredCard = serviceList.length ? `
-<article class="featured reveal${featuredPhoto ? " has-photo" : ""}">
+<article class="featured reveal reveal-zoom${featuredPhoto ? " has-photo" : ""}">
   ${featuredPhoto ? `<div class="featured-media">${img(featuredPhoto)}</div>` : `<span class="icon-wrap">${icon(iconForService(serviceList[0], art, 0))}</span>`}
   <div class="featured-body">
     <span class="featured-tag">${icon("star")}${esc(x.featured)}</span>
@@ -1245,13 +1434,13 @@ details[open] p{animation:fadeSlide .4s ease both}
   const stepCards = t.howItWorks.map((s, i) =>
     `<article class="step reveal"><b>${i + 1}</b><h3>${esc(s)}</h3></article>`).join("");
 
-  const faqItems = t.faq.map(([q, a]) => `<details class="reveal"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("");
+  const faqItems = t.faq.map(([q, a]) => `<details class="reveal"><summary>${esc(q)}</summary><div class="faq-body"><p>${esc(a)}</p></div></details>`).join("");
 
   const hourRows = hourLines.map((h) => {
     const parts = h.split(/\s+[—–]\s+|\s+-\s+|\s*:\s*/);
     return parts.length > 1
-      ? `<div><span>${esc(parts[0])}</span><span>${esc(parts.slice(1).join(" — "))}</span></div>`
-      : `<div><span>${esc(h)}</span></div>`;
+      ? `<div class="hour-row"><span>${esc(parts[0])}</span><span>${esc(parts.slice(1).join(" — "))}</span></div>`
+      : `<div class="hour-row"><span>${esc(h)}</span></div>`;
   }).join("");
   const hoursSummary = hourLines[0] ?? "";
 
@@ -1262,7 +1451,7 @@ details[open] p{animation:fadeSlide .4s ease both}
   <p class="quote">“${esc(r.text)}”</p>
   <span class="author"><i>${esc((r.author || "?").charAt(0).toUpperCase())}</i>${esc(r.author)}</span>
 </article>`).join("")}</div>`
-    : `<div class="card reviews-invite reveal">
+    : `<div class="card reviews-invite reveal reveal-zoom">
   <div class="stars" aria-hidden="true">☆☆☆☆☆</div>
   <h3>${esc(t.reviewsInvite)}</h3>
   <p>${esc(t.reviewsInviteSub)}</p>
@@ -1281,7 +1470,7 @@ details[open] p{animation:fadeSlide .4s ease both}
 <span class="eyebrow">${esc(bs.bookTab)}</span>
 <h2>${esc(bs.bookTitle)}</h2>
 <p class="lead">${esc(bs.bookIntro)}</p>
-<div class="section-head reveal"><span class="eyebrow">${esc(bs.chooseService)}</span></div>
+<div class="section-head reveal reveal-left"><span class="eyebrow">${esc(bs.chooseService)}</span></div>
 <div class="book-grid">${serviceList.map((svc, i) => `
 <article class="card book-card reveal">
   <span class="icon-wrap">${icon(iconForService(svc, art, i))}</span>
@@ -1292,7 +1481,7 @@ details[open] p{animation:fadeSlide .4s ease both}
   ${wa ? `<a class="card-link" href="${esc(waLink(bs.waBook(svc)))}">${esc(bs.bookCta)}${icon("chat")}</a>`
        : `<label class="card-link" for="tab-contato">${esc(bs.bookCta)}${icon("chat")}</label>`}
 </article>`).join("")}</div>
-<div class="book-meta reveal">
+<div class="book-meta reveal reveal-zoom">
   <h3>${icon("calendar")}${esc(bs.openDays)}</h3>
   <div class="day-chips">${bs.dayNames.map((d, i) => `<span class="day-chip${bookingDays(booking).includes(i + 1) ? "" : " off"}">${esc(d)}</span>`).join("")}</div>
   <h3 style="margin-top:22px">${icon("clock")}${esc(bs.timeGuide)}</h3>
@@ -1326,14 +1515,19 @@ ${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp)}</div>` : ""}
 </section>` : "";
 
   const glassCard = serviceList[0] ? `<div class="glass-card"><small>${esc(x.featured)}</small><b>${esc(serviceList[0])}</b>${wa ? `<a href="${esc(waLink(x.waHello(serviceList[0])))}">${esc(x.bookThis)}${icon("chat")}</a>` : `<label for="tab-contato">${esc(x.bookThis)}${icon("chat")}</label>`}</div>` : "";
+  const floatChips = `${serviceList[1] ? `<span class="float-chip fc1">${icon(iconForService(serviceList[1], art, 1))}${esc(serviceList[1])}</span>` : ""}<span class="float-chip fc2">${icon("calendar")}${esc(x.byAppointment)}</span>`;
   const heroMedia = heroPhoto
-    ? `<div class="hero-media">${img(heroPhoto, "", true)}${place ? `<span class="hero-badge">${icon("pin")}${esc(place)}</span>` : ""}${glassCard}</div>`
-    : `<div class="hero-media"><div class="hero-art" aria-hidden="true"><span class="ring r2"></span><span class="ring r1"></span><span class="big-initial">${initial}</span></div>${serviceList[1] ? `<span class="float-chip fc1">${icon(iconForService(serviceList[1], art, 1))}${esc(serviceList[1])}</span>` : ""}${glassCard}</div>`;
+    ? `<div class="hero-media">${img(heroPhoto, "", true)}${floatChips}${place ? `<span class="hero-badge">${icon("pin")}${esc(place)}</span>` : ""}${glassCard}</div>`
+    : `<div class="hero-media"><div class="hero-art" aria-hidden="true"><span class="ring r2"></span><span class="ring r1"></span><span class="big-initial">${initial}</span></div>${floatChips}${glassCard}</div>`;
 
   const aboutMedia = aboutPhoto;
   const galleryFigure = (ph: TemplatePhoto) =>
-    `<figure class="reveal">${img(ph)}${ph.alt ? `<figcaption>${esc(ph.alt)}</figcaption>` : ""}</figure>`;
+    `<figure class="reveal reveal-zoom">${img(ph)}${ph.alt ? `<figcaption>${esc(ph.alt)}</figcaption>` : ""}</figure>`;
   const marqueeItems = serviceList.map((s) => `<span>${esc(s)}<i></i></span>`).join("");
+  const marqueeItemsRev = [...serviceList].reverse().map((s) => `<span>${esc(s)}<i></i></span>`).join("");
+  const marqueeRepeats = Math.max(1, Math.ceil(7 / Math.max(1, serviceList.length)));
+  const marqueeHalf = marqueeItems.repeat(marqueeRepeats);
+  const marqueeHalfRev = marqueeItemsRev.repeat(marqueeRepeats);
 
   return `<!doctype html>
 <html lang="${htmlLangFor(lang)}">
@@ -1365,18 +1559,20 @@ ${about ? `<p class="lead">${esc(about)}</p>` : `<p class="lead">${esc(t.service
 <div class="meta-row">${place ? `<span>${icon("pin")}${esc(place)}</span>` : ""}<span>${icon("calendar")}${esc(x.byAppointment)}</span>${serviceList[0] ? `<span>${icon(iconForService(serviceList[0], art, 0))}${esc(serviceList[0])}</span>` : ""}${wa ? `<span>${icon("chat")}WhatsApp</span>` : ""}</div>
 </div>
 ${heroMedia}
+<span class="orb o1" aria-hidden="true"></span><span class="orb o2" aria-hidden="true"></span><span class="orb o3" aria-hidden="true"></span>
 <span class="scroll-cue" aria-hidden="true"></span>
 </div>
-<div class="marquee" aria-hidden="true"><div class="marquee-track">${marqueeItems}${marqueeItems}</div></div>
+<div class="marquee reveal" aria-hidden="true"><div class="marquee-track">${marqueeHalf}${marqueeHalf}</div><div class="marquee-track rev">${marqueeHalfRev}${marqueeHalfRev}</div></div>
 <div class="stats">
 <div class="stat reveal"><b class="count" style="--target:${serviceList.length}" aria-label="${serviceList.length}"><span>${serviceList.length}</span></b><span>${esc(x.listedServices)}</span></div>
 <div class="stat reveal"><b>${esc(place ? city : (niche || name))}</b><span>${esc(place ? x.localCare : x.byAppointment)}</span></div>
 ${shopOn ? `<div class="stat reveal"><b class="count" style="--target:${shopProducts.length}" aria-label="${shopProducts.length}"><span>${shopProducts.length}</span></b><span>${esc(bs.productsCount)}</span></div>` : `<div class="stat reveal"><b>${esc(wa ? "WhatsApp" : x.menu)}</b><span>${esc(wa ? x.askWhats : t.viewServices)}</span></div>`}
 </div>
 ${featuredCard}
-<div class="section-head reveal"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.differentialsTitle)}</h2></div>
+<div class="wave-divider reveal" aria-hidden="true"></div>
+<div class="section-head reveal reveal-left"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.differentialsTitle)}</h2></div>
 <div class="grid">${diffCards}</div>
-${gallery.length ? `<div class="section-head reveal"><span class="eyebrow">${esc(t.tabs.about)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${gallery.map(galleryFigure).join("")}</div>` : ""}
+${gallery.length ? `<div class="section-head reveal reveal-left"><span class="eyebrow">${esc(t.tabs.about)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${gallery.map(galleryFigure).join("")}</div>` : ""}
 </section>
 <section class="panel panel-servicos" id="servicos">
 <span class="eyebrow">${esc(t.tabs.services)}</span>
@@ -1390,19 +1586,19 @@ ${wa ? `<div class="cta-row">${waBtn(t.bookWhatsApp)}</div>` : ""}
 ${bookingPanel}${shopPanel}
 <section class="panel panel-sobre" id="sobre">
 <div class="split">
-<div>
+<div class="reveal reveal-left">
 <span class="eyebrow">${esc(t.tabs.about)}</span>
 <h2>${esc(t.aboutTitle)}</h2>
 ${about ? `<p class="lead">${esc(about)}</p>` : `<p class="lead">${esc(name)}${niche ? ` — ${esc(niche)}` : ""}${place ? ` · ${esc(place)}` : ""}. ${esc(t.servicesIntro)}</p>`}
 <div class="chips">${niche ? `<span class="chip">${icon(nicheIcon)}${esc(niche)}</span>` : ""}${place ? `<span class="chip">${icon("pin")}${esc(place)}</span>` : ""}<span class="chip">${icon("calendar")}${esc(x.byAppointment)}</span></div>
 ${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp)}</div>` : ""}
 </div>
-<div class="split-media reveal">${aboutMedia ? img(aboutMedia) : `<div class="hero-art" aria-hidden="true"><span class="ring r2"></span><span class="ring r1"></span><span class="big-initial">${initial}</span></div>`}</div>
+<div class="split-media reveal reveal-zoom">${aboutMedia ? img(aboutMedia) : `<div class="hero-art" aria-hidden="true"><span class="ring r2"></span><span class="ring r1"></span><span class="big-initial">${initial}</span></div>`}</div>
 </div>
-<div class="section-head reveal"><span class="eyebrow">${esc(t.tabs.services)}</span><h2>${esc(t.howItWorksTitle)}</h2></div>
+<div class="section-head reveal reveal-left"><span class="eyebrow">${esc(t.tabs.services)}</span><h2>${esc(t.howItWorksTitle)}</h2></div>
 <div class="steps">${stepCards}</div>
-${teamPhotos.length ? `<div class="section-head reveal"><span class="eyebrow">${esc(t.tabs.about)}</span><h2>${esc(x.teamTitle)}</h2></div><div class="gallery team-gallery">${teamPhotos.map(galleryFigure).join("")}</div>` : ""}
-${aboutGallery.length ? `<div class="section-head reveal"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${aboutGallery.map(galleryFigure).join("")}</div>` : ""}
+${teamPhotos.length ? `<div class="section-head reveal reveal-left"><span class="eyebrow">${esc(t.tabs.about)}</span><h2>${esc(x.teamTitle)}</h2></div><div class="gallery team-gallery">${teamPhotos.map(galleryFigure).join("")}</div>` : ""}
+${aboutGallery.length ? `<div class="section-head reveal reveal-left"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${aboutGallery.map(galleryFigure).join("")}</div>` : ""}
 </section>
 <section class="panel panel-avaliacoes" id="avaliacoes">
 <span class="eyebrow">${esc(t.tabs.reviews)}</span>
@@ -1424,7 +1620,7 @@ ${wa ? `<div class="cta-row">${waBtn(x.askWhats)}</div>` : ""}
 </div>
 </section>
 <section class="panel panel-contato" id="contato">
-<div class="contact-band reveal${contactPhoto ? " has-photo" : ""}">
+<div class="contact-band reveal reveal-zoom${contactPhoto ? " has-photo" : ""}">
 ${contactPhoto ? `${img(contactPhoto, "contact-bg")}<span class="contact-scrim" aria-hidden="true"></span>` : ""}
 <span class="eyebrow">${esc(t.tabs.contact)}</span>
 <h2>${esc(t.contactTitle)}</h2>
@@ -1436,11 +1632,11 @@ ${wa ? `<div class="cta-row">${waBtn(t.bookWhatsApp, "btn")}</div>` : ""}
 </main>
 <footer>
 <div class="footer-inner">
-<div class="footer-brand"><span class="logo" aria-hidden="true">${initial}</span><div><b>${esc(name)}</b><p>${esc([niche, place].filter(Boolean).join(" · ") || headline)}${about ? ` — ${esc(about)}` : ""}</p></div></div>
-<div><h4>${esc(x.explore)}</h4><nav class="footer-nav" aria-label="${esc(x.menu)}">${tabKeys.map((k, i) => `<label for="tab-${k}">${esc(tabLabels[i])}</label>`).join("")}</nav></div>
-<div><h4>${esc(t.tabs.contact)}</h4><div class="footer-info">${place ? `<span>${icon("pin")}${esc(place)}</span>` : ""}${hoursSummary ? `<span>${icon("clock")}${esc(hoursSummary)}</span>` : ""}${wa ? `<a href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}${esc(t.chatWhatsApp)}</a>` : ""}<span>${icon("calendar")}${esc(x.byAppointment)}</span></div></div>
+<div class="footer-brand reveal reveal-left"><span class="logo" aria-hidden="true">${initial}</span><div><b>${esc(name)}</b><p>${esc([niche, place].filter(Boolean).join(" · ") || headline)}${about ? ` — ${esc(about)}` : ""}</p></div></div>
+<div class="reveal"><h4>${esc(x.explore)}</h4><nav class="footer-nav" aria-label="${esc(x.menu)}">${tabKeys.map((k, i) => `<label for="tab-${k}">${esc(tabLabels[i])}</label>`).join("")}</nav></div>
+<div class="reveal reveal-right"><h4>${esc(t.tabs.contact)}</h4><div class="footer-info">${place ? `<span>${icon("pin")}${esc(place)}</span>` : ""}${hoursSummary ? `<span>${icon("clock")}${esc(hoursSummary)}</span>` : ""}${wa ? `<a href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}${esc(t.chatWhatsApp)}</a>` : ""}<span>${icon("calendar")}${esc(x.byAppointment)}</span></div></div>
 </div>
-<div class="footer-bottom"><span>© ${year} ${esc(name)}${place ? ` · ${esc(place)}` : ""}. ${esc(t.footerNote)}</span>${attribution ? `<span>${esc(attribution)}</span>` : ""}</div>
+<div class="footer-bottom reveal"><span>© ${year} ${esc(name)}${place ? ` · ${esc(place)}` : ""}. ${esc(t.footerNote)}</span>${attribution ? `<span>${esc(attribution)}</span>` : ""}</div>
 </footer>
 ${wa ? `<a class="float-wa" href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}${esc(t.chatWhatsApp)}</a>` : ""}
 <div class="mobile-cta">${wa ? `<a class="mc-wa" href="${esc(waLink(x.waHelloGeneric))}">${icon("chat")}WhatsApp</a>` : `<label class="mc-wa" for="tab-contato">${icon("chat")}${esc(t.tabs.contact)}</label>`}${booking ? `<label class="mc-services" for="tab-agendar">${icon("calendar")}${esc(bs.bookTab)}</label>` : shopOn ? `<label class="mc-services" for="tab-loja">${icon("bag")}${esc(bs.shopTab)}</label>` : `<label class="mc-services" for="tab-servicos">${icon(nicheIcon)}${esc(t.tabs.services)}</label>`}</div>

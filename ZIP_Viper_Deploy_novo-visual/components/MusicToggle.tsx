@@ -530,7 +530,7 @@ export default function MusicToggle() {
         <div
           role="dialog"
           aria-label="Trilhas sonoras"
-          className="card-premium music-panel z-50 max-h-[70vh] overflow-y-auto overscroll-contain p-3 shadow-[0_0_40px_-8px_rgba(34,211,238,0.45)]"
+          className="card-premium music-panel dropdown-pop z-50 max-h-[70vh] overflow-y-auto overscroll-contain p-3 shadow-[0_0_40px_-8px_rgba(34,211,238,0.45)]"
           style={
             !open
               ? { visibility: "hidden", opacity: 0, pointerEvents: "none" }

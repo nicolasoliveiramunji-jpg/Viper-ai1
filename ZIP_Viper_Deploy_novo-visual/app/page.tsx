@@ -86,23 +86,23 @@ export default function Home() {
         <div className="mx-auto w-full max-w-[240px] md:max-w-[260px] grid place-items-center float-slow"><Radar size={240} blips={blips} /><p className="hint mt-1 text-center">{blips.length ? `${blips.length} lead${blips.length > 1 ? "s" : ""} no radar` : "Salve leads para vê-los no radar"}</p></div>
       </section>
 
-      <section className="grid grid-cols-2 items-stretch lg:grid-cols-3 xl:grid-cols-6 gap-3 fade-up-1" aria-label="Resumo">
-        <div className="animate-rise [&>div]:h-full" style={{ animationDelay: "0ms" }}>
+      <section className="grid grid-cols-2 items-stretch lg:grid-cols-3 xl:grid-cols-6 gap-3 stagger" aria-label="Resumo">
+        <div className="[&>div]:h-full">
         <StatCard label="Empresas encontradas" value={found} detail="Buscas únicas no Hunter" icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>} />
         </div>
-        <div className="animate-rise [&>div]:h-full" style={{ animationDelay: "70ms" }}>
+        <div className="[&>div]:h-full">
         <StatCard label="Leads salvos" value={leads.length} detail="Prontos para o contato" icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>} />
         </div>
-        <div className="animate-rise [&>div]:h-full" style={{ animationDelay: "140ms" }}>
+        <div className="[&>div]:h-full">
         <StatCard label="Sites publicados" value={sites} detail="Sites online de verdade" icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>} />
         </div>
-        <div className="animate-rise [&>div]:h-full" style={{ animationDelay: "210ms" }}>
-        <StatCard label="Performance" value={closeRate ?? 0} format={n => closeRate === null ? "—" : `${n}%`} detail={closed ? `${won} de ${closed} leads finalizados` : "Nenhum lead finalizado ainda"} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>} />
+        <div className="[&>div]:h-full">
+        <StatCard label="Performance" value={closeRate ?? 0} format={n => closeRate === null ? "—" : `${Math.round(n)}%`} detail={closed ? `${won} de ${closed} leads finalizados` : "Nenhum lead finalizado ainda"} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>} />
         </div>
-        <div className="animate-rise [&>div]:h-full" style={{ animationDelay: "280ms" }}>
+        <div className="[&>div]:h-full">
         <StatCard label="Vendas registradas" value={sales.length} detail="Na Central de Vendas" icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>} />
         </div>
-        <div className="animate-rise [&>div]:h-full" style={{ animationDelay: "350ms" }}>
+        <div className="[&>div]:h-full">
         <StatCard label="Faturamento total" value={t.total} format={n => brl(Math.round(n * 100) / 100)} detail={sales.length ? `Ticket médio ${brl(t.total / sales.length)}` : "Registre a primeira venda"} accent icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15.5 9.5c0-1.5-1.5-2.5-3.5-2.5s-3.5 1-3.5 2.5 1.4 2.2 3.5 2.5 3.5 1 3.5 2.5-1.5 2.5-3.5 2.5-3.5-1-3.5-2.5"/></svg>} />
         </div>
       </section>
@@ -117,9 +117,9 @@ export default function Home() {
             <Link href="/crm" className="btn-ghost px-4 text-sm">Abrir funil no CRM →</Link>
           </div>
           <div className="divider my-4" aria-hidden="true" />
-          <div className="grid md:grid-cols-3 gap-3">
+          <div className="grid md:grid-cols-3 gap-3 stagger">
             {topLeads.map((l, i) => { const wa = mobileWa(l.whatsapp); return (
-              <article key={l.id} className="rounded-2xl border border-white/10 bg-black/30 p-4 flex gap-3 items-start animate-rise hover-lift transition-colors hover:border-cyan-400/35" style={{ animationDelay: `${i * 60}ms` }}>
+              <article key={l.id} className="rounded-2xl border border-white/10 bg-black/30 p-4 flex gap-3 items-start hover-lift transition-colors hover:border-cyan-400/35">
                 <ScoreRing score={l.score as number} size={58} />
                 <div className="min-w-0 flex-1">
                   <b className="block break-words leading-snug text-sm">{l.name}</b>
@@ -144,7 +144,7 @@ export default function Home() {
             <span className="badge badge-amber">{followUps.length} pendente{followUps.length > 1 ? "s" : ""}</span>
           </div>
           <div className="divider my-4" aria-hidden="true" />
-          <ul className="space-y-1">
+          <ul className="space-y-1 stagger">
             {followUps.map(l => { const due = dueDate(l.next_contact_at); const late = daysLate(due); return (
               <li key={l.id}>
                 <Link href={`/leads?lead=${l.id}`} className="list-row min-h-[52px]">
@@ -170,7 +170,7 @@ export default function Home() {
           <div className="flex items-center gap-2"><span className="pulse-dot" aria-hidden="true" /><h2 className="section-title">Atividade recente</h2><span className="text-[11px] text-zinc-500 ml-auto">tempo real</span></div>
           <div className="divider my-3" aria-hidden="true" />
           {activity.length === 0 ? <EmptyState title="Nada por aqui ainda" description="Suas buscas, leads e vendas aparecem aqui assim que você começar." /> : (
-            <ul className="space-y-1">{activity.map(a => (
+            <ul className="space-y-1 stagger">{activity.map(a => (
               <li key={a.id} className="list-row items-start"><span className={`badge ${KIND_CLASS[a.kind]} mt-0.5 shrink-0`}>{KIND_LABEL[a.kind]}</span>
                 <div className="min-w-0 flex-1"><div className="text-sm font-semibold leading-snug break-words">{a.title}</div><div className="text-xs text-zinc-500 break-words mt-0.5">{a.detail} · {timeAgo(a.at)}</div></div></li>))}
             </ul>)}
@@ -181,7 +181,7 @@ export default function Home() {
         <div className="card p-5 md:p-6 hover-lift">
           <h2 className="section-title">Primeiros passos</h2>
           <div className="divider my-3" aria-hidden="true" />
-          <ul className="space-y-1">{steps.map(([s, h, done]) => (
+          <ul className="space-y-1 stagger">{steps.map(([s, h, done]) => (
             <li key={s}><Link href={h} className="list-row min-h-[48px]">
               <span className={`grid place-items-center w-6 h-6 shrink-0 rounded-full text-xs font-black ${done ? "bg-gradient-to-br from-cyan-400 to-purple-500 text-white" : "border border-zinc-600 text-transparent"}`} aria-hidden="true">✓</span>
               <span className={done ? "text-zinc-500 line-through" : ""}>{s}</span></Link></li>))}
@@ -190,7 +190,7 @@ export default function Home() {
         <div className="card p-5 md:p-6 text-sm hover-lift">
           <h2 className="section-title">Atalhos</h2>
           <div className="divider my-3" aria-hidden="true" />
-          <div className="space-y-1">
+          <div className="space-y-1 stagger">
           {[["Hunter", "/hunter", "Buscar empresas sem site"], ["Sales", "/sales", "Consultar vendas"], ["Studio", "/studio", "Criar sites com IA"], ["CRM", "/crm", "Funil de 7 etapas"]].map(([s, h, d]) => (
             <Link key={h} href={h} className="list-row min-h-[48px] justify-between"><b className="shrink-0">{s}</b><span className="text-zinc-400 text-right min-w-0">{d}</span><span className="text-zinc-600 shrink-0" aria-hidden="true">→</span></Link>))}
           </div>

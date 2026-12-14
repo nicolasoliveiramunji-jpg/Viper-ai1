@@ -17,7 +17,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (pathname === "/login" || pathname === "/privacidade") {
     return (
       <main className="min-h-screen">
-        <div className="p-4 md:p-8 max-w-6xl mx-auto">{children}</div>
+        <div key={pathname} className="page-enter p-4 md:p-8 max-w-6xl mx-auto">{children}</div>
       </main>
     );
   }
@@ -26,7 +26,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <Nav />
       <main className="flex-1 min-w-0 relative">
         <TopBar />
-        <div className="page-enter p-4 md:p-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-8 max-w-6xl mx-auto">
+        <div key={pathname} className="page-enter p-4 md:p-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-8 max-w-6xl mx-auto">
           {children}
         </div>
         <MobileNav />

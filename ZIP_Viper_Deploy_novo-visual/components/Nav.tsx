@@ -193,7 +193,7 @@ export function MobileDrawer() {
           </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-5">
+        <nav className="flex-1 px-3 py-4 space-y-5 stagger">
           {menuGroups.map(g => (
             <div key={g.title}>
               <div className="text-xs text-zinc-500 mb-1.5 px-3">{g.title}</div>
@@ -216,7 +216,7 @@ export default function Nav() {
   const menuGroups = visibleGroups(isOwner);
   return (
     <>
-      <aside className="aurora-sidebar aurora-solid w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-cyan-400/10 min-h-screen sticky top-0 self-start h-screen overflow-y-auto">
+      <aside className="aurora-sidebar aurora-solid stagger w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-cyan-400/10 min-h-screen sticky top-0 self-start h-screen overflow-y-auto">
         <Link href="/" className="px-1"><Logo /></Link>
         {menuGroups.map(g => (
           <div key={g.title}>

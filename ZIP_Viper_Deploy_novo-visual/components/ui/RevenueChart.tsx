@@ -9,7 +9,7 @@ export default function RevenueChart({ data }: { data: { date: string; label: st
   return (
     <div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label={`Faturamento dos últimos ${data.length} dias: ${brl(total)}`}>
-        <defs><linearGradient id="barg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#22d3ee" /><stop offset="1" stopColor="#0891b2" stopOpacity=".5" /></linearGradient></defs>
+        <defs><linearGradient id="barg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#22d3ee" /><stop offset="1" stopColor="#0891b2" stopOpacity=".5" /></linearGradient><linearGradient id="lineg" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stopColor="#22d3ee" /><stop offset=".55" stopColor="#3b82f6" /><stop offset="1" stopColor="#a855f7" /></linearGradient></defs>
         {[0, 0.5, 1].map(t => <line key={t} x1={padL} x2={W - padL} y1={padT + (H - padT - padB) * t} y2={padT + (H - padT - padB) * t} stroke="rgba(255,255,255,.07)" strokeDasharray="3 5" />)}
         {data.map((d, i) => {
           const h = (H - padT - padB) - (y(d.value) - padT), x = padL + i * bw + bw * 0.18;
@@ -21,6 +21,12 @@ export default function RevenueChart({ data }: { data: { date: string; label: st
             </g>
           );
         })}
+        {data.length > 1 && (
+          <polyline className="chart-line" pathLength={100} points={data.map((d, i) => `${padL + i * bw + bw / 2},${y(d.value)}`).join(" ")} />
+        )}
+        {data.map((d, i) => d.value > 0 && (
+          <circle key={`dot-${d.date}`} className="chart-dot" cx={padL + i * bw + bw / 2} cy={y(d.value)} r="3.2" fill="#0b1e3a" stroke="#22d3ee" strokeWidth="2" style={{ animationDelay: `${220 + i * 45}ms` }} />
+        ))}
       </svg>
       <p className="text-xs text-zinc-500 mt-2">{total > 0 ? `Total no período: ${brl(total)}` : "Nenhuma venda registrada nos últimos dias."}</p>
     </div>
