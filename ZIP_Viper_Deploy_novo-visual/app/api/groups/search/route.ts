@@ -9,6 +9,8 @@
 import { NextResponse } from "next/server";
 import { ALL_NICHES } from "../../../../lib/niches";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { requireApprovedUser } from "../../../../lib/server-auth";
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
 import {
   CITIES_BY_UF,
   isInviteUrl,
@@ -112,6 +114,16 @@ function invitesFromItem(item: RawItem): string[] {
 }
 
 export async function GET(req: Request) {
+  // Auth + rate-limit (auditoria 2026-12-14, A2/F-04): cada chamada
+  // dispara várias consultas Bing/DDG — sem login é proxy de scraping.
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ results: [], error: auth.error }, { status: auth.status });
+  if (
+    rateLimited(`groups-search:user:${auth.user.uid}`, 20, 60 * 60 * 1000) ||
+    rateLimited(`groups-search:ip:${clientIp(req)}`, 40, 60 * 60 * 1000)
+  ) {
+    return NextResponse.json({ results: [], error: "Muitas buscas em pouco tempo. Aguarde um pouco e tente de novo." }, { status: 429 });
+  }
   const params = new URL(req.url).searchParams;
   const niche = (params.get("niche") ?? "").trim();
   const state = (params.get("state") ?? "").trim().toUpperCase();

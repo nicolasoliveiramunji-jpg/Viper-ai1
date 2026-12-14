@@ -114,7 +114,7 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
         className={
           variant === "section"
             ? "btn btn-shine w-full justify-center py-3 text-base inline-flex items-center gap-2"
-            : "btn-ghost py-2 text-sm inline-flex items-center gap-1.5 shrink-0"
+            : "btn-ghost py-2 text-sm inline-flex items-center gap-1.5 shrink-0 max-sm:w-10 max-sm:min-h-[40px] max-sm:!px-0 max-sm:justify-center"
         }
         title="Instalar a AURORA AI no celular"
       >

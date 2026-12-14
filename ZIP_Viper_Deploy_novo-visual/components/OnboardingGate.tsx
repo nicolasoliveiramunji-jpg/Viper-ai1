@@ -105,16 +105,20 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
   async function decide() {
     if (decided.current) return;
     decided.current = true;
-    // ROTA PÚBLICA (2026-12-10): /privacidade precisa abrir SEM login —
-    // o Google exige o link dela no Branding do OAuth para publicar o app,
-    // e um visitante sem conta precisa conseguir ler a política. Libera
-    // sem ler sessão nem perfil; nenhuma outra rota é afetada e a troca
-    // de rota continua re-decidindo normalmente ao sair daqui.
-    if (pathname === "/privacidade") { setGate("allowed"); return; }
-    // CORRIGIDO (2026-12-10): o atalho de /pagamento foi REMOVIDO —
-    // antes, qualquer caminho /pagamento/* liberava sem ler o perfil,
-    // furando a aprovação. Agora /pagamento passa pela mesma checagem:
-    // só dono/ativo entra; pendente/bloqueado vê a tela de análise.
+    // ROTAS PÚBLICAS: /privacidade (Google exige o link no Branding do
+    // OAuth), /pagamento/* (retorno do checkout — quem comprou pelo
+    // link de afiliado sem conta precisa ver a confirmação; a
+    // conferência do pagamento é server-side nas rotas */status e a
+    // ativação exige sessão + vínculo com o pagador) e
+    // /redefinir-senha (link de recuperação chega deslogado).
+    // Auditoria funcional 2026-12-14, F-01/F-02. Libera sem ler sessão
+    // nem perfil; a troca de rota continua re-decidindo ao sair daqui,
+    // então nenhuma tela da plataforma abre por este atalho.
+    if (
+      pathname === "/privacidade" ||
+      pathname === "/redefinir-senha" ||
+      pathname.startsWith("/pagamento/")
+    ) { setGate("allowed"); return; }
     const sb = getSupabase();
     if (!sb) { setGate("allowed"); return; } // sem Supabase: não força login
     try {

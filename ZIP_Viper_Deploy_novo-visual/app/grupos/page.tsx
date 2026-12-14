@@ -12,6 +12,7 @@
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../../components/ui/PageHeader";
 import EmptyState, { ErrorBox, SkeletonList } from "../../components/ui/EmptyState";
+import ConfirmModal from "../../components/ui/ConfirmModal";
 import Toast from "../../components/Toast";
 import { useToastState } from "../../components/ui/useToastState";
 import { NICHE_GROUPS } from "../../lib/niches";
@@ -85,6 +86,7 @@ export default function Grupos() {
   const [tableMissing, setTableMissing] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<SavedGroup | null>(null);
 
   const [showAdd, setShowAdd] = useState(false);
   const [addName, setAddName] = useState("");
@@ -465,7 +467,7 @@ export default function Grupos() {
                     <option value="frio">Frio</option>
                   </select>
                 </label>
-                <button type="button" className="btn-danger px-3.5 text-sm" disabled={deletingId === g.id} onClick={() => removeGroup(g)}>{deletingId === g.id ? "Removendo…" : "Remover"}</button>
+                <button type="button" className="btn-danger px-3.5 text-sm" disabled={deletingId === g.id} onClick={() => setConfirmDelete(g)}>{deletingId === g.id ? "Removendo…" : "Remover"}</button>
               </div>
             </div>
           </article>
@@ -473,6 +475,16 @@ export default function Grupos() {
       </section>
 
       <p className="hint text-center px-1">Quente/frio é a sua leitura do grupo — marque pelo que você viu lá dentro, nunca pelo achismo. Links de convite são públicos: só divulgue em grupos que permitem divulgação.</p>
+      {confirmDelete && (
+        <ConfirmModal
+          title="Remover grupo do diretório?"
+          message={`O grupo “${confirmDelete.name}” sai do seu diretório salvo. O grupo em si continua existindo — só o registro aqui é apagado, sem desfazer.`}
+          confirmLabel="Remover grupo"
+          busy={deletingId === confirmDelete.id}
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={() => { const g = confirmDelete; setConfirmDelete(null); void removeGroup(g); }}
+        />
+      )}
       <Toast toast={t.toast} onClose={t.close} />
     </div>
   );

@@ -41,6 +41,7 @@ export default function Login() {
   const [msgKind, setMsgKind] = useState<"error" | "info">("error");
   const [busy, setBusy] = useState(false);
   const [googleBusy, setGoogleBusy] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
   const router = useRouter();
 
   function say(text: string, kind: "error" | "info" = "error") {
@@ -143,6 +144,26 @@ export default function Login() {
           ? "Login com Google ainda não habilitado: ative o provedor Google no Supabase (Authentication > Providers > Google) — veja o README."
           : "Erro: " + error.message
       );
+    }
+  }
+
+  // Esqueci minha senha (F-02): envia o link de recuperação para o
+  // e-mail digitado; o link abre /redefinir-senha, onde a nova senha
+  // é definida com a sessão de recovery do Supabase.
+  async function forgotPassword() {
+    const mail = email.trim().toLowerCase();
+    if (!EMAIL_RE.test(mail)) { say("Informe seu e-mail acima para receber o link de recuperação."); return; }
+    const sb = getSupabase();
+    if (!sb) { say("Supabase ainda não configurado. Siga o README_PT-BR.md e preencha o .env.local."); return; }
+    setResetBusy(true); setMsg("");
+    const { error } = await sb.auth.resetPasswordForEmail(mail, {
+      redirectTo: `${window.location.origin}/redefinir-senha`,
+    });
+    setResetBusy(false);
+    if (error) {
+      say("Não foi possível enviar o e-mail agora. Confira o endereço e tente de novo em instantes.");
+    } else {
+      say("Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha. Confira sua caixa de entrada (e o spam).", "info");
     }
   }
 
@@ -257,6 +278,18 @@ export default function Login() {
           </div>
           {mode === "signup" && (
             <p className="mt-1.5 text-xs text-zinc-500">Mínimo de 6 caracteres. Use uma senha que só você saiba.</p>
+          )}
+          {mode === "login" && (
+            <div className="mt-1.5 text-right">
+              <button
+                type="button"
+                onClick={() => void forgotPassword()}
+                disabled={resetBusy || busy}
+                className="text-xs font-bold text-cyan-300 underline underline-offset-2 transition hover:text-cyan-200 disabled:opacity-60"
+              >
+                {resetBusy ? "Enviando link…" : "Esqueci minha senha"}
+              </button>
+            </div>
           )}
         </div>
 

@@ -495,7 +495,7 @@ export default function Admin() {
           <div className="flex flex-wrap gap-2" role="toolbar" aria-label="Ações do painel">
             <button className="btn-ghost" onClick={testHealth} disabled={healthBusy}>{healthBusy ? "Testando…" : "Testar conexão"}</button>
             <button className="btn-ghost" onClick={() => { void loadUsers(); void loadAudit(); }} disabled={loading}>{loading ? "Carregando…" : "Recarregar lista"}</button>
-            <Link href="/config" className="btn-ghost">Gerenciar planos</Link>
+            <Link href="/config?aba=assinatura" className="btn-ghost">Gerenciar planos</Link>
             <Link href="/central" className="btn-ghost">Central de Vendas</Link>
             <button className="btn-ghost" onClick={checkExpiry} disabled={checkingExpiry}>{checkingExpiry ? "Conferindo…" : "Verificar expirações"}</button>
           </div>

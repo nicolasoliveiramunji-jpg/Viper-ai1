@@ -6,6 +6,7 @@
 // fica na tela de planos com a mensagem de que o pagamento não está ligado.
 import { NextResponse } from "next/server";
 import { PLANS, type PlanId } from "../../../../lib/plans";
+import { randomToken } from "../../../../lib/server-random";
 import {
   createPreapproval, createVitalicioPreference, getBaseUrl,
   isMercadoPagoConfigured, mpErrorMessage, type RecurringPlanId,
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
 
   const baseUrl = getBaseUrl(req);
   if (!baseUrl) return NextResponse.json({ error: "Não foi possível determinar a URL do site." }, { status: 500 });
-  const externalReference = `viper:${plan.id}:${Date.now()}`;
+  const externalReference = `viper:${plan.id}:${Date.now()}:${randomToken()}`;
 
   if (plan.id === "vitalicio") {
     const { ok, status, data } = await createVitalicioPreference({ email, baseUrl, externalReference });

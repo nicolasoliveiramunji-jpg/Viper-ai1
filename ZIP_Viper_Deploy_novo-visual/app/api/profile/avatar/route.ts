@@ -8,6 +8,8 @@
 // DELETE — limpa avatar_url e apaga o arquivo nosso, se houver.
 import { NextResponse } from "next/server";
 import { requireApprovedUser } from "../../../../lib/server-auth";
+import { extForImageType, sniffImage } from "../../../../lib/image-sniff";
+import { randomPathSuffix } from "../../../../lib/server-random";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -39,14 +41,20 @@ export async function POST(req: Request) {
   if (!match) {
     return NextResponse.json({ error: "Envie uma imagem JPEG, PNG ou WebP." }, { status: 400 });
   }
-  const contentType = match[1];
-  const ext = contentType === "image/png" ? "png" : contentType === "image/webp" ? "webp" : "jpg";
   const bytes = Buffer.from(match[2], "base64");
   if (!bytes.length || bytes.length > MAX_BYTES) {
     return NextResponse.json({ error: "Imagem grande demais. Escolha uma foto menor." }, { status: 400 });
   }
+  // Magic bytes (auditoria 2026-12-14, M4): vale o tipo DETECTADO nos
+  // bytes, não o declarado no data URL — polyglot HTML/JPEG não entra
+  // no bucket público.
+  const contentType = sniffImage(bytes);
+  if (!contentType) {
+    return NextResponse.json({ error: "Envie uma imagem JPEG, PNG ou WebP de verdade." }, { status: 400 });
+  }
+  const ext = extForImageType(contentType);
 
-  const path = `avatars/${uid}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const path = `avatars/${uid}/${Date.now().toString(36)}-${randomPathSuffix()}.${ext}`;
   const { error: uploadError } = await sb.storage.from(BUCKET).upload(path, bytes, {
     contentType,
     upsert: false,

@@ -22,6 +22,8 @@ import {
   searchFoursquarePlaces,
 } from "../../../../lib/foursquare";
 import { leadScore, type Lead } from "../../../../lib/score";
+import { requireApprovedUser } from "../../../../lib/server-auth";
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -189,6 +191,18 @@ async function queryOverpass(query: string, startedAt: number): Promise<OsmEleme
 }
 
 export async function GET(req: Request) {
+  // Auth + rate-limit (auditoria 2026-12-14, A2/F-04): busca cara
+  // (Overpass/Nominatim/Foursquare) só para usuário aprovado — sem
+  // login vira proxy/scraper público e queima quota/IP. O cache
+  // city_coords também só é escrito a partir daqui, autenticado.
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ results: [], error: auth.error }, { status: auth.status });
+  if (
+    rateLimited(`hunter:user:${auth.user.uid}`, 30, 60 * 60 * 1000) ||
+    rateLimited(`hunter:ip:${clientIp(req)}`, 60, 60 * 60 * 1000)
+  ) {
+    return NextResponse.json({ results: [], error: "Muitas buscas em pouco tempo. Aguarde um pouco e tente de novo." }, { status: 429 });
+  }
   const startedAt = Date.now();
   const params = new URL(req.url).searchParams;
   const niche = (params.get("niche") ?? "").trim();

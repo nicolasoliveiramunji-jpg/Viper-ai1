@@ -94,7 +94,7 @@ export default function ThemeToggle({ variant = "icon" }: { variant?: "icon" | "
       aria-label={next === "light" ? "Ativar modo claro" : "Ativar modo escuro"}
       aria-pressed={theme === "light"}
       title={next === "light" ? "Modo claro" : "Modo escuro"}
-      className="theme-toggle topbar-icon-btn min-h-[44px] px-2.5 shrink-0"
+      className="theme-toggle topbar-icon-btn min-h-[44px] max-sm:min-h-[40px] max-sm:min-w-[40px] max-sm:justify-center px-2.5 shrink-0"
     >
       <span className="theme-toggle-icon" aria-hidden="true">
         {next === "light" ? <SunIcon /> : <MoonIcon />}

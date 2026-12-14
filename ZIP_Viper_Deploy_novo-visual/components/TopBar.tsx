@@ -25,6 +25,8 @@ const MODULES: { label: string; hint: string; href: string; keys: string }[] = [
   { label: "AURORA Digital", hint: "Cardápio digital com QR Code", href: "/digital", keys: "digital cardapio qr code restaurante menu" },
   { label: "ORION AI", hint: "Chat de IA — pergunte qualquer coisa", href: "/orion", keys: "orion ia chat pergunta ajuda assistente" },
   { label: "Grupos", hint: "Grupos para divulgar", href: "/grupos", keys: "grupos whatsapp telegram divulgar" },
+  { label: "AURORA Analytics", hint: "Visitas e cliques dos sites e cardápios", href: "/analytics", keys: "analytics estatisticas estatísticas visitas cliques graficos gráficos" },
+  { label: "Como vender", hint: "Guia e curso de vendas", href: "/como-vender", keys: "como vender curso guia abordagem script fechar venda" },
   { label: "Painel do Dono", hint: "Aprovar usuários (só dono)", href: "/admin", keys: "admin dono aprovar usuarios painel" },
 ];
 
@@ -56,8 +58,11 @@ export default function TopBar() {
   // CORRIGIDO (2026-12-10): a busca NÃO pode vazar o "Painel do Dono"
   // para quem não é dono — useIsOwner() é false em qualquer dúvida.
   const visibleModules = isOwner ? MODULES : MODULES.filter(m => m.href !== "/admin");
+  // Busca sem acento dos dois lados: "negociacao" acha "negociação",
+  // "configuracoes" acha "Configurações" (F-08).
+  const fold = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const results = q.trim()
-    ? visibleModules.filter(m => (m.label + " " + m.hint + " " + m.keys).toLowerCase().includes(q.trim().toLowerCase())).slice(0, 7)
+    ? visibleModules.filter(m => fold(m.label + " " + m.hint + " " + m.keys).includes(fold(q.trim()))).slice(0, 7)
     : visibleModules.slice(0, 7);
 
   function go(href: string) {
@@ -84,15 +89,15 @@ export default function TopBar() {
   // sem blur, o título/cards apareciam nítidos ATRAVÉS da barra ao rolar
   // (parecia sobreposição). Desktop mantém o vidro fosco.
   return (
-    <header className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3 border-b border-white/5 aurora-solid sticky top-0 z-10 min-w-0 shadow-[0_10px_36px_-18px_rgba(0,0,0,.9)]">
-      <button type="button" onClick={openMobileMenu} aria-label="Abrir menu" className="md:hidden shrink-0 w-9 h-9 grid place-items-center rounded-xl border border-white/10 text-zinc-200 text-lg leading-none transition hover:bg-white/5 active:scale-95">☰</button>
-      <Link href="/" className="font-display font-bold tracking-tight md:hidden shrink-0">AURORA<span className="bg-gradient-to-r from-cyan-300 to-purple-400 bg-clip-text text-transparent">.ai</span></Link>
+    <header className="flex items-center gap-1.5 sm:gap-3 px-2.5 sm:px-4 py-2.5 sm:py-3 border-b border-white/5 aurora-solid sticky top-0 z-30 min-w-0 shadow-[0_10px_36px_-18px_rgba(0,0,0,.9)]">
+      <button type="button" onClick={openMobileMenu} aria-label="Abrir menu" className="md:hidden shrink-0 w-10 h-10 grid place-items-center rounded-xl border border-white/10 text-zinc-200 text-lg leading-none transition hover:bg-white/5 active:scale-95">☰</button>
+      <Link href="/" className="aurora-topbar-logo font-display font-bold tracking-tight md:hidden shrink-0">AURORA<span className="bg-gradient-to-r from-cyan-300 to-purple-400 bg-clip-text text-transparent">.ai</span></Link>
       <div ref={boxRef} className="relative max-w-md w-full hidden sm:block">
         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
         </span>
         <input
-          placeholder="Buscar módulo, lead, site..." className="!mt-0 w-full !pl-9 !pr-9" aria-label="Buscar módulo"
+          placeholder="Buscar módulo..." className="!mt-0 w-full !pl-9 !pr-9" aria-label="Buscar módulo"
           value={q} onChange={e => { setQ(e.target.value); setOpen(true); setActive(0); }}
           onFocus={() => setOpen(true)} onKeyDown={onKey} role="combobox" aria-expanded={open}
         />
@@ -116,7 +121,7 @@ export default function TopBar() {
           <div className="search-drop p-4 text-sm text-zinc-400">Nenhum módulo encontrado para “{q.trim()}”.</div>
         )}
       </div>
-      <div className="ml-auto flex items-center gap-1.5 sm:gap-2 min-w-0 shrink-0">
+      <div className="ml-auto flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
         <InstallApp />
         <ThemeToggle />
         <MusicToggle />

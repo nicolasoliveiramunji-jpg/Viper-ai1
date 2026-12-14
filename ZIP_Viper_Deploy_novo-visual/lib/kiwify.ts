@@ -54,6 +54,7 @@
 //     (charge_amount em centavos, único por plano) > nome do produto
 //     (heurística, último recurso).
 import { PLANS, type PlanId } from "./plans";
+import { randomToken } from "./server-random";
 
 const KIWIFY_PAY_HOST = "pay.kiwify.com.br";
 
@@ -99,7 +100,7 @@ export function getKiwifyProductId(planId: PlanId): string | null {
  *  webhook dentro de TrackingParameters — é o que liga a compra ao
  *  plano quando o checkout a repassa. */
 export function makeExternalReference(planId: PlanId): string {
-  const rand = Math.random().toString(36).slice(2, 10);
+  const rand = randomToken();
   return `viper-kiwify:${planId}:${Date.now()}:${rand}`;
 }
 export function planFromExternalReference(ref: unknown): PlanId | "" {

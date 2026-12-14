@@ -171,7 +171,7 @@ export function MobileDrawer() {
       <div className="aurora-drawer drawer-panel absolute left-0 top-0 bottom-0 w-[85vw] max-w-xs bg-[#071426] border-r border-white/10 rounded-r-3xl shadow-[0_0_60px_-12px_rgba(34,211,238,.3)] flex flex-col overflow-y-auto">
         <div className="flex items-center justify-between px-4 py-4 border-b border-white/5">
           <Link href="/" onClick={() => setOpen(false)}><Logo /></Link>
-          <button type="button" aria-label="Fechar menu" onClick={() => setOpen(false)} className="w-9 h-9 grid place-items-center rounded-xl border border-white/10 text-zinc-300 hover:text-white hover:bg-white/5 text-lg leading-none transition active:scale-95">✕</button>
+          <button type="button" aria-label="Fechar menu" onClick={() => setOpen(false)} className="w-10 h-10 grid place-items-center rounded-xl border border-white/10 text-zinc-300 hover:text-white hover:bg-white/5 text-lg leading-none transition active:scale-95">✕</button>
         </div>
 
         <div className="px-4 py-4 border-b border-white/5">
@@ -184,7 +184,7 @@ export function MobileDrawer() {
             </div>
           </div>
           <div className="flex gap-2 mt-3">
-            <Link href="/config" onClick={() => setOpen(false)} className="btn-ghost !py-2 text-sm flex-1 text-center">Meu perfil</Link>
+            <Link href="/config?aba=perfil" onClick={() => setOpen(false)} className="btn-ghost !py-2 text-sm flex-1 text-center">Meu perfil</Link>
             {email ? (
               <button type="button" onClick={logout} className="btn-ghost !py-2 text-sm flex-1">Sair</button>
             ) : (
@@ -232,7 +232,7 @@ export default function Nav() {
             <div className="text-[11px] font-bold uppercase tracking-[.14em] text-cyan-200/80">Seu plano</div>
             <div className="text-sm font-bold text-white mt-1 leading-snug">{planLabel}</div>
             {planExpiry && <div className="text-xs text-zinc-400 mt-0.5">{planExpiry}</div>}
-            <Link href="/config" className="text-xs font-bold text-cyan-200 hover:text-[#a5f3fc] mt-2 inline-block">Ver assinatura →</Link>
+            <Link href="/config?aba=assinatura" className="text-xs font-bold text-cyan-200 hover:text-[#a5f3fc] mt-2 inline-block">Ver assinatura →</Link>
           </div>
           <div className="text-xs text-zinc-500 leading-relaxed px-1">Login: Supabase Auth</div>
         </div>

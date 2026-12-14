@@ -23,6 +23,19 @@ const KIWIFY_CHECKOUTS: { id: PlanId; url: string }[] = [
   { id: "vitalicio", url: "https://pay.kiwify.com.br/eotIo0T" },
 ];
 const TABS = ["Perfil", "Aparência", "Notificações", "Segurança", "Ajuda e Suporte", "Assinatura e Planos", "Preferências"];
+// Deep-link ?aba=assinatura|perfil|... (F-07): "Ver assinatura" e
+// "Gerenciar planos" caem direto na aba certa, sem caçar no menu.
+const ABA_SLUGS: Record<string, string> = {
+  perfil: "Perfil",
+  aparencia: "Aparência",
+  notificacoes: "Notificações",
+  seguranca: "Segurança",
+  suporte: "Ajuda e Suporte",
+  ajuda: "Ajuda e Suporte",
+  assinatura: "Assinatura e Planos",
+  planos: "Assinatura e Planos",
+  preferencias: "Preferências",
+};
 export default function Config() {
   const isMobileTouch = useIsMobileTouch();
   const [tab, setTab] = useState("Perfil"); const [name, setName] = useState("");
@@ -36,6 +49,14 @@ export default function Config() {
   const [payMsg, setPayMsg] = useState("");
   const [busy, setBusy] = useState(false);
   useEffect(() => { refreshPaymentState(); }, []);
+  // Aba inicial pelo ?aba= da URL (validada contra a lista de abas).
+  useEffect(() => {
+    try {
+      const aba = new URLSearchParams(window.location.search).get("aba")?.trim().toLowerCase() ?? "";
+      const target = ABA_SLUGS[aba] ?? TABS.find((t) => t.toLowerCase() === aba);
+      if (target) setTab(target);
+    } catch { /* sem query legível: fica na aba Perfil */ }
+  }, []);
   // Nome e plano do perfil: lidos da própria linha `profiles` do usuário.
   // CORRIGIDO (2026-12-09): "Seu plano atual" lia o localStorage
   // (getChosenPlan/viper_plan), gravado só de CLICAR num plano — o dono
@@ -105,7 +126,7 @@ export default function Config() {
     const p = getPendingPayment();
     const id = getPlanMpId() ?? p?.mpId ?? "";
     if (!id || !p) { setPayMsg("Nenhum pagamento para verificar."); return; }
-    setBusy(true); setPayMsg("Conferindo na Sunize…");
+    setBusy(true); setPayMsg("Conferindo o pagamento…");
     try {
       const gw = getPendingGateway();
       if (gw === "sunize") {
@@ -180,7 +201,15 @@ export default function Config() {
         setBusy(false);
         return;
       }
-      const res = await fetch("/api/mercadopago/cancel", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ preapproval_id: id }) });
+      let mpToken: string | null = null;
+      try {
+        const sb = getSupabase();
+        if (sb) {
+          const { data } = await sb.auth.getSession();
+          mpToken = data.session?.access_token ?? null;
+        }
+      } catch { /* sem sessão legível: a rota devolve 401 */ }
+      const res = await fetch("/api/mercadopago/cancel", { method: "POST", headers: { "Content-Type": "application/json", ...(mpToken ? { Authorization: `Bearer ${mpToken}` } : {}) }, body: JSON.stringify({ preapproval_id: id }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) setPayMsg(data?.error ?? "Não foi possível cancelar.");
       else { setPlanPaymentStatus("cancelled"); setPayMsg("Assinatura cancelada no Mercado Pago."); refreshPaymentState(); }
@@ -244,7 +273,7 @@ export default function Config() {
             {pending && <div className="pref-row flex-wrap"><div className="min-w-0"><b>Pagamento em andamento</b><p className="hint break-all">{pending.planId} — {pending.kind === "one_time" ? "pagamento único" : "assinatura"} ({pending.email}) — gateway: {pending.gateway ?? gateway}.</p></div></div>}
           </div>
           <div className="flex gap-2 flex-wrap">
-            {pending && <button className="btn btn-shine" onClick={completePayment} disabled={busy}>{busy ? "Abrindo…" : "Concluir pagamento na Sunize"}</button>}
+            {pending && <button className="btn btn-shine" onClick={completePayment} disabled={busy}>{busy ? "Abrindo…" : `Concluir pagamento na ${gateway === "cakto" ? "Cakto" : gateway === "mercadopago" ? "Mercado Pago" : "Sunize"}`}</button>}
             {mpId && payStatus !== "cancelled" && <button className="btn-ghost" onClick={verifyPayment} disabled={busy}>Verificar pagamento</button>}
             {gateway === "mercadopago" && pending?.kind === "subscription" && mpId && payStatus === "active" && <button className="btn-danger" onClick={cancelSubscription} disabled={busy}>Cancelar assinatura</button>}
             {gateway === "sunize" && pending?.kind === "subscription" && mpId && payStatus === "active" && <button className="btn-danger" onClick={cancelSubscription} disabled={busy}>Cancelar assinatura</button>}

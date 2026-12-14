@@ -148,7 +148,12 @@ create policy "proprios leads" on leads for all using (auth.uid() = user_id);
 create policy "proprias vendas" on sales for all using (auth.uid() = user_id);
 create policy "proprias metas" on goals for all using (auth.uid() = user_id);
 create policy "proprios sites" on sites for all using (auth.uid() = user_id);
-create policy "proprios pagamentos" on payments for all using (auth.uid() = user_id);
+-- CORRIGIDO (auditoria 2026-12-14, C1): payments é SELECT-only p/
+-- usuário. A policy antiga era FOR ALL — qualquer logado inseria um
+-- pagamento falso (status='paid', plan='vitalicio') e ativava plano
+-- grátis. Escrita só service_role (webhooks verificados). Banco ao
+-- vivo: rodar ~/workspace/aurora-final-reform-migration.sql.
+create policy "ler proprios pagamentos" on payments for select to authenticated using (auth.uid() = user_id);
 create policy "proprias buscas" on searches for all using (auth.uid() = user_id);
 -- Endurecimento (2026-12-08, ampliado 2026-12-10): a política "proprio perfil" deixa o usuário
 -- ler/alterar a PRÓPRIA linha — inclusive a coluna `role`. Sem esta

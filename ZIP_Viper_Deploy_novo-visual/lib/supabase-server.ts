@@ -91,10 +91,25 @@ export async function recordSunizePayment(rec: MpPaymentRecord): Promise<{ saved
 /** Busca um pagamento Sunize já confirmado na tabela `payments` pela
  *  referência externa (?callback=) ou pelo id da transação/assinatura.
  *  Só conta como pago um registro com status "paid" (ou "approved"). */
-export async function findConfirmedSunizePayment(opts: { externalReference?: string | null; transactionId?: string | null; subscriptionId?: string | null; plan?: string | null }): Promise<{ found: boolean; status?: string; plan?: string; transactionId?: string | null; subscriptionId?: string | null }> {
+export interface ConfirmedPayment {
+  found: boolean;
+  /** id da linha em `payments` (p/ marcar consumo na ativação). */
+  id?: string;
+  status?: string;
+  plan?: string;
+  /** E-mail do pagador gravado pelo webhook verificado (vínculo dono). */
+  payerEmail?: string | null;
+  /** uid que já consumiu este pagamento (null = ainda não consumido). */
+  userId?: string | null;
+  transactionId?: string | null;
+  subscriptionId?: string | null;
+  orderId?: string | null;
+}
+
+export async function findConfirmedSunizePayment(opts: { externalReference?: string | null; transactionId?: string | null; subscriptionId?: string | null; plan?: string | null }): Promise<ConfirmedPayment> {
   const sb = getServiceSupabase();
   if (!sb) return { found: false };
-  let q = sb.from("payments").select("plan,status,sunize_transaction_id,sunize_subscription_id,external_reference").eq("gateway", "sunize").in("status", ["paid", "approved"]).order("created_at", { ascending: false }).limit(1);
+  let q = sb.from("payments").select("id,plan,status,payer_email,user_id,sunize_transaction_id,sunize_subscription_id,external_reference").eq("gateway", "sunize").in("status", ["paid", "approved"]).order("created_at", { ascending: false }).limit(1);
   if (opts.externalReference) q = q.eq("external_reference", opts.externalReference);
   else if (opts.transactionId) q = q.eq("sunize_transaction_id", opts.transactionId);
   else if (opts.subscriptionId) q = q.eq("sunize_subscription_id", opts.subscriptionId);
@@ -103,16 +118,16 @@ export async function findConfirmedSunizePayment(opts: { externalReference?: str
   const { data, error } = await q;
   if (error || !data || data.length === 0) return { found: false };
   const row = data[0] as any;
-  return { found: true, status: String(row.status), plan: String(row.plan), transactionId: row.sunize_transaction_id ?? null, subscriptionId: row.sunize_subscription_id ?? null };
+  return { found: true, id: row.id ?? undefined, status: String(row.status), plan: String(row.plan), payerEmail: row.payer_email ?? null, userId: row.user_id ?? null, transactionId: row.sunize_transaction_id ?? null, subscriptionId: row.sunize_subscription_id ?? null };
 }
 
 /** Busca um pagamento Cakto já confirmado na tabela `payments` pela
  *  referência externa (?callback=) ou pelo id do pedido. Só conta como
  *  pago um registro com status "paid" (ou "approved"). */
-export async function findConfirmedCaktoPayment(opts: { externalReference?: string | null; orderId?: string | null; plan?: string | null }): Promise<{ found: boolean; status?: string; plan?: string; orderId?: string | null }> {
+export async function findConfirmedCaktoPayment(opts: { externalReference?: string | null; orderId?: string | null; plan?: string | null }): Promise<ConfirmedPayment> {
   const sb = getServiceSupabase();
   if (!sb) return { found: false };
-  let q = sb.from("payments").select("plan,status,cakto_order_id,external_reference").eq("gateway", "cakto").in("status", ["paid", "approved"]).order("created_at", { ascending: false }).limit(1);
+  let q = sb.from("payments").select("id,plan,status,payer_email,user_id,cakto_order_id,external_reference").eq("gateway", "cakto").in("status", ["paid", "approved"]).order("created_at", { ascending: false }).limit(1);
   if (opts.externalReference) q = q.eq("external_reference", opts.externalReference);
   else if (opts.orderId) q = q.eq("cakto_order_id", opts.orderId);
   else return { found: false };
@@ -120,5 +135,5 @@ export async function findConfirmedCaktoPayment(opts: { externalReference?: stri
   const { data, error } = await q;
   if (error || !data || data.length === 0) return { found: false };
   const row = data[0] as any;
-  return { found: true, status: String(row.status), plan: String(row.plan), orderId: row.cakto_order_id ?? null };
+  return { found: true, id: row.id ?? undefined, status: String(row.status), plan: String(row.plan), payerEmail: row.payer_email ?? null, userId: row.user_id ?? null, orderId: row.cakto_order_id ?? null };
 }

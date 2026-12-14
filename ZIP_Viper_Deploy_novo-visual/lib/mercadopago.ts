@@ -75,7 +75,7 @@ export async function createVitalicioPreference(opts: { email: string; baseUrl: 
   return mpFetch("/checkout/preferences", {
     method: "POST",
     body: JSON.stringify({
-      items: [{ id: "vitalicio", title: "AURORA AI — Plano Vitalício", description: "Acesso vitalício à Viper AI. Pagamento único.", quantity: 1, unit_price: plan.price, currency_id: "BRL" }],
+      items: [{ id: "vitalicio", title: "AURORA AI — Plano Vitalício", description: "Acesso vitalício à AURORA AI. Pagamento único.", quantity: 1, unit_price: plan.price, currency_id: "BRL" }],
       payer: { email: opts.email },
       external_reference: opts.externalReference,
       back_urls: {

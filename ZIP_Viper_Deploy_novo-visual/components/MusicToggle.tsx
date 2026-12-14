@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { sound, TRACKS, type TrackId } from "../lib/sound";
+import { authedFetch } from "../lib/authed-fetch";
 import {
   loadYouTubeApi,
   parseYouTubeUrl,
@@ -477,7 +478,7 @@ export default function MusicToggle() {
     setYtSearching(true);
     setYtSearchError(null);
     try {
-      const res = await fetch(`/api/youtube/search?q=${encodeURIComponent(query)}`);
+      const res = await authedFetch(`/api/youtube/search?q=${encodeURIComponent(query)}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(typeof data?.error === "string" && data.error ? data.error : "Falha na pesquisa");
       setYtResults(Array.isArray(data?.results) ? data.results : []);
@@ -504,7 +505,7 @@ export default function MusicToggle() {
         aria-label={topPlaying ? "Música tocando — abrir trilhas e YouTube" : "Música — abrir trilhas e YouTube"}
         aria-expanded={open}
         title="Música — trilhas Aurora e YouTube"
-        className={`topbar-icon-btn music-mic-btn min-h-[44px] min-w-[44px] px-2.5 shrink-0${topPlaying ? " topbar-icon-btn-on" : ""}`}
+        className={`topbar-icon-btn music-mic-btn min-h-[44px] min-w-[44px] max-sm:min-h-[40px] max-sm:min-w-[40px] max-sm:justify-center px-2.5 shrink-0${topPlaying ? " topbar-icon-btn-on" : ""}`}
       >
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="9" y="2" width="6" height="12" rx="3" />

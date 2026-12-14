@@ -34,7 +34,10 @@ const SAFE_PATH = /^[a-z0-9][a-z0-9-]{0,120}\.html$/;
 
 /** Estrito o bastante para o template do Studio (só <style> inline). */
 const CSP =
-  "default-src 'none'; style-src 'unsafe-inline'; img-src https://*.supabase.co data:; script-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+  // form-action só wa.me: o "Monte seu pedido" do cardápio envia o
+  // pedido para o WhatsApp; qualquer outro destino de form (phishing)
+  // é bloqueado pelo navegador mesmo se escapar da validação.
+  "default-src 'none'; style-src 'unsafe-inline'; img-src https://*.supabase.co data:; script-src 'none'; object-src 'none'; base-uri 'none'; form-action https://wa.me; frame-ancestors 'none'";
 
 function plain(text: string, status: number): Response {
   return new Response(text, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });

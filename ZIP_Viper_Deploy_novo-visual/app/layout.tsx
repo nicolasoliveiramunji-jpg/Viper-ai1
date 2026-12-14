@@ -15,7 +15,9 @@ export const metadata: Metadata = {
   description: "Prospecção de empresas sem site profissional e criação de sites com IA.",
   // PWA instalável: o navegador lê o manifest para oferecer "Instalar app".
   manifest: "/manifest.json",
-  metadataBase: new URL("https://viperai-tau.vercel.app"),
+  // Domínio oficial (auditoria 2026-12-14, M11/F-10): OG/canonical no
+  // aurora-ai-app, não no domínio antigo do Viper.
+  metadataBase: new URL("https://aurora-ai-app.vercel.app"),
   openGraph: {
     title: "AURORA AI — Encontre. Pontue. Venda. Publique.",
     description: "Prospecte empresas, crie sites e cardápios com IA.",

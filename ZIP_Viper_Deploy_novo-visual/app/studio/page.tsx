@@ -101,6 +101,7 @@ export default function Studio() {
   const [headline, setHeadline] = useState(""); const [about, setAbout] = useState(""); const [services, setServices] = useState("");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState("");
   const [lead, setLead] = useState<LeadRec | null>(null);
   const [siteDone, setSiteDone] = useState(false);
   const [publishing, setPublishing] = useState(false);
@@ -759,9 +760,9 @@ export default function Studio() {
                                 <span className="absolute left-2 bottom-1.5 text-[11px] font-bold" style={{ color: "#fff" }}>{info.icon} {info.label}{here.length > 1 ? ` · ${here.length} fotos` : ""}</span>
                                 <span className="absolute right-1.5 bottom-1.5 flex gap-1">
                                   <button type="button" onClick={() => setSlotPicker(place)} aria-label={`Trocar foto de ${info.label}`}
-                                    className="text-[10px] font-bold px-2 py-1 rounded-full bg-black/70 backdrop-blur" style={{ color: "#fff" }}>Trocar</button>
+                                    className="inline-flex min-h-[36px] items-center text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-black/75" style={{ color: "#fff" }}>Trocar</button>
                                   <button type="button" onClick={() => removeFromSlot(first.i)} aria-label={`Remover foto de ${info.label}`}
-                                    className="text-[10px] font-bold px-2 py-1 rounded-full bg-black/70 backdrop-blur" style={{ color: "#fff" }}>Remover</button>
+                                    className="inline-flex min-h-[36px] items-center text-[11px] font-bold px-2.5 py-1.5 rounded-full bg-black/75" style={{ color: "#fff" }}>Remover</button>
                                 </span>
                               </>
                             ) : (
@@ -793,7 +794,7 @@ export default function Studio() {
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img src={p.url} alt={p.alt} className="w-full h-full object-cover" />
                                   <button type="button" onClick={() => removeFromSlot(i)} aria-label={`Remover foto ${i + 1} de ${info.label}`}
-                                    className="absolute top-0.5 right-0.5 w-5 h-5 grid place-items-center rounded-full bg-black/70 text-[10px]" style={{ color: "#fff" }}>✕</button>
+                                    className="absolute top-0.5 right-0.5 w-7 h-7 grid place-items-center rounded-full bg-black/75 text-[11px]" style={{ color: "#fff" }}>✕</button>
                                 </span>
                               ))}
                               <button type="button" onClick={() => setSlotPicker(place)} aria-label={`Colocar uma foto em ${info.label}`}
@@ -854,18 +855,18 @@ export default function Studio() {
                         <span title={PHOTO_BADGE_TITLES[p.source]} className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-black/70" style={{ color: "#fff" }}>{PHOTO_BADGES[p.source]}</span>
                       </span>
                       <button type="button" aria-label={`Remover foto ${i + 1}`}
-                        className="absolute top-1 right-1 w-6 h-6 grid place-items-center rounded-full bg-black/70 text-xs" style={{ color: "#fff" }}
+                        className="absolute top-1 right-1 w-8 h-8 grid place-items-center rounded-full bg-black/75 text-xs" style={{ color: "#fff" }}
                         onClick={() => updatePhotos(prev => prev.filter((_, j) => j !== i))}>✕</button>
                       <figcaption className="px-1.5 py-1.5 bg-black/60 space-y-1.5">
                         <span className="flex items-center gap-1">
                           <button type="button" disabled={p.place === "hero"} onClick={() => makeHero(i)}
                             aria-label={p.place === "hero" ? "Esta já é a foto de capa" : `Tornar a foto ${i + 1} a capa do site`}
                             title="Tornar capa (primeira foto / hero)"
-                            className="text-[11px] font-bold px-1.5 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>★ Capa</button>
+                            className="inline-flex min-h-[36px] items-center text-[11px] font-bold px-2 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>★ Capa</button>
                           <button type="button" disabled={i === 0} onClick={() => movePhoto(i, -1)} aria-label={`Mover foto ${i + 1} para antes`}
-                            className="text-[11px] px-1.5 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>↑</button>
+                            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center text-[11px] px-2 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>↑</button>
                           <button type="button" disabled={i === photos.length - 1} onClick={() => movePhoto(i, 1)} aria-label={`Mover foto ${i + 1} para depois`}
-                            className="text-[11px] px-1.5 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>↓</button>
+                            className="inline-flex min-h-[36px] min-w-[36px] items-center justify-center text-[11px] px-2 py-1 rounded-md bg-white/10 disabled:opacity-40" style={{ color: "#fff" }}>↓</button>
                           <label className="ml-auto flex items-center gap-1 text-[10px]" style={{ color: "#d4d4d8" }}>
                             Corte
                             <select value={p.focus ?? "center"} onChange={e => setPhotoFocus(i, e.target.value as PhotoFocus)}
@@ -949,7 +950,7 @@ export default function Studio() {
                     <p className="hint w-full">Preencha o WhatsApp da empresa na Etapa 1 para enviar direto — ou copie a mensagem:</p>
                   )}
                   <button type="button" className="btn-ghost hover-lift flex-1"
-                    onClick={() => { navigator.clipboard?.writeText(askMessage); setAskCopied(true); setTimeout(() => setAskCopied(false), 1800); }}>
+                    onClick={async () => { try { await navigator.clipboard.writeText(askMessage); setAskCopied(true); setTimeout(() => setAskCopied(false), 1800); } catch { setCopyError("Não consegui copiar automaticamente — selecione o texto acima e copie manualmente."); } }}>
                     {askCopied ? "✓ Copiado" : "Copiar mensagem"}
                   </button>
                 </div>
@@ -1209,8 +1210,9 @@ export default function Studio() {
           <span className="badge badge-green ml-auto shrink-0 hidden sm:inline-flex">Pronta para enviar</span>
         </div>
         <p className="text-sm rounded-xl bg-black/40 border border-white/5 border-l-2 p-3.5 leading-relaxed" style={{ borderLeftColor: "#22d3ee" }}>{proposal}</p>
+        {copyError && <p role="alert" className="text-sm text-red-300 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2">{copyError}</p>}
         <div className="flex flex-wrap gap-2 no-print">
-          <button type="button" className="btn hover-lift w-full sm:w-auto" onClick={() => { navigator.clipboard?.writeText(proposal); setCopied(true); setTimeout(() => setCopied(false), 1800); }}>{copied ? "✓ Copiado" : "Copiar texto"}</button>
+          <button type="button" className="btn hover-lift w-full sm:w-auto" onClick={async () => { try { await navigator.clipboard.writeText(proposal); setCopied(true); setCopyError(""); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); setCopyError("Não consegui copiar automaticamente — selecione o texto da proposta e copie manualmente."); } }}>{copied ? "✓ Copiado" : "Copiar texto"}</button>
           <button type="button" className="btn-ghost hover-lift w-full sm:w-auto" onClick={() => window.print()}>🖨 Imprimir proposta (PDF)</button>
         </div>
         <style>{`@media print { body * { visibility: hidden !important; } .proposal-print-area, .proposal-print-area * { visibility: visible !important; } .proposal-print-area { position: absolute !important; top: 0; left: 0; width: 100%; background: #fff !important; color: #111 !important; border-color: #ccc !important; box-shadow: none !important; } .proposal-print-area p { background: #fff !important; color: #111 !important; border-color: #ccc !important; } .no-print { display: none !important; } .space-y-5 > :not(.proposal-print-area) { display: none !important; } }`}</style>
@@ -1241,7 +1243,7 @@ export default function Studio() {
                       className="relative h-16 rounded-lg overflow-hidden border border-white/15 hover:border-cyan-300 transition disabled:opacity-40 cursor-pointer">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={p.url} alt={p.alt} className="w-full h-full object-cover" />
-                      <span className="absolute inset-x-0 bottom-0 text-[8px] font-bold bg-black/65 py-0.5 truncate px-1" style={{ color: "#fff" }}>{photoPlaceInfo(p.place).short}</span>
+                      <span className="absolute inset-x-0 bottom-0 text-[9px] font-bold bg-black/70 py-0.5 truncate px-1" style={{ color: "#fff" }}>{photoPlaceInfo(p.place).short}</span>
                     </button>
                   ))}
                 </div>

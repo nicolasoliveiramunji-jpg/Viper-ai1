@@ -46,6 +46,7 @@
 //     repassa). Sem ?callback=, o plano é identificado pelo produto
 //     ou, em último caso, pelo valor único do plano.
 import { PLANS, type PlanId } from "./plans";
+import { randomToken } from "./server-random";
 
 const SUNIZE_API = "https://api.sunize.com.br/v2";
 const SUNIZE_PAY_HOST = "pay.sunize.com.br";
@@ -137,7 +138,7 @@ export function getBaseUrl(req: Request): string {
  *  (external_id) e no redirect pós-pagamento — é o que liga a compra
  *  ao plano. */
 export function makeExternalReference(planId: PlanId): string {
-  const rand = Math.random().toString(36).slice(2, 10);
+  const rand = randomToken();
   return `viper-sunize:${planId}:${Date.now()}:${rand}`;
 }
 export function planFromExternalReference(ref: unknown): PlanId | "" {

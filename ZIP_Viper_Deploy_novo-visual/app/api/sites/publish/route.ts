@@ -21,6 +21,7 @@ import { getSupabase } from "../../../../lib/supabase";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { forbiddenHtmlReason, isUuid, SITES_BUCKET, SITES_NOT_CONFIGURED_MSG, slugifySiteName } from "../../../../lib/sites";
 import { rewriteWhatsAppLinks } from "../../../../lib/stats";
+import { randomPathSuffix } from "../../../../lib/server-random";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -162,7 +163,7 @@ export async function POST(req: Request) {
   }
 
   const stamp = Date.now().toString(36);
-  const rand = Math.random().toString(36).slice(2, 8);
+  const rand = randomPathSuffix();
   const path = `${slugifySiteName(name)}-${stamp}-${rand}.html`;
 
   // AURORA Analytics: links wa.me viram /api/stats/wa?slug=<path>&to=…

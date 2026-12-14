@@ -104,6 +104,14 @@ export async function fetchWebsiteHtml(url: string): Promise<string> {
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
       throw new Error("URL do site inválida (só http/https)");
     }
+    // Porta não-padrão bloqueada (auditoria 2026-12-14, M3): site de
+    // empresa roda em 80/443; :2379/:8080 etc. é superfície interna.
+    if (parsed.port && parsed.port !== "80" && parsed.port !== "443") {
+      throw new Error("URL do site com porta não-padrão — verificação recusada");
+    }
+    if (parsed.username || parsed.password) {
+      throw new Error("URL do site com credenciais embutidas — verificação recusada");
+    }
     let addresses: dns.LookupAddress[];
     try {
       addresses = await dns.promises.lookup(parsed.hostname, { all: true });
@@ -125,7 +133,7 @@ export async function fetchWebsiteHtml(url: string): Promise<string> {
         signal: ctrl.signal,
         redirect: "manual",
         headers: {
-          "User-Agent": "ViperAI/1.0 (verificacao de site; contato: nicolasoliveiramunji@gmail.com)",
+          "User-Agent": "AuroraAI/1.0 (verificacao de site; contato: nicolasoliveiramunji@gmail.com)",
           Accept: "text/html,application/xhtml+xml",
         },
       });

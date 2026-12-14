@@ -1,17 +1,20 @@
 // /api/groups/save — diretório de grupos salvos (tabela `saved_groups`).
 // GET lista (mais recentes primeiro); POST salva (sem duplicar pelo
 // link); PATCH muda quente/frio e observações; DELETE remove.
-// Usa o service_role no servidor (lib/supabase-server) — a tabela não
-// tem coluna user_id (contrato fixo), então o RLS não separa por conta:
-// o diretório é da conta logada que usa o app. Leitura/escrita exigem
-// sessão válida (Bearer) — sem token, 401. Se a tabela ainda não existe,
+// Usa o service_role no servidor (lib/supabase-server).
+// SEGURANÇA (auditoria 2026-12-14, A3): exige usuário APROVADO
+// (requireApprovedUser — pendente/bloqueado não lê nem vandaliza o
+// diretório) e PATCH/DELETE só no grupo de quem criou (coluna user_id,
+// migration aurora-final-reform) ou pelo dono da plataforma. Grupo
+// antigo sem user_id (legado) só o dono edita/apaga. Se a coluna ainda
+// não existir, o insert cai para o formato antigo e PATCH/DELETE
+// ficam só com o dono até a migration rodar. Se a tabela ainda não existe,
 // devolve { tableMissing: true } e o cliente cai para o localStorage
 // (chave viper_saved_groups) sem quebrar a página. Nada é inventado:
 // o link tem que ser um convite real (chat.whatsapp.com, t.me,
 // facebook.com/groups) e o nicho tem que estar na lista dos 78.
 import { NextResponse } from "next/server";
-import { createClient } from "@supabase/supabase-js";
-import { getServiceSupabase } from "../../../../lib/supabase-server";
+import { requireApprovedUser, type ApprovedUser } from "../../../../lib/server-auth";
 import { ALL_NICHES } from "../../../../lib/niches";
 import {
   LOCAL_OPTIONS,
@@ -28,22 +31,50 @@ export const runtime = "nodejs";
 const PLATFORMS: GroupPlatform[] = ["WhatsApp", "Telegram", "Facebook"];
 const SELECT = "id,platform,name,niche,city,neighborhood,invite_url,hot_cold,notes,created_at";
 
-/** Valida o Bearer da sessão; devolve o id do usuário ou null. */
-async function authedUserId(req: Request): Promise<string | null> {
-  const auth = req.headers.get("authorization") ?? "";
-  const token = auth.startsWith("Bearer ") ? auth.slice(7) : "";
-  if (!token) return null;
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anon) return null;
-  try {
-    const sb = createClient(url, anon);
-    const { data, error } = await sb.auth.getUser(token);
-    if (error || !data?.user) return null;
-    return data.user.id;
-  } catch {
-    return null;
+/** Erro genérico: nunca vaza error.message cru do Postgres (A3). */
+function genericError(context: string, e: { message?: string } | null) {
+  console.error(`[groups/save] ${context}`, { message: e?.message ?? "erro" });
+  return NextResponse.json({ ok: false, error: "Não foi possível concluir agora. Tente de novo." }, { status: 500 });
+}
+
+function isMissingUserIdColumn(e: { code?: string; message?: string } | null): boolean {
+  if (!e) return false;
+  const msg = String(e.message ?? "");
+  return e.code === "42703" || e.code === "PGRST204" || /user_id/.test(msg) && /column|schema cache/i.test(msg);
+}
+
+/**
+ * Dono do registro: busca o grupo e diz se quem chama pode mexer nele.
+ * Sem a coluna user_id (migration pendente) ou grupo legado sem dono,
+ * só o dono da plataforma pode. Devolve "missing" se não existe.
+ */
+async function canModifyGroup(
+  user: ApprovedUser,
+  id: string,
+): Promise<"ok" | "missing" | "forbidden" | "tableMissing"> {
+  const { data, error } = await user.sb
+    .from("saved_groups")
+    .select("id,user_id")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) {
+    if (isTableMissing(error)) return "tableMissing";
+    if (isMissingUserIdColumn(error)) {
+      const { data: legacy, error: legacyErr } = await user.sb
+        .from("saved_groups")
+        .select("id")
+        .eq("id", id)
+        .maybeSingle();
+      if (legacyErr) return isTableMissing(legacyErr) ? "tableMissing" : "missing";
+      if (!legacy) return "missing";
+      return user.isOwner ? "ok" : "forbidden";
+    }
+    return "missing";
   }
+  if (!data) return "missing";
+  const ownerId = (data as { user_id?: string | null }).user_id ?? null;
+  if (user.isOwner) return "ok";
+  return ownerId === user.uid ? "ok" : "forbidden";
 }
 
 function isTableMissing(e: { code?: string; message?: string } | null): boolean {
@@ -63,26 +94,25 @@ function tableMissingRes() {
   );
 }
 
-const needAuth = () => NextResponse.json({ ok: false, error: "Faça login para salvar grupos." }, { status: 401 });
-const needService = () =>
-  NextResponse.json({ ok: false, error: "Supabase não configurado no servidor." }, { status: 503 });
+const forbiddenRes = () =>
+  NextResponse.json({ ok: false, error: "Esse grupo foi salvo por outra conta — só quem salvou (ou o dono) pode editar ou remover." }, { status: 403 });
 
 export async function GET(req: Request) {
-  if (!(await authedUserId(req))) return needAuth();
-  const sb = getServiceSupabase();
-  if (!sb) return needService();
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  const sb = auth.user.sb;
   const { data, error } = await sb.from("saved_groups").select(SELECT).order("created_at", { ascending: false }).limit(200);
   if (error) {
     if (isTableMissing(error)) return tableMissingRes();
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return genericError("listagem falhou", error);
   }
   return NextResponse.json({ ok: true, groups: data ?? [] });
 }
 
 export async function POST(req: Request) {
-  if (!(await authedUserId(req))) return needAuth();
-  const sb = getServiceSupabase();
-  if (!sb) return needService();
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  const sb = auth.user.sb;
   const body = await req.json().catch(() => ({}));
   const platform = String(body?.platform ?? "").trim() as GroupPlatform;
   const name = String(body?.name ?? "").trim().slice(0, 120);
@@ -134,29 +164,32 @@ export async function POST(req: Request) {
   const dup = await sb.from("saved_groups").select("id").eq("invite_url", inviteUrl).limit(1);
   if (dup.error) {
     if (isTableMissing(dup.error)) return tableMissingRes();
-    return NextResponse.json({ ok: false, error: dup.error.message }, { status: 500 });
+    return genericError("checagem de duplicado falhou", dup.error);
   }
   if (dup.data && dup.data.length > 0) {
     const { data } = await sb.from("saved_groups").select(SELECT).eq("id", (dup.data[0] as { id: string }).id).single();
     return NextResponse.json({ ok: true, status: "exists", group: data ?? null });
   }
 
-  const { data, error } = await sb
-    .from("saved_groups")
-    .insert({ platform, name, niche, city, neighborhood: neighborhood || "Não informado", invite_url: inviteUrl, hot_cold: hotCold, notes })
-    .select(SELECT)
-    .single();
+  const row = { platform, name, niche, city, neighborhood: neighborhood || "Não informado", invite_url: inviteUrl, hot_cold: hotCold, notes };
+  // Carimba o dono (user_id) p/ PATCH/DELETE serem só de quem salvou.
+  // Sem a coluna (migration pendente), insere no formato antigo.
+  let inserted = await sb.from("saved_groups").insert({ ...row, user_id: auth.user.uid }).select(SELECT).single();
+  if (inserted.error && isMissingUserIdColumn(inserted.error)) {
+    inserted = await sb.from("saved_groups").insert(row).select(SELECT).single();
+  }
+  const { data, error } = inserted;
   if (error) {
     if (isTableMissing(error)) return tableMissingRes();
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return genericError("insert falhou", error);
   }
   return NextResponse.json({ ok: true, status: "created", group: data });
 }
 
 export async function PATCH(req: Request) {
-  if (!(await authedUserId(req))) return needAuth();
-  const sb = getServiceSupabase();
-  if (!sb) return needService();
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  const sb = auth.user.sb;
   const body = await req.json().catch(() => ({}));
   const id = String(body?.id ?? "").trim();
   if (!id) return NextResponse.json({ ok: false, error: "Id do grupo não informado." }, { status: 400 });
@@ -172,24 +205,32 @@ export async function PATCH(req: Request) {
   if (Object.keys(patch).length === 0) {
     return NextResponse.json({ ok: false, error: "Nada para atualizar." }, { status: 400 });
   }
+  const perm = await canModifyGroup(auth.user, id);
+  if (perm === "tableMissing") return tableMissingRes();
+  if (perm === "missing") return NextResponse.json({ ok: false, error: "Grupo não encontrado." }, { status: 404 });
+  if (perm === "forbidden") return forbiddenRes();
   const { data, error } = await sb.from("saved_groups").update(patch).eq("id", id).select(SELECT).single();
   if (error) {
     if (isTableMissing(error)) return tableMissingRes();
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return genericError("update falhou", error);
   }
   return NextResponse.json({ ok: true, group: data });
 }
 
 export async function DELETE(req: Request) {
-  if (!(await authedUserId(req))) return needAuth();
-  const sb = getServiceSupabase();
-  if (!sb) return needService();
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
+  const sb = auth.user.sb;
   const id = new URL(req.url).searchParams.get("id")?.trim() ?? "";
   if (!id) return NextResponse.json({ ok: false, error: "Id do grupo não informado." }, { status: 400 });
+  const perm = await canModifyGroup(auth.user, id);
+  if (perm === "tableMissing") return tableMissingRes();
+  if (perm === "missing") return NextResponse.json({ ok: false, error: "Grupo não encontrado." }, { status: 404 });
+  if (perm === "forbidden") return forbiddenRes();
   const { error } = await sb.from("saved_groups").delete().eq("id", id);
   if (error) {
     if (isTableMissing(error)) return tableMissingRes();
-    return NextResponse.json({ ok: false, error: error.message }, { status: 500 });
+    return genericError("delete falhou", error);
   }
   return NextResponse.json({ ok: true });
 }

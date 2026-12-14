@@ -8,6 +8,7 @@ import { NextResponse } from "next/server";
 import { getSupabase } from "../../../../lib/supabase";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { SHOP_BUCKET, SHOP_NOT_CONFIGURED_MSG } from "../../../../lib/shop";
+import { randomPathSuffix } from "../../../../lib/server-random";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
   if (profile.status !== "active" || !planActive) {
     return NextResponse.json({ error: "Sua conta precisa estar aprovada e com plano ativo." }, { status: 403 });
   }
-  const path = `uploads/${uid}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const path = `uploads/${uid}/${Date.now().toString(36)}-${randomPathSuffix()}.${ext}`;
   const { data, error } = await sb.storage.from(SHOP_BUCKET).createSignedUploadUrl(path);
   if (error || !data) {
     console.error("[shop/upload-url] falhou", { message: error?.message });

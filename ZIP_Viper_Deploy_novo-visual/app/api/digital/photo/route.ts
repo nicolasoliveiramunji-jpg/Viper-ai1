@@ -6,6 +6,8 @@
 import { NextResponse } from "next/server";
 import { requireApprovedUser } from "../../../../lib/server-auth";
 import { SITES_BUCKET } from "../../../../lib/sites";
+import { extForImageType, sniffImage } from "../../../../lib/image-sniff";
+import { randomPathSuffix } from "../../../../lib/server-random";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -42,9 +44,12 @@ export async function POST(req: Request) {
   if (!isOwner && rateLimited(uid)) {
     return NextResponse.json({ error: "Você já usou o limite de fotos por hoje. Tente de novo amanhã." }, { status: 429 });
   }
-  const ext = m[1].includes("png") ? "png" : m[1].includes("webp") ? "webp" : "jpg";
-  const path = `menus/${uid}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}.${ext}`;
-  const { error } = await sb.storage.from(SITES_BUCKET).upload(path, bytes, { contentType: m[1], upsert: false });
+  // Magic bytes (M4): tipo detectado manda, não o declarado.
+  const contentType = sniffImage(bytes);
+  if (!contentType) return NextResponse.json({ error: "Envie uma imagem JPG, PNG ou WebP de verdade." }, { status: 400 });
+  const ext = extForImageType(contentType);
+  const path = `menus/${uid}/${Date.now().toString(36)}-${randomPathSuffix()}.${ext}`;
+  const { error } = await sb.storage.from(SITES_BUCKET).upload(path, bytes, { contentType, upsert: false });
   if (error) {
     console.error("[digital/photo] upload falhou", { message: error.message });
     return NextResponse.json({ error: "Não foi possível subir a foto agora. Tente de novo em instantes." }, { status: 502 });

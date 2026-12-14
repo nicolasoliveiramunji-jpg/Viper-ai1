@@ -41,6 +41,8 @@ import zlib from "node:zlib";
 import { getSupabase } from "../../../../lib/supabase";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { SITES_BUCKET } from "../../../../lib/sites";
+import { sniffImage } from "../../../../lib/image-sniff";
+import { randomPathSuffix } from "../../../../lib/server-random";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -252,7 +254,7 @@ function clientIp(req: Request): string {
   const first = (req.headers.get("x-forwarded-for") ?? "").split(",")[0]?.trim();
   return first || req.headers.get("x-real-ip")?.trim() || "unknown";
 }
-const rand = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+const rand = () => randomPathSuffix(8) + Date.now().toString(36);
 function publicUrl(path: string): string {
   const base = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/$/, "");
   return `${base}/storage/v1/object/public/${SITES_BUCKET}/${path}`;
@@ -264,15 +266,8 @@ function extFor(contentType: string): string {
   return "jpg";
 }
 
-// ---------- Assinatura de imagem (magic bytes) ----------
-// Content-type sozinho é forjável; a foto só entra se os bytes forem
-// mesmo JPEG/PNG/WebP.
-function sniffImage(buf: Buffer): "image/jpeg" | "image/png" | "image/webp" | null {
-  if (buf.length >= 3 && buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "image/jpeg";
-  if (buf.length >= 8 && buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))) return "image/png";
-  if (buf.length >= 12 && buf.toString("ascii", 0, 4) === "RIFF" && buf.toString("ascii", 8, 12) === "WEBP") return "image/webp";
-  return null;
-}
+// Assinatura de imagem (magic bytes): lib/image-sniff.ts — fonte única
+// compartilhada com avatar e foto do cardápio (M4).
 
 // ---------- SSRF guard + fetch seguro (mode "link") ----------
 // IP privado, reservado, loopback, link-local (inclui o metadata

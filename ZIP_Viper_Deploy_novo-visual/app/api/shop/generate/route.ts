@@ -26,6 +26,7 @@ import {
   SHOP_VIDEO_TTL_DAYS,
 } from "../../../../lib/shop";
 import { renderShopVideo, ShopVideoError } from "../../../../lib/shop-video";
+import { randomPathSuffix } from "../../../../lib/server-random";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -274,7 +275,7 @@ export async function POST(req: Request) {
   if (ownVideoPath) await sb.storage.from(SHOP_BUCKET).remove([ownVideoPath]).catch(() => null);
 
   const stamp = Date.now().toString(36);
-  const rand = Math.random().toString(36).slice(2, 8);
+  const rand = randomPathSuffix();
   const videoPath = `${uid}/${stamp}-${rand}.mp4`;
   const { error: uploadError } = await sb.storage.from(SHOP_BUCKET).upload(videoPath, rendered.mp4, {
     contentType: "video/mp4",

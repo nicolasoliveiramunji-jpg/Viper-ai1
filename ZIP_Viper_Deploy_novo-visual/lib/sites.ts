@@ -27,7 +27,30 @@ export const FORBIDDEN_HTML: [RegExp, string][] = [
   [/\son\w+\s*=/i, "manipuladores de evento (onclick, onload, …)"],
   [/javascript\s*:/i, "links javascript:"],
   [/<meta[^>]*http-equiv\s*=\s*["']?refresh/i, "redirecionamento automático (meta refresh)"],
+  // Phishing no domínio confiável (auditoria 2026-12-14, M2): sem
+  // <base> (reescreve links relativos), sem <object>/<embed>/<math>
+  // (conteúdo embutido) e sem animação SMIL (<animate>/<set> pode
+  // trocar href/atributos sem script). <svg> de ícone continua
+  // liberado — os templates usam —, mas sem <a> dentro dele.
+  [/<\s*base[\s>]/i, "tag <base>"],
+  [/<\s*object[\s>]/i, "conteúdo embutido (<object>)"],
+  [/<\s*embed[\s>]/i, "conteúdo embutido (<embed>)"],
+  [/<\s*math[\s>]/i, "conteúdo embutido (<math>)"],
+  [/<\s*(?:animate|set)[\s>]/i, "animação SMIL (<animate>/<set>)"],
+  [/<\s*foreignObject[\s>]/i, "conteúdo embutido (<foreignObject>)"],
 ];
+
+/**
+ * Único <form> permitido no HTML publicado: o "Monte seu pedido" do
+ * cardápio digital (lib/menu.ts) — GET para https://wa.me/<número>,
+ * que só abre o WhatsApp com o texto do pedido. Qualquer outro form
+ * (action externa, POST, sem action) é phishing em potencial: pede
+ * senha/Pix no domínio aurora-ai-app.vercel.app. O CSP da rota
+ * publicada espelha isto com form-action https://wa.me.
+ */
+const ALLOWED_FORM_RE =
+  /<\s*form\b[^>]*\bmethod\s*=\s*["']?get["']?[^>]*\baction\s*=\s*["']https:\/\/wa\.me\/[0-9]{8,15}["'][^>]*>/gi;
+const ANY_FORM_RE = /<\s*form[\s>]/i;
 
 /**
  * Devolve o rótulo do primeiro trecho proibido encontrado no HTML, ou
@@ -37,6 +60,16 @@ export const FORBIDDEN_HTML: [RegExp, string][] = [
 export function forbiddenHtmlReason(html: string): string | null {
   for (const [re, label] of FORBIDDEN_HTML) {
     if (re.test(html)) return label;
+  }
+  // Form: remove os permitidos (pedido do cardápio → wa.me) e recusa
+  // se sobrar qualquer outro <form>.
+  if (ANY_FORM_RE.test(html.replace(ALLOWED_FORM_RE, ""))) {
+    return "formulários (<form>) — só o pedido do cardápio para o WhatsApp é permitido";
+  }
+  // <a> dentro de <svg> vira link clicável disfarçado de ícone.
+  const svgBlocks = html.match(/<\s*svg[\s\S]*?<\/\s*svg\s*>/gi) ?? [];
+  if (svgBlocks.some((block) => /<\s*a[\s>]/i.test(block))) {
+    return "links dentro de <svg>";
   }
   return null;
 }

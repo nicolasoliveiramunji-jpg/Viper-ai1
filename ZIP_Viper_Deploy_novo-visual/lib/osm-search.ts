@@ -3,7 +3,7 @@
 import type { OsmTagQuery } from "./osm-tags";
 import type { Lead } from "./score";
 
-export const OSM_USER_AGENT = "ViperAI/1.0 (contact: nicolasoliveiramunji@gmail.com)";
+export const OSM_USER_AGENT = "AuroraAI/1.0 (contact: nicolasoliveiramunji@gmail.com)";
 export const OVERPASS_INSTANCES = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.kumi.systems/api/interpreter",

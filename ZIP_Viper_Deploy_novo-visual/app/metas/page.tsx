@@ -4,10 +4,11 @@ import PageHeader from "../../components/ui/PageHeader";
 import ProgressRing from "../../components/ui/ProgressRing";
 import EmptyState, { ErrorBox, SkeletonList } from "../../components/ui/EmptyState";
 import Toast from "../../components/Toast";
+import ConfirmModal from "../../components/ui/ConfirmModal";
 import { useToastState } from "../../components/ui/useToastState";
 import { useLoad } from "../../lib/use-load";
 import { addGoal, listGoals, listSales, removeGoal, updateGoal, type Goal, type Period } from "../../lib/data";
-import { brl, fmtDateBr, totals, type Sale } from "../../lib/stats";
+import { brl, fmtDateBr, parseAmountBRL, totals, type Sale } from "../../lib/stats";
 
 const RINGS: [Period, string][] = [["Dia", "Meta do Dia"], ["Semana", "Meta Semanal"], ["Mês", "Meta Mensal"]];
 
@@ -17,6 +18,7 @@ export default function Metas() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [name, setName] = useState(""); const [value, setValue] = useState(""); const [period, setPeriod] = useState<Period>("Dia"); const [deadline, setDeadline] = useState("");
   const [busy, setBusy] = useState(false); const [formErr, setFormErr] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState<Goal | null>(null);
   const form = useRef<HTMLDivElement>(null);
   const t = useToastState();
   const tot = totals(data.sales);
@@ -38,7 +40,9 @@ export default function Metas() {
     setTimeout(() => form.current?.scrollIntoView({ behavior: "smooth", block: "center" }), 60); // rola DENTRO do painel, sem trocar de página
   }
   async function add() {
-    const v = parseFloat(value.replace(",", "."));
+    // Parser BRL da Central: "1.000,00" = 1000 e "5.000" = 5000
+    // (o parseFloat antigo salvava R$ 1 e R$ 5 — F-05).
+    const v = parseAmountBRL(value);
     if (!name.trim()) return setFormErr("Dê um nome para a meta.");
     if (!(v > 0)) return setFormErr("Informe um valor maior que zero.");
     setBusy(true); setFormErr("");
@@ -67,7 +71,7 @@ export default function Metas() {
             <span className="hint">O progresso é calculado das vendas registradas.</span>
           </div>
           <label className="font-medium">Nome<input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Vender 5 sites" /></label>
-          <label className="font-medium">Valor (R$)<input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} placeholder="5000" /></label>
+          <label className="font-medium">Valor (R$)<input inputMode="decimal" value={value} onChange={e => setValue(e.target.value)} placeholder="Ex.: 5.000,00" /></label>
           <label className="font-medium">Período<select value={period} onChange={e => setPeriod(e.target.value as Period)}><option value="Dia">Dia</option><option value="Semana">Semana</option><option value="Mês">Mês</option></select></label>
           <label className="font-medium">Prazo (opcional)<input type="date" value={deadline} onChange={e => setDeadline(e.target.value)} /></label>
           {formErr && <p role="alert" className="text-sm text-red-300 sm:col-span-2 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2 flex items-start gap-2"><span aria-hidden="true" className="font-bold shrink-0">!</span><span>{formErr}</span></p>}
@@ -77,7 +81,7 @@ export default function Metas() {
 
       {loading && !data.goals.length && !data.sales.length ? <SkeletonList rows={2} /> : error ? <ErrorBox message={error} onRetry={reload} /> : (<>
         <section className="grid grid-cols-1 md:grid-cols-3 gap-3 sm:gap-4 fade-up" aria-label="Metas do dia, da semana e do mês">
-          {RINGS.map(([p, title], i) => { const g = ringGoal(p); return <div key={p} className="animate-rise min-w-0" style={{ animationDelay: `${i * 70}ms` }}><ProgressRing title={g?.name ?? title} period={p === "Dia" ? "Hoje" : p === "Semana" ? "Últimos 7 dias" : "Este mês"} target={g?.value} done={done(p)} onSetGoal={() => openForm(p, title, g)} onRemove={g ? () => remove(g) : undefined} /></div>; })}
+          {RINGS.map(([p, title], i) => { const g = ringGoal(p); return <div key={p} className="animate-rise min-w-0" style={{ animationDelay: `${i * 70}ms` }}><ProgressRing title={g?.name ?? title} period={p === "Dia" ? "Hoje" : p === "Semana" ? "Últimos 7 dias" : "Este mês"} target={g?.value} done={done(p)} onSetGoal={() => openForm(p, title, g)} onRemove={g ? () => setConfirmDelete(g) : undefined} /></div>; })}
         </section>
         {(() => {
           const defined = RINGS.map(([p]) => ringGoal(p)).filter((g): g is Goal => !!g && g.value > 0);
@@ -118,9 +122,18 @@ export default function Metas() {
                 <div className="flex flex-wrap items-center gap-2 mt-2"><span className="badge badge-gray">{g.period}</span>{g.deadline ? <span className="hint">até {fmtDateBr(g.deadline)}</span> : null}{pct >= 100 && <span className="badge badge-green">Meta batida!</span>}</div>
                 <div className="funnel-track h-2 mt-4"><span className="funnel-seg" style={{ width: `${pct}%`, background: "linear-gradient(90deg,#22d3ee,#2563eb,#a855f7)" }} /></div>
                 <div className="flex justify-between items-baseline gap-2 text-sm mt-2.5"><span className="text-zinc-400">Faturado <b className="mono text-zinc-100">{brl(d)}</b></span><b className="mono text-cyan-400">{pct}%</b></div>
-                {g.id && <><div className="divider" aria-hidden="true" /><button type="button" onClick={() => remove(g)} className="btn-danger text-xs rounded-lg px-3.5 py-2 transition-colors">Remover</button></>}</article>); })}</div>)}
+                {g.id && <><div className="divider" aria-hidden="true" /><button type="button" onClick={() => setConfirmDelete(g)} className="btn-danger text-xs rounded-lg px-3.5 py-2 transition-colors">Remover</button></>}</article>); })}</div>)}
         </section>
       </>)}
+      {confirmDelete && (
+        <ConfirmModal
+          title="Remover esta meta?"
+          message={`A meta “${confirmDelete.name}” (${brl(confirmDelete.value)} · ${confirmDelete.period}) será apagada, sem desfazer. As vendas registradas não são afetadas.`}
+          confirmLabel="Remover meta"
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={() => { const g = confirmDelete; setConfirmDelete(null); void remove(g); }}
+        />
+      )}
       <Toast toast={t.toast} onClose={t.close} />
     </div>
   );

@@ -18,6 +18,8 @@ import {
   FALLBACK_CITIES, FALLBACK_COUNTRIES, FALLBACK_STATES,
   type GeoCity, type GeoCountry, type GeoState,
 } from "../../../lib/geo-fallback";
+import { requireApprovedUser } from "../../../lib/server-auth";
+import { clientIp, rateLimited } from "../../../lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -57,10 +59,22 @@ async function loadJson<T>(path: string, timeoutMs: number): Promise<T> {
 
 const json = (body: unknown, source: "dr5hn" | "fallback") =>
   NextResponse.json(body, {
-    headers: { "Cache-Control": source === "dr5hn" ? "public, max-age=86400" : "public, max-age=300" },
+    // private: resposta autenticada não vai para cache compartilhado.
+    headers: { "Cache-Control": source === "dr5hn" ? "private, max-age=86400" : "private, max-age=300" },
   });
 
 export async function GET(req: Request) {
+  // Auth + rate-limit (auditoria 2026-12-14, F-04): arquivos grandes
+  // da base mundial são baixados/filtrados no servidor — só para
+  // usuário aprovado, nunca proxy público.
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (
+    rateLimited(`geo:user:${auth.user.uid}`, 120, 60 * 60 * 1000) ||
+    rateLimited(`geo:ip:${clientIp(req)}`, 240, 60 * 60 * 1000)
+  ) {
+    return NextResponse.json({ error: "Muitas consultas em pouco tempo. Aguarde um pouco e tente de novo." }, { status: 429 });
+  }
   const params = new URL(req.url).searchParams;
   const type = params.get("type") ?? "";
   const country = (params.get("country") ?? "").toUpperCase();

@@ -8,6 +8,8 @@
 // duration, thumbnail }] }. Se tudo falhar, 502 com erro amigável.
 import { NextResponse } from "next/server";
 import type { YouTubeSearchResult } from "../../../../lib/youtube";
+import { requireApprovedUser } from "../../../../lib/server-auth";
+import { clientIp, rateLimited } from "../../../../lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -129,7 +131,18 @@ async function searchPiped(q: string): Promise<YouTubeSearchResult[]> {
 }
 
 export async function GET(req: Request) {
-  const q = new URL(req.url).searchParams.get("q")?.trim() ?? "";
+  // Auth + rate-limit (auditoria 2026-12-14, A2/F-04): a busca queima
+  // quota diária da YouTube Data API — sem login, um script derruba a
+  // música de todo mundo.
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ results: [], error: auth.error }, { status: auth.status });
+  if (
+    rateLimited(`youtube:user:${auth.user.uid}`, 60, 60 * 60 * 1000) ||
+    rateLimited(`youtube:ip:${clientIp(req)}`, 120, 60 * 60 * 1000)
+  ) {
+    return NextResponse.json({ results: [], error: "Muitas pesquisas em pouco tempo. Aguarde um pouco e tente de novo." }, { status: 429 });
+  }
+  const q = new URL(req.url).searchParams.get("q")?.trim().slice(0, 120) ?? "";
   if (q.length < 2) {
     return NextResponse.json(
       { results: [], error: "Digite pelo menos 2 letras pra pesquisar." },

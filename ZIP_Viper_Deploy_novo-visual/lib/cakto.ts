@@ -26,6 +26,7 @@
 //     nosso site só manda o cliente para o link do plano e recebe de
 //     volta o ?callback= com a referência externa.
 import { PLANS, type PlanId } from "./plans";
+import { randomToken } from "./server-random";
 
 const CAKTO_API = "https://api.cakto.com.br/public_api";
 const CAKTO_PAY_HOST = "pay.cakto.com.br";
@@ -90,7 +91,7 @@ export function getBaseUrl(req: Request): string {
  *  Vai no ?callback= do link do checkout e volta no webhook (data.callback)
  *  e no redirect pós-pagamento — é o que liga a compra ao plano. */
 export function makeExternalReference(planId: PlanId): string {
-  const rand = Math.random().toString(36).slice(2, 10);
+  const rand = randomToken();
   return `viper-cakto:${planId}:${Date.now()}:${rand}`;
 }
 export function planFromExternalReference(ref: unknown): PlanId | "" {

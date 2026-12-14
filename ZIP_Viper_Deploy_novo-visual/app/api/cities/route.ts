@@ -8,6 +8,8 @@
 // avisa, nunca inventa cidade.
 import { NextResponse } from "next/server";
 import { CITIES_BY_UF, UFS } from "../../../lib/groups";
+import { requireApprovedUser } from "../../../lib/server-auth";
+import { clientIp, rateLimited } from "../../../lib/rate-limit";
 
 export const runtime = "nodejs";
 
@@ -15,6 +17,17 @@ const cache = new Map<string, { cities: string[]; at: number }>();
 const TTL_MS = 24 * 60 * 60 * 1000;
 
 export async function GET(req: Request) {
+  // Auth + rate-limit (auditoria 2026-12-14, F-04): lista interna do
+  // Hunter, só para usuário aprovado. Cache-Control vira private —
+  // resposta autenticada não vai para cache compartilhado.
+  const auth = await requireApprovedUser(req);
+  if ("error" in auth) return NextResponse.json({ error: auth.error }, { status: auth.status });
+  if (
+    rateLimited(`cities:user:${auth.user.uid}`, 120, 60 * 60 * 1000) ||
+    rateLimited(`cities:ip:${clientIp(req)}`, 240, 60 * 60 * 1000)
+  ) {
+    return NextResponse.json({ error: "Muitas consultas em pouco tempo. Aguarde um pouco e tente de novo." }, { status: 429 });
+  }
   const uf = (new URL(req.url).searchParams.get("uf") ?? "").toUpperCase();
   if (!UFS.includes(uf)) {
     return NextResponse.json({ error: "Estado inválido." }, { status: 400 });
@@ -23,7 +36,7 @@ export async function GET(req: Request) {
   if (hit && Date.now() - hit.at < TTL_MS) {
     return NextResponse.json(
       { uf, cities: hit.cities, count: hit.cities.length, source: "ibge" },
-      { headers: { "Cache-Control": "public, max-age=86400" } },
+      { headers: { "Cache-Control": "private, max-age=86400" } },
     );
   }
   try {
@@ -41,13 +54,13 @@ export async function GET(req: Request) {
     cache.set(uf, { cities, at: Date.now() });
     return NextResponse.json(
       { uf, cities, count: cities.length, source: "ibge" },
-      { headers: { "Cache-Control": "public, max-age=86400" } },
+      { headers: { "Cache-Control": "private, max-age=86400" } },
     );
   } catch {
     const cities = CITIES_BY_UF[uf] ?? [];
     return NextResponse.json(
       { uf, cities, count: cities.length, source: "fallback" },
-      { headers: { "Cache-Control": "public, max-age=300" } },
+      { headers: { "Cache-Control": "private, max-age=300" } },
     );
   }
 }

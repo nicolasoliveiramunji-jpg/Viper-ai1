@@ -1602,3 +1602,132 @@ html[data-theme="light"] .sales-pct-flat { color: #47617f; }
 .no-motion .sale-celebration-title, .no-motion .sale-celebration-amount,
 .no-motion .sale-celebration-phrase { animation: none !important; }
 }
+
+/* ================= REFORMA FINAL — POLIMENTO E LEVEZA (2026-12-14) =================
+   Última camada do sistema visual AURORA (navy #020617 + ciano + roxo).
+   Só apresentação: nenhuma regra de negócio, dado ou função muda.
+   Prioridades desta camada:
+   1) LEVEZA — sem pilha de backdrop-blur (cards/painéis/barras sólidos),
+      sem animação infinita cara (filter/background-position/box-shadow);
+      movimento só transform/opacity, one-shot ou desligado no toque.
+   2) MOBILE SEM CORTE — TopBar cabe em 360px, painel de notificações
+      ancorado na janela, abas de Configurações com largura natural.
+   3) CONSISTÊNCIA — escala tipográfica, foco, estados e ritmo únicos.
+   Cascata: @layer components (utilitários vencem); o que precisa vencer
+   regra que vive em @layer utilities vai no bloco utilities no fim. */
+@layer components {
+:root {
+  --text-3: #7186a3;
+  --pad-card: 1.25rem;
+  --ease-out: cubic-bezier(.22,1,.36,1);
+}
+body { line-height: 1.55; text-rendering: optimizeLegibility; }
+h3 { font-family: var(--font-display), sans-serif; font-weight: 700; letter-spacing: -.01em; line-height: 1.3; }
+.section-title { font-size: 1.02rem; line-height: 1.3; }
+label { font-size: .8rem; }
+.caption, .hint { line-height: 1.5; }
+
+/* Entrada de página uma vez só: o AppShell já anima o invólucro; a
+   página interna com .page-enter não anima de novo por cima. */
+.page-enter .page-enter { animation: none; }
+
+/* Sem vidro empilhado: superfícies sólidas (o gradiente já dá
+   profundidade) — nada de backdrop-filter em card/painel/barra. */
+.card, .notif-panel, .search-drop, .toast, .aurora-solid {
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+/* :not() protege o gradiente/borda do card-premium e o terminal de Sales. */
+.card:not(.card-premium):not(.sales-terminal) { background: linear-gradient(180deg, rgba(13,32,61,.94), rgba(7,18,38,.94)); }
+.notif-panel, .search-drop { background: linear-gradient(180deg, #0d1f3f, #071426); }
+.aurora-solid { background: rgba(4,13,36,.97); }
+.toast-success { background: rgba(6,32,48,.97); }
+.toast-error { background: rgba(46,14,20,.97); }
+.toast-info { background: rgba(10,24,48,.97); }
+
+/* Animações infinitas caras desligadas: o brilho fica estático.
+   (derivação do fundo e pulse-dot são transform/opacity — ficam,
+   e já são desligados em pointer:coarse / reduced-motion.) */
+.grad-text { animation: none; }
+.aurora-mark-glow { animation: none; filter: drop-shadow(0 0 9px rgba(34,211,238,.55)) drop-shadow(0 0 18px rgba(168,85,247,.3)); }
+.anim-glow { animation: none; box-shadow: 0 0 0 1px rgba(255,255,255,.18) inset, 0 10px 32px -8px rgba(34,211,238,.65), 0 0 24px -6px rgba(168,85,247,.45); }
+.state-icon { animation: none; }
+.badge { animation: none; }
+.float-slow { animation-duration: 7s; }
+
+/* Shine dos botões só com transform (antes animava `left`). */
+.btn::after, .btn-shine::after {
+  left: 0; transform: translateX(-170%) skewX(-18deg);
+  transition: transform .55s var(--ease-out);
+}
+.btn:hover::after, .btn-shine:hover::after { left: 0; transform: translateX(280%) skewX(-18deg); }
+@media (pointer: coarse) { .btn::after, .btn-shine::after { display: none; } }
+
+/* Transições nomeadas (nada de `transition: all`). */
+.chip { transition: background .18s ease, border-color .18s ease, color .18s ease, transform .18s var(--ease-out), box-shadow .18s ease; }
+.seg button { transition: background .18s ease, color .18s ease, transform .18s var(--ease-out), box-shadow .18s ease; }
+.btn-ghost, .btn-danger, .contact-btn { transition: background .16s ease, border-color .16s ease, color .16s ease, transform .16s var(--ease-out), box-shadow .2s ease; }
+button:disabled, .btn:disabled, .btn-ghost:disabled { filter: saturate(.55); box-shadow: none; }
+
+/* Foco visível único em tudo que é interativo. */
+.chip:focus-visible, .seg button:focus-visible, .settings-tab:focus-visible,
+.topbar-icon-btn:focus-visible, .nav-item:focus-visible, .list-row:focus-visible,
+.aurora-picker-btn:focus-visible, .aurora-picker-item:focus-visible {
+  outline: 2px solid rgba(34,211,238,.8); outline-offset: 2px;
+}
+
+/* Estados: respiro consistente, sem altura exagerada no celular. */
+.state-box { padding: 2rem 1.25rem; }
+@media (max-width: 767px) { .state-box { padding: 1.6rem 1rem; } }
+.skeleton { min-height: .9rem; }
+
+/* Tabelas roláveis sem travar a página. */
+.tbl-wrap { -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: thin; }
+
+/* Barra inferior respeita a área segura do aparelho. */
+.aurora-mobile-nav { bottom: max(.75rem, env(safe-area-inset-bottom)); }
+
+/* MOBILE: abas de Configurações em linha rolável com largura natural
+   (antes .settings-tab{width:100%} fazia cada aba ocupar a tela toda). */
+@media (max-width: 767px) {
+  .settings-tab { width: auto; border: 1px solid rgba(148,184,230,.2); background: rgba(10,24,48,.5); border-radius: 999px; padding: .55rem 1rem; }
+  .settings-tab::before, .settings-tab::after { display: none; }
+  .settings-tab[aria-current="true"] { border-color: rgba(34,211,238,.6); box-shadow: 0 0 16px -6px rgba(34,211,238,.6); }
+  /* Notificações ancoradas na janela: nunca cortam na lateral. */
+  .notif-panel { position: fixed; left: .75rem; right: .75rem; top: 4.25rem; width: auto; max-width: 24rem; margin-inline: auto; }
+  .notif-list { max-height: min(60dvh, 24rem); }
+  /* Logo da TopBar compacta em telas estreitas (cabe com os ícones). */
+  .aurora-topbar-logo { font-size: .95rem; letter-spacing: -.01em; }
+}
+@media (max-width: 419px) {
+  .aurora-topbar-logo > span { display: none; }
+}
+
+/* Claro: superfícies sólidas equivalentes. */
+html[data-theme="light"] .card:not(.card-premium):not(.sales-terminal) { background: linear-gradient(180deg, #ffffff, #f2f7fd); }
+html[data-theme="light"] .aurora-solid { background: rgba(255,255,255,.98); }
+html[data-theme="light"] .toast-success { background: #e0f2fe; }
+html[data-theme="light"] .toast-error { background: #fdecec; }
+html[data-theme="light"] .toast-info { background: #ffffff; }
+@media (max-width: 767px) {
+  html[data-theme="light"] .settings-tab { background: rgba(255,255,255,.75); border-color: rgba(10,24,48,.16); }
+  html[data-theme="light"] .settings-tab[aria-current="true"] { border-color: rgba(8,145,178,.55); }
+}
+}
+
+/* Vence regras que vivem em @layer utilities (picker, remapeamentos
+   do tema claro) e utilitários de tamanho de fonte em campos. */
+@layer utilities {
+/* Picker nunca estoura a lateral, mesmo dentro de card com padding. */
+.aurora-picker-panel { width: min(340px, calc(100vw - 2.5rem)); max-width: calc(100vw - 2.5rem); }
+.aurora-picker-search button { min-width: 40px; min-height: 40px; }
+/* iOS não dá zoom ao focar campo com fonte >= 16px no celular.
+   Selects compactos do mapa de fotos (inline) mantêm o tamanho deles. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="hidden"]),
+  textarea[class] { font-size: 16px; }
+}
+/* Claro: hover "emerald" é ciano (não verde) e painel do Studio legível. */
+html[data-theme="light"] .hover\:text-emerald-200:hover,
+html[data-theme="light"] .hover\:text-emerald-300:hover { color: #075e75; }
+html[data-theme="light"] .bg-\[\#0a1830\] { background-color: #ffffff; }
+}

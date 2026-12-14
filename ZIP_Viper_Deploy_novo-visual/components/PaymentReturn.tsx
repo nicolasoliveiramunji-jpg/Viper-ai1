@@ -10,7 +10,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   activatePlan, clearPendingPayment, getPendingGateway, getPendingOrderId,
-  getPendingPayment, syncPlanToServer, type PlanId,
+  getPendingPayment, PLANS, syncPlanToServer, type PlanId,
 } from "../lib/plans";
 
 type Outcome = "success" | "failure" | "pending";
@@ -176,7 +176,7 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
       {state === "confirmed" && (
         <>
           <p className="text-sm text-zinc-300">Pagamento confirmado! {detail}</p>
-          <p className="text-sm text-zinc-300">Seu plano <b>{planId}</b> foi confirmado. Ele passa a valer no seu perfil — se você entrar com a conta que pagou, ele já aparece em Configurações &gt; Assinatura e Planos.</p>
+          <p className="text-sm text-zinc-300">Seu plano <b>{PLANS.find((p) => p.id === planId)?.name ?? planId}</b> foi confirmado. Ele passa a valer no seu perfil — se você entrar com a conta que pagou, ele já aparece em Configurações &gt; Assinatura e Planos.</p>
           <div className="flex flex-wrap gap-2"><Link className="btn btn-shine flex-1 sm:flex-none" href="/login">Entrar / criar conta</Link><Link className="btn-ghost flex-1 sm:flex-none" href="/">Ir para a plataforma</Link></div>
         </>
       )}

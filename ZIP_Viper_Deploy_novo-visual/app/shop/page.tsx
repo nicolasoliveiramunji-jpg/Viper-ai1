@@ -9,7 +9,7 @@
 "use client";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageHeader from "../../components/ui/PageHeader";
-import EmptyState, { ErrorBox } from "../../components/ui/EmptyState";
+import EmptyState, { ErrorBox, SkeletonList } from "../../components/ui/EmptyState";
 import Toast from "../../components/Toast";
 import { useToastState } from "../../components/ui/useToastState";
 import { getSupabase } from "../../lib/supabase";
@@ -658,7 +658,7 @@ export default function Shop() {
           {videos.length > 0 && <span className="badge badge-green">{videos.length}</span>}
         </div>
         {historyLoading ? (
-          <p className="text-sm text-zinc-400">Carregando seus vídeos…</p>
+          <SkeletonList rows={2} />
         ) : historyError ? (
           <ErrorBox message={historyError} onRetry={loadHistory} />
         ) : videos.length === 0 ? (

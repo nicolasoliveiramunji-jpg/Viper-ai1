@@ -371,7 +371,10 @@ export async function searchGroupsWeb(filters: {
     city: filters.city,
     platform: filters.platform,
   });
-  const res = await fetch(`/api/groups/search?${params.toString()}`);
+  const token = await sessionToken();
+  const res = await fetch(`/api/groups/search?${params.toString()}`, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
   const data = await res.json().catch(() => ({}));
   const sources = Array.isArray(data?.sources) ? (data.sources as GroupSearchSource[]) : undefined;
   if (!res.ok) {

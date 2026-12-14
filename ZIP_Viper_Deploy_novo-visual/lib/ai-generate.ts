@@ -1858,7 +1858,7 @@ export async function callOpenRouter(
         "Content-Type": "application/json",
         Authorization: `Bearer ${apiKey}`,
         "HTTP-Referer": "https://viperai-tau.vercel.app",
-        "X-Title": "Viper AI",
+        "X-Title": "AURORA AI",
       },
       body: JSON.stringify({
         model,

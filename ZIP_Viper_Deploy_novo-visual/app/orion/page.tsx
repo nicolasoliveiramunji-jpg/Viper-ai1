@@ -242,7 +242,7 @@ export default function Orion() {
                 {m.role === "assistant" && (
                   <button
                     type="button"
-                    className="block mt-2.5 text-xs font-bold text-cyan-300 hover:text-cyan-200"
+                    className="mt-1.5 inline-flex min-h-[36px] items-center text-xs font-bold text-cyan-300 hover:text-cyan-200"
                     onClick={() => copyAnswer(m.content)}
                   >
                     Copiar resposta

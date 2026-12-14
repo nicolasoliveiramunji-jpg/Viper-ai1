@@ -4,11 +4,13 @@
 // fallback para a foto do Google e depois iniciais.
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Avatar from "./Avatar";
 import { useOwnProfile } from "../lib/profile";
 import { getSupabase } from "../lib/supabase";
 
 export default function AccountMenu() {
+  const router = useRouter();
   const { profile } = useOwnProfile();
   const [open, setOpen] = useState(false);
   const [email, setEmail] = useState<string | null>(null);
@@ -56,7 +58,7 @@ export default function AccountMenu() {
         aria-label="Minha conta"
         aria-expanded={open}
         title="Minha conta"
-        className="grid min-h-[44px] min-w-[44px] place-items-center rounded-full transition active:scale-95"
+        className="grid min-h-[44px] min-w-[44px] max-sm:min-h-[40px] max-sm:min-w-[40px] place-items-center rounded-full transition active:scale-95"
       >
         <Avatar name={name} src={avatar} size={36} />
       </button>
@@ -79,7 +81,8 @@ export default function AccountMenu() {
           </div>
           <div className="divider my-1.5" aria-hidden="true" />
           {[
-            ["Meu perfil", "/config"],
+            ["Meu perfil", "/config?aba=perfil"],
+            ["Assinatura e Planos", "/config?aba=assinatura"],
             ["AURORA Members", "/members"],
             ["Configurações", "/config"],
           ].map(([label, href]) => (
@@ -93,6 +96,20 @@ export default function AccountMenu() {
               {label}
             </Link>
           ))}
+          <div className="divider my-1.5" aria-hidden="true" />
+          <button
+            type="button"
+            role="menuitem"
+            onClick={async () => {
+              setOpen(false);
+              const sb = getSupabase();
+              if (sb) await sb.auth.signOut().catch(() => {});
+              router.push("/login");
+            }}
+            className="list-row min-h-[44px] w-full px-3 text-left text-sm font-semibold text-zinc-300 transition hover:text-white"
+          >
+            Sair
+          </button>
         </div>
       )}
     </div>

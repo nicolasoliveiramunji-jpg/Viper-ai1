@@ -28,7 +28,8 @@ export async function GET(req: Request) {
       verified: true, kind: "subscription", plan, preapproval_id: preapprovalId,
       status, active: status === "authorized",
       next_payment_date: data?.auto_recurring?.next_payment_date ?? data?.next_payment_date ?? null,
-      payer_email: data?.payer_email ?? null,
+      // payer_email NÃO é devolvido (auditoria 2026-12-14, M1): rota
+      // pública de status não vaza o e-mail de quem pagou.
     });
   }
   if (paymentId) {

@@ -13,6 +13,7 @@ import { CITIES_BY_UF } from "../../lib/groups";
 import { leadScore, scoreLabel, waDigits, type Lead } from "../../lib/score";
 import { listLeads, listSearches, recordSearch, saveLead, type SearchRec } from "../../lib/data";
 import { isBrazilianMobile } from "../../lib/osm-search";
+import { authedFetch } from "../../lib/authed-fetch";
 
 /** Resultado da busca real: Lead + score e motivos calculados no servidor. */
 type HunterResult = Lead & { score: number; reasons: string[] };
@@ -98,7 +99,7 @@ export default function Hunter() {
     if (!isBrazil || !state) return;
     let alive = true;
     setLoadingCities(true);
-    fetch(`/api/cities?uf=${state}`)
+    authedFetch(`/api/cities?uf=${state}`)
       .then(r => r.json())
       .then(d => {
         if (!alive) return;
@@ -121,7 +122,7 @@ export default function Hunter() {
   const [loadingGeo, setLoadingGeo] = useState("");
   useEffect(() => {
     let alive = true;
-    fetch("/api/geo?type=countries").then(r => r.json()).then(d => {
+    authedFetch("/api/geo?type=countries").then(r => r.json()).then(d => {
       if (!alive || !Array.isArray(d?.countries)) return;
       setGeoCountries(d.countries);
       setGeoSource(d?.source === "dr5hn" ? "dr5hn" : "fallback");
@@ -139,7 +140,7 @@ export default function Hunter() {
     if (isBrazil || !countryCode) { setGeoStates([]); return; }
     let alive = true;
     setLoadingGeo("states");
-    fetch(`/api/geo?type=states&country=${countryCode}`).then(r => r.json()).then(d => {
+    authedFetch(`/api/geo?type=states&country=${countryCode}`).then(r => r.json()).then(d => {
       if (!alive) return;
       const list: GeoState[] = Array.isArray(d?.states) ? d.states : [];
       setGeoStates(list);
@@ -159,7 +160,7 @@ export default function Hunter() {
     let alive = true;
     setLoadingGeo("cities");
     const q = stateId === null ? "" : `&stateId=${stateId}`;
-    fetch(`/api/geo?type=cities&country=${countryCode}${q}`).then(r => r.json()).then(d => {
+    authedFetch(`/api/geo?type=cities&country=${countryCode}${q}`).then(r => r.json()).then(d => {
       if (!alive) return;
       setGeoCities(Array.isArray(d?.cities) ? d.cities : []);
       setGeoSource(d?.source === "dr5hn" ? "dr5hn" : "fallback");
@@ -241,7 +242,7 @@ export default function Hunter() {
     setSearching(true); setSearchError(null); setUnsupportedNiche(false); setVisibleCount(PAGE_SIZE);
     try {
       const params = new URLSearchParams({ niche: n, city: c, state: st, country: co, radius_km: String(parseInt(radius, 10) || 15) });
-      const res = await fetch(`/api/hunter/search?${params.toString()}`);
+      const res = await authedFetch(`/api/hunter/search?${params.toString()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
         setSearchError(typeof data?.error === "string" && data.error ? data.error : "Não consegui buscar empresas agora. Tente de novo.");

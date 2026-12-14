@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import QRCode from "qrcode";
 import PageHeader from "../../components/ui/PageHeader";
 import EmptyState, { ErrorBox } from "../../components/ui/EmptyState";
+import ConfirmModal from "../../components/ui/ConfirmModal";
 import Toast from "../../components/Toast";
 import { useToastState } from "../../components/ui/useToastState";
 import { getSupabase } from "../../lib/supabase";
@@ -131,6 +132,7 @@ export default function Digital() {
   const [tableMissing, setTableMissing] = useState(false);
   const [uploadingKey, setUploadingKey] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<MenuRow | null>(null);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({});
   const [drag, setDrag] = useState<DragPayload | null>(null);
   const [dropKey, setDropKey] = useState<string | null>(null);
@@ -938,7 +940,7 @@ img{width:${kind === "a4" ? "340px" : "205px"};height:${kind === "a4" ? "340px" 
                 <a className="btn-ghost text-sm" href={row.url} target="_blank" rel="noopener noreferrer">Abrir cardápio ↗</a>
                 <button
                   type="button" className="btn-ghost !px-3 !text-xs text-red-300 ml-auto"
-                  disabled={deletingId === row.id} onClick={() => removeMenu(row)}
+                  disabled={deletingId === row.id} onClick={() => setConfirmDelete(row)}
                 >
                   {deletingId === row.id ? "Apagando…" : "Apagar"}
                 </button>
@@ -965,6 +967,16 @@ img{width:${kind === "a4" ? "340px" : "205px"};height:${kind === "a4" ? "340px" 
           </button>
         </div>
       </div>
+      {confirmDelete && (
+        <ConfirmModal
+          title="Apagar cardápio publicado?"
+          message={`O cardápio “${confirmDelete.name}” sai do ar na hora: o link e o QR Code impresso param de funcionar. Essa ação não tem desfazer.`}
+          confirmLabel="Apagar cardápio"
+          busy={deletingId === confirmDelete.id}
+          onClose={() => setConfirmDelete(null)}
+          onConfirm={() => { const row = confirmDelete; setConfirmDelete(null); void removeMenu(row); }}
+        />
+      )}
       <Toast toast={t.toast} onClose={t.close} />
     </div>
   );

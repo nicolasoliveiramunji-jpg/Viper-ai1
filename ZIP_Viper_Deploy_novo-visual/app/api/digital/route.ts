@@ -13,6 +13,7 @@ import { NextResponse } from "next/server";
 import { requireApprovedUser } from "../../../lib/server-auth";
 import { SITES_BUCKET, forbiddenHtmlReason, slugifySiteName, isUuid } from "../../../lib/sites";
 import { buildMenuHtml, sanitizeMenu, MENU_LIMITS, type MenuRow } from "../../../lib/menu";
+import { randomPathSuffix } from "../../../lib/server-random";
 
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
@@ -108,7 +109,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `O cardápio gerado contém ${forbidden}. Ajuste os textos e tente de novo.` }, { status: 400 });
   }
 
-  const path = existingPath ?? `cardapio-${slugifySiteName(menu.name)}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}.html`;
+  const path = existingPath ?? `cardapio-${slugifySiteName(menu.name)}-${Date.now().toString(36)}-${randomPathSuffix()}.html`;
   const { error: uploadError } = await sb.storage.from(SITES_BUCKET).upload(path, Buffer.from(html, "utf8"), {
     contentType: "text/html; charset=utf-8",
     upsert: true,

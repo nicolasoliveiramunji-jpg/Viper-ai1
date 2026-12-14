@@ -207,7 +207,7 @@ export function SegurancaPanel() {
   async function resetPassword() {
     const sb = getSupabase(); if (!sb || !s.email) return;
     setBusy(true); setMsg("");
-    const { error } = await sb.auth.resetPasswordForEmail(s.email, { redirectTo: window.location.origin + "/login" });
+    const { error } = await sb.auth.resetPasswordForEmail(s.email, { redirectTo: window.location.origin + "/redefinir-senha" });
     setMsg(error ? "Não foi possível enviar o e-mail agora." : "Enviamos um link para criar uma nova senha no seu e-mail."); setBusy(false);
   }
   async function signOutEverywhere() {
@@ -238,7 +238,7 @@ export function SuportePanel() {
         const regs = await navigator.serviceWorker.getRegistrations();
         await Promise.all(regs.map(r => r.update().catch(() => {})));
       }
-      setMsg("Recarregando com a versão mais nova…");
+      setMsg("Verificando atualização e recarregando o app…");
       setTimeout(() => window.location.reload(), 600);
     } catch { window.location.reload(); }
   }
@@ -271,10 +271,10 @@ export function PreferenciasPanel() {
   return (
     <Section title="Preferências" description="Idioma, moeda e seus dados.">
       <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-1">
-        <div className="pref-row"><div><b>Idioma</b><p className="hint">Português (Brasil)</p></div></div>
-        <div className="pref-row"><div><b>Moeda</b><p className="hint">Real (R$) — usada em vendas e metas.</p></div></div>
+        <div className="pref-row"><div><b>Idioma</b><p className="hint">Português (Brasil) — padrão fixo da plataforma.</p></div></div>
+        <div className="pref-row"><div><b>Moeda</b><p className="hint">Real (R$) — padrão fixo, usado em vendas e metas.</p></div></div>
         <div className="pref-row"><div><b>Onde seus dados ficam</b><p className="hint">{src || "Verificando…"}</p></div></div>
-        <div className="pref-row flex-wrap"><div className="min-w-0"><b>Exportar meus dados</b><p className="hint">Baixe leads, vendas e metas em um arquivo JSON.</p></div><button className="btn-ghost shrink-0" onClick={exportData} disabled={busy}>{busy ? "Gerando…" : "Baixar"}</button></div>
+        <div className="pref-row flex-wrap"><div className="min-w-0"><b>Exportar leads, vendas e metas</b><p className="hint">Baixe leads, vendas e metas em um arquivo JSON (sites, cardápios e grupos ficam na plataforma).</p></div><button className="btn-ghost shrink-0" onClick={exportData} disabled={busy}>{busy ? "Gerando…" : "Baixar"}</button></div>
       </div>
       {msg && <p role="status" className="text-sm text-cyan-300">{msg}</p>}
     </Section>

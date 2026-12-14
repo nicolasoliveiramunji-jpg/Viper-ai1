@@ -10,11 +10,17 @@ import TopBar from "./TopBar";
  * (nada de menu Hunter/Leads/Studio, Instalar app, Música,
  * notificações ou Registrar venda atrás do login). Quem decide se
  * pode ver a plataforma é o OnboardingGate; aqui só some a casca
- * nas rotas públicas.
+ * nas rotas públicas (/login, /privacidade, /pagamento/*,
+ * /redefinir-senha — F-01/F-02).
  */
 export default function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/login" || pathname === "/privacidade") {
+  if (
+    pathname === "/login" ||
+    pathname === "/privacidade" ||
+    pathname === "/redefinir-senha" ||
+    pathname.startsWith("/pagamento/")
+  ) {
     return (
       <main className="min-h-screen">
         <div key={pathname} className="page-enter p-4 md:p-8 max-w-6xl mx-auto">{children}</div>
