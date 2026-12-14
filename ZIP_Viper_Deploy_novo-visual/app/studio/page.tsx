@@ -28,7 +28,7 @@ function normalizeUf(raw: string): string {
 const CAPITALS = ["Rio Branco", "Maceió", "Macapá", "Manaus", "Salvador", "Fortaleza", "Brasília", "Vitória", "Goiânia", "São Luís", "Cuiabá", "Campo Grande", "Belo Horizonte", "Belém", "João Pessoa", "Curitiba", "Recife", "Teresina", "Rio de Janeiro", "Natal", "Porto Alegre", "Porto Velho", "Boa Vista", "Florianópolis", "São Paulo", "Aracaju", "Palmas"];
 const STEP_HINTS = [
   "Essas informações aparecem no site e na mensagem de proposta.",
-  "Use um modelo pronto (sem IA, na hora), escolha cores e adicione fotos — a prévia atualiza ao vivo.",
+  "Use um modelo pronto animado (sem IA, na hora), escolha cores e adicione as fotos da empresa — a prévia atualiza ao vivo.",
   "Gere com IA usando sua descrição, ou escreva os textos do seu jeito.",
   "Edite o que quiser, confira tudo e publique online ou baixe o arquivo.",
 ];
@@ -561,25 +561,59 @@ export default function Studio() {
           </div>}
           {step === 2 && <div className="space-y-4">
             <div>
-              <p className="text-xs font-bold text-zinc-400 mb-2">Modelos prontos — sem IA, na hora (com abas)</p>
-              <div className="grid grid-cols-2 gap-2">
-                {SITE_TEMPLATES.map(tpl => (
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <p className="text-xs font-bold text-zinc-400">Painel de modelos — prontos e animados, sem IA</p>
+                <span className="badge badge-green shrink-0">✨ Animado</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Modelos prontos de site">
+                {SITE_TEMPLATES.map(tpl => {
+                  const active = templateId === tpl.id && !aiHtml;
+                  return (
                   <button key={tpl.id} type="button" aria-pressed={templateId === tpl.id}
                     onClick={() => { setTemplateId(tpl.id); setAiHtml(null); setAiStale(false); }}
-                    className={`text-left rounded-xl border p-3 transition hover-lift ${templateId === tpl.id && !aiHtml ? "border-emerald-400 bg-emerald-500/10 shadow-[0_0_24px_-8px_rgba(34,211,238,.5)]" : "border-white/10 hover:border-white/25"}`}>
-                    <span className="flex gap-1 mb-2" aria-hidden="true">
-                      <span className="h-8 flex-1 rounded-md border border-white/15" style={{ background: tpl.swatch[0] }} />
-                      <span className="h-8 w-8 rounded-md" style={{ background: tpl.swatch[1] }} />
-                      <span className="h-8 w-8 rounded-md border border-white/15" style={{ background: tpl.swatch[2] }} />
+                    className={`text-left rounded-2xl border p-2.5 transition hover-lift ${active ? "border-emerald-400 bg-emerald-500/10 shadow-[0_0_28px_-8px_rgba(34,211,238,.55)] ring-1 ring-emerald-400/60" : "border-white/10 hover:border-white/30"}`}>
+                    {/* Mini-prévia do site: topo, hero, botão e cards nas cores do modelo */}
+                    <span className="relative block h-24 rounded-xl overflow-hidden border border-white/15 mb-2.5 p-2" style={{ background: tpl.swatch[0] }} aria-hidden="true">
+                      <span className="flex items-center gap-1">
+                        <span className="w-3 h-3 rounded-[4px] shrink-0" style={{ background: tpl.swatch[1] }} />
+                        <span className="h-1.5 w-8 rounded-full opacity-70" style={{ background: tpl.swatch[2] }} />
+                        <span className="ml-auto flex gap-1">
+                          <span className="h-2.5 w-6 rounded-full" style={{ background: tpl.swatch[1] }} />
+                          <span className="h-2.5 w-6 rounded-full border border-white/25 opacity-70" style={{ background: tpl.swatch[2] }} />
+                        </span>
+                      </span>
+                      <span className="block mt-2.5 h-2.5 w-3/5 rounded-full" style={{ background: tpl.swatch[2] }} />
+                      <span className="block mt-1 h-2.5 w-2/5 rounded-full" style={{ background: tpl.swatch[1] }} />
+                      <span className="block mt-1.5 h-1.5 w-4/5 rounded-full opacity-50" style={{ background: tpl.swatch[2] }} />
+                      <span className="mt-2 flex items-center gap-1.5">
+                        <span className="h-4 w-14 rounded-full shrink-0" style={{ background: tpl.swatch[1] }} />
+                        <span className="h-4 w-11 rounded-full border border-white/30 opacity-80" style={{ background: tpl.swatch[2] }} />
+                      </span>
+                      <span className="absolute left-2 right-2 bottom-2 flex gap-1.5">
+                        {[0, 1, 2].map(i => (
+                          <span key={i} className="h-4 flex-1 rounded-md border border-white/20 opacity-60" style={{ background: tpl.swatch[2] }} />
+                        ))}
+                      </span>
+                      {active && <span className="absolute top-1.5 right-1.5 w-5 h-5 grid place-items-center rounded-full bg-emerald-400 text-black text-[11px] font-black shadow">✓</span>}
                     </span>
-                    <span className="block font-semibold text-white text-sm">{tpl.label}</span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="font-semibold text-white text-sm leading-tight"
+                        style={tpl.id === "luxury-gold" || tpl.id === "minimal" ? { fontFamily: "'Palatino Linotype',Palatino,serif" } : undefined}>{tpl.label}</span>
+                      {active && <span className="badge badge-green shrink-0">Em uso</span>}
+                    </span>
                     <span className="block text-[11px] text-zinc-500 leading-snug mt-0.5">{tpl.desc}</span>
-                    {templateId === tpl.id && !aiHtml && <span className="badge badge-green mt-2">✓ Em uso</span>}
+                    <span className="flex items-center gap-1 mt-2" aria-hidden="true">
+                      {tpl.swatch.map(c => (
+                        <span key={c} className="w-3.5 h-3.5 rounded-full border border-white/25" style={{ background: c }} />
+                      ))}
+                      <span className="text-[10px] text-zinc-500 ml-1">abas · fotos · animação</span>
+                    </span>
                   </button>
-                ))}
+                  );
+                })}
               </div>
               {templateId && <button type="button" className="btn-ghost w-full mt-2 !py-2 text-xs" onClick={() => setTemplateId(null)}>Voltar ao modelo padrão</button>}
-              <p className="hint mt-2">O modelo pronto já vem com abas (Início, Serviços, Sobre, Avaliações, Perguntas, Horários, Contato) e atualiza ao vivo com os dados e fotos.</p>
+              <p className="hint mt-2">Toque num modelo e a prévia muda na hora, já com as fotos da empresa. Todos vêm com abas (Início, Serviços, Sobre, Avaliações, Perguntas, Horários, Contato), reveal ao rolar, hero animado e botão de WhatsApp.</p>
             </div>
             <div className="space-y-2.5">
               <p className="text-xs font-bold text-zinc-400">Tema de cores (modelo padrão e base da IA)</p>
@@ -595,11 +629,15 @@ export default function Studio() {
               ))}
             </div>
             <div className="space-y-3">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-bold text-zinc-400">Fotos do site (opcional)</p>
+              <div className="flex items-center gap-2.5">
+                <span className="w-9 h-9 grid place-items-center rounded-xl bg-cyan-400/15 border border-cyan-300/30 text-base shrink-0" aria-hidden="true">📸</span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-bold text-white leading-tight">Painel de fotos da empresa</p>
+                  <p className="text-[11px] text-zinc-500 leading-snug">{photos.length === 0 ? "Nenhuma foto ainda — comece pela fonte 1" : photos.length === 1 ? "1 foto no site (é a capa ★)" : `${photos.length} fotos no site · a 1ª é a capa ★`}</p>
+                </div>
                 <span className="badge badge-green shrink-0" aria-label={`${photos.length} de ${MAX_PHOTOS} fotos`}>{photos.length}/{MAX_PHOTOS}</span>
               </div>
-              <p className="hint">A <b>primeira foto é a capa</b> do site (★). Foto real da empresa vende muito mais que ilustrativa — use as fontes na ordem: enviar, link do site, pedir no WhatsApp e, só se faltar, ilustrativa/IA.</p>
+              <p className="hint">Foto <b>real da empresa</b> vende muito mais que ilustrativa. Use as 4 fontes na ordem: <b>1</b> enviar do aparelho, <b>2</b> importar do link do site, <b>3</b> pedir no WhatsApp e, só se faltar, <b>4</b> ilustrativa/IA. A primeira foto vira a capa animada do site.</p>
               {photoError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{photoError}</p>}
               {photoNotice && <p className="rounded-xl border border-emerald-400/40 bg-emerald-500/10 px-3 py-2.5 text-sm text-emerald-200 leading-snug">{photoNotice}</p>}
               {photos.length > 0 && (
@@ -661,8 +699,12 @@ export default function Studio() {
                 </div>
               )}
               {photos.length > 1 && <p className="hint">Arraste as fotos para reordenar (ou use ↑ ↓). “Corte” escolhe qual parte da foto aparece quando ela é recortada no site.</p>}
-              <div className="rounded-xl border border-white/10 p-3 space-y-2">
-                <p className="text-sm font-bold text-white">1 · Enviar fotos da empresa</p>
+              <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/[.04] p-3.5 space-y-2 transition hover:border-emerald-400/60">
+                <p className="flex items-center gap-2 text-sm font-bold text-white">
+                  <span className="w-6 h-6 grid place-items-center rounded-full bg-emerald-400 text-black text-xs font-black shrink-0" aria-hidden="true">1</span>
+                  Enviar fotos da empresa
+                  <span className="badge badge-green ml-auto shrink-0">Recomendado</span>
+                </p>
                 <label
                   onDragOver={e => { e.preventDefault(); setDropActive(true); }}
                   onDragLeave={() => setDropActive(false)}
@@ -674,8 +716,11 @@ export default function Studio() {
                     onChange={e => { uploadPhotos(e.target.files); e.target.value = ""; }} />
                 </label>
               </div>
-              <div className="rounded-xl border border-white/10 p-3 space-y-2">
-                <p className="text-sm font-bold text-white">2 · Importar do link da empresa</p>
+              <div className="rounded-2xl border border-white/10 bg-white/[.02] p-3.5 space-y-2 transition hover:border-white/25">
+                <p className="flex items-center gap-2 text-sm font-bold text-white">
+                  <span className="w-6 h-6 grid place-items-center rounded-full bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 text-xs font-black shrink-0" aria-hidden="true">2</span>
+                  Importar do link da empresa
+                </p>
                 <p className="hint">Cole o link do <b>site</b> da empresa e eu busco as fotos públicas da página. Instagram e Google Maps bloqueiam esse acesso — nesses casos, salve as fotos do perfil/ficha no aparelho e use a fonte 1.</p>
                 <input className="input" type="url" inputMode="url" value={photoLink} onChange={e => setPhotoLink(e.target.value)}
                   onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); importPhotosFromLink(); } }}
@@ -684,8 +729,11 @@ export default function Studio() {
                   {photoBusy === "company" ? "Buscando fotos no link…" : "🔗 Buscar fotos nesse link"}
                 </button>
               </div>
-              <div className="rounded-xl border border-white/10 p-3 space-y-2">
-                <p className="text-sm font-bold text-white">3 · Pedir as fotos à empresa</p>
+              <div className="rounded-2xl border border-white/10 bg-white/[.02] p-3.5 space-y-2 transition hover:border-white/25">
+                <p className="flex items-center gap-2 text-sm font-bold text-white">
+                  <span className="w-6 h-6 grid place-items-center rounded-full bg-cyan-400/20 border border-cyan-300/40 text-cyan-200 text-xs font-black shrink-0" aria-hidden="true">3</span>
+                  Pedir as fotos à empresa
+                </p>
                 <p className="hint">Marque o que falta e envie a mensagem pronta — foto original da empresa é a que mais vende.</p>
                 <ul className="space-y-1.5">
                   {ASK_PHOTOS.map(([label, tip], i) => (
@@ -711,8 +759,11 @@ export default function Studio() {
                   </button>
                 </div>
               </div>
-              <div className="rounded-xl border border-white/10 p-3 space-y-2">
-                <p className="text-sm font-bold text-white">4 · Completar com ilustrativas</p>
+              <div className="rounded-2xl border border-white/10 bg-white/[.02] p-3.5 space-y-2 transition hover:border-white/25">
+                <p className="flex items-center gap-2 text-sm font-bold text-white">
+                  <span className="w-6 h-6 grid place-items-center rounded-full bg-purple-400/20 border border-purple-300/40 text-purple-200 text-xs font-black shrink-0" aria-hidden="true">4</span>
+                  Completar com ilustrativas / IA
+                </p>
                 <button type="button" className="btn-ghost w-full" disabled={!!photoBusy} onClick={searchStockPhotos}>
                   {photoBusy === "stock" ? "Buscando fotos…" : `🔎 Buscar fotos ilustrativas de ${niche || "negócios do nicho"}`}
                 </button>

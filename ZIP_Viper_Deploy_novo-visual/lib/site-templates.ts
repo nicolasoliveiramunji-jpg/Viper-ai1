@@ -574,9 +574,11 @@ header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px
 .logo{width:44px;height:44px;flex:0 0 auto;display:grid;place-items:center;border-radius:calc(${p.radius} * .62);font-family:${p.headingFont};font-weight:900;font-size:1.25rem;color:${p.onAc};background:linear-gradient(135deg,${p.ac},${p.ac2});box-shadow:0 10px 24px -10px ${rgba(p.ac, 0.75)},inset 0 1px 0 rgba(255,255,255,.35)}
 .brand{min-width:0;flex:1}.brand b{display:block;font-size:1.04rem;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.01em}
 .brand small{color:${p.muted};font-size:.78rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:56px;padding:15px 32px;border-radius:999px;background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};font-weight:850;font-size:1rem;text-decoration:none;box-shadow:0 16px 34px -14px ${rgba(p.ac, 0.8)},inset 0 1px 0 rgba(255,255,255,.3);transition:transform .18s,box-shadow .18s;cursor:pointer;text-align:center}
+.btn{position:relative;overflow:hidden;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:56px;padding:15px 32px;border-radius:999px;background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};font-weight:850;font-size:1rem;text-decoration:none;box-shadow:0 16px 34px -14px ${rgba(p.ac, 0.8)},inset 0 1px 0 rgba(255,255,255,.3);transition:transform .18s,box-shadow .18s;cursor:pointer;text-align:center}
 .btn:hover{transform:translateY(-2px);box-shadow:0 22px 42px -14px ${rgba(p.ac, 0.9)},inset 0 1px 0 rgba(255,255,255,.3)}
-.btn:active{transform:translateY(0)}
+.btn:active{transform:translateY(0) scale(.98)}
+.btn::after{content:"";position:absolute;top:0;bottom:0;left:0;width:55%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.45),transparent);transform:translateX(-170%) skewX(-20deg);transition:transform .55s ease;pointer-events:none}
+.btn:hover::after{transform:translateX(330%) skewX(-20deg)}
 .btn .ic{width:20px;height:20px}
 .btn-small{min-height:44px;padding:10px 20px;font-size:.92rem}
 .btn-ghost{background:${acSofter};color:${p.fg};border:1.5px solid ${p.border};box-shadow:none}
@@ -586,7 +588,7 @@ header{position:sticky;top:0;z-index:40;display:flex;align-items:center;gap:12px
 .tabbar::-webkit-scrollbar{display:none}
 .tabbar label{flex:0 0 auto;cursor:pointer;padding:9px 19px;border-radius:999px;border:1.5px solid ${p.border};color:${p.muted};font-weight:750;font-size:.92rem;transition:all .18s;background:${acSofter}}
 .tabbar label:hover{color:${p.fg};border-color:${p.ac};transform:translateY(-1px)}
-${TAB_KEYS.map((k) => `#tab-${k}:checked ~ .tabbar label[for="tab-${k}"]{background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};border-color:transparent;box-shadow:0 10px 24px -10px ${rgba(p.ac, 0.85)}}`).join("\n")}
+${TAB_KEYS.map((k) => `#tab-${k}:checked ~ .tabbar label[for="tab-${k}"]{background:linear-gradient(135deg,${p.ac},${p.ac2});color:${p.onAc};border-color:transparent;box-shadow:0 10px 24px -10px ${rgba(p.ac, 0.85)};animation:tabPop .38s cubic-bezier(.22,.8,.32,1)}}`).join("\n")}
 ${TAB_KEYS.map((k) => `#tab-${k}:focus-visible ~ .tabbar label[for="tab-${k}"]{outline:2.5px solid ${p.ac};outline-offset:2px}`).join("\n")}
 .panel{display:none;max-width:1160px;margin:0 auto;padding:44px 20px 80px;animation:fade .55s cubic-bezier(.22,.8,.32,1) both}
 .panel>*{animation:rise .7s cubic-bezier(.22,.8,.32,1) both}
@@ -648,8 +650,12 @@ h3{letter-spacing:-.01em}
 .grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));margin-top:26px}
 .card{position:relative;background:${p.surface};border:1px solid ${p.border};border-radius:${p.radius};padding:30px 28px;box-shadow:${p.shadow},inset 0 1px 0 rgba(255,255,255,.06);transition:transform .3s cubic-bezier(.22,.8,.32,1),border-color .3s,box-shadow .3s;display:flex;flex-direction:column;overflow:hidden}
 .card::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:0;transition:opacity .25s;pointer-events:none}
-.card:hover{transform:translateY(-6px);border-color:${rgba(p.ac, 0.65)};box-shadow:0 30px 60px -24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.card:hover{transform:translateY(-6px) rotate(-.4deg) scale(1.01);border-color:${rgba(p.ac, 0.65)};box-shadow:0 30px 60px -24px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
 .card:hover::before{opacity:.5}
+.card::after{content:"";position:absolute;top:0;bottom:0;left:0;width:45%;background:linear-gradient(105deg,transparent,rgba(255,255,255,.14),transparent);transform:translateX(-190%) skewX(-20deg);transition:transform .7s ease;pointer-events:none;z-index:1}
+.card:hover::after{transform:translateX(360%) skewX(-20deg)}
+.card .icon-wrap{transition:transform .35s cubic-bezier(.22,.8,.32,1)}
+.card:hover .icon-wrap{transform:rotate(-6deg) scale(1.1)}
 .card .icon-wrap{width:54px;height:54px;border-radius:calc(${p.radius} * .72);display:grid;place-items:center;color:${p.onAc};background:linear-gradient(135deg,${p.ac},${p.ac2});box-shadow:0 12px 26px -12px ${rgba(p.ac, 0.85)};margin-bottom:18px;position:relative}
 .card .icon-wrap .ic{width:26px;height:26px}
 .card .num{position:absolute;top:20px;right:24px;font-family:${p.headingFont};font-weight:900;color:${rgba(p.ac, 0.4)};font-size:1.05rem}
@@ -669,8 +675,9 @@ h3{letter-spacing:-.01em}
 .row-cta .ic{width:17px;height:17px}
 .featured{position:relative;margin-top:26px;border-radius:calc(${p.radius} + 10px);padding:clamp(30px,5vw,48px);background:${p.heroGrad},linear-gradient(135deg,${acSoft},${acSofter});border:1.5px solid ${rgba(p.ac, 0.55)};box-shadow:${p.shadow};overflow:hidden;display:grid;grid-template-columns:auto 1fr;gap:26px;align-items:center}
 .featured.has-photo{grid-template-columns:.92fr 1.08fr;padding:0;gap:0}
-.featured-media{position:relative;min-height:340px;height:100%}
-.featured-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.07) contrast(1.03)}
+.featured-media{position:relative;min-height:340px;height:100%;overflow:hidden}
+.featured-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.07) contrast(1.03);transition:transform .9s cubic-bezier(.22,.8,.32,1)}
+.featured:hover .featured-media img{transform:scale(1.07)}
 .featured-media::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.3),transparent 45%)}
 .featured.has-photo .featured-body{padding:clamp(30px,5vw,52px)}
 .featured::before{content:"";position:absolute;inset:0;background-image:${patternCss};background-size:${patternSize};opacity:.6;pointer-events:none}
@@ -684,7 +691,8 @@ h3{letter-spacing:-.01em}
 .featured .cta-row{margin-top:22px}
 .split{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:center;margin-top:10px}
 .split-media{position:relative;border-radius:calc(${p.radius} + 10px);overflow:hidden;min-height:360px;border:1px solid ${p.border};box-shadow:${p.shadow};background:${p.heroGrad},${p.surface}}
-.split-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.07) contrast(1.03)}
+.split-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;filter:saturate(1.07) contrast(1.03);transition:transform .9s cubic-bezier(.22,.8,.32,1)}
+.split-media:hover img{transform:scale(1.06)}
 .split-media::after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(0,0,0,.3),transparent 45%);pointer-events:none}
 .steps{position:relative;display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));margin-top:30px;counter-reset:step}
 .steps::before{content:"";position:absolute;top:52px;left:8%;right:8%;height:1.5px;background:linear-gradient(90deg,transparent,${rgba(p.ac, 0.55)},transparent);pointer-events:none}
@@ -795,11 +803,92 @@ footer h4{margin:0 0 16px;font-size:.78rem;letter-spacing:.16em;text-transform:u
   .mobile-cta .mc-services{background:${acSoft};color:${p.fg};border:1.5px solid ${rgba(p.ac, 0.5)}}
   .mobile-cta .ic{width:20px;height:20px}
 }
+
+/* ===== Sistema de animação (CSS puro, transform/opacity) =====
+   Reveal ao rolar via animation-timeline:view() onde há suporte;
+   sem suporte, entrada escalonada por tempo ao abrir a aba. */
+@property --n{syntax:"<integer>";initial-value:0;inherits:false}
+@keyframes heroIn{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+@keyframes revealUp{from{opacity:0;transform:translateY(30px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes meshDrift{from{transform:translate3d(-2.5%,-1.5%,0) scale(1)}to{transform:translate3d(2.5%,2%,0) scale(1.08)}}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-8px)}}
+@keyframes kenBurns{from{transform:scale(1.05) translateY(0)}to{transform:scale(1.15) translateY(-1.6%)}}
+@keyframes spinSlow{to{transform:rotate(360deg)}}
+@keyframes tabPop{0%{transform:scale(.92)}55%{transform:scale(1.06)}100%{transform:scale(1)}}
+@keyframes pulseRing{0%{transform:scale(1);opacity:.75}100%{transform:scale(1.22);opacity:0}}
+@keyframes pulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.55}}
+@keyframes shimmer{from{background-position:180% 0}to{background-position:-80% 0}}
+@keyframes lineGrow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes ctaIn{from{opacity:0;transform:translateY(140%)}to{opacity:1;transform:none}}
+@keyframes countUp{from{--n:0}to{--n:var(--target)}}
+@keyframes fadeSlide{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes popIn{0%{opacity:0;transform:scale(.7)}60%{transform:scale(1.12)}100%{opacity:1;transform:scale(1)}}
+/* Coreografia do hero: cada bloco entra escalonado */
+.hero-copy>*{animation:heroIn .85s cubic-bezier(.22,.8,.32,1) both}
+.hero-copy>*:nth-child(2){animation-delay:.09s}.hero-copy>*:nth-child(3){animation-delay:.18s}
+.hero-copy>*:nth-child(4){animation-delay:.27s}.hero-copy>*:nth-child(5){animation-delay:.36s}
+/* Gradient-mesh vivo sobre o hero (glow accent à deriva) */
+.hero::after{content:"";position:absolute;inset:-18%;z-index:1;pointer-events:none;background:radial-gradient(430px 300px at 78% 16%,${rgba(p.ac, dark ? 0.26 : 0.20)},transparent 65%),radial-gradient(390px 290px at 10% 90%,${rgba(p.ac2, dark ? 0.22 : 0.16)},transparent 65%);animation:meshDrift 14s ease-in-out infinite alternate}
+.hero-media{z-index:0}
+.hero-media img{animation:kenBurns 13s ease-in-out infinite alternate;will-change:transform}
+.glass-card{animation:floatY 5.5s ease-in-out infinite}
+.hero-badge{animation:floatY 6.5s ease-in-out .8s infinite}
+.float-chip{animation:floatY 6s ease-in-out infinite}
+.fc2{animation-delay:1.4s}
+.hero-art .ring.r2{animation:spinSlow 46s linear infinite}
+.hero-art .ring.r1{animation:floatY 7s ease-in-out infinite}
+.hero-art .big-initial{animation:floatY 8s ease-in-out infinite}
+.featured .icon-wrap{animation:floatY 6s ease-in-out infinite}
+.featured-tag::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;animation:pulseDot 1.8s ease-in-out infinite}
+.logo{transition:transform .4s cubic-bezier(.22,.8,.32,1)}
+header:hover .logo{transform:rotate(-7deg) scale(1.07)}
+.eyebrow::before{transform-origin:left;animation:lineGrow .8s cubic-bezier(.22,.8,.32,1) both}
+.stars{animation:popIn .65s cubic-bezier(.22,.8,.32,1) both}
+details[open] p{animation:fadeSlide .4s ease both}
+.steps::before{transform-origin:left;animation:lineGrow 1.3s .35s cubic-bezier(.22,.8,.32,1) both}
+.service-row .row-num{transition:transform .3s cubic-bezier(.22,.8,.32,1)}
+.service-row:hover .row-num{transform:scale(1.14) rotate(-3deg)}
+.row-cta .ic{transition:transform .25s}
+.row-cta:hover .ic{transform:translateX(3px)}
+.chip{transition:transform .25s,border-color .25s}
+.chip:hover{transform:translateY(-2px);border-color:${p.ac}}
+.gallery figcaption{transform:translateY(7px);opacity:.88;transition:transform .35s,opacity .35s}
+.gallery figure:hover figcaption{transform:none;opacity:1}
+.marquee-track{will-change:transform}
+.float-wa::before{content:"";position:absolute;inset:0;border-radius:999px;border:2px solid rgba(43,224,122,.75);animation:pulseRing 2.3s ease-out infinite;pointer-events:none}
+.contact-band::after{content:"";position:absolute;inset:-25%;pointer-events:none;background:radial-gradient(460px 300px at 82% 8%,rgba(255,255,255,.28),transparent 65%),radial-gradient(420px 300px at 8% 96%,rgba(255,255,255,.18),transparent 65%);animation:meshDrift 12s ease-in-out infinite alternate}
+.hours-side::after{content:"";position:absolute;inset:-25%;pointer-events:none;background:radial-gradient(360px 260px at 88% 0%,rgba(255,255,255,.30),transparent 65%);animation:meshDrift 11s ease-in-out infinite alternate}
+/* Shimmer atrás das fotos enquanto carregam */
+.hero-media,.featured-media,.split-media{background:linear-gradient(100deg,${p.surface} 40%,${acSoft} 50%,${p.surface} 60%);background-size:200% 100%;animation:shimmer 1.7s linear infinite}
+.gallery img{background:linear-gradient(100deg,${p.surface} 40%,${acSoft} 50%,${p.surface} 60%);background-size:200% 100%;animation:shimmer 1.7s linear infinite}
+/* Reveal: fallback por tempo (aba abre -> blocos sobem escalonados) */
+.reveal{animation:revealUp .75s cubic-bezier(.22,.8,.32,1) both}
+.grid>.reveal:nth-child(2),.steps>.reveal:nth-child(2),.stats>.reveal:nth-child(2){animation-delay:.08s}
+.grid>.reveal:nth-child(3),.steps>.reveal:nth-child(3),.stats>.reveal:nth-child(3){animation-delay:.16s}
+.grid>.reveal:nth-child(n+4),.steps>.reveal:nth-child(n+4){animation-delay:.24s}
+.service-list>.reveal:nth-child(2){animation-delay:.07s}
+.service-list>.reveal:nth-child(3){animation-delay:.14s}
+.service-list>.reveal:nth-child(n+4){animation-delay:.21s}
+/* Reveal ao rolar (Chrome/Edge/Safari novos) + parallax do hero +
+   contador animado só do número honesto (nº de serviços listados) */
+@supports (animation-timeline:view()){
+  .reveal{animation:revealUp linear both;animation-timeline:view();animation-range:entry 0% entry 55%;animation-delay:0s!important}
+  .stat b.count{position:relative;counter-reset:num var(--n);animation:countUp 1.35s .3s cubic-bezier(.22,.8,.32,1) both}
+  .stat b.count span{opacity:0}
+  .stat b.count::after{content:counter(num);position:absolute;inset:0;display:grid;place-items:center}
+}
+@supports (animation-timeline:scroll()){
+  .hero-media img{animation:heroParallax linear both;animation-timeline:scroll(root block);animation-range:0 720px}
+  @keyframes heroParallax{from{transform:scale(1.17) translateY(-3.2%)}to{transform:scale(1.17) translateY(3.2%)}}
+}
+@media (max-width:640px){
+  .mobile-cta{animation:ctaIn .6s .45s cubic-bezier(.22,.8,.32,1) both}
+}
 @media (prefers-reduced-motion:reduce){
-  .panel,.panel>*{animation:none}
-  .scroll-cue::after{animation:none}
-  .marquee-track{animation:none;flex-wrap:wrap;width:auto}
-  .btn,.card,.gallery img,.tabbar label,.float-wa,.service-row,.row-cta{transition:none}
+  *,*::before,*::after{animation:none!important;transition:none!important}
+  .marquee-track{flex-wrap:wrap;width:auto}
+  .stat b.count span{opacity:1}
+  .stat b.count::after{content:none}
   html{scroll-behavior:auto}
 }
 `.trim();
@@ -825,7 +914,7 @@ footer h4{margin:0 0 16px;font-size:.78rem;letter-spacing:.16em;text-transform:u
   const attribution = [photos.some((ph) => ph.attribution) ? t.illustrativePhotos : "", data.attribution, ...photos.map((ph) => ph.attribution)].filter(Boolean).join(" · ");
 
   const serviceRow = (svc: string, i: number) => `
-<article class="service-row">
+<article class="service-row reveal">
   <span class="row-num">${String(i + 1).padStart(2, "0")}</span>
   <div><h3>${esc(svc)}</h3><p>${esc(descriptionFor(svc, i))}</p></div>
   ${wa ? `<a class="row-cta" href="${esc(waLink(x.waHello(svc)))}">${esc(x.bookThis)}${icon("chat")}</a>`
@@ -833,7 +922,7 @@ footer h4{margin:0 0 16px;font-size:.78rem;letter-spacing:.16em;text-transform:u
 </article>`;
 
   const featuredCard = serviceList.length ? `
-<article class="featured${featuredPhoto ? " has-photo" : ""}">
+<article class="featured reveal${featuredPhoto ? " has-photo" : ""}">
   ${featuredPhoto ? `<div class="featured-media">${img(featuredPhoto)}</div>` : `<span class="icon-wrap">${icon(iconForService(serviceList[0], art, 0))}</span>`}
   <div class="featured-body">
     <span class="featured-tag">${icon("star")}${esc(x.featured)}</span>
@@ -844,15 +933,15 @@ footer h4{margin:0 0 16px;font-size:.78rem;letter-spacing:.16em;text-transform:u
 </article>` : "";
 
   const diffCards = diffs.map(([h, b], i) => `
-<article class="card">
+<article class="card reveal">
   <span class="icon-wrap">${icon(diffIcons[i % diffIcons.length])}</span>
   <h3>${esc(h)}</h3><p>${esc(b)}</p>
 </article>`).join("");
 
   const stepCards = t.howItWorks.map((s, i) =>
-    `<article class="step"><b>${i + 1}</b><h3>${esc(s)}</h3></article>`).join("");
+    `<article class="step reveal"><b>${i + 1}</b><h3>${esc(s)}</h3></article>`).join("");
 
-  const faqItems = t.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("");
+  const faqItems = t.faq.map(([q, a]) => `<details class="reveal"><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join("");
 
   const hourRows = hourLines.map((h) => {
     const parts = h.split(/\s+[—–]\s+|\s+-\s+|\s*:\s*/);
@@ -864,12 +953,12 @@ footer h4{margin:0 0 16px;font-size:.78rem;letter-spacing:.16em;text-transform:u
 
   const reviewsBody = (data.testimonials ?? []).length
     ? `<div class="grid">${data.testimonials!.map((r) => `
-<article class="card review-card">
+<article class="card review-card reveal">
   <div class="stars" aria-hidden="true">★★★★★</div>
   <p class="quote">“${esc(r.text)}”</p>
   <span class="author"><i>${esc((r.author || "?").charAt(0).toUpperCase())}</i>${esc(r.author)}</span>
 </article>`).join("")}</div>`
-    : `<div class="card reviews-invite">
+    : `<div class="card reviews-invite reveal">
   <div class="stars" aria-hidden="true">☆☆☆☆☆</div>
   <h3>${esc(t.reviewsInvite)}</h3>
   <p>${esc(t.reviewsInviteSub)}</p>
@@ -883,7 +972,7 @@ footer h4{margin:0 0 16px;font-size:.78rem;letter-spacing:.16em;text-transform:u
 
   const aboutMedia = photos[8] ?? featuredPhoto ?? heroPhoto;
   const galleryFigure = (ph: TemplatePhoto) =>
-    `<figure>${img(ph)}${ph.alt ? `<figcaption>${esc(ph.alt)}</figcaption>` : ""}</figure>`;
+    `<figure class="reveal">${img(ph)}${ph.alt ? `<figcaption>${esc(ph.alt)}</figcaption>` : ""}</figure>`;
   const marqueeItems = serviceList.map((s) => `<span>${esc(s)}<i></i></span>`).join("");
 
   return `<!doctype html>
@@ -920,14 +1009,14 @@ ${heroMedia}
 </div>
 <div class="marquee" aria-hidden="true"><div class="marquee-track">${marqueeItems}${marqueeItems}</div></div>
 <div class="stats">
-<div class="stat"><b>${serviceList.length}</b><span>${esc(x.listedServices)}</span></div>
-<div class="stat"><b>${esc(place ? city : (niche || name))}</b><span>${esc(place ? x.localCare : x.byAppointment)}</span></div>
-<div class="stat"><b>${esc(wa ? "WhatsApp" : x.menu)}</b><span>${esc(wa ? x.askWhats : t.viewServices)}</span></div>
+<div class="stat reveal"><b class="count" style="--target:${serviceList.length}" aria-label="${serviceList.length}"><span>${serviceList.length}</span></b><span>${esc(x.listedServices)}</span></div>
+<div class="stat reveal"><b>${esc(place ? city : (niche || name))}</b><span>${esc(place ? x.localCare : x.byAppointment)}</span></div>
+<div class="stat reveal"><b>${esc(wa ? "WhatsApp" : x.menu)}</b><span>${esc(wa ? x.askWhats : t.viewServices)}</span></div>
 </div>
 ${featuredCard}
-<div class="section-head"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.differentialsTitle)}</h2></div>
+<div class="section-head reveal"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.differentialsTitle)}</h2></div>
 <div class="grid">${diffCards}</div>
-${gallery.length ? `<div class="section-head"><span class="eyebrow">${esc(t.tabs.about)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${gallery.map(galleryFigure).join("")}</div>` : ""}
+${gallery.length ? `<div class="section-head reveal"><span class="eyebrow">${esc(t.tabs.about)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${gallery.map(galleryFigure).join("")}</div>` : ""}
 </section>
 <section class="panel panel-servicos" id="servicos">
 <span class="eyebrow">${esc(t.tabs.services)}</span>
@@ -946,11 +1035,11 @@ ${about ? `<p class="lead">${esc(about)}</p>` : `<p class="lead">${esc(name)}${n
 <div class="chips">${niche ? `<span class="chip">${icon(nicheIcon)}${esc(niche)}</span>` : ""}${place ? `<span class="chip">${icon("pin")}${esc(place)}</span>` : ""}<span class="chip">${icon("calendar")}${esc(x.byAppointment)}</span></div>
 ${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp)}</div>` : ""}
 </div>
-<div class="split-media">${aboutMedia ? img(aboutMedia) : `<div class="hero-art" aria-hidden="true"><span class="ring r2"></span><span class="ring r1"></span><span class="big-initial">${initial}</span></div>`}</div>
+<div class="split-media reveal">${aboutMedia ? img(aboutMedia) : `<div class="hero-art" aria-hidden="true"><span class="ring r2"></span><span class="ring r1"></span><span class="big-initial">${initial}</span></div>`}</div>
 </div>
-<div class="section-head"><span class="eyebrow">${esc(t.tabs.services)}</span><h2>${esc(t.howItWorksTitle)}</h2></div>
+<div class="section-head reveal"><span class="eyebrow">${esc(t.tabs.services)}</span><h2>${esc(t.howItWorksTitle)}</h2></div>
 <div class="steps">${stepCards}</div>
-${aboutGallery.length ? `<div class="section-head"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${aboutGallery.map(galleryFigure).join("")}</div>` : ""}
+${aboutGallery.length ? `<div class="section-head reveal"><span class="eyebrow">${esc(name)}</span><h2>${esc(t.galleryTitle)}</h2></div><div class="gallery">${aboutGallery.map(galleryFigure).join("")}</div>` : ""}
 </section>
 <section class="panel panel-avaliacoes" id="avaliacoes">
 <span class="eyebrow">${esc(t.tabs.reviews)}</span>
@@ -967,12 +1056,12 @@ ${wa ? `<div class="cta-row">${waBtn(x.askWhats)}</div>` : ""}
 <span class="eyebrow">${esc(t.tabs.hours)}</span>
 <h2>${esc(t.hoursTitle)}</h2>
 <div class="hours-wrap">
-<div class="hours-side">${icon("clock")}<h3>${esc(x.hoursSummary)}</h3><p>${esc(t.hoursNote)}</p>${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp, "btn")}</div>` : ""}</div>
-<div class="hours-card">${hourRows}</div>
+<div class="hours-side reveal">${icon("clock")}<h3>${esc(x.hoursSummary)}</h3><p>${esc(t.hoursNote)}</p>${wa ? `<div class="cta-row">${waBtn(t.chatWhatsApp, "btn")}</div>` : ""}</div>
+<div class="hours-card reveal">${hourRows}</div>
 </div>
 </section>
 <section class="panel panel-contato" id="contato">
-<div class="contact-band">
+<div class="contact-band reveal">
 <span class="eyebrow">${esc(t.tabs.contact)}</span>
 <h2>${esc(t.contactTitle)}</h2>
 <p class="lead">${esc(t.contactSub)}</p>
