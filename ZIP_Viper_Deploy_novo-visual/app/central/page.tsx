@@ -1,9 +1,8 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import PageHeader from "../../components/ui/PageHeader";
-import Toast from "../../components/Toast";
+import SaleCelebration from "../../components/SaleCelebration";
 import EmptyState, { ErrorBox, SkeletonList } from "../../components/ui/EmptyState";
-import { useToastState } from "../../components/ui/useToastState";
 import { useLoad } from "../../lib/use-load";
 import { addSale, listSales } from "../../lib/data";
 import { playSale } from "../../lib/sound";
@@ -13,7 +12,8 @@ export default function Central() {
   const { data: sales, setData, loading, error, reload } = useLoad<Sale[]>(listSales, []);
   const [client, setClient] = useState(""); const [amount, setAmount] = useState(""); const [date, setDate] = useState(localDateISO());
   const [busy, setBusy] = useState(false); const [err, setErr] = useState("");
-  const t = useToastState();
+  const [celebration, setCelebration] = useState<Sale | null>(null);
+  const clientRef = useRef<HTMLInputElement>(null);
   const tot = totals(sales);
   async function register(e: React.FormEvent) {
     e.preventDefault();
@@ -29,11 +29,18 @@ export default function Central() {
       // o reload em seguida só confirma com a lista completa.
       setData(prev => [...prev, saved]);
       playSale(); setClient(""); setAmount(""); setDate(localDateISO());
-      t.show(`Venda registrada: ${brl(saved.amount)} para ${saved.client}.`);
+      setCelebration(saved);
       void reload();
     } catch (ex) {
       setErr(ex instanceof Error && ex.message ? ex.message : "Não foi possível registrar a venda. Tente de novo.");
     } finally { setBusy(false); }
+  }
+  function registerAnother() {
+    setCelebration(null);
+    requestAnimationFrame(() => {
+      clientRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      clientRef.current?.focus();
+    });
   }
   return (
     <div className="space-y-5 page-enter">
@@ -45,7 +52,7 @@ export default function Central() {
             <h2 className="section-title flex items-center gap-2 mt-1"><span className="icon-chip" aria-hidden="true">R$</span>Registrar venda</h2>
           </div>
           <div className="divider" aria-hidden="true" />
-          <label>Cliente<input value={client} onChange={e => setClient(e.target.value)} placeholder="Nome do cliente" /></label>
+          <label>Cliente<input ref={clientRef} value={client} onChange={e => setClient(e.target.value)} placeholder="Nome do cliente" /></label>
           <label>Valor (R$)<input inputMode="decimal" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0,00" /></label>
           <label>Data<input type="date" value={date} onChange={e => setDate(e.target.value)} required /></label>
           {err && <p role="alert" className="text-sm text-red-300 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2">{err}</p>}
@@ -72,7 +79,14 @@ export default function Central() {
           </div>
         </div>
       </div>
-      <Toast toast={t.toast} onClose={t.close} />
+      {celebration && (
+        <SaleCelebration
+          sale={celebration}
+          total={tot.total}
+          onClose={() => setCelebration(null)}
+          onRegisterAnother={registerAnother}
+        />
+      )}
     </div>
   );
 }
