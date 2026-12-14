@@ -4,8 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { brl, fmtDateBr, type Sale } from "../lib/stats";
 import AnimatedNumber from "./ui/AnimatedNumber";
-import { loadYouTubeApi, type YouTubePlayer } from "../lib/youtube";
-import { sound } from "../lib/sound";
+import { stopHappyNation } from "../lib/happy-nation";
 
 /**
  * 549 frases meme de celebração, em 5 temas (Dubai/luxo, Pix/mãe/contas,
@@ -624,73 +623,6 @@ function makeMoneyRain(seed: number): MoneyPiece[] {
 }
 
 
-/**
- * Trecho viral de "Happy Nation" (Ace of Base) na celebração.
- * Player OFICIAL do YouTube (IFrame API), visível em miniatura no painel,
- * tocando só o trecho viral do hook (~0:20–0:28, 8s) e parando. Sem download/cópia de
- * áudio. Se bloquear/falhar, o cha-ching sintetizado já tocou no clique.
- * Vídeo enviado pelo dono: https://youtu.be/cVjd8SSdgME
- * ("Happy Nation - Ace Of Base (Tradução/Lyrics)", via oEmbed).
- */
-const HAPPY_NATION_ID = "cVjd8SSdgME";
-const HOOK_START = 20;
-const HOOK_END = HOOK_START + 8; // trecho viral: 8s e para
-
-function HappyNationHook() {
-  const hostRef = useRef<HTMLDivElement>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (!sound.sfxEnabled) return;
-    let cancelled = false;
-    let player: YouTubePlayer | null = null;
-    let stopTimer: number | undefined;
-    loadYouTubeApi()
-      .then(() => {
-        if (cancelled || !hostRef.current || !window.YT?.Player) return;
-        const el = document.createElement("div");
-        el.style.width = "100%";
-        el.style.height = "100%";
-        hostRef.current.appendChild(el);
-        player = new window.YT.Player(el, {
-          width: "100%",
-          height: "100%",
-          videoId: HAPPY_NATION_ID,
-          playerVars: { autoplay: 1, start: HOOK_START, end: HOOK_END, rel: 0, modestbranding: 1, playsinline: 1, controls: 0 },
-          events: {
-            onReady: (e) => {
-              if (cancelled) return;
-              try {
-                e.target.setVolume(60);
-                e.target.seekTo(HOOK_START, true);
-                e.target.playVideo();
-                // Para sozinho em 8s mesmo se o parâmetro end for ignorado.
-                stopTimer = window.setTimeout(() => {
-                  try { e.target.stopVideo(); } catch { /* ignora */ }
-                }, 8000);
-              } catch { /* autoplay bloqueado: cha-ching cobre */ }
-            },
-            onError: () => { if (!cancelled) setFailed(true); },
-          },
-        });
-      })
-      .catch(() => { if (!cancelled) setFailed(true); });
-    return () => {
-      cancelled = true;
-      if (stopTimer) window.clearTimeout(stopTimer);
-      try { player?.stopVideo(); player?.destroy(); } catch { /* ignora */ }
-    };
-  }, []);
-
-  if (failed || !sound.sfxEnabled) return null;
-  return (
-    <div className="sale-celebration-music" aria-label="Tocando o trecho viral de Happy Nation">
-      <div ref={hostRef} className="sale-celebration-music-frame" />
-      <span>🎵 Happy Nation</span>
-    </div>
-  );
-}
-
 export default function SaleCelebration({
   sale,
   total,
@@ -713,6 +645,9 @@ export default function SaleCelebration({
     () => makeConfetti(sale.amount + sale.client.length + sale.date.replaceAll("-", "").length),
     [sale.amount, sale.client.length, sale.date],
   );
+
+  // Fechou o painel = música para na hora.
+  useEffect(() => () => stopHappyNation(), []);
 
   useEffect(() => {
     closeRef.current?.focus();
@@ -833,7 +768,6 @@ export default function SaleCelebration({
           <blockquote id="sale-celebration-phrase" key={phraseIndex} className="sale-celebration-phrase">
             “{phrase}”
           </blockquote>
-          <HappyNationHook />
           <div className="sale-celebration-actions">
             <Link href="/sales" className="btn sale-celebration-primary" onClick={onClose}>
               Ver Sales

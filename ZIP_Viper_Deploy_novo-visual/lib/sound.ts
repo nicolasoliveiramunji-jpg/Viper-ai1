@@ -567,7 +567,7 @@ class SoundEngine {
   /**
    * CHA-CHING completo, 100% sintetizado (sem arquivo):
    * gaveta abrindo (thunk + deslize) → sino da caixa → chuva de
-   * moedas → notas voando (flutter) → arpejo de sucesso.
+   * moedas → notas voando (flutter). Sem arpejo de venda.
    * `big=false` é a versão curta do clique; `big=true`, a da
    * celebração. Respeita o liga/desliga de efeitos (SFX).
    */
@@ -601,21 +601,14 @@ class SoundEngine {
       });
     }
     if (big) {
-      // Segundo sino + arpejo de sucesso por cima da chuva de moedas.
+      // Segundo sino por cima da chuva de moedas (sem arpejo/barulhinho:
+      // quem acompanha o dinheiro é a Happy Nation).
       this.cashBell(t0 + 0.62, 0.11);
-      const notes = [523.25, 659.25, 783.99, 1046.5];
-      notes.forEach((f, i) => {
-        this.sfxTone({ freq: f, time: t0 + 0.3 + i * 0.09, dur: 0.55, type: "triangle", level: 0.16, attack: 0.01 });
-      });
-      this.sfxTone({ freq: 196, time: t0 + 0.28, dur: 0.3, type: "sine", level: 0.1, attack: 0.01 });
     }
   }
 
   /** Clique em "Registrar venda": cha-ching curto na hora do toque. */
   playMoneyClick() { this.cashRegister(false); }
-
-  /** Venda registrada (celebração): cha-ching completo + arpejo. */
-  playSale() { this.cashRegister(true); }
 
   /** Blip curtíssimo e sutil para toques em botões. ~0,05s. */
   playClick() {
@@ -633,6 +626,5 @@ class SoundEngine {
 export const sound = new SoundEngine();
 
 /** Atalhos para importar direto onde o som é usado. */
-export function playSale() { sound.playSale(); }
 export function playMoneyClick() { sound.playMoneyClick(); }
 export function playClick() { sound.playClick(); }

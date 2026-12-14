@@ -1573,9 +1573,6 @@ html[data-theme="light"] .sales-pct-flat { color: #47617f; }
   text-underline-offset: 4px; text-decoration-color: rgba(103,232,249,.45);
 }
 .sale-celebration-next-phrase:hover { color: #a5f3fc; }
-.sale-celebration-music { display: flex; align-items: center; gap: .6rem; justify-content: center; margin: .9rem auto 0; font-size: .8rem; font-weight: 800; color: #a5f3fc; }
-.sale-celebration-music-frame { width: 112px; height: 63px; border-radius: 12px; overflow: hidden; border: 1px solid rgba(103,232,249,.4); flex: none; }
-.sale-celebration-music-frame iframe { width: 100%; height: 100%; border: 0; display: block; }
 .sale-celebration-actions {
   margin-top: .65rem; display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .65rem;
 }
