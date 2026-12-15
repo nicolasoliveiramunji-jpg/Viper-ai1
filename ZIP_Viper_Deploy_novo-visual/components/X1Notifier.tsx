@@ -15,6 +15,11 @@ interface Pending {
   id: string; createdAt: string; durationMinutes: number | null;
   challenger: { id: string; name: string; avatarUrl: string | null };
 }
+interface Verifying {
+  id: string; duelId: string; contestDeadlineAt: string; flags: string[];
+  clientName: string; amountCents: number;
+  seller: { id: string; name: string; avatarUrl: string | null };
+}
 
 const SEEN_KEY = "aurora-x1-seen";
 const POLL_MS = 20000;
@@ -29,6 +34,7 @@ export default function X1Notifier() {
   const pathname = usePathname();
   const router = useRouter();
   const [pending, setPending] = useState<Pending[]>([]);
+  const [verifying, setVerifying] = useState<Verifying[]>([]);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
   const [busy, setBusy] = useState("");
   const [accepted, setAccepted] = useState<string | null>(null);
@@ -61,17 +67,22 @@ export default function X1Notifier() {
       if (!res.ok) return;
       const data = await res.json().catch(() => null);
       const list: Pending[] = Array.isArray(data?.pending) ? data.pending : [];
+      const verList: Verifying[] = Array.isArray(data?.verifying) ? data.verifying : [];
       setPending(list);
-      setX1Badge(list.length);
+      setVerifying(verList);
+      setX1Badge(list.length + verList.length);
       // Novo desafio (nunca visto neste aparelho) = alerta. Na primeira
       // carga também alerta: é assim que a pessoa descobre ao abrir o app.
       let seen: string[] = [];
       try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]"); } catch { seen = []; }
       const fresh = list.filter((p) => !seen.includes(p.id));
-      if (fresh.length) {
-        alertNew(fresh);
+      const freshVer = verList.filter((v) => !seen.includes(`claim-${v.id}`));
+      if (fresh.length) alertNew(fresh);
+      if (freshVer.length && x1SoundEnabled()) { try { sound.playChallenge(); } catch { /* sem áudio */ } }
+      if (fresh.length || freshVer.length) {
         try {
-          localStorage.setItem(SEEN_KEY, JSON.stringify([...seen, ...fresh.map((p) => p.id)].slice(-50)));
+          localStorage.setItem(SEEN_KEY, JSON.stringify(
+            [...seen, ...fresh.map((p) => p.id), ...freshVer.map((v) => `claim-${v.id}`)].slice(-50)));
         } catch { /* ignora */ }
       }
       firstLoad.current = false;
@@ -124,6 +135,8 @@ export default function X1Notifier() {
   // Na própria página do X1 o card de aceite já aparece; banner duplicaria.
   const visible = pathname === "/x1" ? [] : pending.filter((p) => !dismissed.has(p.id));
   const current = visible[0];
+  const verVisible = pathname === "/x1" ? [] : verifying.filter((v) => !dismissed.has(`claim-${v.id}`));
+  const verCurrent = verVisible[0];
 
   if (accepted && pathname !== "/x1") {
     return (
@@ -139,6 +152,27 @@ export default function X1Notifier() {
     );
   }
 
+  if (!current && verCurrent) {
+    return (
+      <div className="fixed left-3 right-3 top-[4.5rem] md:left-auto md:right-6 md:top-20 z-40 card p-4 max-w-sm ml-auto animate-rise border-amber-400/40" role="alert">
+        <div className="flex items-start gap-3">
+          <Avatar name={verCurrent.seller.name} src={verCurrent.seller.avatarUrl} size={44} />
+          <div className="min-w-0 flex-1">
+            <p className="font-black text-sm">🛡️ {verCurrent.seller.name} registrou uma venda no X1</p>
+            <p className="text-xs text-zinc-400 mt-0.5">
+              {verCurrent.clientName} · {(verCurrent.amountCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} ·
+              em verificação anti-cheat. Achou fake? Contesta antes de confirmar.
+            </p>
+            <div className="flex gap-2 mt-3">
+              <Link href="/x1" className="btn !py-2.5 text-sm flex-1 text-center">🛡️ Ver verificação</Link>
+              <button type="button" onClick={() => setDismissed((x) => new Set(x).add(`claim-${verCurrent.id}`))}
+                className="btn-ghost !py-2.5 text-sm flex-1">Depois</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
   if (!current) return null;
   return (
     <div className="fixed left-3 right-3 top-[4.5rem] md:left-auto md:right-6 md:top-20 z-40 card p-4 max-w-sm ml-auto animate-rise border-purple-400/40 shadow-[0_0_40px_-10px_rgba(168,85,247,.55)]" role="alert">
