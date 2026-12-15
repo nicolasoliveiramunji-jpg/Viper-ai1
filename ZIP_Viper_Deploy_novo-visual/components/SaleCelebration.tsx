@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { brl, fmtDateBr, type Sale } from "../lib/stats";
 import AnimatedNumber from "./ui/AnimatedNumber";
 import { stopHappyNation } from "../lib/happy-nation";
@@ -634,9 +634,9 @@ export default function SaleCelebration({
   onClose: () => void;
   onRegisterAnother: () => void;
 }) {
-  const [phraseIndex, setPhraseIndex] = useState(() => Math.floor(Math.random() * SALE_PHRASES.length));
+  // UMA frase por venda, fixa durante toda a celebração (sem rolar).
   const closeRef = useRef<HTMLButtonElement>(null);
-  const phrase = SALE_PHRASES[phraseIndex];
+  const phrase = useMemo(() => SALE_PHRASES[Math.floor(Math.random() * SALE_PHRASES.length)], []);
   const moneyRain = useMemo(
     () => makeMoneyRain(sale.amount + sale.client.length * 13 + sale.date.length),
     [sale.amount, sale.client.length, sale.date],
@@ -667,16 +667,6 @@ export default function SaleCelebration({
     const onVis = () => document.documentElement.classList.toggle("sale-paused", document.hidden);
     document.addEventListener("visibilitychange", onVis);
     return () => { document.removeEventListener("visibilitychange", onVis); document.documentElement.classList.remove("sale-paused"); };
-  }, []);
-
-  useEffect(() => {
-    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-      || document.documentElement.classList.contains("no-motion");
-    if (reduced) return;
-    const timer = window.setInterval(() => {
-      if (!document.hidden) setPhraseIndex((current) => (current + 1) % SALE_PHRASES.length);
-    }, 4200);
-    return () => window.clearInterval(timer);
   }, []);
 
   return (
@@ -765,7 +755,7 @@ export default function SaleCelebration({
             )}
           </div>
 
-          <blockquote id="sale-celebration-phrase" key={phraseIndex} className="sale-celebration-phrase">
+          <blockquote id="sale-celebration-phrase" className="sale-celebration-phrase">
             “{phrase}”
           </blockquote>
           <div className="sale-celebration-actions">
