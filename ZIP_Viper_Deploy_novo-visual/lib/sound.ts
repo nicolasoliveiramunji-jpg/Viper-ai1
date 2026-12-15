@@ -610,19 +610,6 @@ class SoundEngine {
   /** Clique em "Registrar venda": cha-ching curto na hora do toque. */
   playMoneyClick() { this.cashRegister(false); }
 
-  /** Alerta de desafio X1 recebido: dois toques de sino de ringue. */
-  playChallenge() {
-    if (typeof window === "undefined") return;
-    this.loadPrefs();
-    if (!this._sfxOn) return;
-    const ctx = this.ensureCtx();
-    if (!ctx || !this.sfxBus) return;
-    void ctx.resume().catch(() => {});
-    const t = ctx.currentTime + 0.01;
-    this.cashBell(t, 0.12);
-    this.cashBell(t + 0.28, 0.12);
-    this.sfxTone({ freq: 880, slideTo: 1320, time: t + 0.05, dur: 0.18, type: "triangle", level: 0.06, attack: 0.005 });
-  }
 
   /** Blip curtíssimo e sutil para toques em botões. ~0,05s. */
   playClick() {

@@ -1,6 +1,6 @@
 "use client";
 // AURORA Ranking — SOMENTE quem fez mais vendas no mês.
-// Missões vivem no card da Central de comando; X1 tem página própria.
+// Missões vivem no card da Central de comando.
 import { useCallback, useEffect, useState } from "react";
 import Avatar from "../../components/Avatar";
 import PageHeader from "../../components/ui/PageHeader";

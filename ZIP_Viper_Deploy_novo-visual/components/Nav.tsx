@@ -7,7 +7,6 @@ import { useOwnProfile } from "../lib/profile";
 import { getSupabase, hardSignOut} from "../lib/supabase";
 import AuroraMark from "./AuroraMark";
 import Avatar from "./Avatar";
-import { useX1Badge } from "../lib/x1-badge";
 
 export const MENU_OPEN_EVENT = "viper-open-menu";
 export function openMobileMenu() {
@@ -33,14 +32,13 @@ const ICONS: Record<string, React.ReactNode> = {
   "/orion": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>,
   "/shop": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>,
   "/ranking": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/></svg>,
-  "/x1": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 4l11 11M20 4L9 15"/><path d="M15 15l5 5M9 15l-5 5"/><path d="M3 7l4-4M21 7l-4-4"/></svg>,
   "/analytics": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M8 17v-6M13 17V7M18 17v-9"/></svg>,
 };
 
 const groups: { title: string; items: [string, string][] }[] = [
   { title: "Prospecção", items: [["Central de comando", "/"], ["AURORA Hunter", "/hunter"], ["AURORA Leads", "/leads"], ["AURORA CRM", "/crm"], ["Grupos", "/grupos"]] },
   { title: "Criação", items: [["AURORA Studio", "/studio"], ["AURORA Shop", "/shop"], ["AURORA Digital", "/digital"], ["ORION AI", "/orion"]] },
-  { title: "Receita", items: [["AURORA Sales", "/sales"], ["AURORA Ranking", "/ranking"], ["AURORA X1", "/x1"], ["AURORA Analytics", "/analytics"], ["Central de Vendas", "/central"], ["Metas", "/metas"], ["Como vender", "/como-vender"]] },
+  { title: "Receita", items: [["AURORA Sales", "/sales"], ["AURORA Ranking", "/ranking"], ["AURORA Analytics", "/analytics"], ["Central de Vendas", "/central"], ["Metas", "/metas"], ["Como vender", "/como-vender"]] },
   { title: "Conta", items: [["AURORA Members", "/members"], ["Configurações", "/config"], ["Painel do Dono", "/admin"]] },
 ];
 
@@ -94,18 +92,6 @@ const Logo = () => (
     <span className="font-display text-lg font-bold tracking-tight">AURORA<span className="bg-gradient-to-r from-cyan-300 to-purple-400 bg-clip-text text-transparent">.ai</span></span>
   </div>
 );
-
-/** Contador de desafios X1 esperando resposta, ao lado do item do menu. */
-function X1Badge() {
-  const count = useX1Badge();
-  if (!count) return null;
-  return (
-    <span aria-label={`${count} desafio(s) X1 esperando resposta`}
-      className="ml-auto shrink-0 min-w-[20px] h-5 px-1 grid place-items-center rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white text-[11px] font-black shadow-[0_0_14px_-2px_rgba(217,70,239,.8)] animate-pulse">
-      {count > 9 ? "9+" : count}
-    </span>
-  );
-}
 
 /**
  * Rótulo do plano no menu — SEMPRE do perfil no Supabase (fonte única).
@@ -212,7 +198,7 @@ export function MobileDrawer() {
               <div className="text-xs text-zinc-500 mb-1.5 px-3">{g.title}</div>
               {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
                 <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined}
-                  className={`nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] transition active:scale-[.98] ${on ? "bg-gradient-to-r from-cyan-400/15 to-purple-500/15 text-cyan-200 font-semibold shadow-[inset_0_0_0_1px_rgba(34,211,238,.25)]" : "text-zinc-300 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip !w-7 !h-7 shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span>{href === "/x1" && <X1Badge />}</Link>); })}
+                  className={`nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] transition active:scale-[.98] ${on ? "bg-gradient-to-r from-cyan-400/15 to-purple-500/15 text-cyan-200 font-semibold shadow-[inset_0_0_0_1px_rgba(34,211,238,.25)]" : "text-zinc-300 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip !w-7 !h-7 shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
             </div>
           ))}
         </nav>
@@ -236,7 +222,7 @@ export default function Nav() {
             <div className="text-[11px] font-bold uppercase tracking-[.14em] text-zinc-500 mb-1.5 px-3">{g.title}</div>
             {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition active:scale-[.98] ${on ? "bg-gradient-to-r from-cyan-400/15 to-purple-500/15 text-cyan-200 font-semibold shadow-[inset_0_0_0_1px_rgba(34,211,238,.25)]" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span>{href === "/x1" && <X1Badge />}</Link>); })}
+                className={`nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition active:scale-[.98] ${on ? "bg-gradient-to-r from-cyan-400/15 to-purple-500/15 text-cyan-200 font-semibold shadow-[inset_0_0_0_1px_rgba(34,211,238,.25)]" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
           </div>
         ))}
         <div className="mt-auto space-y-2">
@@ -262,12 +248,11 @@ export default function Nav() {
    (pb com safe-area), para o último card nunca ficar atrás dela. */
 export function MobileNav() {
   const path = usePathname();
-  const x1Count = useX1Badge();
   const tabs: [string, string][] = [["Início", "/"], ["Hunter", "/hunter"], ["CRM", "/crm"], ["Studio", "/studio"], ["Vendas", "/central"]];
   return (
     <nav className="aurora-mobile-nav aurora-solid anim-slide-up md:hidden fixed bottom-3 left-3 right-3 z-20 rounded-3xl border border-[rgba(34,211,238,.28)] flex justify-between py-1.5 px-1.5 pb-[max(.5rem,env(safe-area-inset-bottom))] text-[11px] shadow-[0_18px_40px_-12px_rgba(0,0,0,.9),0_0_28px_-12px_rgba(34,211,238,.25)]">
       {tabs.map(([l, h]) => { const on = h === "/" ? path === "/" : path.startsWith(h); return <Link key={h} href={h} aria-current={on ? "page" : undefined} className={`flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-2xl transition active:scale-95 ${on ? "bg-gradient-to-br from-cyan-400/25 to-purple-500/25 text-cyan-100 font-bold shadow-[inset_0_0_0_1px_rgba(34,211,238,.35)]" : "text-zinc-400"}`}><span aria-hidden="true" className="leading-none">{ICONS[h]}</span><span className="truncate max-w-full">{l}</span></Link>; })}
-      <button type="button" onClick={openMobileMenu} aria-label="Abrir menu completo" className="flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-2xl text-zinc-300 font-bold transition active:scale-95"><span aria-hidden="true" className="leading-none text-base relative">☰{x1Count > 0 && <span className="absolute -top-1.5 -right-3 min-w-[16px] h-4 px-0.5 grid place-items-center rounded-full bg-gradient-to-r from-purple-500 to-fuchsia-500 text-white text-[10px] font-black animate-pulse">{x1Count > 9 ? "9+" : x1Count}</span>}</span><span>Menu{x1Count > 0 ? ` · ${x1Count} X1` : ""}</span></button>
+      <button type="button" onClick={openMobileMenu} aria-label="Abrir menu completo" className="flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-2xl text-zinc-300 font-bold transition active:scale-95"><span aria-hidden="true" className="leading-none text-base">☰</span><span>Menu</span></button>
     </nav>
   );
 }

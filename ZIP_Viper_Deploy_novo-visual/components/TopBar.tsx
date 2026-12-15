@@ -26,7 +26,6 @@ const MODULES: { label: string; hint: string; href: string; keys: string }[] = [
   { label: "ORION AI", hint: "Chat de IA — pergunte qualquer coisa", href: "/orion", keys: "orion ia chat pergunta ajuda assistente" },
   { label: "Grupos", hint: "Grupos para divulgar", href: "/grupos", keys: "grupos whatsapp telegram divulgar" },
   { label: "AURORA Ranking", hint: "Quem fez mais vendas no mês", href: "/ranking", keys: "ranking vendas mes mês podio pódio lider líder" },
-  { label: "AURORA X1", hint: "Duelo: primeira venda ganha", href: "/x1", keys: "x1 duelo desafiar desafio versus vs" },
   { label: "AURORA Analytics", hint: "Visitas e cliques dos sites e cardápios", href: "/analytics", keys: "analytics estatisticas estatísticas visitas cliques graficos gráficos" },
   { label: "Como vender", hint: "Guia e curso de vendas", href: "/como-vender", keys: "como vender curso guia abordagem script fechar venda" },
   { label: "Painel do Dono", hint: "Aprovar usuários (só dono)", href: "/admin", keys: "admin dono aprovar usuarios painel" },

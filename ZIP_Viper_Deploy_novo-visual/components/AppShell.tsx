@@ -4,7 +4,6 @@ import { usePathname } from "next/navigation";
 import Nav, { MobileNav } from "./Nav";
 import TopBar from "./TopBar";
 import MissionReminder from "./MissionReminder";
-import X1Notifier from "./X1Notifier";
 import { getSupabase } from "../lib/supabase";
 
 /**
@@ -61,7 +60,6 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
           {children}
         </div>
         <MissionReminder />
-        <X1Notifier />
         <MobileNav />
       </main>
     </div>

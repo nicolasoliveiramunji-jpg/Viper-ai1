@@ -1,5 +1,5 @@
 // GET /api/ranking — SOMENTE ranking de vendas do mês atual.
-// Missões: /api/missions. X1: /api/duels.
+// Missões: /api/missions.
 // Privacidade: nome/avatar/vendas do mês (qtd. e valor) — nunca e-mail.
 import { NextResponse } from "next/server";
 import { requireApprovedUser } from "../../../lib/server-auth";

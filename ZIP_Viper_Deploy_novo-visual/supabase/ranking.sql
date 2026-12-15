@@ -27,18 +27,3 @@ revoke all on public.mission_progress from anon, authenticated;
 grant all on public.mission_events to service_role;
 grant all on public.mission_progress to service_role;
 alter table public.mission_events add column if not exists value int not null default 1;
-create table if not exists public.duels (
-  id uuid primary key default gen_random_uuid(),
-  challenger_id uuid not null references auth.users(id) on delete cascade,
-  challenged_id uuid not null references auth.users(id) on delete cascade,
-  status text not null default 'pending' check (status in ('pending','active','declined','cancelled','finished')),
-  created_at timestamptz not null default now(),
-  accepted_at timestamptz,
-  finished_at timestamptz,
-  winner_id uuid references auth.users(id) on delete set null
-);
-create index if not exists duels_challenger_idx on public.duels (challenger_id, status);
-create index if not exists duels_challenged_idx on public.duels (challenged_id, status);
-alter table public.duels enable row level security;
-revoke all on public.duels from anon, authenticated;
-grant all on public.duels to service_role;
