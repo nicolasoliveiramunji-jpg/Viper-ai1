@@ -15,6 +15,7 @@ import { listLeads, listSearches, recordSearch, saveLead, type SearchRec } from 
 import { isBrazilianMobile } from "../../lib/osm-search";
 import { authedFetch } from "../../lib/authed-fetch";
 import TrialBanner, { TrialPaywallModal } from "../../components/TrialBanner";
+import ApproachPanel from "../../components/ApproachPanel";
 import { notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../../lib/trial-shared";
 
 /** Resultado da busca real: Lead + score e motivos calculados no servidor. */
@@ -83,6 +84,7 @@ export default function Hunter() {
   const [searchContext, setSearchContext] = useState<SearchContext | null>(null);
   const [source, setSource] = useState("OpenStreetMap");
   const [sourceStatuses, setSourceStatuses] = useState<HunterSourceStatus[]>([]);
+  const [approachLead, setApproachLead] = useState<Lead | null>(null);
   const router = useRouter();
   const t = useToastState();
   const place = [city.trim() || state, !isBrazil && country ? country : ""].filter(Boolean).join(", ");
@@ -430,6 +432,7 @@ export default function Hunter() {
     const base = "min-h-[44px] flex-1 justify-center whitespace-nowrap px-3 text-sm";
     return (
       <div className="flex flex-wrap gap-2">
+        <button type="button" className={`btn ${base}`} onClick={() => setApproachLead(r)}>💬 Abordar com IA</button>
         {wa && <a className={`contact-btn contact-wpp ${base}`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
         <button type="button" className={`${isSaved ? "btn-ghost" : "btn"} ${base}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>{isSaved ? "✓ Lead salvo" : saving === r.id ? "Salvando…" : "Salvar lead"}</button>
         <button type="button" className={`btn-ghost ${base}`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>{creatingSite === r.id ? "Abrindo Studio…" : "✦ Criar site"}</button>
@@ -870,6 +873,13 @@ export default function Hunter() {
         )}
       </>)}
       {trialPaywall && <TrialPaywallModal kind="search" onClose={() => setTrialPaywall(false)} />}
+      {approachLead && (
+        <ApproachPanel
+          lead={approachLead}
+          onClose={() => setApproachLead(null)}
+          notify={(msg, kind) => t.show(msg, kind)}
+        />
+      )}
       <Toast toast={t.toast} onClose={t.close} />
     </div>
   );
