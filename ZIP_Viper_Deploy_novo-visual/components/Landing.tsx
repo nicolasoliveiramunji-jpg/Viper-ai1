@@ -240,7 +240,7 @@ export default function Landing() {
             <p className="flex-1 leading-relaxed text-zinc-200">
               <b className="text-white">Teste grátis de verdade:</b> crie sua conta e faça
               <b className="text-white"> 1 busca de empresas</b> e <b className="text-white">1 site com IA</b> sem pagar nada.
-              Gostou? Aí você assina e usa sem limite.
+              Depois disso, assine um plano para usar sem limite.
             </p>
             <Link href="/teste" className="btn btn-shine inline-flex min-h-[52px] shrink-0 items-center justify-center px-6">
               🎁 Fazer teste grátis

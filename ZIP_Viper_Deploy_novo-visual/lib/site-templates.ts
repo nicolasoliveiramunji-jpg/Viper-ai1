@@ -398,7 +398,7 @@ const NICHE_SERVICES: NicheServices[] = [
     pt: ["Novidades toda semana", "Atendimento pelo WhatsApp", "Reserva de produtos", "Retirada na loja"],
     en: ["New arrivals every week", "Service on WhatsApp", "Product reservations", "In-store pickup"],
     es: ["Novedades cada semana", "Atención por WhatsApp", "Reserva de productos", "Retiro en la tienda"],
-    descPt: ["Sempre tem algo novo chegando: passe para conferir.", "Pergunte preço, tamanho e disponibilidade sem sair de casa.", "Viu e gostou? Reservamos para você buscar com calma.", "Compre pelo WhatsApp e retire na loja quando passar."],
+    descPt: ["Sempre tem algo novo chegando: passe para conferir.", "Pergunte preço, tamanho e disponibilidade sem sair de casa.", "Viu algo do seu interesse? Reservamos para você buscar com calma.", "Compre pelo WhatsApp e retire na loja quando passar."],
     descEn: ["There's always something new arriving — come take a look.", "Ask about price, size and availability from home.", "Saw something you like? We'll hold it for you.", "Buy on WhatsApp and pick up in store whenever you pass by."],
     descEs: ["Siempre llega algo nuevo: pasa a verlo.", "Pregunta precio, talle y disponibilidad sin salir de casa.", "¿Viste algo que te gustó? Te lo reservamos.", "Compra por WhatsApp y retira en la tienda cuando pases."] },
 ];
