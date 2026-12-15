@@ -34,11 +34,11 @@
 // - "Crossfit" / "Pilates" / "Yoga" / "Boxe" → leisure=fitness_centre
 //   com o esporte como filtro extra (sport=...); sem o filtro viriam
 //   todas as academias.
-export type OsmTagQuery = { key: string; value: string; cuisine?: string; extraKey?: string; extraValue?: string };
+export type OsmTagQuery = { key: string; value: string; cuisine?: string; extraKey?: string; extraValue?: string; nameRegex?: string };
 export const NICHE_OSM: Record<string, OsmTagQuery[] | null> = {
   // Beleza e Bem-estar
-  "Barbearia": [{ key: "shop", value: "hairdresser" }],
-  "Salão de beleza": [{ key: "shop", value: "beauty" }, { key: "shop", value: "hairdresser" }],
+  "Barbearia": [{ key: "shop", value: "hairdresser" }, { key: "name", value: "", nameRegex: "barbearia|barber" }],
+  "Salão de beleza": [{ key: "shop", value: "beauty" }, { key: "shop", value: "hairdresser" }, { key: "name", value: "", nameRegex: "salão|salao|beleza|hair" }],
   "Estética": [{ key: "shop", value: "beauty" }],
   "Tatuagem": [{ key: "shop", value: "tattoo" }],
   "Massagem": [{ key: "shop", value: "massage" }],
@@ -47,7 +47,7 @@ export const NICHE_OSM: Record<string, OsmTagQuery[] | null> = {
   "Depilação": [{ key: "shop", value: "beauty" }],
   "Design de sobrancelha": [{ key: "shop", value: "beauty" }],
   // Alimentação
-  "Restaurante": [{ key: "amenity", value: "restaurant" }],
+  "Restaurante": [{ key: "amenity", value: "restaurant" }, { key: "amenity", value: "fast_food" }],
   "Lanchonete": [{ key: "amenity", value: "fast_food" }],
   "Pizzaria": [{ key: "amenity", value: "restaurant", cuisine: "pizza" }],
   "Padaria": [{ key: "shop", value: "bakery" }],
@@ -79,7 +79,7 @@ export const NICHE_OSM: Record<string, OsmTagQuery[] | null> = {
   // Comércio
   "Loja de roupas": [{ key: "shop", value: "clothes" }],
   "Mercado": [{ key: "shop", value: "supermarket" }, { key: "shop", value: "convenience" }],
-  "Pet shop": [{ key: "shop", value: "pet" }],
+  "Pet shop": [{ key: "shop", value: "pet" }, { key: "name", value: "", nameRegex: "pet shop|petshop|agropecuária|agropecuaria" }],
   "Papelaria": [{ key: "shop", value: "stationery" }],
   "Floricultura": [{ key: "shop", value: "florist" }],
   "Joalheria": [{ key: "shop", value: "jewelry" }],
@@ -107,15 +107,15 @@ export const NICHE_OSM: Record<string, OsmTagQuery[] | null> = {
   "Idiomas": [{ key: "amenity", value: "language_school" }],
   "Pré-vestibular": [{ key: "amenity", value: "prep_school" }],
   // Fitness
-  "Academia": [{ key: "leisure", value: "fitness_centre" }],
-  "Crossfit": [{ key: "leisure", value: "fitness_centre", extraKey: "sport", extraValue: "crossfit" }],
-  "Pilates": [{ key: "leisure", value: "fitness_centre", extraKey: "sport", extraValue: "pilates" }],
-  "Yoga": [{ key: "leisure", value: "fitness_centre", extraKey: "sport", extraValue: "yoga" }],
+  "Academia": [{ key: "leisure", value: "fitness_centre" }, { key: "leisure", value: "sports_centre" }, { key: "amenity", value: "gym" }, { key: "name", value: "", nameRegex: "academia|fitness|muscula|crossfit|gym" }],
+  "Crossfit": [{ key: "leisure", value: "fitness_centre" }, { key: "leisure", value: "sports_centre" }, { key: "name", value: "", nameRegex: "crossfit|cross fit" }],
+  "Pilates": [{ key: "leisure", value: "fitness_centre" }, { key: "leisure", value: "sports_centre" }, { key: "name", value: "", nameRegex: "pilates" }],
+  "Yoga": [{ key: "leisure", value: "fitness_centre" }, { key: "leisure", value: "sports_centre" }, { key: "name", value: "", nameRegex: "yoga" }],
   "Natação": [{ key: "leisure", value: "swimming_pool" }],
-  "Artes marciais": [{ key: "amenity", value: "dojo" }],
-  "Personal trainer": [{ key: "leisure", value: "fitness_centre" }],
+  "Artes marciais": [{ key: "amenity", value: "dojo" }, { key: "leisure", value: "sports_centre" }, { key: "name", value: "", nameRegex: "artes marciais|jiu|judô|judo|karatê|karate|muay|taekwondo" }],
+  "Personal trainer": [{ key: "leisure", value: "fitness_centre" }, { key: "leisure", value: "sports_centre" }],
   "Studio de dança": [{ key: "amenity", value: "dance_school" }],
-  "Boxe": [{ key: "leisure", value: "fitness_centre", extraKey: "sport", extraValue: "boxing" }],
+  "Boxe": [{ key: "leisure", value: "fitness_centre" }, { key: "leisure", value: "sports_centre" }, { key: "name", value: "", nameRegex: "boxe|boxing" }],
   // Lazer e Outros
   "Hotel": [{ key: "tourism", value: "hotel" }],
   "Pousada": [{ key: "tourism", value: "guest_house" }],

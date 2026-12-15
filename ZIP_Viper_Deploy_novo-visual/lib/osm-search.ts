@@ -23,13 +23,14 @@ export const UF_NAMES: Record<string, string> = {
 /** Monta a consulta Overpass QL (node/way/relation) para os filtros de tag. */
 export function buildOverpassQL(queries: OsmTagQuery[], lat: number, lon: number, radiusM: number): string {
   const around = `(around:${radiusM},${lat},${lon})`;
-  const blocks = queries.flatMap((q) => {
+  const blocks = queries.map((q) => {
+    if (q.nameRegex) return `nwr["name"~"${q.nameRegex}",i]${around};`;
     let f = `["${q.key}"="${q.value}"]`;
     if (q.cuisine) f += `["cuisine"~"${q.cuisine}",i]`;
     if (q.extraKey && q.extraValue) f += `["${q.extraKey}"="${q.extraValue}"]`;
-    return [`node${f}${around};`, `way${f}${around};`, `relation${f}${around};`];
+    return `nwr${f}${around};`;
   });
-  return `[out:json][timeout:20];\n(\n${blocks.join("\n")}\n);\nout center tags;`;
+  return `[out:json][timeout:25];\n(\n${blocks.join("\n")}\n);\nout center tags;`;
 }
 
 /** DDD + 9 + 8 dígitos = celular brasileiro (portanto, WhatsApp). Fixo não é. */

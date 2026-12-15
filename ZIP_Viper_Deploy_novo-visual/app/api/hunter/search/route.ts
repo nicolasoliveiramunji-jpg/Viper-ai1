@@ -33,9 +33,9 @@ export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
 const MAX_RESULTS = 150;
-const OVERPASS_TIMEOUT_MS = 8000;
+const OVERPASS_TIMEOUT_MS = 15000;
 const GEOCODE_TIMEOUT_MS = 8000;
-const ROUTE_DEADLINE_MS = 50000;
+const ROUTE_DEADLINE_MS = 55000;
 /** Quantos resultados OSM passam pelo enriquecimento Foursquare (no máx.). */
 const ENRICH_MAX_LEADS = 10;
 const ENRICH_TIMEOUT_MS = 6000;
@@ -323,22 +323,32 @@ export async function GET(req: Request) {
     return NextResponse.json({ results, source: "foursquare", ...(trialInfo() ? { trial: trialInfo() } : {}) });
   }
 
-  const ql = buildOverpassQL(mapping, coords.lat, coords.lon, radius * 1000);
-  const elements = await queryOverpass(ql, startedAt);
-  if (elements === null) {
-    await refundOnce();
-    return NextResponse.json({ results: [], error: "O mapa não respondeu agora. Tente de novo em instantes." }, { status: 502 });
-  }
-
+  // Cidade pequena (ex.: Potirendaba/SP): se o raio escolhido não
+  // acha nada com nome, amplia sozinho p/ cidades vizinhas (30→50km)
+  // em vez de devolver vazio — e avisa o raio realmente usado.
+  const radii = [radius, 30, 50].filter((r, i, a) => r >= radius && a.indexOf(r) === i);
+  let elements: OsmElement[] | null = null;
+  let usedRadius = radius;
   const seen = new Set<string>();
   const results: ScoredLead[] = [];
-  for (const el of elements) {
-    const lead = elementToLead(el, niche, fallbackCity, state);
-    if (!lead || seen.has(lead.id)) continue;
-    seen.add(lead.id);
-    const s = leadScore(lead);
-    results.push({ ...lead, score: s.score, reasons: s.reasons });
-    if (results.length >= MAX_RESULTS) break;
+  for (const r of radii) {
+    const ql = buildOverpassQL(mapping, coords.lat, coords.lon, r * 1000);
+    elements = await queryOverpass(ql, startedAt);
+    if (elements === null) break;
+    usedRadius = r;
+    for (const el of elements) {
+      const lead = elementToLead(el, niche, fallbackCity, state);
+      if (!lead || seen.has(lead.id)) continue;
+      seen.add(lead.id);
+      const sc = leadScore(lead);
+      results.push({ ...lead, score: sc.score, reasons: sc.reasons });
+      if (results.length >= MAX_RESULTS) break;
+    }
+    if (results.length > 0) break;
+  }
+  if (elements === null && results.length === 0) {
+    await refundOnce();
+    return NextResponse.json({ results: [], error: "O mapa não respondeu agora. Tente de novo em instantes." }, { status: 502 });
   }
 
   // Item 26 — enriquecimento opcional com o Foursquare. Sem chave, pula
@@ -350,7 +360,7 @@ export async function GET(req: Request) {
   }
   if (results.length === 0) await refundOnce();
   void recordMissionEvent(auth.user.uid, "prospectar", results.length);
-  return NextResponse.json({ results, source: "openstreetmap", ...(trialInfo() ? { trial: trialInfo() } : {}) });
+  return NextResponse.json({ results, source: "openstreetmap", searchRadiusKm: usedRadius, expanded: usedRadius > radius, ...(results.length===0?{note:`Nenhuma empresa de ${niche} mapeada num raio de ${usedRadius} km de ${fallbackCity}. O mapa gratuito pode não ter cadastrado as empresas da cidade.`}:usedRadius>radius?{note:`Ampliei a busca para ${usedRadius} km (cidades vizinhas) para encontrar empresas.`}:{}), ...(trialInfo() ? { trial: trialInfo() } : {}) });
   } catch (e) {
     // Exceção inesperada depois do claim: devolve o crédito do teste.
     console.error("[hunter] erro inesperado", e);

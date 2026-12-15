@@ -294,7 +294,7 @@ export default function Hunter() {
       // A busca já foi registrada por recordSearch() (chave única
       // viper_searches em lib/data.ts) — relê a lista salva da mesma fonte.
       try { setSavedSearches(dedupSearches(await listSearches())); } catch {}
-      setResults(r); setSearched(true); setSearchContext({ niche: n, city: c, state: st, country: co, radius }); clearResultFilters(); setSaved([]); setSelected(new Set()); setSelectMode(false); setSearching(false);
+      setResults(r); setSearched(true); if (typeof data?.note === "string" && data.note) t.show(data.note, r.length ? "info" : "error"); setSearchContext({ niche: n, city: c, state: st, country: co, radius: data?.searchRadiusKm ? `${data.searchRadiusKm} km` : radius }); clearResultFilters(); setSaved([]); setSelected(new Set()); setSelectMode(false); setSearching(false);
     } catch {
       setSearchError("Não consegui buscar empresas agora. Verifique sua conexão e tente de novo.");
       setResults([]); setSearched(true); setSearching(false);
