@@ -36,10 +36,47 @@ export function useIsMobileTouch(): boolean {
   return mobile;
 }
 
+const INSTALLED_KEY = "aurora-pwa-installed";
+
 function isStandalone(): boolean {
   if (typeof window === "undefined") return false;
   if (window.matchMedia("(display-mode: standalone)").matches) return true;
+  if (window.matchMedia("(display-mode: fullscreen)").matches) return true;
+  if (window.matchMedia("(display-mode: minimal-ui)").matches) return true;
   return (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+}
+
+function rememberInstalled() {
+  try { localStorage.setItem(INSTALLED_KEY, "1"); } catch { /* sem storage */ }
+}
+function wasInstalledHere(): boolean {
+  try { return localStorage.getItem(INSTALLED_KEY) === "1"; } catch { return false; }
+}
+
+/**
+ * O app já está instalado neste aparelho? Três sinais, nesta ordem:
+ * 1) rodando em standalone (abriu pelo ícone) — certeza;
+ * 2) getInstalledRelatedApps (Chrome Android lê o related_applications
+ *    do manifest) — detecta mesmo abrindo pelo navegador;
+ * 3) marca local de uma instalação feita por aqui.
+ * Sem isso o botão "Instalar" voltava no navegador e cada toque
+ * criava OUTRO ícone/app duplicado na tela inicial.
+ */
+async function detectInstalled(): Promise<boolean> {
+  if (isStandalone()) { rememberInstalled(); return true; }
+  const nav = navigator as Navigator & {
+    getInstalledRelatedApps?: () => Promise<Array<{ platform?: string; url?: string }>>;
+  };
+  if (typeof nav.getInstalledRelatedApps === "function") {
+    try {
+      const apps = await nav.getInstalledRelatedApps();
+      if (apps && apps.length > 0) { rememberInstalled(); return true; }
+      // API respondeu e não achou nada: desinstalou — limpa a marca.
+      try { localStorage.removeItem(INSTALLED_KEY); } catch { /* ok */ }
+      return false;
+    } catch { /* cai para a marca local */ }
+  }
+  return wasInstalledHere();
 }
 
 export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" | "section" } = {}) {
@@ -51,18 +88,26 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setInstalled(isStandalone());
+    let alive = true;
+    detectInstalled().then((yes) => { if (alive) setInstalled(yes); });
     const onBip = (e: Event) => {
       e.preventDefault();
-      setDeferred(e as BeforeInstallPromptEvent);
+      // Já instalado: nem guarda o prompt — nada de instalar de novo.
+      detectInstalled().then((yes) => {
+        if (!alive) return;
+        if (yes) { setInstalled(true); setDeferred(null); }
+        else setDeferred(e as BeforeInstallPromptEvent);
+      });
     };
     const onInstalled = () => {
+      rememberInstalled();
       setInstalled(true);
       setDeferred(null);
     };
     window.addEventListener("beforeinstallprompt", onBip);
     window.addEventListener("appinstalled", onInstalled);
     return () => {
+      alive = false;
       window.removeEventListener("beforeinstallprompt", onBip);
       window.removeEventListener("appinstalled", onInstalled);
     };
@@ -79,7 +124,8 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
       return (
         <div className="rounded-2xl border border-cyan-500/40 bg-gradient-to-r from-cyan-500/10 via-blue-600/10 to-purple-500/10 px-4 py-3 fade-up">
           <p className="font-bold text-cyan-300 flex items-center gap-2"><span className="icon-chip w-6 h-6 rounded-md text-xs" aria-hidden="true">✓</span>App já instalado neste aparelho</p>
-          <p className="text-sm text-zinc-400 mt-1">A AURORA AI abre em tela cheia, sem a barra do navegador, como um app normal.</p>
+          <p className="text-sm text-zinc-400 mt-1">A AURORA AI abre em tela cheia, sem a barra do navegador, como um app normal. Atualizações entram sozinhas neste mesmo app — não precisa instalar de novo.</p>
+          <button type="button" className="text-xs text-zinc-500 underline mt-2" onClick={() => { try { localStorage.removeItem(INSTALLED_KEY); } catch { /* ok */ } setInstalled(false); }}>Desinstalei e quero instalar de novo</button>
         </div>
       );
     }
@@ -130,7 +176,7 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
 
       {variant === "section" && (
         <p className="text-sm text-zinc-400 mt-2">
-          Sem instalação automática? <b className="text-zinc-200">Android (Chrome):</b> menu ⋮ → “Instalar app” ou “Adicionar à tela inicial”.{" "}
+          Sem instalação automática? <b className="text-zinc-200">Android (Chrome):</b> menu ⋮ → “Instalar app” (não use “Adicionar à tela inicial”, isso cria atalho duplicado).{" "}
           <b className="text-zinc-200">iPhone (Safari):</b> Compartilhar → “Adicionar à Tela de Início”.
         </p>
       )}
@@ -149,7 +195,7 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
             <div className="mt-3 space-y-3 text-sm text-zinc-300">
               <p>
                 <b className="text-white">Android (Chrome):</b> toque no menu <b className="text-white">⋮</b> do navegador e depois em{" "}
-                <b className="text-white">“Instalar app”</b> ou <b className="text-white">“Adicionar à tela inicial”</b>.
+                <b className="text-white">“Instalar app”</b>. Não use “Adicionar à tela inicial”: isso cria um atalho duplicado. Se “Instalar app” não aparecer, o app já está instalado — abra pelo ícone dele.
               </p>
               <p>
                 <b className="text-white">iPhone (Safari):</b> toque em <b className="text-white">Compartilhar</b> e depois em{" "}

@@ -98,15 +98,21 @@ export default function PwaRegister() {
       doReload();
     };
 
+    // Só recarrega em ATUALIZAÇÃO (já havia um SW controlando a página).
+    // Na primeira instalação o claim() também dispara controllerchange,
+    // mas recarregar aí é inútil e passa sensação de "instalou de novo".
+    const hadController = Boolean(navigator.serviceWorker.controller);
     const onControllerChange = () => {
-      // Um service worker novo assumiu o controle: recarrega uma vez
-      // para a versão nova. A trava em sessionStorage impede loop.
+      if (!hadController) return;
       scheduleReload();
     };
     navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
 
     navigator.serviceWorker
-      .register("/sw.js")
+      // Escopo fixo "/" e updateViaCache "none": o navegador sempre busca
+      // o sw.js fresco e registra UMA vez no mesmo escopo — atualização
+      // troca o SW do MESMO app, nunca cria outro.
+      .register("/sw.js", { scope: "/", updateViaCache: "none" })
       .then((reg) => {
         // Checa por versão nova quando o app volta ao foco / fica visível
         // e de tempos em tempos, para atualizar sozinho sem o usuário

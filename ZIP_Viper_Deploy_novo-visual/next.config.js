@@ -58,6 +58,19 @@ const nextConfig = {
         source: "/((?!sites(?:/|$)).*)",
         headers: securityHeaders,
       },
+      {
+        // PWA: sw.js e manifest NUNCA podem vir de cache HTTP velho —
+        // é assim que atualização vira "outro app". Sempre revalidar.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
+        ],
+      },
+      {
+        source: "/manifest.json",
+        headers: [{ key: "Cache-Control", value: "no-cache, must-revalidate" }],
+      },
     ];
   },
   experimental: {
