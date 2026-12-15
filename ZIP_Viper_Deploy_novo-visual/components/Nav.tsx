@@ -31,13 +31,14 @@ const ICONS: Record<string, React.ReactNode> = {
   "/digital": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>,
   "/orion": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>,
   "/shop": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>,
+  "/ranking": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/></svg>,
   "/analytics": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M8 17v-6M13 17V7M18 17v-9"/></svg>,
 };
 
 const groups: { title: string; items: [string, string][] }[] = [
   { title: "Prospecção", items: [["Central de comando", "/"], ["AURORA Hunter", "/hunter"], ["AURORA Leads", "/leads"], ["AURORA CRM", "/crm"], ["Grupos", "/grupos"]] },
   { title: "Criação", items: [["AURORA Studio", "/studio"], ["AURORA Shop", "/shop"], ["AURORA Digital", "/digital"], ["ORION AI", "/orion"]] },
-  { title: "Receita", items: [["AURORA Sales", "/sales"], ["AURORA Analytics", "/analytics"], ["Central de Vendas", "/central"], ["Metas", "/metas"], ["Como vender", "/como-vender"]] },
+  { title: "Receita", items: [["AURORA Sales", "/sales"], ["AURORA Ranking", "/ranking"], ["AURORA Analytics", "/analytics"], ["Central de Vendas", "/central"], ["Metas", "/metas"], ["Como vender", "/como-vender"]] },
   { title: "Conta", items: [["AURORA Members", "/members"], ["Configurações", "/config"], ["Painel do Dono", "/admin"]] },
 ];
 

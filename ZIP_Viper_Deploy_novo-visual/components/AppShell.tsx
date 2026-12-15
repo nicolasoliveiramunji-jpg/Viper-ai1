@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import Nav, { MobileNav } from "./Nav";
 import TopBar from "./TopBar";
+import MissionReminder from "./MissionReminder";
 import { getSupabase } from "../lib/supabase";
 
 /**
@@ -58,6 +59,7 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         <div key={pathname} className="page-enter p-4 md:p-8 pb-[calc(7.5rem+env(safe-area-inset-bottom))] md:pb-8 max-w-6xl mx-auto">
           {children}
         </div>
+        <MissionReminder />
         <MobileNav />
       </main>
     </div>

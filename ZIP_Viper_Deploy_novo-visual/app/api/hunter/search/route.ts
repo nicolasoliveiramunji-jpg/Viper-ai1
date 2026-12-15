@@ -23,6 +23,7 @@ import {
 } from "../../../../lib/foursquare";
 import { leadScore, type Lead } from "../../../../lib/score";
 import { requireApprovedUser } from "../../../../lib/server-auth";
+import { recordMissionEvent } from "../../../../lib/missions-server";
 import { hasActivePaidPlan, trialExhaustedMessage, TRIAL_EXHAUSTED_CODE } from "../../../../lib/trial-shared";
 import { claimTrial, refundTrial } from "../../../../lib/trial-server";
 import { clientIp, rateLimited } from "../../../../lib/rate-limit";
@@ -318,6 +319,7 @@ export async function GET(req: Request) {
     // Zero resultados não queima o teste: devolve o crédito p/ tentar
     // outra cidade/nicho (busca vazia não provou nada).
     if (results.length === 0) await refundOnce();
+    void recordMissionEvent(auth.user.uid, "prospectar", results.length);
     return NextResponse.json({ results, source: "foursquare", ...(trialInfo() ? { trial: trialInfo() } : {}) });
   }
 
@@ -347,6 +349,7 @@ export async function GET(req: Request) {
     await enrichResults(results, apiKey, fallbackCity, state, coords.lat, coords.lon);
   }
   if (results.length === 0) await refundOnce();
+  void recordMissionEvent(auth.user.uid, "prospectar", results.length);
   return NextResponse.json({ results, source: "openstreetmap", ...(trialInfo() ? { trial: trialInfo() } : {}) });
   } catch (e) {
     // Exceção inesperada depois do claim: devolve o crédito do teste.

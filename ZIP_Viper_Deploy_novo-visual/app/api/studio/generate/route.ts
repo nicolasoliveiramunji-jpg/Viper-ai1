@@ -24,6 +24,7 @@ import { isSiteLang } from "../../../../lib/site-i18n";
 import { isPhotoPlace } from "../../../../lib/photo-placement";
 import { hasActivePaidPlan, trialExhaustedMessage, TRIAL_EXHAUSTED_CODE } from "../../../../lib/trial-shared";
 import { claimTrial, refundTrial } from "../../../../lib/trial-server";
+import { recordMissionEvent } from "../../../../lib/missions-server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -344,5 +345,6 @@ export async function POST(req: Request) {
     );
   }
 
+  void recordMissionEvent(uid, "gerar_site");
   return NextResponse.json({ html, model, generated: true, ...(trialClaimed ? { trial: { siteRemaining: 0 } } : {}) });
 }

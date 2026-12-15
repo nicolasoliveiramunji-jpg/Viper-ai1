@@ -22,6 +22,7 @@ import { forbiddenHtmlReason, isUuid, SITES_BUCKET, SITES_NOT_CONFIGURED_MSG, sl
 import { rewriteWhatsAppLinks } from "../../../../lib/stats";
 import { randomPathSuffix } from "../../../../lib/server-random";
 import { trialState } from "../../../../lib/trial-server";
+import { recordMissionEvent } from "../../../../lib/missions-server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -235,5 +236,6 @@ export async function POST(req: Request) {
     recorded = true;
   }
 
+  void recordMissionEvent(uid, "publicar");
   return NextResponse.json({ url, path, id: siteId, recorded });
 }
