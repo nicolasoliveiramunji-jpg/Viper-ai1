@@ -41,7 +41,15 @@ const SORTS = [["score", "Maior Lead Score"], ["phone", "Com telefone primeiro"]
 
 const hasPhone = (r: Lead) => Boolean(r.phone?.trim() || r.whatsapp?.trim());
 const hasRating = (r: Lead) => typeof r.rating === "number" || (typeof r.reviews === "number" && r.reviews > 0);
-const validWhatsapp = (r: Lead) => isBrazilianMobile(r.whatsapp) ? waDigits(r.whatsapp) : "";
+const validWhatsapp = (r: Lead) => {
+  if (isBrazilianMobile(r.whatsapp)) return waDigits(r.whatsapp);
+  if (isBrazilianMobile(r.phone)) return waDigits(r.phone);
+  const raw = (r.whatsapp || r.phone || "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (r.whatsapp && digits.length >= 10) return waDigits(r.whatsapp);
+  if (raw.startsWith("+") && digits.length >= 11 && digits.length <= 15 && !digits.startsWith("55")) return digits;
+  return "";
+};
 const externalUrl = (raw?: string) => raw ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : "";
 
 /** Buscas salvas sem repetir o mesmo nicho+cidade+estado+país — fica a mais recente de cada. */
@@ -429,15 +437,15 @@ export default function Hunter() {
     const wa = validWhatsapp(r);
     const isSaved = saved.includes(r.id);
     const phone = r.phone || r.whatsapp;
-    const base = "min-h-[44px] flex-1 justify-center whitespace-nowrap px-3 text-sm";
+    const base = "min-h-[50px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-bold";
     return (
-      <div className="flex flex-wrap gap-2">
+      <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
         <button type="button" className={`btn ${base}`} onClick={() => setApproachLead(r)}>💬 Abordar com IA</button>
-        {wa && <a className={`contact-btn contact-wpp ${base}`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
+        {wa && <a className={`contact-btn contact-wpp ${base}`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer">💬 Abrir WhatsApp</a>}
         <button type="button" className={`${isSaved ? "btn-ghost" : "btn"} ${base}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>{isSaved ? "✓ Lead salvo" : saving === r.id ? "Salvando…" : "Salvar lead"}</button>
         <button type="button" className={`btn-ghost ${base}`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>{creatingSite === r.id ? "Abrindo Studio…" : "✦ Criar site"}</button>
         {!compact && phone && <a className={`contact-btn contact-tel ${base}`} href={`tel:+${waDigits(phone)}`}>Ligar</a>}
-        {!compact && phone && <button type="button" className={`btn-ghost ${base}`} onClick={() => void copyPhone(r)}>Copiar telefone</button>}
+        {phone && <button type="button" className={`btn-ghost ${base}`} onClick={() => void copyPhone(r)}>📋 Copiar telefone</button>}
         {!compact && r.website && <a className={`btn-ghost inline-flex items-center ${base}`} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">Ver site atual ↗</a>}
       </div>
     );
@@ -447,7 +455,7 @@ export default function Hunter() {
     const phone = r.whatsapp || r.phone;
     return (
       <>
-        <div className="mt-2.5 flex flex-wrap gap-1.5">
+        <div className="mt-3.5 flex flex-wrap gap-2">
           <span className={`badge ${r.hasSite ? "badge-gray" : "badge-green"}`}>{r.hasSite ? "Com site" : "Sem site"}</span>
           <span className={`badge ${hasPhone(r) ? "badge-gray" : "badge-amber"}`}>{hasPhone(r) ? "Com telefone" : "Sem telefone"}</span>
           <span className={`badge ${hasRating(r) ? "badge-amber" : "badge-gray"}`}>{hasRating(r) ? "Com avaliação" : "Sem avaliação"}</span>
@@ -456,8 +464,11 @@ export default function Hunter() {
           {r.instagram && <span className="badge badge-gray max-w-full break-all whitespace-normal text-left">{r.instagram}</span>}
           {(r.sources?.length ? r.sources : r.source ? [r.source] : []).map(src => <span key={src} className="badge badge-gray">Fonte: {src}</span>)}
         </div>
-        <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-zinc-400">
-          <span className="break-all">{phone ? `☎ ${phone}` : "Telefone não informado"}</span>
+        <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] px-4 py-3">
+          <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300/80">Telefone / WhatsApp</span>
+          <span className="mt-1 block break-all text-[17px] font-extrabold tracking-wide text-white">{phone ? `☎ ${phone}` : "Telefone não informado"}</span>
+        </div>
+        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[13px] text-zinc-400">
           {r.address && <span className="break-all">📍 {r.address}</span>}
           {r.sourceUrl && <a className="font-semibold text-cyan-300 underline-offset-2 hover:underline" href={r.sourceUrl} target="_blank" rel="noopener noreferrer">Conferir fonte ↗</a>}
           {typeof r.rating === "number"

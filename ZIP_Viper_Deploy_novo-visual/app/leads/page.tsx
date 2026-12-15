@@ -89,6 +89,19 @@ function mobileWa(p?: string): string {
   return isBrazilianMobile(p) ? waDigits(p) : "";
 }
 
+/** WhatsApp do lead: campo whatsapp OU telefone celular (Hunter salva no phone). */
+function leadWa(lead: { whatsapp?: string; phone?: string }): string {
+  const direct = mobileWa(lead.whatsapp) || mobileWa(lead.phone);
+  if (direct) return direct;
+  // Campo whatsapp preenchido ou telefone internacional (+DDI): abre no zap.
+  // Fixo brasileiro continua sem botão (não é WhatsApp).
+  const raw = (lead.whatsapp || lead.phone || "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (lead.whatsapp && digits.length >= 10) return waDigits(lead.whatsapp);
+  if (raw.startsWith("+") && digits.length >= 11 && digits.length <= 15 && !digits.startsWith("55")) return digits;
+  return "";
+}
+
 function externalUrl(raw?: string): string {
   const value = raw?.trim();
   if (!value) return "";
@@ -209,7 +222,7 @@ export default function Leads() {
     excelente: leads.filter((lead) => scoreBand(lead.score) === "excelente").length,
     followUps: leads.filter((lead) => followUpInfo(lead)?.due).length,
     semSite: leads.filter((lead) => !hasAnySite(lead, publishedByLead.get(lead.id)?.[0]?.url)).length,
-    comWhatsapp: leads.filter((lead) => Boolean(mobileWa(lead.whatsapp))).length,
+    comWhatsapp: leads.filter((lead) => Boolean(leadWa(lead))).length,
     clientes: leads.filter((lead) => lead.stage === "Cliente conquistado").length,
   }), [leads, publishedByLead]);
 
@@ -217,7 +230,7 @@ export default function Leads() {
     const query = normalize(q);
     const filtered = leads.filter((lead) => {
       const publishedUrl = publishedByLead.get(lead.id)?.[0]?.url;
-      const hasWhatsapp = Boolean(mobileWa(lead.whatsapp));
+      const hasWhatsapp = Boolean(leadWa(lead));
       const searchable = normalize([
         lead.name, lead.niche, lead.city, lead.state, lead.country,
         lead.phone, lead.whatsapp, lead.instagram, lead.website, lead.stage,
@@ -888,9 +901,9 @@ export default function Leads() {
               )}
             />
           ) : (
-            <section className={`grid gap-3 sm:gap-4 ${density === "compact" ? "lg:grid-cols-3" : "lg:grid-cols-2"}`} aria-label="Lista de leads">
+            <section className={`grid gap-5 sm:gap-6 ${density === "compact" ? "lg:grid-cols-3" : "lg:grid-cols-2"}`} aria-label="Lista de leads">
               {rows.map((lead, index) => {
-                const wa = mobileWa(lead.whatsapp);
+                const wa = leadWa(lead);
                 const publishedUrl = publishedByLead.get(lead.id)?.[0]?.url ?? "";
                 const followUp = followUpInfo(lead);
                 const contact = lead.whatsapp || lead.phone;
@@ -901,7 +914,7 @@ export default function Leads() {
                 return (
                   <article
                     key={lead.id}
-                    className={`card relative overflow-hidden animate-rise hover-lift ${density === "compact" ? "p-3" : "p-4 sm:p-5"} ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
+                    className={`card relative overflow-hidden animate-rise hover-lift ${density === "compact" ? "p-4" : "p-5 sm:p-6"} ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
                     style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
                   >
                     <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: color }} aria-hidden="true" />
@@ -944,7 +957,7 @@ export default function Leads() {
                           </button>
                         </div>
 
-                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                        <div className="mt-3.5 flex flex-wrap items-center gap-2">
                           <span className="badge badge-gray">
                             <span className="h-1.5 w-1.5 rounded-full" style={{ background: stageColor(lead.stage) }} aria-hidden="true" />
                             {lead.stage}
@@ -971,8 +984,11 @@ export default function Leads() {
                           {lead.notes?.trim() && <span className="badge badge-gray">✎ Com anotação</span>}
                         </div>
 
-                        <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-zinc-400">
-                          <span className="break-all">{contact ? `☎ ${contact}` : "Sem telefone cadastrado"}</span>
+                        <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] px-4 py-3">
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300/80">Telefone / WhatsApp</span>
+                          <span className="mt-1 block break-all text-[17px] font-extrabold tracking-wide text-white">{contact ? `☎ ${contact}` : "Sem telefone cadastrado"}</span>
+                        </div>
+                        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[13px] text-zinc-400">
                           {typeof lead.rating === "number" && (
                             <span className="text-amber-300">★ {lead.rating.toFixed(1)}{lead.reviews ? ` (${lead.reviews})` : ""}</span>
                           )}
@@ -984,10 +1000,10 @@ export default function Leads() {
                             {lead.notes}
                           </p>
                         )}
-                        <p className="mt-2.5 rounded-xl border border-cyan-400/20 bg-cyan-500/[0.07] px-3 py-2 text-[13px] font-semibold leading-snug text-cyan-100">
+                        <p className="mt-4 rounded-xl border border-cyan-400/20 bg-cyan-500/[0.07] px-3 py-2 text-[13px] font-semibold leading-snug text-cyan-100">
                           {nextAction(lead, publishedUrl)}
                         </p>
-                        <label className="mt-2.5 flex items-center gap-2 text-xs font-bold text-zinc-400">
+                        <label className="mt-4 flex items-center gap-2 text-xs font-bold text-zinc-400">
                           Etapa
                           <select value={lead.stage} disabled={busyAction !== null}
                             onChange={(e) => void changeStage(lead, e.target.value)}
@@ -999,21 +1015,21 @@ export default function Leads() {
                       </div>
                     </div>
 
-                    <div className="mt-4 flex flex-wrap gap-2 border-t border-white/[0.07] pt-3.5">
+                    <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-white/[0.07] pt-5 sm:flex sm:flex-wrap">
                       {wa && (
                         <a
                           href={`https://wa.me/${wa}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="contact-btn contact-wpp min-h-[44px] flex-1 justify-center whitespace-nowrap px-3 text-sm"
+                          className="contact-btn contact-wpp min-h-[50px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-extrabold"
                         >
-                          WhatsApp
+                          💬 Abrir WhatsApp
                         </a>
                       )}
                       {lead.phone && (
                         <a
                           href={`tel:+${waDigits(lead.phone)}`}
-                          className="contact-btn contact-tel min-h-[44px] flex-1 justify-center whitespace-nowrap px-3 text-sm"
+                          className="contact-btn contact-tel min-h-[50px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-bold"
                         >
                           Ligar
                         </a>
@@ -1022,21 +1038,21 @@ export default function Leads() {
                         <button
                           type="button"
                           onClick={() => void copyPhone(lead)}
-                          className="btn-ghost min-h-[44px] flex-1 px-3 text-sm"
+                          className="btn-ghost min-h-[50px] flex-1 px-3 text-[15px] font-bold"
                         >
-                          Copiar telefone
+                          📋 Copiar telefone
                         </button>
                       )}
                       <Link
                         href={`/studio?lead=${lead.id}`}
-                        className="inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-cyan-400/50 bg-cyan-500/10 px-3 text-sm font-bold text-[#a5f3fc] transition hover:border-cyan-400/70 hover:bg-cyan-500/20 active:scale-[.98]"
+                        className="inline-flex min-h-[50px] flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-cyan-400/50 bg-cyan-500/10 px-3 text-sm font-bold text-[#a5f3fc] transition hover:border-cyan-400/70 hover:bg-cyan-500/20 active:scale-[.98]"
                       >
                         ✦ Criar site
                       </Link>
                       <button
                         type="button"
                         onClick={() => setSelectedId(lead.id)}
-                        className="btn-ghost min-h-[44px] flex-1 px-3 text-sm"
+                        className="btn-ghost min-h-[50px] flex-1 px-3 text-[15px] font-bold"
                       >
                         Opções
                       </button>
@@ -1088,9 +1104,9 @@ export default function Leads() {
             <section>
               <h3 className="section-title mb-3">Ações do lead</h3>
               <div className="grid grid-cols-2 gap-2.5">
-                {mobileWa(selected.whatsapp) && (
+                {leadWa(selected) && (
                   <a
-                    href={`https://wa.me/${mobileWa(selected.whatsapp)}`}
+                    href={`https://wa.me/${leadWa(selected)}`}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="contact-btn contact-wpp min-h-[48px] justify-center text-center text-sm"

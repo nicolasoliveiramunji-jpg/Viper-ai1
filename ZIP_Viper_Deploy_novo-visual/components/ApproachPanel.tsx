@@ -36,7 +36,11 @@ export default function ApproachPanel({ lead, onClose, notify }: {
   const requestRef = useRef(0);
   const editedRef = useRef(false);
 
-  const wa = isBrazilianMobile(lead.whatsapp) ? waDigits(lead.whatsapp) : "";
+  const wa = isBrazilianMobile(lead.whatsapp) ? waDigits(lead.whatsapp)
+    : isBrazilianMobile(lead.phone) ? waDigits(lead.phone)
+    : lead.whatsapp && lead.whatsapp.replace(/\D/g, "").length >= 10 ? waDigits(lead.whatsapp)
+    : (lead.phone || "").trim().startsWith("+") && (lead.phone || "").replace(/\D/g, "").length >= 11 && !(lead.phone || "").replace(/\D/g, "").startsWith("55") ? (lead.phone || "").replace(/\D/g, "")
+    : "";
   const place = [lead.niche, [lead.city, lead.state].filter(Boolean).join("/")].filter(Boolean).join(" · ");
 
   const generate = useCallback(async (
