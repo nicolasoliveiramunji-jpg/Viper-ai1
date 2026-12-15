@@ -1,6 +1,7 @@
 export type Lead = {
   id: string; name: string; niche: string; city: string; state?: string;
   phone?: string; whatsapp?: string; instagram?: string; website?: string;
+  address?: string; source?: string; sources?: string[]; sourceUrl?: string;
   rating?: number | null; reviews?: number | null;
   hasSite: boolean; hasWhatsappButton?: boolean | null;
 };
@@ -18,7 +19,7 @@ export function scoreLabel(score: number): string {
 // Deterministico: mesmo lead, sempre o mesmo score. Nada de Math.random().
 export function leadScore(l: Lead): { score: number; label: string; reasons: string[] } {
   let score = 35; const reasons: string[] = [];
-  if (!l.hasSite) { score += 30; reasons.push("+30 Sem site identificado no mapa — confirmar antes de ligar"); } else { score -= 5; reasons.push("-5 Já possui site"); }
+  if (!l.hasSite) { score += 30; reasons.push("+30 Sem site identificado nas fontes — confirmar antes de ligar"); } else { score -= 5; reasons.push("-5 Já possui site"); }
   if (l.hasWhatsappButton === false) { score += 15; reasons.push("+15 Sem botão de WhatsApp no site"); }
   else if (l.hasWhatsappButton === undefined || l.hasWhatsappButton === null) { reasons.push("Botão de WhatsApp não verificado"); }
   if (l.instagram) { score += 5; reasons.push("+5 Instagram ativo"); }

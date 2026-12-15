@@ -30,7 +30,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Seus dados servem só para a plataforma funcionar para você: mostrar seus leads, seus sites, suas vendas e suas metas, e para o dono da plataforma aprovar novas contas.",
       "A AURORA AI não vende, não aluga e não compartilha os seus dados com ninguém para propaganda. Seus leads e suas vendas são seus.",
-      "A busca de empresas usa mapas públicos (OpenStreetMap e Foursquare) para encontrar empresas reais — a busca envia apenas o nicho, a cidade e o raio que você escolheu, nunca os seus dados pessoais.",
+      "A busca de empresas usa mapas e listagens públicas (OpenStreetMap, Foursquare e busca na web) para encontrar empresas reais — a busca envia apenas o nicho, a cidade e o raio que você escolheu, nunca os seus dados pessoais.",
     ],
   },
   {

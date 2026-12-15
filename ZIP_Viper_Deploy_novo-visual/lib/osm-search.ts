@@ -73,6 +73,8 @@ export function elementToLead(el: OsmElement, niche: string, city: string, state
   const phoneRaw = firstTag(tags, "phone", "contact:phone");
   const phone = phoneRaw?.split(";")[0]?.trim() || undefined;
   const website = firstTag(tags, "website", "contact:website");
+  const address = [firstTag(tags, "addr:street"), firstTag(tags, "addr:housenumber"), firstTag(tags, "addr:suburb", "addr:neighbourhood"), firstTag(tags, "addr:city")]
+    .filter(Boolean).join(", ") || undefined;
   return {
     id: `osm-${el.type}-${el.id}`,
     name, niche, city, state,
@@ -80,6 +82,10 @@ export function elementToLead(el: OsmElement, niche: string, city: string, state
     whatsapp: isBrazilianMobile(phone) ? phone : undefined,
     instagram: normalizeInstagram(tags["contact:instagram"]),
     website: website ?? undefined,
+    address,
+    source: "OpenStreetMap",
+    sources: ["OpenStreetMap"],
+    sourceUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
     rating: undefined,
     reviews: undefined,
     hasSite: !!website,

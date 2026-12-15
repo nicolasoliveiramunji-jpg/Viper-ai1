@@ -19,6 +19,7 @@ import { notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../../lib/trial-shared
 
 /** Resultado da busca real: Lead + score e motivos calculados no servidor. */
 type HunterResult = Lead & { score: number; reasons: string[] };
+type HunterSourceStatus = { name: string; status: string; found: number };
 
 const UFS = ["AC","AL","AP","AM","BA","CE","DF","ES","GO","MA","MT","MS","MG","PA","PB","PR","PE","PI","RJ","RN","RS","RO","RR","SC","SP","SE","TO"];
 const UF_NAMES: Record<string, string> = { AC: "Acre", AL: "Alagoas", AP: "Amapá", AM: "Amazonas", BA: "Bahia", CE: "Ceará", DF: "Distrito Federal", ES: "Espírito Santo", GO: "Goiás", MA: "Maranhão", MT: "Mato Grosso", MS: "Mato Grosso do Sul", MG: "Minas Gerais", PA: "Pará", PB: "Paraíba", PR: "Paraná", PE: "Pernambuco", PI: "Piauí", RJ: "Rio de Janeiro", RN: "Rio Grande do Norte", RS: "Rio Grande do Sul", RO: "Rondônia", RR: "Roraima", SC: "Santa Catarina", SP: "São Paulo", SE: "Sergipe", TO: "Tocantins" };
@@ -80,7 +81,8 @@ export default function Hunter() {
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [bulkSaving, setBulkSaving] = useState(false);
   const [searchContext, setSearchContext] = useState<SearchContext | null>(null);
-  const [source, setSource] = useState("openstreetmap");
+  const [source, setSource] = useState("OpenStreetMap");
+  const [sourceStatuses, setSourceStatuses] = useState<HunterSourceStatus[]>([]);
   const router = useRouter();
   const t = useToastState();
   const place = [city.trim() || state, !isBrazil && country ? country : ""].filter(Boolean).join(", ");
@@ -239,6 +241,7 @@ export default function Hunter() {
       setSearched(true);
       if (d.searchContext) setSearchContext(d.searchContext);
       if (typeof d.source === "string") setSource(d.source);
+      if (Array.isArray(d.sourceStatuses)) setSourceStatuses(d.sourceStatuses);
       if (Array.isArray(d.saved)) setSaved(d.saved);
       if (d.filters) {
         setSiteFilter(d.filters.siteFilter ?? "all");
@@ -255,11 +258,11 @@ export default function Hunter() {
     if (!searched) return;
     try {
       window.sessionStorage.setItem("aurora-hunter-results", JSON.stringify({
-        results, searchContext, source, saved,
+        results, searchContext, source, sourceStatuses, saved,
         filters: { siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort },
       }));
     } catch { /* storage cheio: segue sem guardar */ }
-  }, [results, searched, searchContext, source, saved, siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort]);
+  }, [results, searched, searchContext, source, sourceStatuses, saved, siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort]);
   // Buscas salvas: uma só fonte (recordSearch/listSearches em
   // lib/data.ts, chave viper_searches) — sem espelho local separado.
   useEffect(() => {
@@ -289,7 +292,8 @@ export default function Hunter() {
       }
       if (data?.trial) notifyTrialChanged();
       const r: HunterResult[] = Array.isArray(data?.results) ? data.results : [];
-      setSource(typeof data?.source === "string" && data.source ? data.source : "openstreetmap");
+      setSource(typeof data?.source === "string" && data.source ? data.source : "OpenStreetMap");
+      setSourceStatuses(Array.isArray(data?.sources) ? data.sources : []);
       try { await recordSearch(n, c, st, r.length, co); } catch (e) { t.show("A busca foi feita, mas não foi possível registrá-la na sua conta.", "error"); }
       // A busca já foi registrada por recordSearch() (chave única
       // viper_searches em lib/data.ts) — relê a lista salva da mesma fonte.
@@ -308,7 +312,7 @@ export default function Hunter() {
   async function save(r: Lead, s: { score: number; reasons: string[] }, quiet = false): Promise<"created" | "exists" | "error"> {
     setSaving(r.id);
     try {
-      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: r.phone, whatsapp: r.whatsapp, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons });
+      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: r.phone, whatsapp: r.whatsapp, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons, notes: [r.address ? `Endereço: ${r.address}` : "", r.source ? `Fonte: ${r.source}` : "", r.sourceUrl ? `Conferir: ${r.sourceUrl}` : ""].filter(Boolean).join("\n") || undefined });
       setSaved(current => current.includes(r.id) ? current : [...current, r.id]);
       if (!quiet) t.show(res === "exists" ? `${r.name} já estava nos seus leads.` : `Lead salvo: ${r.name}`, res === "exists" ? "info" : "success");
       return res;
@@ -447,9 +451,12 @@ export default function Hunter() {
           {validWhatsapp(r) && <span className="badge badge-green">WhatsApp válido</span>}
           {r.hasWhatsappButton === false && <span className="badge badge-green">Sem botão de WhatsApp</span>}
           {r.instagram && <span className="badge badge-gray max-w-full break-all whitespace-normal text-left">{r.instagram}</span>}
+          {(r.sources?.length ? r.sources : r.source ? [r.source] : []).map(src => <span key={src} className="badge badge-gray">Fonte: {src}</span>)}
         </div>
         <div className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-zinc-400">
           <span className="break-all">{phone ? `☎ ${phone}` : "Telefone não informado"}</span>
+          {r.address && <span className="break-all">📍 {r.address}</span>}
+          {r.sourceUrl && <a className="font-semibold text-cyan-300 underline-offset-2 hover:underline" href={r.sourceUrl} target="_blank" rel="noopener noreferrer">Conferir fonte ↗</a>}
           {typeof r.rating === "number"
             ? <span className="text-amber-300">★ {r.rating.toFixed(1)}{typeof r.reviews === "number" && r.reviews > 0 ? ` (${r.reviews} avaliações)` : ""}</span>
             : typeof r.reviews === "number" && r.reviews > 0
@@ -616,7 +623,7 @@ export default function Hunter() {
               <h2 className="section-title mt-1">O que foi encontrado</h2>
               <p className="hint mt-1">
                 {searchContext ? `${searchContext.niche} em ${searchContext.city || searchContext.state}${searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""} · raio de ${searchContext.radius}` : "Resultados da busca atual"}
-                {" · "}Fonte: {source === "foursquare" ? "Foursquare" : "OpenStreetMap"}
+                {" · "}Fontes: {source}
               </p>
             </div>
             <button
@@ -660,9 +667,19 @@ export default function Hunter() {
               <p><b className="text-zinc-100">Lead Score (0–100):</b> quanto maior, maior a chance de a empresa precisar de um site e valer o contato. <b className="text-[#a5f3fc]">80+</b> excelente · <b className="text-amber-300">60–79</b> boa · <b className="text-zinc-200">40–59</b> moderada · abaixo de 40, prioridade menor.</p>
               <p><b className="text-zinc-100">Sem site</b> mostra quem ainda não tem site identificado. <b className="text-zinc-100">Com telefone</b> mostra quem dá para contatar agora. <b className="text-zinc-100">Com avaliação</b> mostra só quem tem nota/avaliações conhecidas; “sem avaliação” significa dado desconhecido, não empresa ruim.</p>
               <p>Os filtros se somam: por exemplo, <b className="text-zinc-100">Sem site + Com telefone + Score 60+</b> deixa só empresas sem site, contatáveis e com boa oportunidade.</p>
-              <p>{source === "foursquare" ? "Fonte: Foursquare." : "Fonte: © OpenStreetMap contributors."} Telefone, site e avaliação só aparecem quando a fonte informa. Confira os dados antes de ligar ou mandar mensagem.</p>
+              <p>Fontes mescladas: {source}. Telefone, site e avaliação só aparecem quando uma fonte pública informa; listagem da web pode estar desatualizada, então confira no link da fonte antes de ligar ou mandar mensagem.</p>
             </div>
           </details>
+
+          {sourceStatuses.length > 0 && (
+            <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Fontes consultadas">
+              {sourceStatuses.map(src => (
+                <span key={src.name} className="badge badge-gray whitespace-normal text-left" title={src.status}>
+                  {src.name}: {src.found} encontrada{src.found === 1 ? "" : "s"} · {src.status}
+                </span>
+              ))}
+            </div>
+          )}
 
           <div className="divider my-4" aria-hidden="true" />
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -742,7 +759,7 @@ export default function Hunter() {
                 <h2 className="section-title mt-1">Top oportunidades desta busca</h2>
                 <p className="hint mt-0.5">Os 3 maiores Lead Scores da busca — salve, crie o site ou entre em contato primeiro.</p>
               </div>
-              <span className="badge badge-gray shrink-0">{source === "foursquare" ? "Foursquare" : "OpenStreetMap"}</span>
+              <span className="badge badge-gray shrink-0 max-w-full whitespace-normal text-left">{source}</span>
             </div>
             <div className="mt-4 grid gap-3 md:grid-cols-3">
               {topRows.map(({ r, s }, i) => (

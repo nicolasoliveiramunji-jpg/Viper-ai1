@@ -5,22 +5,24 @@
 // avaliação, sem Instagram e sem botão de WhatsApp quando o mapa não
 // tem — o score é "sem inventar" (ver lib/score.ts). Se tudo falhar,
 // 502 com erro amigável — NUNCA volta para os dados de demonstração.
-// Item 26: quando FSQ_API_KEY existe, os primeiros resultados OSM são
-// enriquecidos com o Foursquare (avaliação/site/telefone) — opcional,
-// nunca bloqueia os resultados do mapa. Item 29: o único nicho sem tag
-// no OpenStreetMap ("Reforço escolar") usa o Foursquare como fonte
-// (fallback); sem a chave, erro honesto com lista vazia — nunca demo.
+// Cidade pequena/mundo todo: OSM sozinho tem buracos. A rota MESCLA
+// Overpass + Nominatim/Photon (OSM), Foursquare quando FSQ_API_KEY
+// existe e listagens públicas da web (Bing RSS/DuckDuckGo), com
+// dedupe e fonte rotulada por lead — nunca inventa empresa.
 import { NextResponse } from "next/server";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
-import { NICHE_OSM, fsqQueryFor } from "../../../../lib/osm-tags";
+import { NICHE_OSM } from "../../../../lib/osm-tags";
 import {
   OSM_USER_AGENT, OVERPASS_INSTANCES, UF_NAMES,
   buildOverpassQL, elementToLead, parseNominatim, type OsmElement,
 } from "../../../../lib/osm-search";
 import {
-  enrichLeadFromFoursquare, foursquareApiKey, foursquarePlaceToLead,
-  searchFoursquarePlaces,
+  foursquareApiKey, foursquarePlaceToLead, searchFoursquarePlaces,
 } from "../../../../lib/foursquare";
+import {
+  mergeHunterPlaces, nicheTerms, searchNominatimPlaces, searchPhotonPlaces,
+  searchWebListings, type HunterPlace, type HunterSourceStatus, type PlaceSearchOpts,
+} from "../../../../lib/hunter-sources";
 import { leadScore, type Lead } from "../../../../lib/score";
 import { requireApprovedUser } from "../../../../lib/server-auth";
 import { recordMissionEvent } from "../../../../lib/missions-server";
@@ -33,45 +35,10 @@ export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
 const MAX_RESULTS = 150;
+type ScoredLead = Lead & { score: number; reasons: string[]; enriched?: boolean };
 const OVERPASS_TIMEOUT_MS = 15000;
 const GEOCODE_TIMEOUT_MS = 8000;
 const ROUTE_DEADLINE_MS = 55000;
-/** Quantos resultados OSM passam pelo enriquecimento Foursquare (no máx.). */
-const ENRICH_MAX_LEADS = 10;
-const ENRICH_TIMEOUT_MS = 6000;
-
-type ScoredLead = Lead & { score: number; reasons: string[]; enriched?: boolean };
-
-/**
- * Enriquecimento opcional (item 26): preenche avaliação/site/telefone
- * dos primeiros leads com o Foursquare, SÓ onde o mapa não tinha.
- * Nunca lança erro e nunca atrasa a resposta além do prazo: qualquer
- * falha é ignorada e os resultados OSM seguem intactos.
- */
-async function enrichResults(results: ScoredLead[], apiKey: string, city: string, state: string, lat: number, lon: number): Promise<void> {
-  const targets = results.slice(0, ENRICH_MAX_LEADS);
-  await Promise.allSettled(targets.map(async (lead) => {
-    try {
-      const enriched = await enrichLeadFromFoursquare({
-        apiKey, name: lead.name, city, state, niche: lead.niche, lat, lon, timeoutMs: ENRICH_TIMEOUT_MS,
-      });
-      if (!enriched) return;
-      let changed = false;
-      if (typeof enriched.rating === "number" && lead.rating == null) { lead.rating = enriched.rating; changed = true; }
-      if (typeof enriched.reviews === "number" && lead.reviews == null) { lead.reviews = enriched.reviews; changed = true; }
-      if (enriched.website && !lead.website) { lead.website = enriched.website; lead.hasSite = true; changed = true; }
-      if (enriched.phone && !lead.phone) { lead.phone = enriched.phone; changed = true; }
-      if (!changed) return;
-      const s = leadScore(lead);
-      lead.score = s.score;
-      lead.reasons = s.reasons;
-      lead.enriched = true;
-    } catch {
-      /* enriquecimento falhou para este lead — segue com os dados OSM */
-    }
-  }));
-}
-
 async function fetchWithTimeout(url: string, ms: number, init?: RequestInit): Promise<Response> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), ms);
@@ -278,89 +245,120 @@ export async function GET(req: Request) {
   }
   const fallbackCity = city || coords.displayName.split(",")[0]?.trim() || state || country;
 
-  // Item 29 — nicho sem tag no OpenStreetMap: fonte é o Foursquare.
-  // Sem FSQ_API_KEY, erro honesto com lista vazia (nunca demo).
   const mapping = NICHE_OSM[niche];
-  if (mapping === null) {
-    const fsqQuery = fsqQueryFor(niche);
-    const apiKey = foursquareApiKey();
-    if (!fsqQuery || !apiKey) {
-      // Dica de configuração fica só no log do servidor — o usuário final
-      // vê apenas a mensagem simples.
-      console.warn(`[hunter] nicho "${niche}" sem cobertura OSM e sem FSQ_API_KEY (configurar a chave gratuita do Foursquare no Vercel — ver lib/foursquare.ts).`);
-      await refundOnce();
-      return NextResponse.json({
-        results: [],
-        unsupported: true,
-        source: "none",
-        error: `O nicho "${niche}" ainda não tem cobertura no mapa.`,
-      }, { status: 400 });
-    }
-    let places;
-    try {
-      places = await searchFoursquarePlaces({
-        apiKey, query: fsqQuery, lat: coords.lat, lon: coords.lon,
-        radiusM: radius * 1000, limit: MAX_RESULTS, timeoutMs: OVERPASS_TIMEOUT_MS,
-      });
-    } catch {
-      await refundOnce();
-      return NextResponse.json({ results: [], error: "O Foursquare não respondeu agora. Tente de novo em instantes." }, { status: 502 });
-    }
-    const seen = new Set<string>();
-    const results: ScoredLead[] = [];
-    for (const place of places) {
-      const lead = foursquarePlaceToLead(place, niche, fallbackCity, state);
-      if (!lead || seen.has(lead.id)) continue;
-      seen.add(lead.id);
-      const s = leadScore(lead);
-      results.push({ ...lead, score: s.score, reasons: s.reasons });
-      if (results.length >= MAX_RESULTS) break;
-    }
-    // Zero resultados não queima o teste: devolve o crédito p/ tentar
-    // outra cidade/nicho (busca vazia não provou nada).
-    if (results.length === 0) await refundOnce();
-    void recordMissionEvent(auth.user.uid, "prospectar", results.length);
-    return NextResponse.json({ results, source: "foursquare", ...(trialInfo() ? { trial: trialInfo() } : {}) });
-  }
+  const placeOpts: PlaceSearchOpts = {
+    niche, city: fallbackCity, state, country,
+    lat: coords.lat, lon: coords.lon, radiusKm: radius, mapping,
+    timeoutMs: 9000,
+  };
+  const statuses: HunterSourceStatus[] = [];
 
-  // Cidade pequena (ex.: Potirendaba/SP): se o raio escolhido não
-  // acha nada com nome, amplia sozinho p/ cidades vizinhas (30→50km)
-  // em vez de devolver vazio — e avisa o raio realmente usado.
-  const radii = [radius, 30, 50].filter((r, i, a) => r >= radius && a.indexOf(r) === i);
-  let elements: OsmElement[] | null = null;
-  let usedRadius = radius;
-  const seen = new Set<string>();
-  const results: ScoredLead[] = [];
-  for (const r of radii) {
-    const ql = buildOverpassQL(mapping, coords.lat, coords.lon, r * 1000);
-    elements = await queryOverpass(ql, startedAt);
-    if (elements === null) break;
-    usedRadius = r;
+  const osmAtRadius = async (r: number): Promise<{ leads: HunterPlace[]; failed: boolean }> => {
+    if (!mapping) return { leads: [], failed: false };
+    const elements = await queryOverpass(buildOverpassQL(mapping, coords.lat, coords.lon, r * 1000), startedAt);
+    if (elements === null) return { leads: [], failed: true };
+    const leads: HunterPlace[] = [];
+    const seenIds = new Set<string>();
     for (const el of elements) {
       const lead = elementToLead(el, niche, fallbackCity, state);
-      if (!lead || seen.has(lead.id)) continue;
-      seen.add(lead.id);
-      const sc = leadScore(lead);
-      results.push({ ...lead, score: sc.score, reasons: sc.reasons });
-      if (results.length >= MAX_RESULTS) break;
+      if (!lead || seenIds.has(lead.id)) continue;
+      seenIds.add(lead.id);
+      leads.push({ ...lead, source: "OpenStreetMap", sources: ["OpenStreetMap"] });
     }
-    if (results.length > 0) break;
-  }
-  if (elements === null && results.length === 0) {
-    await refundOnce();
-    return NextResponse.json({ results: [], error: "O mapa não respondeu agora. Tente de novo em instantes." }, { status: 502 });
+    return { leads, failed: false };
+  };
+
+  const apiKey = foursquareApiKey();
+  const fsqPromise = apiKey
+    ? searchFoursquarePlaces({
+        apiKey, query: nicheTerms(niche, country)[0], lat: coords.lat, lon: coords.lon,
+        radiusM: radius * 1000, limit: 50, timeoutMs: 9000,
+      }).then((places) => places
+        .map((place) => foursquarePlaceToLead(place, niche, fallbackCity, state))
+        .filter(Boolean)
+        .map((lead) => ({ ...(lead as Lead), source: "Foursquare", sources: ["Foursquare"] }) as HunterPlace))
+    : Promise.resolve([] as HunterPlace[]);
+
+  const [osmSettled, fsqSettled, nominatimSettled, photonSettled, webSettled] = await Promise.allSettled([
+    osmAtRadius(radius),
+    fsqPromise,
+    // Nominatim: respeita ~1 req/s depois da geocodificação.
+    new Promise((r) => setTimeout(r, 1100)).then(() => searchNominatimPlaces(placeOpts)),
+    searchPhotonPlaces(placeOpts),
+    searchWebListings(placeOpts),
+  ]);
+
+  const osm = osmSettled.status === "fulfilled" ? osmSettled.value : { leads: [], failed: true };
+  const fsqLeads = fsqSettled.status === "fulfilled" ? fsqSettled.value : [];
+  const nominatimLeads = nominatimSettled.status === "fulfilled" ? nominatimSettled.value : [];
+  const photonLeads = photonSettled.status === "fulfilled" ? photonSettled.value : [];
+  const web = webSettled.status === "fulfilled" ? webSettled.value : { leads: [], statuses: [] as HunterSourceStatus[] };
+
+  statuses.push({
+    name: "OpenStreetMap",
+    status: osm.failed && nominatimSettled.status === "rejected" && photonSettled.status === "rejected"
+      ? "não respondeu"
+      : "respondeu",
+    found: osm.leads.length + nominatimLeads.length + photonLeads.length,
+  });
+  statuses.push({
+    name: "Foursquare",
+    status: !apiKey ? "sem chave configurada (FSQ_API_KEY)" : fsqSettled.status === "rejected" ? "não respondeu" : "respondeu",
+    found: fsqLeads.length,
+  });
+  statuses.push(...web.statuses);
+
+  let merged = mergeHunterPlaces([fsqLeads, osm.leads, nominatimLeads, photonLeads, web.leads]);
+  let usedRadius = radius;
+
+  // Só amplia para cidades vizinhas se NENHUMA fonte achou empresa na
+  // região escolhida — antes a ampliação escondia o buraco da cidade.
+  if (merged.length === 0 && mapping) {
+    for (const r of [30, 50].filter((x) => x > radius)) {
+      const expanded = await osmAtRadius(r);
+      if (expanded.failed) break;
+      usedRadius = r;
+      if (expanded.leads.length) {
+        merged = mergeHunterPlaces([expanded.leads]);
+        statuses[0].found += expanded.leads.length;
+        break;
+      }
+    }
   }
 
-  // Item 26 — enriquecimento opcional com o Foursquare. Sem chave, pula
-  // direto; com chave, falha nunca bloqueia os resultados do mapa.
-  // Pula também quando não sobra tempo no prazo da rota para enriquecer.
-  const apiKey = foursquareApiKey();
-  if (apiKey && results.length > 0 && Date.now() - startedAt <= ROUTE_DEADLINE_MS - ENRICH_TIMEOUT_MS) {
-    await enrichResults(results, apiKey, fallbackCity, state, coords.lat, coords.lon);
+  const anySourceAnswered = statuses.some((x) => x.status === "respondeu" || x.status.includes("consultas respondidas"));
+  if (merged.length === 0 && !anySourceAnswered) {
+    await refundOnce();
+    return NextResponse.json({ results: [], sources: statuses, error: "As fontes de empresas não responderam agora. Tente de novo em instantes." }, { status: 502 });
   }
+
+  const results: ScoredLead[] = merged
+    .map((lead) => {
+      const sc = leadScore(lead);
+      return { ...lead, score: sc.score, reasons: sc.reasons };
+    })
+    .sort((a, b) => b.score - a.score || Number(!!b.phone) - Number(!!a.phone) || a.name.localeCompare(b.name, "pt-BR"))
+    .slice(0, MAX_RESULTS);
+
   if (results.length === 0) await refundOnce();
   void recordMissionEvent(auth.user.uid, "prospectar", results.length);
-  return NextResponse.json({ results, source: "openstreetmap", searchRadiusKm: usedRadius, expanded: usedRadius > radius, ...(results.length===0?{note:`Nenhuma empresa de ${niche} mapeada num raio de ${usedRadius} km de ${fallbackCity}. O mapa gratuito pode não ter cadastrado as empresas da cidade.`}:usedRadius>radius?{note:`Ampliei a busca para ${usedRadius} km (cidades vizinhas) para encontrar empresas.`}:{}), ...(trialInfo() ? { trial: trialInfo() } : {}) });
+  const sourceNames = Array.from(new Set(results.flatMap((r) => r.sources ?? [r.source ?? "OpenStreetMap"])));
+  const note = results.length === 0
+    ? `Nenhuma empresa de ${niche} foi encontrada nas fontes públicas num raio de ${usedRadius} km de ${fallbackCity}. Isso não prova que não existe empresa na cidade — confira o nicho/cidade ou tente um raio maior.`
+    : usedRadius > radius
+      ? `Não achei empresa na região escolhida e ampliei o mapa para ${usedRadius} km (cidades vizinhas). Confira a cidade de cada resultado antes de abordar.`
+      : sourceNames.some((x) => x.startsWith("Web"))
+        ? "Resultados mesclados de mapa e listagens públicas da web. Confira telefone/site no link da fonte antes de abordar."
+        : undefined;
+  return NextResponse.json({
+    results,
+    source: sourceNames.length ? sourceNames.join(" + ") : "mixed",
+    sources: statuses,
+    searchRadiusKm: usedRadius,
+    expanded: usedRadius > radius,
+    ...(note ? { note } : {}),
+    ...(trialInfo() ? { trial: trialInfo() } : {}),
+  });
   } catch (e) {
     // Exceção inesperada depois do claim: devolve o crédito do teste.
     console.error("[hunter] erro inesperado", e);
