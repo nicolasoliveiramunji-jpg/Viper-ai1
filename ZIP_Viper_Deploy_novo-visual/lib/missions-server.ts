@@ -1,4 +1,4 @@
-// Servidor — Ranking + Missões Diárias.
+// Servidor — Missões Diárias (Central) + Ranking de vendas do mês.
 // Dia sempre em America/Sao_Paulo. Eventos automáticos são gravados
 // pelas rotas reais (Hunter/Studio/Publicar); venda vem da tabela
 // sales. Conclusão gravada uma vez por missão/dia. Tudo best-effort: se a migration
@@ -133,25 +133,37 @@ export async function manualCheck(sb: SB, uid: string, missionId: string): Promi
   return { ok: true };
 }
 
-/** Ranking geral: missões feitas (total e hoje), vendas e sites. */
+/** Ranking do mês: somente vendas do mês atual (America/Sao_Paulo). */
 export async function getRanking(sb: SB, viewerUid: string) {
   const day = todaySP();
-  const [profilesRes, doneRes, salesRes, sitesRes] = await Promise.all([
-    sb.from("profiles").select("id, name, role, status, avatar_url").limit(500),
-    sb.from("mission_progress").select("user_id, day").not("completed_at", "is", null).limit(20000),
-    sb.from("sales").select("user_id").limit(20000),
-    sb.from("sites").select("user_id").limit(20000),
-  ]);
-  const agg = new Map<string, { missionsDone: number; missionsToday: number; sales: number; sites: number }>();
-  const get = (id: string) => { let a = agg.get(id); if (!a) { a = { missionsDone: 0, missionsToday: 0, sales: 0, sites: 0 }; agg.set(id, a); } return a; };
-  for (const r of doneRes.data ?? []) { const a = get(r.user_id); a.missionsDone += 1; if (r.day === day) a.missionsToday += 1; }
-  for (const r of salesRes.data ?? []) get(r.user_id).sales += 1;
-  for (const r of sitesRes.data ?? []) get(r.user_id).sites += 1;
+  const [year, month] = day.split("-").map(Number);
+  const monthKey = `${year}-${String(month).padStart(2, "0")}`;
+  const monthStart = `${monthKey}-01`;
+  const next = new Date(Date.UTC(year, month, 1));
+  const monthEnd = next.toISOString().slice(0, 10);
+  const rawLabel = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "UTC", month: "long", year: "numeric",
+  }).format(new Date(`${monthStart}T12:00:00Z`));
+  const monthLabel = rawLabel.charAt(0).toUpperCase() + rawLabel.slice(1);
 
-  const rows = (profilesRes.data ?? [])
+  const [profilesRes, salesRes] = await Promise.all([
+    sb.from("profiles").select("id, name, role, status, avatar_url").limit(500),
+    sb.from("sales").select("user_id, amount_cents")
+      .gte("sale_date", monthStart).lt("sale_date", monthEnd).limit(20000),
+  ]);
+
+  const agg = new Map<string, { salesMonthCount: number; salesMonthAmountCents: number }>();
+  for (const r of salesRes.data ?? []) {
+    const a = agg.get(r.user_id) ?? { salesMonthCount: 0, salesMonthAmountCents: 0 };
+    a.salesMonthCount += 1;
+    a.salesMonthAmountCents += Number(r.amount_cents) || 0;
+    agg.set(r.user_id, a);
+  }
+
+  const sorted = (profilesRes.data ?? [])
     .filter((p: any) => p.status === "active" || p.role === "owner")
     .map((p: any) => {
-      const a = agg.get(p.id) ?? { missionsDone: 0, missionsToday: 0, sales: 0, sites: 0 };
+      const a = agg.get(p.id) ?? { salesMonthCount: 0, salesMonthAmountCents: 0 };
       return {
         id: p.id,
         name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : "Membro Aurora",
@@ -161,7 +173,19 @@ export async function getRanking(sb: SB, viewerUid: string) {
         ...a,
       };
     })
-    .sort((x, y) => y.missionsDone - x.missionsDone || y.sales - x.sales || y.sites - x.sites || x.name.localeCompare(y.name))
-    .map((r, i) => ({ ...r, position: i + 1 }));
-  return rows;
+    .sort((x, y) =>
+      y.salesMonthCount - x.salesMonthCount ||
+      y.salesMonthAmountCents - x.salesMonthAmountCents ||
+      x.name.localeCompare(y.name, "pt-BR"));
+
+  let position = 0;
+  const rows = sorted.map((r, i) => {
+    const prev = sorted[i - 1];
+    if (!prev || prev.salesMonthCount !== r.salesMonthCount || prev.salesMonthAmountCents !== r.salesMonthAmountCents) {
+      position = i + 1;
+    }
+    return { ...r, position };
+  });
+
+  return { month: monthKey, monthLabel, rows };
 }

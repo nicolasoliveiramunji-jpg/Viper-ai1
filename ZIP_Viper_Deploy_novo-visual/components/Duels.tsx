@@ -1,5 +1,5 @@
 "use client";
-// AURORA X1 — duelo entre membros dentro do Ranking.
+// AURORA X1 — duelo entre membros (página própria /x1).
 // Quem registrar a primeira venda depois do aceite ganha. Sem aposta.
 import { useCallback, useEffect, useRef, useState } from "react";
 import Avatar from "./Avatar";
@@ -21,8 +21,9 @@ function elapsed(from: string | null, to: string | null, now: number): string {
   return h > 0 ? `${h}h ${String(m).padStart(2, "0")}min` : `${m}min ${String(sec).padStart(2, "0")}s`;
 }
 
-export default function Duels({ opponents }: { opponents: Opponent[] }) {
+export default function Duels({ opponents: opponentsProp }: { opponents?: Opponent[] } = {}) {
   const [duels, setDuels] = useState<Duel[] | null>(null);
+  const [opponents, setOpponents] = useState<Opponent[]>(opponentsProp ?? []);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [pick, setPick] = useState("");
@@ -34,7 +35,7 @@ export default function Duels({ opponents }: { opponents: Opponent[] }) {
       const res = await authedFetch("/api/duels", { cache: "no-store" });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(payload?.error || "Não foi possível carregar os duelos.");
-      setDuels(payload.duels ?? []); setError("");
+      setDuels(payload.duels ?? []); if (Array.isArray(payload.opponents)) setOpponents(payload.opponents); setError("");
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível carregar os duelos."); }
   }, []);
 
@@ -53,7 +54,7 @@ export default function Duels({ opponents }: { opponents: Opponent[] }) {
       const res = await authedFetch("/api/duels", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const payload = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(payload?.error || "Não foi possível salvar.");
-      setDuels(payload.duels ?? []); setError(""); setPick("");
+      setDuels(payload.duels ?? []); if (Array.isArray(payload.opponents)) setOpponents(payload.opponents); setError(""); setPick("");
     } catch (e) { setError(e instanceof Error ? e.message : "Não foi possível salvar."); }
     finally { setBusy(""); }
   }

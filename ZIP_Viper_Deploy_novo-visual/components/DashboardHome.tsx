@@ -4,6 +4,7 @@
 "use client";
 import Link from "next/link";
 import Radar from "./Radar";
+import MissionsCard from "./MissionsCard";
 import PageHeader from "./ui/PageHeader";
 import RevenueChart from "./ui/RevenueChart";
 import EmptyState, { ErrorBox } from "./ui/EmptyState";
@@ -88,6 +89,8 @@ export default function DashboardHome() {
         </div>
         <div className="mx-auto w-full max-w-[240px] md:max-w-[260px] grid place-items-center float-slow"><Radar size={240} blips={blips} /><p className="hint mt-1 text-center">{blips.length ? `${blips.length} lead${blips.length > 1 ? "s" : ""} no radar` : "Salve leads para vê-los no radar"}</p></div>
       </section>
+
+      <MissionsCard />
 
       <section className="grid grid-cols-2 items-stretch lg:grid-cols-3 xl:grid-cols-6 gap-3 stagger" aria-label="Resumo">
         <div className="[&>div]:h-full">

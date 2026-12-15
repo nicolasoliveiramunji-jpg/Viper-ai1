@@ -80,3 +80,18 @@ export async function actDuel(sb: SB, uid: string, duelId: string, action: strin
   } else return { error: "Ação inválida." };
   return { ok: true };
 }
+
+/** Membros ativos que podem ser desafiados no X1 (sem e-mail). */
+export async function listOpponents(sb: SB, uid: string) {
+  const { data } = await sb.from("profiles")
+    .select("id, name, avatar_url, role, status").limit(500);
+  return (data ?? [])
+    .filter((p: any) => p.status === "active" || p.role === "owner")
+    .map((p: any) => ({
+      id: p.id,
+      name: typeof p.name === "string" && p.name.trim() ? p.name.trim() : "Membro Aurora",
+      avatarUrl: typeof p.avatar_url === "string" && p.avatar_url ? p.avatar_url : null,
+      isYou: p.id === uid,
+    }))
+    .sort((a: any, b: any) => a.name.localeCompare(b.name, "pt-BR"));
+}

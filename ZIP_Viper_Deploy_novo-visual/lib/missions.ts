@@ -1,4 +1,4 @@
-// AURORA Ranking + Missões Diárias — definições compartilhadas.
+// Missões Diárias (card da Central; sem menu/página própria) — definições compartilhadas.
 // Missões automáticas são conferidas no servidor (eventos reais);
 // manuais são check honesto do próprio usuário (abordar/divulgar).
 export interface MissionDef {
