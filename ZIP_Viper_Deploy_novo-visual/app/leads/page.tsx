@@ -29,7 +29,8 @@ import { isBrazilianMobile } from "../../lib/osm-search";
 import { timeAgo } from "../../lib/stats";
 import { getSupabase } from "../../lib/supabase";
 
-type SortKey = "score" | "recent" | "name";
+type SortKey = "score" | "recent" | "name" | "followup" | "rating";
+type Density = "cards" | "compact";
 type SiteFilter = "" | "com" | "sem";
 type WhatsappFilter = "" | "com" | "sem";
 type VerifyState = {
@@ -130,6 +131,18 @@ function csvCell(value: unknown): string {
   return `"${text.replace(/"/g, '""')}"`;
 }
 
+function nextAction(lead: LeadRec, publishedUrl?: string): string {
+  const fu = followUpInfo(lead);
+  if (fu?.due) return "⏰ Follow-up vencido/hoje: chama agora no WhatsApp ou ligação.";
+  if (lead.stage === "Cliente conquistado") return "🏆 Cliente conquistado: mantém contato e pede indicação.";
+  if (lead.stage === "Perdido") return "💤 Lead perdido: só volta se ele te procurar.";
+  if (!hasAnySite(lead, publishedUrl)) return "🎯 Sem site: gera a prévia no Studio e manda pra ele ver.";
+  if (lead.stage === "Novo lead") return "👋 Primeiro contato: apresenta a prévia e pergunta o que achou.";
+  if (lead.stage === "Proposta enviada" || lead.stage === "Aguardando resposta") return "📩 Proposta na mesa: cobra a resposta com educação.";
+  if (lead.stage === "Negociação") return "🤝 Negociando: fecha preço e prazo hoje.";
+  return "➡️ Avança a etapa conforme a conversa andar.";
+}
+
 export default function Leads() {
   const { data: leads, setData: setLeads, loading, error, reload } = useLoad<LeadRec[]>(listLeads, []);
   const toast = useToastState();
@@ -143,6 +156,9 @@ export default function Leads() {
   const [whatsappFilter, setWhatsappFilter] = useState<WhatsappFilter>("");
   const [followUpOnly, setFollowUpOnly] = useState(false);
   const [sort, setSort] = useState<SortKey>("score");
+  const [density, setDensity] = useState<Density>(() => {
+    try { return localStorage.getItem("aurora_leads_density") === "compact" ? "compact" : "cards"; } catch { return "cards"; }
+  });
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -192,6 +208,9 @@ export default function Leads() {
     comSite: leads.filter((lead) => hasAnySite(lead, publishedByLead.get(lead.id)?.[0]?.url)).length,
     excelente: leads.filter((lead) => scoreBand(lead.score) === "excelente").length,
     followUps: leads.filter((lead) => followUpInfo(lead)?.due).length,
+    semSite: leads.filter((lead) => !hasAnySite(lead, publishedByLead.get(lead.id)?.[0]?.url)).length,
+    comWhatsapp: leads.filter((lead) => Boolean(mobileWa(lead.whatsapp))).length,
+    clientes: leads.filter((lead) => lead.stage === "Cliente conquistado").length,
   }), [leads, publishedByLead]);
 
   const rows = useMemo(() => {
@@ -216,6 +235,12 @@ export default function Leads() {
 
     return filtered.sort((a, b) => {
       if (sort === "name") return a.name.localeCompare(b.name, "pt-BR");
+      if (sort === "rating") return (b.rating ?? -1) - (a.rating ?? -1) || (b.score ?? -1) - (a.score ?? -1);
+      if (sort === "followup") {
+        const da = a.next_contact_at?.slice(0, 10) ?? "9999-12-31";
+        const db = b.next_contact_at?.slice(0, 10) ?? "9999-12-31";
+        return da.localeCompare(db) || (b.score ?? -1) - (a.score ?? -1);
+      }
       if (sort === "recent") {
         const byDate = String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""));
         return byDate || (b.score ?? -1) - (a.score ?? -1);
@@ -432,6 +457,24 @@ export default function Leads() {
     toast.show(`CSV exportado com ${rows.length} ${rows.length === 1 ? "lead" : "leads"}.`);
   }
 
+  function exportSelectedCsv() {
+    const sel = leads.filter((l) => checked.has(l.id));
+    if (!sel.length) { toast.show("Seleciona pelo menos um lead.", "error"); return; }
+    const lines = sel.map((l) => [l.name, l.niche, l.city, l.phone ?? "", l.whatsapp ?? "", l.score ?? "", l.stage].map(csvCell).join(";"));
+    const blob = new Blob(["\uFEFF" + [["Nome","Nicho","Cidade","Telefone","WhatsApp","Score","Etapa"].map(csvCell).join(";"), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = url; a.download = `aurora-leads-selecionados-${localDateKey()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    toast.show(`CSV com ${sel.length} selecionado(s) exportado.`);
+  }
+
+  async function copySelectedPhones() {
+    const nums = leads.filter((l) => checked.has(l.id)).map((l) => l.whatsapp || l.phone).filter(Boolean);
+    if (!nums.length) { toast.show("Nenhum telefone nos selecionados.", "error"); return; }
+    try { await navigator.clipboard.writeText(nums.join("\n")); toast.show(`${nums.length} telefone(s) copiado(s).`); }
+    catch { toast.show("Não consegui copiar agora.", "error"); }
+  }
+
   async function saveNotes() {
     if (!selected) return;
     setSavingNotes(true);
@@ -538,30 +581,24 @@ export default function Leads() {
   })() : false;
 
   const stats = [
-    {
-      label: "Leads salvos", value: counts.total, sub: "na sua base", accent: "#22d3ee",
-      action: clearFilters,
-    },
-    {
-      label: "Com site", value: counts.comSite, sub: "próprio, gerado ou online", accent: "#4cc9f0",
-      action: () => { clearFilters(); setSiteFilter("com"); },
-    },
-    {
-      label: "Excelentes", value: counts.excelente, sub: "score 80 ou mais", accent: "#ffc24d",
-      action: () => { clearFilters(); setScoreFilter("excelente"); },
-    },
-    {
-      label: "Follow-ups", value: counts.followUps, sub: "hoje ou atrasados", accent: "#fb923c",
-      action: () => { clearFilters(); setFollowUpOnly(true); },
-    },
+    { label: "Leads salvos", value: counts.total, sub: "na sua base", accent: "#22d3ee", action: clearFilters },
+    { label: "Sem site", value: counts.semSite, sub: "oportunidade pra vender site", accent: "#a855f7", action: () => { clearFilters(); setSiteFilter("sem"); } },
+    { label: "Excelentes", value: counts.excelente, sub: "score 80 ou mais", accent: "#ffc24d", action: () => { clearFilters(); setScoreFilter("excelente"); } },
+    { label: "Follow-ups", value: counts.followUps, sub: "hoje ou atrasados", accent: "#fb923c", action: () => { clearFilters(); setFollowUpOnly(true); } },
+    { label: "Com WhatsApp", value: counts.comWhatsapp, sub: "chama direto no zap", accent: "#34d399", action: () => { clearFilters(); setWhatsappFilter("com"); } },
+    { label: "Clientes", value: counts.clientes, sub: "conquistados 🎉", accent: "#4cc9f0", action: () => { clearFilters(); setStageFilter("Cliente conquistado"); } },
   ];
+
+  const stageCounts = STAGES.map(([stage, color]) => ({
+    stage, color, count: leads.filter((l) => l.stage === stage).length,
+  }));
 
   const quickFilters = [
     { label: "Todos", active: !filtersActive, action: clearFilters },
-    { label: "Excelentes", active: scoreFilter === "excelente" && activeFilterCount === 1, action: () => { clearFilters(); setScoreFilter("excelente"); } },
-    { label: "Sem site", active: siteFilter === "sem" && activeFilterCount === 1, action: () => { clearFilters(); setSiteFilter("sem"); } },
-    { label: "Com WhatsApp", active: whatsappFilter === "com" && activeFilterCount === 1, action: () => { clearFilters(); setWhatsappFilter("com"); } },
-    { label: "Follow-up hoje", active: followUpOnly && activeFilterCount === 1, action: () => { clearFilters(); setFollowUpOnly(true); } },
+    { label: `Excelentes (${counts.excelente})`, active: scoreFilter === "excelente" && activeFilterCount === 1, action: () => { clearFilters(); setScoreFilter("excelente"); } },
+    { label: `Sem site (${counts.semSite})`, active: siteFilter === "sem" && activeFilterCount === 1, action: () => { clearFilters(); setSiteFilter("sem"); } },
+    { label: `Com WhatsApp (${counts.comWhatsapp})`, active: whatsappFilter === "com" && activeFilterCount === 1, action: () => { clearFilters(); setWhatsappFilter("com"); } },
+    { label: `Follow-up hoje (${counts.followUps})`, active: followUpOnly && activeFilterCount === 1, action: () => { clearFilters(); setFollowUpOnly(true); } },
   ];
 
   function toggleChecked(id: string) {
@@ -590,7 +627,7 @@ export default function Leads() {
       <PageHeader
         eyebrow="AURORA Leads · Base de contatos"
         title="AURORA Leads"
-        description="Priorize pelo score, filtre a base e execute o próximo contato sem sair da lista."
+        description="1) Veja o resumo · 2) Filtre quem atacar · 3) Chame no WhatsApp e avance a etapa. Toque num card pra abrir todas as opções."
         actions={leads.length > 0 ? (
           <>
             <button type="button" onClick={exportCsv} disabled={!rows.length} className="btn-ghost min-h-[44px] px-3.5 text-sm">
@@ -627,7 +664,11 @@ export default function Leads() {
         />
       ) : (
         <>
-          <section aria-label="Resumo dos leads" className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+          <div>
+            <h2 className="section-title">📊 Resumo da base</h2>
+            <p className="hint mt-0.5">Toca num número pra filtrar a lista na hora.</p>
+          </div>
+          <section aria-label="Resumo dos leads" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
             {stats.map((stat, index) => (
               <button
                 key={stat.label}
@@ -649,17 +690,44 @@ export default function Leads() {
             ))}
           </section>
 
+          <section className="card p-3.5 sm:p-4 fade-up" aria-label="Funil por etapa">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="section-title">🪜 Funil por etapa</h2>
+              {stageFilter && <button type="button" onClick={() => setStageFilter("")} className="text-xs font-bold text-cyan-300 min-h-[36px] px-2">Ver todas ✕</button>}
+            </div>
+            <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {stageCounts.map(({ stage, color, count }) => (
+                <button key={stage} type="button" aria-pressed={stageFilter === stage}
+                  onClick={() => setStageFilter(stageFilter === stage ? "" : stage)}
+                  className="chip min-h-[48px] shrink-0 flex-col !items-start gap-0 px-3.5 py-1.5 text-left">
+                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide">
+                    <span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden="true" />{stage}
+                  </span>
+                  <span className="mono text-lg font-bold leading-tight text-white">{count}</span>
+                </button>
+              ))}
+            </div>
+          </section>
+
+          <div>
+            <h2 className="section-title">🔎 Buscar e filtrar</h2>
+            <p className="hint mt-0.5">Acha rápido por nome, cidade, nicho, score ou etapa.</p>
+          </div>
           <section className="card card-premium p-3.5 sm:p-5 fade-up" aria-label="Busca e filtros">
             <div className="flex flex-col gap-2.5 sm:flex-row">
-              <label className="min-w-0 flex-1">
+              <label className="relative min-w-0 flex-1">
                 <span className="sr-only">Buscar lead</span>
                 <input
                   type="text"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Buscar por nome, nicho, cidade ou telefone…"
-                  className="mt-0 min-h-[48px] rounded-xl px-4 text-[15px]"
+                  className="mt-0 min-h-[48px] rounded-xl px-4 pr-11 text-[15px]"
                 />
+                {q && (
+                  <button type="button" onClick={() => setQ("")} aria-label="Limpar busca"
+                    className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-lg text-zinc-400 hover:text-white">✕</button>
+                )}
               </label>
               <div className="flex gap-2.5">
                 <label className="min-w-0 flex-1 sm:w-48 sm:flex-none">
@@ -673,6 +741,8 @@ export default function Leads() {
                     <option value="score">Maior score</option>
                     <option value="recent">Mais recentes</option>
                     <option value="name">Nome A–Z</option>
+                    <option value="followup">Follow-up mais perto</option>
+                    <option value="rating">Melhor avaliação</option>
                   </select>
                 </label>
                 <button
@@ -754,13 +824,17 @@ export default function Leads() {
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-sm text-zinc-400 tabular-nums">
+            <p className="text-sm text-zinc-400 tabular-nums"><span className="font-bold text-white">🎯 Leads</span> · 
               <b className="text-white">{rows.length}</b> de {leads.length} leads
               {filtersActive ? " · filtros ativos" : ""}
             </p>
-            <p className="hidden text-xs text-zinc-500 sm:block">
-              {sort === "score" ? "Ordenado pelo maior score" : sort === "recent" ? "Ordenado pelos mais recentes" : "Ordenado por nome"}
-            </p>
+            <div className="flex items-center gap-1.5" role="group" aria-label="Modo de visualização">
+              {([["cards", "🃏 Cards"], ["compact", "☰ Compacto"]] as const).map(([key, label]) => (
+                <button key={key} type="button" aria-pressed={density === key}
+                  onClick={() => { setDensity(key); try { localStorage.setItem("aurora_leads_density", key); } catch {} }}
+                  className="chip min-h-[40px] px-3 text-xs font-bold">{label}</button>
+              ))}
+            </div>
           </div>
 
           {selectMode && (
@@ -785,6 +859,8 @@ export default function Leads() {
                 <button type="button" onClick={applyBulkStage} disabled={!checked.size || busyAction !== null} className="btn min-h-[44px] px-3.5 text-sm">
                   {busyAction === "bulk-stage" ? "Movendo…" : "Mudar etapa"}
                 </button>
+                <button type="button" onClick={exportSelectedCsv} disabled={!checked.size} className="btn-ghost min-h-[44px] px-3 text-sm">↓ CSV selecionados</button>
+                <button type="button" onClick={() => void copySelectedPhones()} disabled={!checked.size} className="btn-ghost min-h-[44px] px-3 text-sm">Copiar telefones</button>
                 <button
                   type="button"
                   disabled={!checked.size || busyAction !== null}
@@ -802,12 +878,17 @@ export default function Leads() {
 
           {rows.length === 0 ? (
             <EmptyState
-              title="Nenhum lead encontrado"
-              description="Ajuste a busca ou limpe os filtros para ver toda a base."
-              action={filtersActive ? <button type="button" onClick={clearFilters} className="btn min-h-[44px]">Limpar filtros</button> : undefined}
+              title="Nenhum lead com esses filtros 😕"
+              description="Tenta limpar a busca, tirar um filtro ou buscar empresas novas no Hunter."
+              action={(
+                <span className="flex flex-wrap justify-center gap-2">
+                  {filtersActive && <button type="button" onClick={clearFilters} className="btn min-h-[44px]">Limpar filtros</button>}
+                  <Link href="/hunter" className="btn-ghost inline-flex min-h-[44px] items-center px-4">Buscar no Hunter</Link>
+                </span>
+              )}
             />
           ) : (
-            <section className="grid gap-3 sm:gap-4 lg:grid-cols-2" aria-label="Lista de leads">
+            <section className={`grid gap-3 sm:gap-4 ${density === "compact" ? "lg:grid-cols-3" : "lg:grid-cols-2"}`} aria-label="Lista de leads">
               {rows.map((lead, index) => {
                 const wa = mobileWa(lead.whatsapp);
                 const publishedUrl = publishedByLead.get(lead.id)?.[0]?.url ?? "";
@@ -820,7 +901,7 @@ export default function Leads() {
                 return (
                   <article
                     key={lead.id}
-                    className={`card relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
+                    className={`card relative overflow-hidden animate-rise hover-lift ${density === "compact" ? "p-3" : "p-4 sm:p-5"} ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
                     style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
                   >
                     <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: color }} aria-hidden="true" />
@@ -837,7 +918,7 @@ export default function Leads() {
                       )}
 
                       {typeof lead.score === "number" ? (
-                        <ScoreRing score={lead.score} size={66} />
+                        <ScoreRing score={lead.score} size={density === "compact" ? 52 : 66} />
                       ) : (
                         <div className="grid h-[66px] w-[66px] shrink-0 place-items-center rounded-full border border-white/10 text-zinc-500" aria-label="Score não registrado">—</div>
                       )}
@@ -898,11 +979,23 @@ export default function Leads() {
                           {lead.createdAt && <span>salvo {timeAgo(lead.createdAt)}</span>}
                         </div>
 
-                        {lead.notes?.trim() && (
+                        {density === "cards" && lead.notes?.trim() && (
                           <p className="mt-2 line-clamp-2 rounded-xl border border-white/[0.07] bg-black/25 px-3 py-2 text-[13px] leading-relaxed text-zinc-400">
                             {lead.notes}
                           </p>
                         )}
+                        <p className="mt-2.5 rounded-xl border border-cyan-400/20 bg-cyan-500/[0.07] px-3 py-2 text-[13px] font-semibold leading-snug text-cyan-100">
+                          {nextAction(lead, publishedUrl)}
+                        </p>
+                        <label className="mt-2.5 flex items-center gap-2 text-xs font-bold text-zinc-400">
+                          Etapa
+                          <select value={lead.stage} disabled={busyAction !== null}
+                            onChange={(e) => void changeStage(lead, e.target.value)}
+                            aria-label={`Mudar etapa de ${lead.name}`}
+                            className="mt-0 min-h-[44px] flex-1 cursor-pointer rounded-xl text-sm">
+                            {STAGES.map(([stage]) => <option key={stage} value={stage}>{stage}</option>)}
+                          </select>
+                        </label>
                       </div>
                     </div>
 
