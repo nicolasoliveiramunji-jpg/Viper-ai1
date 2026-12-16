@@ -548,6 +548,16 @@ async function fetchBingItems(query: string, first: number, timeoutMs: number): 
   return parseBingRss(await res.text());
 }
 
+async function fetchDuckDuckGoItems(query: string, timeoutMs: number): Promise<WebItem[]> {
+  const url = new URL("https://html.duckduckgo.com/html/");
+  url.searchParams.set("q", query);
+  const res = await fetchWithTimeout(url.toString(), timeoutMs, { headers: { "User-Agent": UA } });
+  const html = await res.text();
+  if (/captcha|bots use duckduckgo|anomaly/i.test(html)) throw new Error("captcha");
+  if (!res.ok) throw new Error(`DuckDuckGo ${res.status}`);
+  return parseDuckDuckGo(html);
+}
+
 export async function searchWebListings(opts: PlaceSearchOpts): Promise<{ leads: HunterPlace[]; statuses: HunterSourceStatus[] }> {
   const terms = nicheTerms(opts.niche, opts.country);
   const place = [opts.city, opts.state, opts.country].filter(Boolean).join(" ");
@@ -807,19 +817,33 @@ export function enrichmentFromWebItem(
 export async function enrichHunterPlaces(
   leads: HunterPlace[],
   opts: PlaceSearchOpts,
-  maxLeads = 12,
+  maxLeads = 24,
 ): Promise<{ leads: HunterPlace[]; status: HunterSourceStatus }> {
+  // Sem telefone primeiro: é quem o usuário não consegue abordar.
   const candidates = leads
     .filter((l) => !(l.phone || l.whatsapp) || !l.instagram)
-    .sort((a, b) => contactabilityRank(a) - contactabilityRank(b))
+    .sort((a, b) => Number(!!(a.phone || a.whatsapp)) - Number(!!(b.phone || b.whatsapp))
+      || contactabilityRank(a) - contactabilityRank(b))
     .slice(0, maxLeads);
   if (!candidates.length) {
     return { leads, status: { name: "Web (enriquecimento)", status: "todos já tinham contato", found: 0 } };
   }
   const pt = PT_COUNTRIES.has(opts.country);
   const settled = await mapPool(candidates, 6, async (lead) => {
-    const q = `"${lead.name}" ${opts.city} ${pt ? "whatsapp instagram telefone" : "whatsapp instagram phone"}`;
-    const items = await fetchBingItems(q, 1, Math.min(opts.timeoutMs ?? 9000, 7000));
+    const timeout = Math.min(opts.timeoutMs ?? 9000, 7000);
+    const noPhone = !(lead.phone || lead.whatsapp);
+    const queries = [
+      `"${lead.name}" ${opts.city} ${pt ? "whatsapp telefone contato" : "whatsapp phone contact"}`,
+      `${lead.name} ${opts.city} instagram ${pt ? "telefone" : "phone"}`,
+    ];
+    // Sem telefone: 2 consultas Bing (pág. 1+2 da 1ª) + DuckDuckGo.
+    const jobs: Promise<WebItem[]>[] = noPhone
+      ? [fetchBingItems(queries[0], 1, timeout), fetchBingItems(queries[0], 11, timeout),
+         fetchBingItems(queries[1], 1, timeout), fetchDuckDuckGoItems(queries[0], timeout)]
+      : [fetchBingItems(queries[1], 1, timeout)];
+    const got = await Promise.allSettled(jobs);
+    const items = got.flatMap((g) => g.status === "fulfilled" ? g.value : []);
+    if (!items.length && got.every((g) => g.status === "rejected")) throw new Error("enrichment sources failed");
     return { lead, items };
   });
   let answered = 0;

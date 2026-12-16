@@ -348,11 +348,11 @@ export async function GET(req: Request) {
   }
 
   // Enriquecimento: empresa do mapa sem telefone/Instagram ganha
-  // uma consulta web pelo nome (até 12, só se ainda há prazo).
+  // consultas web pelo nome (até 24 sem telefone primeiro).
   // Só preenche contato que aparece em resultado casado pelo nome.
   if (merged.length > 0 && Date.now() - startedAt < ROUTE_DEADLINE_MS - 20000) {
     try {
-      const enriched = await enrichHunterPlaces(merged, placeOpts, 12);
+      const enriched = await enrichHunterPlaces(merged, placeOpts, 24);
       merged = enriched.leads;
       statuses.push(enriched.status);
     } catch {
