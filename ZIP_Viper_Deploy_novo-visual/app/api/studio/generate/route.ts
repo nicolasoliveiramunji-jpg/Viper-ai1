@@ -15,8 +15,9 @@
 // em resposta nem em log; erros do provedor são resumidos a um tipo,
 // sem corpo da resposta. O HTML gerado passa pelas MESMAS regras de
 // conteúdo proibido da publicação (lib/sites.ts). Não há template de
-// fallback aqui: se a IA falhar, a rota devolve 502 honesto e a UI
-// oferece o modelo padrão do Studio.
+// fallback aqui: se a IA falhar, a rota devolve erro honesto com
+// code + fallback:"template" e a UI aplica na hora o modelo pronto
+// recomendado do nicho (rotulado sem IA) — ninguém fica preso.
 import { NextResponse } from "next/server";
 import { getServerAnonSupabase, getServiceSupabase } from "../../../../lib/supabase-server";
 import { generateSiteHtml, GeminiError, type AiGenerateInput } from "../../../../lib/ai-generate";
@@ -46,8 +47,8 @@ const MAX_SERVICES = 10;
 const RATE_USER_PER_DAY = 10;
 const RATE_IP_PER_DAY = 30;
 
-const GENERATE_FAILED_MSG = "A IA não conseguiu gerar um site válido agora. Tente de novo — ou use um modelo pronto em um toque.";
-const PROVIDER_BUSY_MSG = "O provedor de IA está ocupado ou indisponível agora. Tente de novo em alguns minutos — ou use um modelo pronto em um toque.";
+const GENERATE_FAILED_MSG = "A IA não conseguiu gerar um site válido agora.";
+const PROVIDER_BUSY_MSG = "A IA está ocupada agora — tentamos vários modelos algumas vezes e nenhum respondeu.";
 const AI_NOT_CONFIGURED_MSG =
   "IA não configurada ainda. Peça ao dono para configurar a chave do Gemini — enquanto isso, use o modelo padrão do Studio.";
 
@@ -240,7 +241,7 @@ export async function POST(req: Request) {
   // trabalho caro (a chamada ao Gemini é paga em cota gratuita).
   const today = todayKey();
   if (rateLimited(`user:${uid}:${today}`, RATE_USER_PER_DAY) || rateLimited(`ip:${clientIp(req)}:${today}`, RATE_IP_PER_DAY)) {
-    return NextResponse.json({ error: "Você já usou o limite de gerações com IA por hoje. Tente de novo amanhã — ou use o modelo padrão." }, { status: 429 });
+    return NextResponse.json({ error: "Você já usou o limite de gerações com IA por hoje.", code: "rate-limited", fallback: "template" }, { status: 429 });
   }
 
   const sb = getServiceSupabase();
@@ -286,7 +287,7 @@ export async function POST(req: Request) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     await refundIfTrial();
-    return NextResponse.json({ error: AI_NOT_CONFIGURED_MSG }, { status: 503 });
+    return NextResponse.json({ error: AI_NOT_CONFIGURED_MSG, code: "ai-not-configured", fallback: "template" }, { status: 503 });
   }
 
   const input: AiGenerateInput = {
@@ -335,12 +336,12 @@ export async function POST(req: Request) {
     await refundIfTrial();
     if (err instanceof GeminiError && err.kind !== "validation") {
       return NextResponse.json(
-        { error: PROVIDER_BUSY_MSG, code: "provider-busy" },
+        { error: PROVIDER_BUSY_MSG, code: "provider-busy", fallback: "template" },
         { status: 503 }
       );
     }
     return NextResponse.json(
-      { error: GENERATE_FAILED_MSG, code: "generation-failed" },
+      { error: GENERATE_FAILED_MSG, code: "generation-failed", fallback: "template" },
       { status: 502 }
     );
   }

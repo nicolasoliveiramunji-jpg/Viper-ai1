@@ -125,6 +125,10 @@ export default function Studio() {
   const [aiHtml, setAiHtml] = useState<string | null>(null);
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  // Fallback honesto: IA falhou → modelo pronto do nicho aplicado na
+  // hora, com aviso claro de que NÃO foi a IA. Ninguém fica preso.
+  const [aiNotice, setAiNotice] = useState<string | null>(null);
+  const [aiRetrying, setAiRetrying] = useState(false);
   const [trialPaywall, setTrialPaywall] = useState(false);
   const [aiStale, setAiStale] = useState(false);
   const [markWarning, setMarkWarning] = useState<string | null>(null);
@@ -212,7 +216,7 @@ export default function Studio() {
     }).catch(() => { /* abre em branco */ });
   }, []);
   function clearLead() {
-    setLead(null); setSiteDone(false); setPublishedUrl(null); setPublishedStale(false); setPublishError(null); setMarkWarning(null); setUfWarning(null); setAiHtml(null); setAiError(null); setAiStale(false);
+    setLead(null); setSiteDone(false); setPublishedUrl(null); setPublishedStale(false); setPublishError(null); setMarkWarning(null); setUfWarning(null); setAiHtml(null); setAiError(null); setAiNotice(null); setAiStale(false);
     setName(""); setNiche("Barbearia"); setCity(""); setUf(""); setWhats("");
     setHeadline(""); setAbout(""); setServices("");
     setUserPrompt(""); setLanguage("pt"); setTemplateId(null); updatePhotos(() => []); setPhotoError(null); setPhotoNotice(null);
@@ -348,50 +352,86 @@ export default function Studio() {
     } catch { /* sem sessão legível: a rota devolve 401 amigável */ }
     return null;
   }
+  /** IA falhou: aplica já o modelo pronto recomendado do nicho
+   *  (ou mantém o escolhido / o site de IA que já existia), com
+   *  aviso honesto — a pessoa edita/publica sem ficar presa. */
+  function fallbackToTemplate(reason: string) {
+    if (aiHtml) {
+      setAiError(`${reason} Seu site criado com IA foi mantido.`);
+      return;
+    }
+    const rec = sortedTemplates[0];
+    const applied = templateId ?? rec?.id ?? "dark-premium";
+    if (!templateId) setTemplateId(applied);
+    const label = SITE_TEMPLATES.find(t => t.id === applied)?.label ?? "pronto";
+    setAiError(null);
+    setAiStale(false);
+    setAiNotice(
+      `${reason} Já montamos o site com o modelo pronto “${label}”, recomendado para ${niche || "o seu nicho"} (sem IA). ` +
+      "Você pode editar e publicar normalmente — ou tocar em “Gerar site com IA” de novo daqui a pouco."
+    );
+  }
   async function generateWithAi(adjust?: string) {
     if (!ready || aiGenerating) return;
-    setAiGenerating(true); setAiError(null);
+    setAiGenerating(true); setAiError(null); setAiNotice(null); setAiRetrying(false);
+    const startedAt = Date.now();
     try {
       const token = await authToken();
-      let res: Response;
-      try {
-        res = await fetch("/api/studio/generate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-          body: JSON.stringify({
-            name: name.trim(), niche, city: city.trim(), uf,
-            ...(lead?.country ? { country: lead.country } : uf ? { country: "Brasil" } : {}),
-            whatsapp: whats, services: list,
-            headline: headline.trim(), about: about.trim(),
-            theme: { bg: customBg || th.bg, fg: th.fg, ac: customAc || th.ac },
-            language,
-            ...(userPrompt.trim() ? { userPrompt: userPrompt.trim().slice(0, 600) } : {}),
-            ...(adjust?.trim() ? { editInstruction: adjust.trim().slice(0, 600) } : {}),
-            ...(photos.length ? { photos: photoPayload } : {}),
-            ...(bookingOn ? { booking: bookingConfig } : {}),
-            ...(shopReady ? { shop: shopConfig } : {}),
-          }),
-        });
-      } catch {
-        setAiError("Não consegui falar com o servidor agora. Verifique a conexão e tente de novo — ou use um modelo pronto.");
+      // Até 2 tentativas no cliente, mas a 2ª só quando a 1ª falhou
+      // RÁPIDO por IA ocupada/rede (<45 s): se o servidor já tentou
+      // por minutos, cai direto no modelo pronto em vez de prender.
+      for (let attempt = 0; attempt < 2; attempt++) {
+        let res: Response;
+        try {
+          res = await fetch("/api/studio/generate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            body: JSON.stringify({
+              name: name.trim(), niche, city: city.trim(), uf,
+              ...(lead?.country ? { country: lead.country } : uf ? { country: "Brasil" } : {}),
+              whatsapp: whats, services: list,
+              headline: headline.trim(), about: about.trim(),
+              theme: { bg: customBg || th.bg, fg: th.fg, ac: customAc || th.ac },
+              language,
+              ...(userPrompt.trim() ? { userPrompt: userPrompt.trim().slice(0, 600) } : {}),
+              ...(adjust?.trim() ? { editInstruction: adjust.trim().slice(0, 600) } : {}),
+              ...(photos.length ? { photos: photoPayload } : {}),
+              ...(bookingOn ? { booking: bookingConfig } : {}),
+              ...(shopReady ? { shop: shopConfig } : {}),
+            }),
+          });
+        } catch {
+          if (attempt === 0 && Date.now() - startedAt < 45_000) {
+            setAiRetrying(true);
+            await new Promise(r => setTimeout(r, 4_000));
+            continue;
+          }
+          fallbackToTemplate("Não consegui falar com o servidor agora.");
+          return;
+        }
+        let data: any = null;
+        try { data = await res.json(); } catch { /* corpo vazio */ }
+        if (!res.ok) {
+          if (data?.code === TRIAL_EXHAUSTED_CODE) { setTrialPaywall(true); notifyTrialChanged(); }
+          if (data?.code === "provider-busy" && attempt === 0 && Date.now() - startedAt < 45_000) {
+            setAiRetrying(true);
+            await new Promise(r => setTimeout(r, 4_000));
+            continue;
+          }
+          const msg = typeof data?.error === "string" && data.error ? data.error : "Não foi possível gerar o site com IA agora.";
+          fallbackToTemplate(msg);
+          return;
+        }
+        if (typeof data?.html !== "string" || !data.html) {
+          fallbackToTemplate("A IA não devolveu o site.");
+          return;
+        }
+        if (data?.trial) notifyTrialChanged();
+        setAiHtml(data.html); setAiError(null); setAiNotice(null); setAiStale(false);
+        if (adjust) setEditInstruction("");
         return;
       }
-      let data: any = null;
-      try { data = await res.json(); } catch { /* corpo vazio */ }
-      if (!res.ok) {
-        if (data?.code === TRIAL_EXHAUSTED_CODE) { setTrialPaywall(true); notifyTrialChanged(); }
-        const msg = typeof data?.error === "string" && data.error ? data.error : "Não foi possível gerar o site com IA agora. Tente de novo — ou use um modelo pronto.";
-        setAiError(res.status === 503 ? `${msg} Você pode continuar com um modelo pronto — funciona sem a IA.` : msg);
-        return;
-      }
-      if (typeof data?.html !== "string" || !data.html) {
-        setAiError("A IA não devolveu o site. Tente de novo — ou use um modelo pronto.");
-        return;
-      }
-      if (data?.trial) notifyTrialChanged();
-      setAiHtml(data.html); setAiError(null); setAiStale(false);
-      if (adjust) setEditInstruction("");
-    } finally { setAiGenerating(false); }
+    } finally { setAiGenerating(false); setAiRetrying(false); }
   }
   /** Comprime a foto no aparelho (máx. 1280px, JPEG) antes de enviar. */
   async function compressPhoto(file: File): Promise<string> {
@@ -691,10 +731,14 @@ export default function Studio() {
               {aiGenerating ? "✨ Gerando o site com IA…" : "✨ Gerar site com IA"}
             </button>
             {!ready && <p className="hint text-center">Preencha o nome da empresa acima para gerar o site com IA.</p>}
-            {aiGenerating && <p className="hint text-center">A IA está criando o site com abas… pode levar até uns 3 minutos no pior caso (geralmente bem menos). Não feche esta tela.</p>}
+            {aiGenerating && <p className="hint text-center">{aiRetrying ? "A IA está ocupada — tentando de novo automaticamente…" : "A IA está criando o site com abas… pode levar até uns 3 minutos no pior caso (geralmente bem menos). Não feche esta tela."}</p>}
+            {aiNotice && !aiGenerating && <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-100 leading-snug space-y-2" role="status">
+              <p>⚠️ {aiNotice}</p>
+              <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => generateWithAi()} disabled={!ready}>✨ Tentar gerar com IA de novo</button>
+            </div>}
             {aiError && <div className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug space-y-2">
               <p>{aiError}</p>
-              <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => { setAiError(null); if (!templateId) setTemplateId("dark-premium"); }}>Usar um modelo pronto</button>
+              <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => fallbackToTemplate("Tudo bem — sem IA por agora.")}>Usar o modelo pronto do nicho</button>
             </div>}
             {aiHtml && !aiError && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">✓ Site criado com IA — confira na prévia ao vivo.</p>}
             {aiStale && aiHtml && <p className="hint text-amber-300">Os dados mudaram — gere de novo com a IA para atualizar o site.</p>}
@@ -720,7 +764,7 @@ export default function Studio() {
                   const active = templateId === tpl.id && !aiHtml;
                   return (
                   <button key={tpl.id} type="button" aria-pressed={templateId === tpl.id}
-                    onClick={() => { setTemplateId(tpl.id); setAiHtml(null); setAiStale(false); }}
+                    onClick={() => { setTemplateId(tpl.id); setAiHtml(null); setAiStale(false); setAiNotice(null); }}
                     className={`text-left rounded-2xl border p-2.5 transition hover-lift ${active ? "border-cyan-400 bg-cyan-500/10 shadow-[0_0_28px_-8px_rgba(34,211,238,.55)] ring-1 ring-cyan-400/60" : "border-white/10 hover:border-white/30"}`}>
                     {/* Mini-prévia do site: topo, hero, botão e cards nas cores do modelo */}
                     <span className="relative block h-24 rounded-xl overflow-hidden border border-white/15 mb-2.5 p-2" style={{ background: tpl.swatch[0] }} aria-hidden="true">

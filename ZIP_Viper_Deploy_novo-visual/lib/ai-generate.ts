@@ -149,11 +149,22 @@ const AI_RETRY_MIN_BUDGET_MS = 18_000;
  *  disso pula direto para o fallback reservado. */
 const AI_MIN_ATTEMPT_MS = 12_000;
 /**
- * 503 rápido ganha uma repetição por modelo após 900 ms, somente
- * quando restam >=18 s além das reservas.
+ * Falha transitória do provedor (429/5xx/rede, nunca timeout) ganha
+ * até 2 repetições por modelo com backoff 0,9 s → 1,8 s, somente
+ * quando ainda cabe uma tentativa útil além das reservas.
  */
-const AI_503_RETRY_MIN_BUDGET_MS = 18_000;
+const AI_503_RETRY_MIN_BUDGET_MS = 12_000;
 const AI_503_RETRY_PAUSE_MS = 900;
+const AI_PROVIDER_MAX_RETRIES = 2;
+/**
+ * Varreduras da cadeia: se todos os modelos falham RÁPIDO (503 em
+ * segundos), sobra quase todo o orçamento — em vez de desistir, a
+ * cadeia inteira tenta de novo após uma pausa, já em modo
+ * ultracompacto (prompt menor = resposta mais rápida). Cadeia cheia:
+ * até 3 varreduras; caminho barato (1 modelo): até 2.
+ */
+const AI_CHAIN_MAX_SWEEPS = 3;
+const AI_CHAIN_SWEEP_PAUSE_MS = 2_000;
 export const MAX_GENERATED_HTML_BYTES = 1_000_000;
 
 export interface AiGenerateTheme {
@@ -1942,7 +1953,7 @@ function logAttempt(
   attempt: number,
   outcome: string,
   startedAt: number,
-  extra?: { status?: number; finishReason?: string; reasonCodes?: string[] }
+  extra?: { status?: number; finishReason?: string; reasonCodes?: string[]; sweep?: number }
 ): void {
   console.info("[studio/generate] tentativa", {
     model,
@@ -1952,6 +1963,7 @@ function logAttempt(
     ...(extra?.status ? { status: extra.status } : {}),
     ...(extra?.finishReason ? { finishReason: extra.finishReason } : {}),
     ...(extra?.reasonCodes?.length ? { reasonCodes: extra.reasonCodes } : {}),
+    ...(extra?.sweep ? { sweep: extra.sweep + 1 } : {}),
   });
 }
 
@@ -2077,22 +2089,32 @@ function validateGeneratedHtml(
   return { html: repaired };
 }
 
-/** Backoff curto e limitado para 503 transitório do provedor. */
+/** Backoff curto e limitado para falha transitória do provedor. */
 export function provider503RetryDelayMs(retryIndex: number): number {
-  return Math.min(1_800, AI_503_RETRY_PAUSE_MS * 2 ** Math.max(0, retryIndex));
+  return Math.min(3_600, AI_503_RETRY_PAUSE_MS * 2 ** Math.max(0, retryIndex));
 }
+
+/** Status que valem repetição: sobrecarga/cota/gateway. 4xx de
+ *  pedido (400/401/403/404) não melhora repetindo. Sem status =
+ *  falha de rede (kind "provider"); timeout NUNCA repete no mesmo
+ *  modelo — o próximo da cadeia é a repetição. */
+const TRANSIENT_PROVIDER_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
 
 export function shouldRetryProvider503(args: {
   status?: number;
+  kind?: string;
   retriesUsed: number;
   callElapsedMs: number;
   remainingMs: number;
   reserveMs: number;
 }): boolean {
+  const transient =
+    args.kind === "provider" &&
+    (args.status === undefined || TRANSIENT_PROVIDER_STATUSES.has(args.status));
   return (
-    args.status === 503 &&
-    args.retriesUsed < 1 &&
-    args.callElapsedMs <= 15_000 &&
+    transient &&
+    args.retriesUsed < AI_PROVIDER_MAX_RETRIES &&
+    args.callElapsedMs <= 20_000 &&
     args.remainingMs > args.reserveMs + AI_503_RETRY_MIN_BUDGET_MS
   );
 }
@@ -2105,8 +2127,12 @@ export function shouldRetryProvider503(args: {
  * - Gemini rápido primeiro: Flash-Lite 40 s → 3.8 Flash 40 s →
  *   Hydrogen 50 s. Reservas protegem os modelos restantes e 35 s do
  *   OpenRouter, quando configurado;
- * - 503 rápido ganha uma repetição no mesmo modelo após 900 ms, só
- *   se não furar reservas; timeout não repete no mesmo modelo;
+ * - falha transitória (429/5xx/rede) ganha até 2 repetições no mesmo
+ *   modelo com backoff, só se não furar reservas; timeout não repete
+ *   no mesmo modelo;
+ * - se a cadeia inteira falha rápido e sobra orçamento, ela varre de
+ *   novo (até 3x, pausa crescente, modo ultracompacto) em vez de
+ *   desistir com tempo sobrando;
  * - defeito de conteúdo avança para o próximo modelo já com a
  *   instrução/modo corrigidos; o último modelo ganha um retry se
  *   couber >=18 s sem tocar na reserva;
@@ -2144,7 +2170,10 @@ export async function generateSiteHtml(
   };
   const remainingMs = () => deadline - Date.now();
 
-  for (let modelIndex = 0; modelIndex < chain.length; modelIndex++) {
+  const maxSweeps = chain.length > 1 ? AI_CHAIN_MAX_SWEEPS : 2;
+  for (let sweep = 0; sweep < maxSweeps; sweep++) {
+   let sweepProviderFailure = false;
+   for (let modelIndex = 0; modelIndex < chain.length; modelIndex++) {
     const model = chain[modelIndex];
     const modelTimeout = sliceMsFor(model, backupEnabled);
     const laterReserveMs =
@@ -2175,11 +2204,13 @@ export async function generateSiteHtml(
             ? err
             : new GeminiError("provider", "Não foi possível falar com a IA agora.");
         sawProviderFailure = true;
-        logAttempt(model, attempt, lastError.kind, startedAt, { status: lastError.status });
+        sweepProviderFailure = true;
+        logAttempt(model, attempt, lastError.kind, startedAt, { status: lastError.status, sweep });
         attempt++;
         if (
           shouldRetryProvider503({
             status: lastError.status,
+            kind: lastError.kind,
             retriesUsed: provider503Retries,
             callElapsedMs: Date.now() - startedAt,
             remainingMs: remainingMs(),
@@ -2218,6 +2249,24 @@ export async function generateSiteHtml(
       }
       break;
     }
+  }
+
+   // Fim da varredura: só repete a cadeia se foi falha do provedor
+   // (defeito de conteúdo já teve retry direcionado) e ainda sobra
+   // orçamento útil além da reserva do OpenRouter.
+   if (
+     sweep >= maxSweeps - 1 ||
+     !sweepProviderFailure ||
+     remainingMs() <= backupReserveMs + 25_000
+   ) {
+     break;
+   }
+   await new Promise((resolve) =>
+     setTimeout(resolve, AI_CHAIN_SWEEP_PAUSE_MS * (sweep + 1))
+   );
+   if (remainingMs() <= backupReserveMs + AI_MIN_ATTEMPT_MS) break;
+   // Prompt menor na próxima varredura: menos carga, resposta antes.
+   pendingMode = "ultra";
   }
 
   if (backupEnabled) {
@@ -2262,6 +2311,7 @@ export async function generateSiteHtml(
             if (
               shouldRetryProvider503({
                 status: lastError.status,
+                kind: lastError.kind,
                 retriesUsed: provider503Retries,
                 callElapsedMs: Date.now() - startedAt,
                 remainingMs: remainingMs(),
@@ -2305,7 +2355,7 @@ export async function generateSiteHtml(
   if (sawProviderFailure && lastError?.kind !== "validation") {
     throw new GeminiError(
       "provider",
-      "O provedor de IA está ocupado ou indisponível agora. Tente de novo em alguns minutos — ou use um modelo pronto em um toque.",
+      "A IA está ocupada agora — tentamos vários modelos algumas vezes e nenhum respondeu.",
       lastError?.status ?? 503
     );
   }
