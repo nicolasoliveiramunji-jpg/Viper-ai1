@@ -13,7 +13,6 @@ import { SITE_LANGUAGES, SITE_STRINGS, htmlLangFor, languageForCountry, type Sit
 import { SITE_TEMPLATES, renderTemplateSite, MAX_SHOP_PRODUCTS, type TemplateId, type BookingConfig, type ShopConfig } from "../../lib/site-templates";
 import { PHOTO_PLACES, autoDistribute, photoPlaceInfo, photoPlaceLabel, suggestPlace, type PhotoPlace } from "../../lib/photo-placement";
 
-const STEPS = [["Empresa", "Dados do negócio"], ["Modelo", "Modelo pronto, cores e fotos"], ["Texto", "O que o site diz"], ["Publicar", "Editar, revisar e publicar"]] as const;
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
 const STATE_NAMES: Record<string, string> = {
   "ACRE": "AC", "ALAGOAS": "AL", "AMAPA": "AP", "AMAZONAS": "AM", "BAHIA": "BA",
@@ -31,12 +30,6 @@ function normalizeUf(raw: string): string {
   return STATE_NAMES[t] ?? "";
 }
 const CAPITALS = ["Rio Branco", "Maceió", "Macapá", "Manaus", "Salvador", "Fortaleza", "Brasília", "Vitória", "Goiânia", "São Luís", "Cuiabá", "Campo Grande", "Belo Horizonte", "Belém", "João Pessoa", "Curitiba", "Recife", "Teresina", "Rio de Janeiro", "Natal", "Porto Alegre", "Porto Velho", "Boa Vista", "Florianópolis", "São Paulo", "Aracaju", "Palmas"];
-const STEP_HINTS = [
-  "Dados que vão aparecer no site.",
-  "Escolha o modelo, as cores e as fotos.",
-  "Gere com IA ou escreva os textos.",
-  "Confira, publique ou baixe.",
-];
 const THEMES: Record<string, { bg: string; fg: string; ac: string; card: string }> = {
   "Escuro verde": { bg: "#060907", fg: "#e6eefc", ac: "#22d3ee", card: "rgba(255,255,255,.05)" },
   "Claro limpo": { bg: "#f6f7f5", fg: "#14201a", ac: "#0891b2", card: "rgba(0,0,0,.05)" },
@@ -51,6 +44,21 @@ const STYLE_CHIPS: { label: string; prompt: string; template: TemplateId; theme:
   { label: "Dourado luxo", prompt: "visual dourado luxo, preto quente com dourado, fonte serifada elegante", template: "luxury-gold", theme: "Escuro dourado" },
   { label: "Vibrante", prompt: "visual vibrante e alegre, rosa e ciano, cantos bem redondos", template: "vibrant", theme: "Claro limpo" },
 ];
+
+/** Modelos recomendados por nicho (ordem = preferência). Os 3 primeiros
+ *  ganham o selo "Recomendado para <nicho>" e a lista é ordenada assim. */
+function recommendedTemplateOrder(niche: string): TemplateId[] {
+  const n = niche.toLowerCase();
+  if (n.includes("barbearia") || n.includes("barber") || n.includes("tatuagem")) return ["luxury-gold", "dark-premium", "minimal", "bold-color", "light-clean", "vibrant"];
+  if (n.includes("salão") || n.includes("salao") || n.includes("beleza") || n.includes("cabeleire") || n.includes("estética") || n.includes("estetica") || n.includes("unha")) return ["vibrant", "luxury-gold", "light-clean", "minimal", "dark-premium", "bold-color"];
+  if (n.includes("academia") || n.includes("crossfit") || n.includes("personal") || n.includes("luta") || n.includes("esporte")) return ["bold-color", "dark-premium", "vibrant", "luxury-gold", "light-clean", "minimal"];
+  if (n.includes("restaurante") || n.includes("pizzaria") || n.includes("hamburg") || n.includes("cafeteria") || n.includes("padaria") || n.includes("lanche") || n.includes("açaí") || n.includes("acai")) return ["bold-color", "luxury-gold", "dark-premium", "light-clean", "vibrant", "minimal"];
+  if (n.includes("clínica") || n.includes("clinica") || n.includes("dentista") || n.includes("saúde") || n.includes("saude") || n.includes("médic") || n.includes("medic") || n.includes("fisio")) return ["light-clean", "minimal", "vibrant", "dark-premium", "luxury-gold", "bold-color"];
+  if (n.includes("pet") || n.includes("veterin")) return ["vibrant", "light-clean", "bold-color", "minimal", "dark-premium", "luxury-gold"];
+  if (n.includes("loja") || n.includes("roupas") || n.includes("mercado") || n.includes("moda") || n.includes("varejo")) return ["bold-color", "vibrant", "minimal", "light-clean", "dark-premium", "luxury-gold"];
+  if (n.includes("hotel") || n.includes("pousada") || n.includes("turismo")) return ["luxury-gold", "minimal", "light-clean", "dark-premium", "vibrant", "bold-color"];
+  return ["dark-premium", "light-clean", "bold-color", "luxury-gold", "vibrant", "minimal"];
+}
 /** Termo de busca (inglês) das fotos ilustrativas por nicho. */
 function stockQueryFor(niche: string): string {
   const n = niche.toLowerCase();
@@ -99,16 +107,9 @@ const ASK_PHOTOS: [string, string][] = [
 ];
 
 export default function Studio() {
-  const [step, setStep] = useState(1);
-  const [showPreview, setShowPreview] = useState(false);
-  const firstStepRef = useRef(true);
-  // Prévia aberta no computador; no celular começa escondida (botão "Ver prévia").
-  useEffect(() => { if (window.innerWidth >= 1024) setShowPreview(true); }, []);
-  // Trocou de etapa, volta pro topo: só a etapa atual na tela, sem resto da anterior.
-  useEffect(() => {
-    if (firstStepRef.current) { firstStepRef.current = false; return; }
-    window.scrollTo({ top: 0, behavior: "auto" });
-  }, [step]);
+  // Tela única (sem fluxo travado): prévia visível desde o início,
+  // inclusive no celular — o botão só esconde se a pessoa quiser.
+  const [showPreview, setShowPreview] = useState(true);
   const [name, setName] = useState(""); const [niche, setNiche] = useState("Barbearia"); const [city, setCity] = useState(""); const [uf, setUf] = useState(""); const [whats, setWhats] = useState("");
   const [theme, setTheme] = useState("Escuro verde");
   const [headline, setHeadline] = useState(""); const [about, setAbout] = useState(""); const [services, setServices] = useState("");
@@ -157,7 +158,7 @@ export default function Studio() {
   const [bookingDays, setBookingDays] = useState<boolean[]>([true, true, true, true, true, true, false]);
   const [shopOn, setShopOn] = useState(false);
   const [products, setProducts] = useState<ProductDraft[]>([]);
-  const [editOpen, setEditOpen] = useState(false);
+  const [editOpen, setEditOpen] = useState(true);
   const [editInstruction, setEditInstruction] = useState("");
   const leadLoadedRef = useRef(false);
   useEffect(() => {
@@ -219,7 +220,6 @@ export default function Studio() {
     setCustomBg(""); setCustomAc(""); setHoursText(""); setEditInstruction("");
     setBookingOn(false); setSlotMinutes(60); setAdvanceDays(15); setOpenHour(9); setCloseHour(18);
     setBookingDays([true, true, true, true, true, true, false]); setShopOn(false); setProducts([]);
-    setStep(1);
     try { window.sessionStorage.removeItem("aurora-studio-draft"); } catch { /* ignora */ }
     try {
       const url = new URL(window.location.href);
@@ -331,6 +331,10 @@ export default function Studio() {
   }) : null, [templateId, biz, niche, city, uf, wa, headline, about, list, hoursText, photoPayload, language, customBg, customAc, bookingOn, bookingConfig, shopReady, shopConfig]);
   /** HTML que vale: IA > modelo pronto > modelo padrão. */
   function currentHtml(): string { return aiHtml ?? templateHtml ?? html(); }
+  const sortedTemplates = useMemo(() => {
+    const order = recommendedTemplateOrder(niche);
+    return [...SITE_TEMPLATES].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  }, [niche]);
   const sourceLabel = aiHtml ? "✨ Criado com IA" : templateId ? `Modelo pronto: ${SITE_TEMPLATES.find(t => t.id === templateId)?.label}` : "Modelo padrão";
 
   async function authToken(): Promise<string | null> {
@@ -643,10 +647,10 @@ export default function Studio() {
   const mobile = device === "mobile";
   return (
     <div className="space-y-5">
-      <PageHeader eyebrow="AURORA Studio" title="AURORA Studio" description="Um passo de cada vez: empresa, modelo, texto e publicar." />
+      <PageHeader eyebrow="AURORA Studio" title="AURORA Studio" description="Tudo numa tela só: dados da empresa, modelo pronto, prévia ao vivo, edição e publicação. Sem telas escondidas — role e ajuste o que quiser, na ordem que quiser." />
       <TrialBanner />
       {trialPaywall && <TrialPaywallModal kind="site" onClose={() => setTrialPaywall(false)} />}
-      {lead && step === 1 && (
+      {lead && (
         <div className="card-premium p-2.5 flex flex-wrap items-center gap-2.5 fade-up">
           <span className="grid place-items-center w-8 h-8 shrink-0 rounded-lg bg-cyan-400 text-black font-bold shadow-[0_0_20px_-4px_rgba(34,211,238,.7)]" aria-hidden="true">✦</span>
           <p className="min-w-0 flex-1 text-sm leading-snug flex flex-wrap items-center gap-2">
@@ -656,48 +660,24 @@ export default function Studio() {
           <button type="button" className="btn-ghost !py-2 !px-3 text-xs shrink-0" onClick={clearLead}>Começar do zero</button>
         </div>
       )}
-      <nav aria-label="Etapas" className="card p-3 sm:p-4 fade-up">
-        <div className="stepper">{STEPS.map(([s], i) => (
-          <div key={s} className="contents">
-            <button type="button" className="step-dot" data-state={step === i + 1 ? "active" : step > i + 1 ? "done" : "todo"} aria-current={step === i + 1 ? "step" : undefined} onClick={() => setStep(i + 1)} aria-label={`Etapa ${i + 1}: ${s}`}>{step > i + 1 ? "✓" : i + 1}</button>
-            <span className={`hidden sm:block text-sm min-w-0 ${step === i + 1 ? "font-bold text-cyan-200" : step > i + 1 ? "font-semibold text-zinc-300" : "text-zinc-500"}`}>{s}</span>
-            {i < STEPS.length - 1 && <span className="step-line" data-done={step > i + 1} />}
-          </div>))}</div>
-        <div className="flex items-baseline justify-between gap-3 mt-3">
-          <p className="text-sm min-w-0"><span className="font-bold text-white">Etapa {step} de 4</span> <span className="text-zinc-400">— {STEPS[step - 1][0]}</span></p>
-          <span className="mono text-xs text-cyan-200 shrink-0">{step * 25}%</span>
-        </div>
-        <div className="funnel-track mt-2" aria-hidden="true"><div className="funnel-seg" style={{ width: `${(step / 4) * 100}%`, background: "linear-gradient(90deg,#22d3ee,#0891b2)" }} /></div>
+      <nav aria-label="Seções do Studio" className="flex flex-wrap gap-1.5 fade-up">
+        <a className="chip" href="#studio-empresa">🏢 Empresa</a>
+        <a className="chip" href="#studio-modelos">🎨 Modelos do nicho</a>
+        <a className="chip" href="#studio-previa">👁 Prévia ao vivo</a>
+        <a className="chip" href="#studio-fotos">📸 Fotos</a>
+        <a className="chip" href="#studio-editar">✏️ Editar o site</a>
+        <a className="chip" href="#studio-agendar-loja">📅 Agendamento e loja</a>
+        <a className="chip" href="#studio-publicar">↗ Publicar e baixar</a>
       </nav>
-      {step === 1 && (
-      <section className="card-premium p-4 sm:p-5 space-y-3 fade-up mx-auto w-full max-w-2xl" aria-label="Descreva como você quer o site">
-        <div>
-          <h2 className="section-title">Descreva como você quer o site</h2>
-          <p className="hint mt-0.5">A IA usa isso pra criar o site. Ou toque num estilo.</p>
-        </div>
-        <textarea rows={2} maxLength={600} value={userPrompt} onChange={e => setUserPrompt(e.target.value)}
-          placeholder="Ex.: site escuro e premium, com destaque para corte degradê, botão grande de WhatsApp e clima de barbearia clássica…" />
-        <div className="flex flex-wrap gap-1.5">
-          {STYLE_CHIPS.map(chip => (
-            <button key={chip.label} type="button" className="chip" aria-pressed={templateId === chip.template} onClick={() => applyStyleChip(chip)}>{chip.label}</button>
-          ))}
-        </div>
-        <p className="hint">{userPrompt.length}/600 · O estilo também aplica o modelo pronto dele.</p>
-      </section>
-      )}
-      {step > 1 && (
-        <button type="button" className="btn-ghost w-full" aria-expanded={showPreview} onClick={() => setShowPreview(v => !v)}>
-          {showPreview ? "▾ Esconder prévia" : "👁 Ver prévia do site"}
-        </button>
-      )}
-      <div className={`grid gap-4 items-start ${step > 1 && showPreview ? "lg:grid-cols-[minmax(0,26rem)_1fr]" : "mx-auto w-full max-w-2xl"}`}>
-        <section key={step} className="card p-5 space-y-4 fade-up" aria-label={STEPS[step - 1][0]}>
-          <div>
-            <h2 className="section-title">{STEPS[step - 1][1]}</h2>
-            <p className="hint mt-1">{STEP_HINTS[step - 1]}</p>
-          </div>
-          <div className="border-t border-white/5" aria-hidden="true" />
-          {step === 1 && <div className="space-y-3.5">
+
+      {/* 1 · Empresa + descrição/estilo + gerar (topo da tela) */}
+      <section id="studio-empresa" className="card-premium p-4 sm:p-5 fade-up scroll-mt-4" aria-label="Dados da empresa e descrição do site">
+        <div className="grid gap-5 lg:grid-cols-2 items-start">
+          <div className="space-y-3.5 min-w-0">
+            <div>
+              <h2 className="section-title">Dados da empresa</h2>
+              <p className="hint mt-0.5">Dados que vão aparecer no site.</p>
+            </div>
             <label>Nome da empresa<input value={name} onChange={e => setName(e.target.value)} placeholder="Ex.: Barbearia Corte Fino" /></label>
             <label>Nicho<select value={niche} onChange={e => setNiche(e.target.value)}>{nicheOffList && <option value={niche}>{niche} (fora da lista)</option>}{NICHE_GROUPS.map(g => <optgroup key={g.group} label={g.group}>{g.niches.map(n => <option key={n}>{n}</option>)}</optgroup>)}</select></label>
             {nicheOffList && <p className="hint text-amber-300">Nicho do lead fora da lista — revise antes de publicar.</p>}
@@ -707,15 +687,53 @@ export default function Studio() {
             <label>WhatsApp<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} placeholder="(85) 99999-9999" /></label>
             <label>Idioma do site<select value={language} onChange={e => setLanguage(e.target.value as SiteLang)}>{SITE_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}</select></label>
             <p className="hint">Idioma das abas e textos do site{lead?.country ? ` (pelo país do lead: ${lead.country})` : ""}.</p>
-          </div>}
-          {step === 2 && <div className="space-y-4">
+          </div>
+          <div className="space-y-3 min-w-0">
+            <div>
+              <h2 className="section-title">Descreva como você quer o site</h2>
+              <p className="hint mt-0.5">A IA usa isso pra criar o site. Ou toque num estilo.</p>
+            </div>
+        <textarea rows={2} maxLength={600} value={userPrompt} onChange={e => setUserPrompt(e.target.value)}
+          placeholder="Ex.: site escuro e premium, com destaque para corte degradê, botão grande de WhatsApp e clima de barbearia clássica…" />
+        <div className="flex flex-wrap gap-1.5">
+          {STYLE_CHIPS.map(chip => (
+            <button key={chip.label} type="button" className="chip" aria-pressed={templateId === chip.template} onClick={() => applyStyleChip(chip)}>{chip.label}</button>
+          ))}
+        </div>
+        <p className="hint">{userPrompt.length}/600 · O estilo também aplica o modelo pronto dele.</p>
+            <button type="button" className="btn btn-shine anim-glow w-full !py-4 text-base" onClick={() => generateWithAi()} disabled={aiGenerating || !ready}>
+              {aiGenerating ? "✨ Gerando o site com IA…" : "✨ Gerar site com IA"}
+            </button>
+            {!ready && <p className="hint text-center">Preencha o nome da empresa acima para gerar o site com IA.</p>}
+            {aiGenerating && <p className="hint text-center">A IA está criando o site com abas… pode levar até uns 3 minutos no pior caso (geralmente bem menos). Não feche esta tela.</p>}
+            {aiError && <div className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug space-y-2">
+              <p>{aiError}</p>
+              <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => { setAiError(null); if (!templateId) setTemplateId("dark-premium"); }}>Usar um modelo pronto</button>
+            </div>}
+            {aiHtml && !aiError && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">✓ Site criado com IA — confira na prévia ao vivo.</p>}
+            {aiStale && aiHtml && <p className="hint text-amber-300">Os dados mudaram — gere de novo com a IA para atualizar o site.</p>}
+            <a className="btn-ghost w-full text-center block" href="#studio-modelos">🎨 Ou escolha um modelo pronto do nicho ↓</a>
+            <p className="hint text-center">A IA usa sua descrição, o idioma, as fotos e os dados da empresa. Modelo pronto funciona sem IA e muda a prévia na hora.</p>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid gap-4 items-start lg:grid-cols-[minmax(0,26rem)_1fr]">
+        {/* Coluna de ajustes (no celular fica depois da prévia) */}
+        <div className="space-y-4 min-w-0 order-last lg:order-first">
+          <section id="studio-modelos" className="card p-5 space-y-4 fade-up scroll-mt-4" aria-label="Modelos prontos e cores">
+            <div>
+              <h2 className="section-title">Modelos prontos para {niche || "o seu nicho"}</h2>
+              <p className="hint mt-1">Os recomendados para o nicho vêm primeiro, com selo. Toque num modelo: a prévia muda na hora.</p>
+            </div>
+            <div className="border-t border-white/5" aria-hidden="true" />
             <div>
               <div className="flex items-center justify-between gap-2 mb-2">
-                <p className="text-xs font-bold text-zinc-400">Painel de modelos — prontos e animados, sem IA</p>
+                <p className="text-xs font-bold text-zinc-400">Modelos prontos para {niche || "o seu nicho"} — ordenados pelo que combina com o nicho, sem IA</p>
                 <span className="badge badge-green shrink-0">✨ Animado</span>
               </div>
               <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Modelos prontos de site">
-                {SITE_TEMPLATES.map(tpl => {
+                {sortedTemplates.map((tpl, tplIdx) => {
                   const active = templateId === tpl.id && !aiHtml;
                   return (
                   <button key={tpl.id} type="button" aria-pressed={templateId === tpl.id}
@@ -751,6 +769,7 @@ export default function Studio() {
                       {active && <span className="badge badge-green shrink-0">Em uso</span>}
                     </span>
                     <span className="block text-[11px] text-zinc-500 leading-snug mt-0.5">{tpl.desc}</span>
+                    {tplIdx < 3 && <span className="badge badge-green mt-1.5">⭐ Recomendado para {niche || "o nicho"}</span>}
                     <span className="flex items-center gap-1 mt-2" aria-hidden="true">
                       {tpl.swatch.map(c => (
                         <span key={c} className="w-3.5 h-3.5 rounded-full border border-white/25" style={{ background: c }} />
@@ -761,8 +780,8 @@ export default function Studio() {
                   );
                 })}
               </div>
-              {templateId && <button type="button" className="btn-ghost w-full mt-2 !py-2 text-xs" onClick={() => setTemplateId(null)}>Voltar ao modelo padrão</button>}
-              <p className="hint mt-2">Toque num modelo: a prévia muda na hora, já com fotos, abas e WhatsApp. Agendar/Loja ligam na Etapa 3.</p>
+              {templateId && <button type="button" className="btn-ghost w-full mt-2 !py-2 text-xs" onClick={() => setTemplateId(null)}>Usar o modelo padrão</button>}
+              <p className="hint mt-2">Toque num modelo: a prévia muda na hora, já com fotos, abas e WhatsApp. Agendamento e Loja ligam mais abaixo, na mesma tela.</p>
             </div>
             <div className="space-y-2.5">
               <p className="text-xs font-bold text-zinc-400">Tema de cores (modelo padrão e base da IA)</p>
@@ -777,6 +796,14 @@ export default function Studio() {
                 </button>
               ))}
             </div>
+          </section>
+
+          <section id="studio-fotos" className="card p-5 space-y-4 fade-up scroll-mt-4" aria-label="Fotos da empresa">
+            <div>
+              <h2 className="section-title">Fotos do site</h2>
+              <p className="hint mt-1">Mapa de lugares + 4 fontes: enviar, link da empresa, pedir no WhatsApp, ilustrativa/IA.</p>
+            </div>
+            <div className="border-t border-white/5" aria-hidden="true" />
             <div className="space-y-3">
               <div className="flex items-center gap-2.5">
                 <span className="w-9 h-9 grid place-items-center rounded-xl bg-cyan-400/15 border border-cyan-300/30 text-base shrink-0" aria-hidden="true">📸</span>
@@ -1008,7 +1035,7 @@ export default function Studio() {
                   {wa ? (
                     <a className="btn hover-lift flex-1 text-center" href={`https://wa.me/${wa}?text=${encodeURIComponent(askMessage)}`} target="_blank" rel="noreferrer">Pedir no WhatsApp ↗</a>
                   ) : (
-                    <p className="hint w-full">Preencha o WhatsApp da empresa na Etapa 1 para enviar direto — ou copie a mensagem:</p>
+                    <p className="hint w-full">Preencha o WhatsApp da empresa no topo da tela para enviar direto — ou copie a mensagem:</p>
                   )}
                   <button type="button" className="btn-ghost hover-lift flex-1"
                     onClick={async () => { try { await navigator.clipboard.writeText(askMessage); setAskCopied(true); setTimeout(() => setAskCopied(false), 1800); } catch { setCopyError("Não consegui copiar automaticamente — selecione o texto acima e copie manualmente."); } }}>
@@ -1030,20 +1057,19 @@ export default function Studio() {
                 <p className="hint">Ilustrativa e IA <b>não são fotos da empresa</b> — servem para completar a galeria e o site avisa isso no rodapé. A geração por IA pode estar sem quota; se falhar, as outras fontes continuam funcionando.</p>
               </div>
             </div>
-          </div>}
-          {step === 3 && <div className="space-y-3.5">
-            <div className="space-y-2">
-              <button type="button" className="btn btn-shine anim-glow w-full text-[15px]" onClick={() => generateWithAi()} disabled={aiGenerating || !ready}>{aiGenerating ? "✨ Gerando com IA…" : "✨ Gerar com IA (com abas)"}</button>
-              {!ready && <p className="hint text-center">Preencha o nome da empresa na Etapa 1 para gerar o site com IA.</p>}
-              {aiGenerating && <p className="hint text-center">A IA está criando o site com abas… pode levar até uns 3 minutos no pior caso (geralmente bem menos). Não feche esta tela.</p>}
-              {aiError && <div className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug space-y-2">
-                <p>{aiError}</p>
-                <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => { setAiError(null); if (!templateId) setTemplateId("dark-premium"); }}>Usar um modelo pronto</button>
-              </div>}
-              {aiHtml && !aiError && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">✓ Site criado com IA</p>}
-              {aiStale && aiHtml && <p className="hint text-amber-300">Os dados mudaram — gere de novo com a IA para atualizar o site.</p>}
-              <p className="hint text-center">A IA usa sua descrição do topo, o idioma, as fotos e os dados da empresa.</p>
+          </section>
+
+          <section id="studio-editar" className="card p-5 space-y-4 fade-up scroll-mt-4" aria-label="Editar o site">
+            <div className="flex items-start gap-2 flex-wrap">
+              <div className="min-w-0 flex-1">
+                <h2 className="section-title">Editar o site</h2>
+                <p className="hint mt-1">Idioma, cores, textos, WhatsApp, horários, fotos e ajuste com IA — tudo reflete na prévia.</p>
+              </div>
+              <button type="button" className="btn-ghost !py-2 !px-3 text-xs shrink-0" aria-expanded={editOpen} onClick={() => setEditOpen(v => !v)}>
+                {editOpen ? "▾ Esconder edição" : "✏️ Mostrar edição"}
+              </button>
             </div>
+            {editOpen && <div className="space-y-3.5">
             <div>
               <p className="text-xs font-bold text-zinc-400 mb-2">Modelos de texto</p>
               <div className="flex flex-wrap gap-1.5">
@@ -1055,6 +1081,37 @@ export default function Studio() {
             <label>Título principal<input value={headline} onChange={e => setHeadline(e.target.value)} placeholder={`${niche} com atendimento profissional`} /></label>
             <label>Sobre a empresa<textarea rows={4} value={about} onChange={e => setAbout(e.target.value)} placeholder="Conte em poucas linhas o que a empresa faz." /></label>
             <label>Serviços (um por linha)<textarea rows={4} value={services} onChange={e => setServices(e.target.value)} placeholder={"Corte masculino\nBarba\nPlataforma de agendamento"} /></label>
+            <div>
+              <button type="button" className="btn-ghost w-full" onClick={suggest}>Preencher com texto modelo</button>
+              <p className="hint mt-2 text-center">Texto modelo pronto (não é gerado por IA); edite como quiser.</p>
+            </div>
+            <label>Idioma do site<select value={language} onChange={e => setLanguage(e.target.value as SiteLang)}>{SITE_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}</select></label>
+            <label>WhatsApp da empresa<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} placeholder="(85) 99999-9999" /></label>
+            <a className="btn-ghost w-full text-center block" href="#studio-fotos">📸 Fotos do site ({photos.length}/{MAX_PHOTOS}) — abrir painel de fotos ↑</a>
+              <div className="grid grid-cols-2 gap-3">
+                <label>Cor principal<input type="color" value={customAc || th.ac} onChange={e => setCustomAc(e.target.value)} className="!p-1 h-11 cursor-pointer" /></label>
+                <label>Cor de fundo<input type="color" value={customBg || th.bg} onChange={e => setCustomBg(e.target.value)} className="!p-1 h-11 cursor-pointer" /></label>
+              </div>
+              {(customAc || customBg) && <button type="button" className="btn-ghost w-full !py-2 text-xs" onClick={() => { setCustomAc(""); setCustomBg(""); }}>Restaurar as cores do modelo</button>}
+              <p className="hint">As cores valem na hora no modelo pronto. No site da IA, valem no próximo ajuste/geração.</p>
+              <label>Horários (um por linha)<textarea rows={3} value={hoursText} onChange={e => setHoursText(e.target.value)} placeholder={strings.hoursDefault.join("\n")} /></label>
+              <div className="space-y-2">
+                <label>Pedir pra IA ajustar<textarea rows={2} maxLength={600} value={editInstruction} onChange={e => setEditInstruction(e.target.value)} placeholder="Ex.: deixa mais escuro, título maior e destaca o serviço de barba…" /></label>
+                <button type="button" className="btn w-full" disabled={aiGenerating || !ready || !editInstruction.trim()} onClick={() => generateWithAi(editInstruction)}>
+                  {aiGenerating ? "✨ Ajustando com IA…" : "✨ Pedir pra IA ajustar"}
+                </button>
+                {aiError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{aiError}</p>}
+              </div>
+            </div>}
+          </section>
+
+          <section id="studio-agendar-loja" className="card p-5 space-y-4 fade-up scroll-mt-4" aria-label="Agendamento e loja">
+            <div>
+              <h2 className="section-title">Agendamento e loja</h2>
+              <p className="hint mt-1">Ligue as abas Agendar e Loja no site do cliente — pedidos e agendamentos caem no WhatsApp da empresa.</p>
+            </div>
+            <div className="border-t border-white/5" aria-hidden="true" />
+            <div className="space-y-3.5">
             {/* Agendamento pelo WhatsApp: aba Agendar no site do cliente */}
             <div className={`rounded-2xl border p-3.5 space-y-3 transition ${bookingOn ? "border-cyan-300/50 bg-cyan-400/[.05]" : "border-white/10 bg-white/[.02]"}`}>
               <label className="flex items-start gap-3 cursor-pointer">
@@ -1068,7 +1125,7 @@ export default function Studio() {
                 </span>
               </label>
               {bookingOn && <div className="space-y-3">
-                {!wa && <p className="hint text-amber-300">⚠ Preencha o WhatsApp da empresa na Etapa 1 — sem número, os botões de agendar apontam para a aba Contato.</p>}
+                {!wa && <p className="hint text-amber-300">⚠ Preencha o WhatsApp da empresa no topo da tela — sem número, os botões de agendar apontam para a aba Contato.</p>}
                 {!list.length && <p className="hint">Sem serviços escritos acima, a aba Agendar usa os serviços padrão do nicho. Escreva os serviços reais para vender melhor.</p>}
                 <div>
                   <p className="text-xs font-bold text-zinc-400 mb-1.5">Dias de atendimento</p>
@@ -1093,7 +1150,7 @@ export default function Studio() {
                     {[7, 15, 30].map(d => <option key={d} value={d}>{d} dias antes</option>)}
                   </select></label>
                 </div>
-                <p className="hint">Os horários aparecem como guia na aba Agendar ({String(openHour).padStart(2, "0")}:00–{String(closeHour).padStart(2, "0")}:00, de {slotMinutes} em {slotMinutes} min). Confira os horários escritos na Etapa 4 para combinarem.</p>
+                <p className="hint">Os horários aparecem como guia na aba Agendar ({String(openHour).padStart(2, "0")}:00–{String(closeHour).padStart(2, "0")}:00, de {slotMinutes} em {slotMinutes} min). Confira os horários escritos no painel “Editar o site” para combinarem.</p>
               </div>}
             </div>
             {/* Loja no site: aba Loja com pedido pelo WhatsApp */}
@@ -1109,7 +1166,7 @@ export default function Studio() {
                 </span>
               </label>
               {shopOn && <div className="space-y-3">
-                {!wa && <p className="hint text-amber-300">⚠ Preencha o WhatsApp da empresa na Etapa 1 — sem número, os botões de pedir apontam para a aba Contato.</p>}
+                {!wa && <p className="hint text-amber-300">⚠ Preencha o WhatsApp da empresa no topo da tela — sem número, os botões de pedir apontam para a aba Contato.</p>}
                 {products.map((prod, i) => (
                   <div key={i} className="rounded-xl border border-white/10 bg-black/20 p-3 space-y-2.5">
                     <div className="flex items-center gap-2">
@@ -1147,7 +1204,7 @@ export default function Studio() {
                         {photos.map((ph, j) => <option key={ph.url} value={ph.url}>Foto {j + 1} · {photoPlaceLabel(ph.place)} — {ph.alt}</option>)}
                       </select>
                     </label>
-                    {photos.length === 0 && <p className="hint">Adicione fotos na Etapa 2 (painel de fotos) para escolher a foto de cada produto aqui.</p>}
+                    {photos.length === 0 && <p className="hint">Adicione fotos no painel de fotos (acima) para escolher a foto de cada produto aqui.</p>}
                   </div>
                 ))}
                 <button type="button" className="btn-ghost w-full" disabled={products.length >= MAX_SHOP_PRODUCTS}
@@ -1157,34 +1214,15 @@ export default function Studio() {
                 {shopOn && !shopReady && <p className="hint text-amber-300">Escreva o nome de pelo menos 1 produto para a aba Loja entrar no site.</p>}
               </div>}
             </div>
-            <div>
-              <button type="button" className="btn-ghost w-full" onClick={suggest}>Preencher com texto modelo</button>
-              <p className="hint mt-2 text-center">Texto modelo pronto (não é gerado por IA); edite como quiser.</p>
             </div>
-          </div>}
-          {step === 4 && <div className="space-y-3">
-            <button type="button" className="btn-ghost w-full" aria-expanded={editOpen} onClick={() => setEditOpen(v => !v)}>
-              {editOpen ? "▾ Fechar edição do site" : "✏️ Editar o site (opcional)"}
-            </button>
-            {editOpen && <div className="space-y-3.5 rounded-xl border border-white/10 p-3.5">
-              <label>Nome da empresa<input value={name} onChange={e => setName(e.target.value)} /></label>
-              <label>Título principal<input value={headline} onChange={e => setHeadline(e.target.value)} /></label>
-              <label>WhatsApp<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} /></label>
-              <div className="grid grid-cols-2 gap-3">
-                <label>Cor principal<input type="color" value={customAc || th.ac} onChange={e => setCustomAc(e.target.value)} className="!p-1 h-11 cursor-pointer" /></label>
-                <label>Cor de fundo<input type="color" value={customBg || th.bg} onChange={e => setCustomBg(e.target.value)} className="!p-1 h-11 cursor-pointer" /></label>
-              </div>
-              {(customAc || customBg) && <button type="button" className="btn-ghost w-full !py-2 text-xs" onClick={() => { setCustomAc(""); setCustomBg(""); }}>Voltar às cores do modelo</button>}
-              <p className="hint">As cores valem na hora no modelo pronto. No site da IA, valem no próximo ajuste/geração.</p>
-              <label>Horários (um por linha)<textarea rows={3} value={hoursText} onChange={e => setHoursText(e.target.value)} placeholder={strings.hoursDefault.join("\n")} /></label>
-              <div className="space-y-2">
-                <label>Pedir pra IA ajustar<textarea rows={2} maxLength={600} value={editInstruction} onChange={e => setEditInstruction(e.target.value)} placeholder="Ex.: deixa mais escuro, título maior e destaca o serviço de barba…" /></label>
-                <button type="button" className="btn w-full" disabled={aiGenerating || !ready || !editInstruction.trim()} onClick={() => generateWithAi(editInstruction)}>
-                  {aiGenerating ? "✨ Ajustando com IA…" : "✨ Pedir pra IA ajustar"}
-                </button>
-                {aiError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{aiError}</p>}
-              </div>
-            </div>}
+          </section>
+
+          <section id="studio-publicar" className="card p-5 space-y-3 fade-up scroll-mt-4" aria-label="Publicar e baixar">
+            <div>
+              <h2 className="section-title">Publicar e baixar</h2>
+              <p className="hint mt-1">Confira a lista, publique online ou baixe o HTML.</p>
+            </div>
+            <div className="border-t border-white/5" aria-hidden="true" />
             <ul className="space-y-1.5">{checks.map(([l, ok]) => (
               <li key={l} className="flex items-center gap-2.5 text-sm rounded-xl border border-white/5 bg-white/[.02] px-3 py-2.5">
                 <span className={`grid place-items-center w-5 h-5 rounded-full text-[11px] shrink-0 ${ok ? "bg-cyan-400 text-black" : "border border-zinc-600 text-zinc-600"}`}>{ok ? "✓" : ""}</span>
@@ -1195,7 +1233,7 @@ export default function Studio() {
             <p className="hint">{doneCount} de {checks.length} itens prontos{doneCount === checks.length ? " — tudo certo para publicar ou baixar." : "."}</p>
             <button type="button" className="btn btn-shine anim-glow w-full text-[15px]" onClick={publish} disabled={!ready || publishing}>{publishing ? "Publicando…" : "↗ Publicar online"}</button>
             <button type="button" className="btn btn-shine anim-glow w-full text-[15px]" onClick={download} disabled={!ready}>↓ Baixar site (HTML)</button>
-            {!ready && <p className="hint text-center">Preencha o nome da empresa na Etapa 1 para liberar a publicação e o download.</p>}
+            {!ready && <p className="hint text-center">Preencha o nome da empresa no topo da tela para liberar a publicação e o download.</p>}
             {publishedUrl && <div className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug space-y-1.5">
               <p>{publishedStale ? "Versão publicada (pode estar desatualizada — publique de novo após editar)" : "✓ Site publicado online!"}</p>
               <a href={publishedUrl} target="_blank" rel="noreferrer" className="block font-bold text-white underline underline-offset-2 break-all">Ver site online ↗</a>
@@ -1205,14 +1243,16 @@ export default function Studio() {
             {markWarning && <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200 leading-snug">⚠ {markWarning}</p>}
             {siteDone && lead && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">✓ Site gerado para <b>{lead.name}</b>{publishedUrl ? " e publicado online" : " e baixado"}. O lead agora mostra “Site criado” na lista de Leads.</p>}
             <p className="hint">Publicar gera um endereço público. Baixar salva o HTML — nada sai sem você confirmar.</p>
-          </div>}
-          <div className="flex gap-2 pt-3 border-t border-white/5">
-            {step > 1 && <button type="button" className={`btn-ghost ${step === 4 ? "flex-1" : ""}`} onClick={() => setStep(Math.max(1, step - 1))}>← Voltar</button>}
-            {step < 4 && <button type="button" className="btn flex-1" onClick={() => setStep(Math.min(4, step + 1))}>{step === 3 ? "Revisar →" : "Avançar →"}</button>}
-          </div>
-        </section>
-        {step > 1 && showPreview && (
-        <section className="min-w-0 fade-up-1" aria-label="Prévia do site">
+          </section>
+        </div>
+
+        {/* Prévia sempre visível (no celular logo depois do topo; botão só esconde se a pessoa quiser) */}
+        <div className="min-w-0 order-first lg:order-last lg:sticky lg:top-4 space-y-2">
+          <button type="button" className="btn-ghost w-full" aria-expanded={showPreview} onClick={() => setShowPreview(v => !v)}>
+            {showPreview ? "▾ Esconder prévia" : "👁 Ver prévia do site"}
+          </button>
+          {showPreview ? (
+        <section id="studio-previa" className="min-w-0 fade-up-1 scroll-mt-4" aria-label="Prévia do site">
           <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="section-title">Prévia ao vivo</h2>
@@ -1220,7 +1260,7 @@ export default function Studio() {
               <span className="badge badge-green">{sourceLabel}</span>
             </div>
             <div className="flex gap-1.5" role="group" aria-label="Tamanho da prévia"><button type="button" className="chip" aria-pressed={!mobile} onClick={() => setDevice("desktop")}>Computador</button><button type="button" className="chip" aria-pressed={mobile} onClick={() => setDevice("mobile")}>Celular</button></div>
-            {aiHtml && <button type="button" className="chip" onClick={() => { setAiHtml(null); setAiStale(false); setAiError(null); }}>{templateId ? "Voltar ao modelo pronto" : "Voltar ao modelo padrão"}</button>}
+            {aiHtml && <button type="button" className="chip" onClick={() => { setAiHtml(null); setAiStale(false); setAiError(null); }}>{templateId ? "Usar o modelo pronto" : "Usar o modelo padrão"}</button>}
           </div>
           <div className="browser-frame mx-auto transition-all duration-300" style={{ maxWidth: mobile ? 340 : "100%" }}>
             <div className="browser-bar">
@@ -1261,10 +1301,13 @@ export default function Studio() {
           {aiStale && aiHtml && <p className="hint mt-2.5 text-center text-amber-300">Os dados mudaram — gere de novo com a IA para atualizar o site.</p>}
           <p className="hint mt-2.5 text-center">Toque nas abas dentro da prévia pra navegar.</p>
         </section>
-        )}
+          ) : (
+            <p className="hint text-center rounded-xl border border-white/10 px-3 py-4">Prévia escondida — toque em “Ver prévia do site” para conferir o site ao vivo.</p>
+          )}
+        </div>
       </div>
-      {step === 4 && (
-      <section className="card p-5 space-y-3 fade-up-2 proposal-print-area mx-auto w-full max-w-2xl">
+
+      <section className="card p-5 space-y-3 fade-up-2 proposal-print-area w-full">
         <div className="flex items-start gap-3">
           <span className="icon-chip" aria-hidden="true">✉</span>
           <div className="min-w-0 flex-1">
@@ -1281,7 +1324,6 @@ export default function Studio() {
         </div>
         <style>{`@media print { body * { visibility: hidden !important; } .proposal-print-area, .proposal-print-area * { visibility: visible !important; } .proposal-print-area { position: absolute !important; top: 0; left: 0; width: 100%; background: #fff !important; color: #111 !important; border-color: #ccc !important; box-shadow: none !important; } .proposal-print-area p { background: #fff !important; color: #111 !important; border-color: #ccc !important; } .no-print { display: none !important; } .space-y-5 > :not(.proposal-print-area) { display: none !important; } }`}</style>
       </section>
-      )}
 
       {slotPicker && (
         <div className="fixed inset-0 z-50 grid place-items-end sm:place-items-center bg-black/70 backdrop-blur-sm p-0 sm:p-4" role="dialog" aria-modal="true"

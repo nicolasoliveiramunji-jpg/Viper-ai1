@@ -10,15 +10,15 @@ export type ApproachTone = "direto" | "amigavel" | "profissional" | "curto";
 export type ApproachGoal = "primeira" | "previa" | "followup";
 
 export const APPROACH_TONES: { id: ApproachTone; label: string; hint: string }[] = [
-  { id: "direto", label: "🎯 Direto", hint: "vai ao ponto, sem enrolar" },
+  { id: "direto", label: "🎯 Direto", hint: "gancho direto, sem enrolar" },
   { id: "amigavel", label: "😊 Amigável", hint: "leve, como conversa" },
   { id: "profissional", label: "💼 Profissional", hint: "formal e confiável" },
-  { id: "curto", label: "⚡ Curtinha", hint: "2–3 linhas, fácil de responder" },
+  { id: "curto", label: "⚡ Curtinha", hint: "3 linhas curtas, fácil de responder" },
 ];
 
 export const APPROACH_GOALS: { id: ApproachGoal; label: string; hint: string }[] = [
   { id: "primeira", label: "Primeira abordagem", hint: "primeiro contato com a empresa" },
-  { id: "previa", label: "Mostrar prévia", hint: "você já fez (ou vai fazer) uma prévia do site" },
+  { id: "previa", label: "Mostrar prévia", hint: "prévia pronta, com tease pra ver" },
   { id: "followup", label: "Follow-up", hint: "já chamou antes e não responderam" },
 ];
 
@@ -75,9 +75,68 @@ export function approachFacts(lead: ApproachLead): string[] {
 }
 
 /**
+ * Cláusula de observação específica, montada SÓ com fatos reais do
+ * lead (começa em minúscula, sem ponto final, pra encaixar nos
+ * modelos). Prioridade: o fato mais concreto e curioso primeiro —
+ * botão de WhatsApp que não achei, avaliação boa sem site achado,
+ * Instagram sem site, busca do nicho na cidade, avaliação, site
+ * atual, e por último nicho/cidade. "Sem site" é sempre "não
+ * encontrei", nunca certeza absoluta.
+ */
+function hookClause(lead: ApproachLead): string {
+  const name = lead.name;
+  const niche = lead.niche ? lead.niche.toLowerCase() : "";
+  const city = lead.city ?? "";
+  const semSite = lead.hasSite === false;
+  const comSite = lead.hasSite === true;
+  const rating = typeof lead.rating === "number" && lead.rating >= 4
+    ? lead.rating.toFixed(1).replace(".", ",")
+    : "";
+  const reviews = typeof lead.reviews === "number" && lead.reviews > 0
+    ? ` em ${lead.reviews} avaliações`
+    : "";
+
+  if (comSite && lead.hasWhatsappButton === false) {
+    return `entrei no site da ${name} e não achei um botão de WhatsApp fácil de tocar`;
+  }
+  if (semSite && rating) {
+    return `a ${name} tem ${rating} de avaliação${reviews}, mas não encontrei um site dela`;
+  }
+  if (semSite && lead.instagram) {
+    return `vi o Instagram da ${name}, mas não encontrei um site dela`;
+  }
+  if (semSite && niche && city) {
+    return `quem procura ${niche} em ${city} pode cair em outra empresa antes de chegar na ${name}`;
+  }
+  if (semSite) {
+    return `não encontrei um site da ${name}${city ? ` em ${city}` : ""}`;
+  }
+  if (rating) {
+    return comSite
+      ? `a ${name} tem ${rating} de avaliação${reviews}, e o site pode acompanhar esse nível`
+      : `a ${name} tem ${rating} de avaliação${reviews} — e fiquei curioso com uma coisa`;
+  }
+  if (lead.instagram) {
+    return `vi o Instagram da ${name} e fiquei pensando em quem procura vocês fora dele`;
+  }
+  if (comSite) {
+    return `passei pelo site da ${name} e vi um jeito mais direto de levar a pessoa até o WhatsApp`;
+  }
+  return `vi a ${name}${niche ? `, de ${niche}` : ""}${city ? `, em ${city}` : ""}, e fiquei curioso com uma coisa`;
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/**
  * Modelo de reserva: mensagem pronta sem IA, montada só com os dados
  * reais do lead. É o que aparece na hora ao abrir o painel e o que
  * volta se a IA falhar — rotulado honestamente na tela.
+ *
+ * Estrutura de curiosidade (todos os tons × objetivos, 3–4 linhas
+ * curtas de WhatsApp): 1) observação específica real, 2) lacuna
+ * aberta — a ideia/prévia é melhor vista do que descrita, 3)
+ * pergunta fácil de responder sim. Nada de preço, urgência,
+ * promessa ou abertura genérica de vendedor.
  */
 export function fallbackApproach(
   lead: ApproachLead,
@@ -86,49 +145,99 @@ export function fallbackApproach(
   sellerName = "",
 ): string {
   const name = lead.name;
-  const niche = lead.niche ? lead.niche.toLowerCase() : "";
-  const place = [lead.city, lead.state].filter(Boolean).join("/");
-  const intro = sellerName.trim() ? `Meu nome é ${sellerName.trim()}. ` : "";
-  const semSite = lead.hasSite === false;
-  const comSite = lead.hasSite === true;
-  const ratingLine = typeof lead.rating === "number" && lead.rating >= 4
-    ? ` Vi que vocês têm avaliação ${lead.rating.toFixed(1)} — parabéns pelo trabalho!`
-    : "";
-
-  if (goal === "followup") {
-    if (tone === "curto") return `Oi! Passando de novo por aqui 🙂 Conseguiu ver minha mensagem sobre um site pra ${name}? Posso te mandar uma prévia sem compromisso.`;
-    if (tone === "profissional") return `Olá, tudo bem? Retomando meu contato anterior: trabalho com criação de sites para empresas${place ? ` de ${place}` : ""} e gostaria de apresentar uma proposta para a ${name}, sem compromisso. Posso enviar uma prévia para vocês avaliarem?`;
-    return `Oi, tudo bem? 🙂 Te chamei esses dias sobre um site pra ${name} e passei aqui de novo pra não deixar passar. Posso te mandar uma prévia pronta pra tu ver como ficaria, sem compromisso nenhum. Topa?`;
-  }
+  const clause = hookClause(lead);
+  const seller = sellerName.trim();
+  const greet: Record<ApproachTone, string> = {
+    direto: seller ? `Oi, sou ${seller}.` : "Oi, tudo bem?",
+    amigavel: seller ? `Oi! Sou ${seller} 🙂` : "Oi! Tudo bem? 🙂",
+    profissional: seller ? `Olá, tudo bem? Sou ${seller}.` : "Olá, tudo bem?",
+    curto: seller ? `Oi, sou ${seller}!` : "Oi!",
+  };
+  const lines = (...ls: string[]) => ls.join("\n");
 
   if (goal === "previa") {
-    if (tone === "curto") return `Oi! Fiz uma prévia de site pra ${name} 🙂 Posso te mandar pra tu ver? Sem compromisso.`;
-    if (tone === "profissional") return `Olá, tudo bem? ${intro}Preparei uma prévia de site para a ${name}${niche ? `, pensada para o ramo de ${niche}` : ""}, para vocês visualizarem como ficaria. Posso enviar o link aqui mesmo, sem compromisso?`;
-    if (tone === "amigavel") return `Oi! Tudo bem? 🙂 ${intro}Eu montei uma prévia de site pra ${name} pra vocês verem como ficaria${place ? ` aqui em ${place}` : ""}. Quer que eu te mande? É sem compromisso, só pra conhecer mesmo.`;
-    return `Olá! ${intro}Montei uma prévia de site para a ${name}. Posso te enviar para você ver como ficou? Sem compromisso.`;
+    // A prévia já existe (premissa do objetivo): tease sem entregar
+    // o visual por texto — a curiosidade é ver, não ler a descrição.
+    if (tone === "curto") return lines(
+      `${greet.curto} ${cap(clause)}.`,
+      "Montei uma prévia pra vocês — prefiro mostrar do que descrever.",
+      "Posso mandar aqui?",
+    );
+    if (tone === "profissional") return lines(
+      greet.profissional,
+      `${cap(clause)}.`,
+      `Montei uma prévia de site para a ${name}; ela é mais fácil de avaliar vendo do que por descrição.`,
+      "Posso enviar aqui, sem compromisso?",
+    );
+    if (tone === "amigavel") return lines(
+      greet.amigavel,
+      `${cap(clause)}.`,
+      `Acabei montando uma prévia pra vocês... e ficou bem a cara da ${name}.`,
+      "Quer que eu mande aqui pra você ver?",
+    );
+    return lines(
+      greet.direto,
+      `${cap(clause)}.`,
+      "Montei uma prévia pra vocês — por texto, ela perde a melhor parte.",
+      "Posso mandar aqui pra você ver?",
+    );
   }
 
-  // Primeira abordagem
-  const gancho = semSite
-    ? `Procurei um site da ${name} e não encontrei — quem pesquisa no Google acaba caindo no concorrente.`
-    : comSite
-      ? `Vi o site da ${name} e acredito que dá pra deixar ele bem mais moderno e fácil de chamar no WhatsApp.`
-      : `Conheci a ${name}${place ? ` aqui de ${place}` : ""} e queria te mostrar uma ideia.`;
-  if (tone === "curto") {
-    return semSite
-      ? `Oi! Vi que a ${name} ainda não tem site 🙂 Trabalho com isso e posso te mandar uma prévia pronta, sem compromisso. Topa ver?`
-      : `Oi! Trabalho com sites pra empresas${niche ? ` de ${niche}` : ""} e queria te mostrar uma prévia pra ${name}, sem compromisso. Posso mandar?`;
+  if (goal === "followup") {
+    // Reabre a lacuna sem cobrar nem culpar: a ideia ficou na
+    // cabeça de quem vende, e sair é fácil ("se não curtir...").
+    if (tone === "curto") return lines(
+      `${greet.curto} Aquela ideia pra ${name} ainda tá de pé por aqui.`,
+      `${cap(clause)}.`,
+      "Posso te mostrar uma prévia?",
+    );
+    if (tone === "profissional") return lines(
+      greet.profissional,
+      `Retomo o contato porque ${clause}.`,
+      "Acredito que vale vocês verem uma alternativa visual para a empresa.",
+      "Posso preparar uma prévia para vocês avaliarem, sem compromisso?",
+    );
+    if (tone === "amigavel") return lines(
+      `${greet.amigavel} Passei de novo porque aquela ideia pra ${name} não saiu da minha cabeça.`,
+      `Vi que ${clause}.`,
+      "E a prévia que imaginei combina demais com isso.",
+      "Quer dar uma olhada? Se não curtir, sem problema nenhum.",
+    );
+    return lines(
+      `${greet.direto} Voltei porque aquela ideia pra ${name} ficou na minha cabeça.`,
+      `Ainda mais depois de ver que ${clause}.`,
+      "Posso montar uma prévia pra você ver, sem compromisso?",
+    );
   }
-  if (tone === "profissional") {
-    return `Olá, tudo bem? ${intro}Trabalho com criação de sites profissionais para empresas${place ? ` de ${place}` : ""}. ${gancho}${ratingLine} Posso preparar uma prévia do site da ${name} para vocês avaliarem, sem compromisso?`;
-  }
-  if (tone === "amigavel") {
-    return `Oi! Tudo bem? 🙂 ${intro}${gancho}${ratingLine} Eu faço site pra empresa${niche ? ` de ${niche}` : ""} e posso montar uma prévia pra ${name} pra tu ver como ficaria, sem compromisso nenhum. Quer que eu mande?`;
-  }
-  return `Olá! ${intro}${gancho} Faço sites para empresas e posso te mandar uma prévia pronta da ${name} para você avaliar, sem compromisso. Posso enviar?`;
+
+  // Primeira abordagem: observação real → lacuna → sim fácil.
+  // A prévia ainda NÃO existe aqui: o pedido é permissão pra montar.
+  if (tone === "curto") return lines(
+    `${greet.curto} ${cap(clause)}.`,
+    "Tive uma ideia pra vocês — mais fácil mostrar do que explicar.",
+    "Posso montar uma prévia pra você ver?",
+  );
+  if (tone === "profissional") return lines(
+    greet.profissional,
+    `${cap(clause)}.`,
+    "Tive uma ideia de apresentação para a empresa, mas ela funciona melhor sendo vista do que descrita.",
+    "Posso montar uma prévia para vocês avaliarem, sem compromisso?",
+  );
+  if (tone === "amigavel") return lines(
+    greet.amigavel,
+    `${cap(clause)}.`,
+    "Fiquei imaginando uma página de vocês... a ideia ficou boa demais pra guardar só pra mim.",
+    "Quer que eu monte uma prévia pra você ver? Sem compromisso.",
+  );
+  return lines(
+    greet.direto,
+    `${cap(clause)}.`,
+    "Tive uma ideia bem visual pra vocês — por texto, perde a graça.",
+    "Posso montar uma prévia pra você ver como ficaria?",
+  );
 }
 
-/** Prompt pra IA: só a mensagem, sem inventar nada além dos fatos. */
+/** Prompt pra IA: gancho de curiosidade, só fatos reais, sem spam. */
 export function approachPrompt(
   lead: ApproachLead,
   tone: ApproachTone,
@@ -137,27 +246,54 @@ export function approachPrompt(
   variation = 0,
 ): string {
   const toneText: Record<ApproachTone, string> = {
-    direto: "direto e objetivo, sem enrolação, frases curtas",
-    amigavel: "amigável e leve, como conversa de WhatsApp, pode usar no máximo 1 emoji",
+    direto: "direto e objetivo, frases curtas, sem emoji e sem rodeio",
+    amigavel: "amigável e leve, como conversa de WhatsApp, no máximo 1 emoji",
     profissional: "profissional e educado, sem gíria e sem emoji",
-    curto: "bem curtinha: no máximo 3 linhas, fácil de responder com sim/não",
+    curto: "bem curtinha: exatamente 3 linhas curtas, fácil de responder com sim/não",
   };
   const goalText: Record<ApproachGoal, string> = {
-    primeira: "primeiro contato: apresente-se, mostre o problema/oportunidade e termine pedindo permissão para enviar uma prévia do site, sem compromisso",
-    previa: "você já preparou uma prévia do site da empresa e quer permissão para enviar o link aqui no WhatsApp, sem compromisso",
-    followup: "follow-up educado de quem já chamou antes e não teve resposta: retome sem cobrar, relembre a prévia sem compromisso e facilite a resposta",
+    primeira: "primeiro contato. A prévia ainda NÃO existe: termine pedindo permissão para MONTAR uma prévia. Nunca diga que já fez/montou/preparou a prévia",
+    previa: "a prévia do site já foi montada: faça tease dela (melhor ver do que ler a descrição) e termine pedindo permissão para ENVIAR aqui no WhatsApp",
+    followup: "follow-up de quem já chamou antes e não teve resposta: reabra a curiosidade sem cobrar, sem culpar e sem 'você não respondeu'; facilite a saída ('se não curtir, sem problema')",
   };
+  // Ângulo de variação: gira a cada nova geração pra não repetir a
+  // mesma abertura. Ângulo sem fato que o sustente cai pra observação.
+  const hasRating = typeof lead.rating === "number" && lead.rating >= 4;
+  const canCompetitor = lead.hasSite === false && !!lead.niche && !!lead.city;
+  const angles = [
+    "ÂNGULO — observação específica: abra com o fato real mais concreto do lead (avaliação, Instagram, site não encontrado, botão de WhatsApp ausente), como quem reparou de verdade, não como vendedor em massa",
+    canCompetitor
+      ? "ÂNGULO — curiosidade da busca: abra com a pergunta/hipótese de quem procura o nicho na cidade e pode cair em outra empresa antes (hipótese com 'pode', nunca afirme que o concorrente aparece ou vende mais)"
+      : "ÂNGULO — observação específica: abra com o fato real mais concreto do lead, como quem reparou de verdade, não como vendedor em massa",
+    "ÂNGULO — tease da prévia primeiro: abra pela lacuna ('tive uma ideia pra vocês que por texto perde a graça' ou equivalente com suas palavras), traga a observação real logo em seguida e feche pedindo o sim",
+    hasRating
+      ? "ÂNGULO — elogio da avaliação: abra elogiando a avaliação real (número exato dos fatos) e conecte com a lacuna — nota boa assim merece ser fácil de encontrar/ver"
+      : "ÂNGULO — observação específica: abra com o fato real mais concreto do lead, como quem reparou de verdade, não como vendedor em massa",
+  ];
+  const angle = angles[Math.abs(Math.floor(variation)) % angles.length];
+
   return [
-    "Escreva UMA mensagem de WhatsApp em português brasileiro para abordar esta empresa e vender a criação de um site profissional.",
+    "Escreva UMA mensagem de WhatsApp em português brasileiro para abordar esta empresa sobre um site profissional. A mensagem precisa gerar CURIOSIDADE: a pessoa tem que querer ver a prévia, não ler um anúncio.",
     "",
-    "Fatos reais (use só o que estiver aqui; NÃO invente avaliação, clientes, resultados, preços, prazos nem promessas de ganho):",
+    "Fatos reais (use só o que estiver aqui; NÃO invente avaliação, seguidores, clientes, resultados, preços, prazos nem promessas):",
     ...approachFacts(lead).map((f) => `- ${f}`),
-    sellerName.trim() ? `- Nome de quem envia: ${sellerName.trim()} (apresente-se com esse nome)` : "- Quem envia não informou o nome: não invente um nome",
+    sellerName.trim()
+      ? `- Nome de quem envia: ${sellerName.trim()} (se apresente de forma integrada na primeira linha, ex. 'Oi, sou ${sellerName.trim()}', sem linha separada de apresentação formal)`
+      : "- Quem envia não informou o nome: não invente um nome",
     "",
     `Tom: ${toneText[tone]}.`,
     `Objetivo: ${goalText[goal]}.`,
-    variation > 0 ? "Faça uma versão diferente das anteriores: outra abertura e outras palavras." : "",
-    "Regras: no máximo 5 linhas curtas; termine com uma pergunta fácil de responder; nada de spam, urgência falsa ou 'última chance'; se a empresa não tem site encontrado, diga 'não encontrei um site' em vez de afirmar que não existe.",
-    "Responda SOMENTE com o texto da mensagem, sem título, sem aspas e sem explicação.",
+    angle + ".",
+    variation > 0 ? "Esta é uma nova versão: abertura e palavras diferentes das anteriores, mantendo a estrutura abaixo." : "",
+    "",
+    "FÓRMULA DO GANCHO (nesta ordem):",
+    "1) OBSERVAÇÃO ESPECÍFICA — um fato real desta empresa (nome + avaliação/Instagram/nicho/cidade/site não encontrado), dito como quem reparou nela de verdade;",
+    "2) LACUNA ABERTA — uma ideia/prévia que é melhor vista do que descrita ('por texto perde a graça', 'prefiro mostrar do que explicar'); não descreva o site inteiro nem entregue tudo na mensagem;",
+    "3) PERGUNTA DE SIM FÁCIL — última linha, curta, respondível com sim/não ('Posso mandar aqui?', 'Quer que eu monte uma prévia pra você ver?').",
+    "",
+    "FORMATO: 3 a 4 linhas curtas separadas por quebra de linha (\\n), cada linha com até ~90 caracteres, total até ~420 caracteres. Sem parágrafo corrido, sem lista, sem título, sem link, sem hashtag.",
+    "PROIBIDO: aberturas genéricas de vendedor — 'Trabalho com criação de sites', 'Trabalho com sites', 'Venho apresentar', 'Gostaria de apresentar uma proposta', 'Espero que esteja bem', 'Meu nome é X e trabalho com...'. Também proibido: preço/desconto/grátis, urgência ('só hoje', 'última chance', 'imperdível'), promessa ('mais clientes', 'vai vender mais', 'primeiro no Google', garantia), prazo, exclamações repetidas, CAIXA ALTA de spam. 'Sem compromisso' no máximo uma vez.",
+    "VERDADE: se nenhum site foi encontrado, diga 'não encontrei um site' (nunca 'vocês não têm site'); se a empresa já tem site, a ideia é melhorar/refazer, nunca criar do zero nem dizer que não encontrou site; avaliação só com o número exato dos fatos.",
+    "Responda SOMENTE com o texto da mensagem, com as quebras de linha, sem aspas e sem explicação.",
   ].filter(Boolean).join("\n");
 }
