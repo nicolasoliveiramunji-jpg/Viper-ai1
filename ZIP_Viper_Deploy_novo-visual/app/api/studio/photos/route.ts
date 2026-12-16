@@ -43,6 +43,7 @@ import { SITES_BUCKET } from "../../../../lib/sites";
 import { sniffImage } from "../../../../lib/image-sniff";
 import { randomPathSuffix } from "../../../../lib/server-random";
 import { trialState } from "../../../../lib/trial-server";
+import { hasActivePaidPlan } from "../../../../lib/trial-shared";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -565,7 +566,7 @@ export async function POST(req: Request) {
   const isOwner = profile.role === "owner";
   const planActive =
     isOwner || profile.plan === "vitalicio" ||
-    (typeof profile.plan_expires_at === "string" && new Date(profile.plan_expires_at).getTime() > Date.now());
+    hasActivePaidPlan(profile);
   // Hub de fotos liberado durante o teste grátis (conta aprovada sem
   // plano monta o site do teste com fotos de verdade); os tetos
   // diários por modo continuam valendo. Dono nunca é travado por status.

@@ -204,12 +204,20 @@ export function useOwnProfile(): {
     window.addEventListener("viper-plan-changed", onPlanChanged);
     window.addEventListener("viper-avatar-changed", onPlanChanged);
     window.addEventListener("viper-trial-changed", onPlanChanged);
+    // Plano concedido pelo dono com o app aberto (cliente internacional
+    // esperando liberação): ao voltar para a aba/app, relê o perfil —
+    // sem precisar deslogar para o paywall sumir.
+    const onVisible = () => { if (document.visibilityState === "visible") setTick((t) => t + 1); };
+    document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("focus", onPlanChanged);
     return () => {
       alive = false;
       sub?.data.subscription.unsubscribe();
       window.removeEventListener("viper-plan-changed", onPlanChanged);
       window.removeEventListener("viper-avatar-changed", onPlanChanged);
       window.removeEventListener("viper-trial-changed", onPlanChanged);
+      document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("focus", onPlanChanged);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tick]);

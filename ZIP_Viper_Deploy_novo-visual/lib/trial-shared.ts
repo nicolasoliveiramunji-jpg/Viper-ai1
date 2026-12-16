@@ -14,15 +14,34 @@ export interface TrialProfileFields {
   trial_site_used?: boolean | null;
 }
 
-/** Plano pago ativo (mesma regra das rotas Studio/Publicar). */
+const PAID_PLANS = new Set(["mensal", "trimestral", "anual", "vitalicio"]);
+
+/** Normaliza o plano gravado (caixa/acento/espaço não podem quebrar o acesso). */
+export function normalizePlanId(plan: string | null | undefined): string | null {
+  if (typeof plan !== "string") return null;
+  const clean = plan.trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return PAID_PLANS.has(clean) ? clean : null;
+}
+
+/**
+ * Plano concedido/pago ativo — REGRA ÚNICA (paywall, Hunter, Studio,
+ * publicar, Shop, Digital, ORION e banner usam esta função).
+ * Alinhada com planStatus() do painel do dono: plano válido SEM
+ * vencimento gravado é ATIVO (concessão manual do dono / cadastro
+ * antigo), não teste grátis. Antes o painel mostrava "plano ativo"
+ * e o paywall tratava como sem plano — cliente com plano concedido
+ * caía no "Seu teste grátis acabou". Só é inativo sem plano válido
+ * ou com vencimento no passado.
+ */
 export function hasActivePaidPlan(p: TrialProfileFields | null | undefined): boolean {
   if (!p) return false;
   if (p.role === "owner") return true;
-  if (p.plan === "vitalicio") return true;
-  return (
-    typeof p.plan_expires_at === "string" &&
-    new Date(p.plan_expires_at).getTime() > Date.now()
-  );
+  const plan = normalizePlanId(p.plan);
+  if (!plan) return false;
+  if (plan === "vitalicio") return true;
+  if (!p.plan_expires_at) return true;
+  const exp = new Date(p.plan_expires_at).getTime();
+  return Number.isNaN(exp) || exp > Date.now();
 }
 
 export const TRIAL_EXHAUSTED_CODE = "trial-exhausted";

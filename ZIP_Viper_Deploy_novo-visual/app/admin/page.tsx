@@ -272,7 +272,7 @@ export default function Admin() {
     // no servidor e fica registrado na auditoria.
     let actionReason: string | undefined;
     if (action === "set_plan") {
-      const typed = window.prompt("Motivo da troca de plano (override do dono, sem pagamento — fica registrado na auditoria):");
+      const typed = window.prompt("Motivo da concessão do plano (grátis, sem pagamento — fica registrado na auditoria):");
       if (typed === null) return;
       actionReason = typed.trim();
       if (!actionReason) { showToast("error", "Informe o motivo"); return; }
@@ -292,7 +292,7 @@ export default function Admin() {
           action === "reject" ? `Usuário recusado: ${user.email ?? user.name ?? ""}` :
           action === "block" ? `Usuário bloqueado: ${user.email ?? user.name ?? ""}` :
           action === "unblock" ? `Usuário desbloqueado: ${user.email ?? user.name ?? ""}` :
-          `Plano alterado para ${PLANS.find((p) => p.id === plan)?.name ?? plan}.`);
+          `Plano ${PLANS.find((p) => p.id === plan)?.name ?? plan} concedido e conta ativada${data?.planExpiresAt ? ` — válido até ${new Date(data.planExpiresAt).toLocaleDateString("pt-BR")}` : " — sem vencimento"}. Acesso ilimitado liberado.`);
         await loadUsers();
         await loadAudit();
       }
@@ -450,7 +450,7 @@ export default function Admin() {
               {PLANS.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
               {!u.plan && <option value="" disabled>Escolher plano…</option>}
             </select>
-            <button className="btn-ghost py-1.5 px-3 text-xs" disabled={busy || !pick || pick === u.plan} onClick={() => { if (pick) void doAction(u, "set_plan", pick); }}>Aplicar plano</button>
+            <button className="btn-ghost py-1.5 px-3 text-xs" disabled={busy || !pick} onClick={() => { if (pick) void doAction(u, "set_plan", pick); }}>{u.plan && pick === u.plan ? "Renovar / conceder de novo" : "Conceder plano"}</button>
           </div>
         )}
       </>

@@ -23,6 +23,7 @@ import { rewriteWhatsAppLinks } from "../../../../lib/stats";
 import { randomPathSuffix } from "../../../../lib/server-random";
 import { trialState } from "../../../../lib/trial-server";
 import { recordMissionEvent } from "../../../../lib/missions-server";
+import { hasActivePaidPlan } from "../../../../lib/trial-shared";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -126,7 +127,7 @@ export async function POST(req: Request) {
   const planActive =
     isOwner ||
     profile.plan === "vitalicio" ||
-    (typeof profile.plan_expires_at === "string" && new Date(profile.plan_expires_at).getTime() > Date.now());
+    hasActivePaidPlan(profile);
   // Dono publica sempre (status não trava o dono). Conta aprovada sem
   // plano publica O site do teste grátis (depois de gerar com IA —
   // trial_site_used): sem isto o teste gerava e não conseguia pôr no

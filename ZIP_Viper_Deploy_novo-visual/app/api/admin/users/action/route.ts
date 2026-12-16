@@ -85,16 +85,31 @@ export async function POST(req: Request) {
       }
       const startedAt = new Date();
       const expiresAt = computePlanExpiry(plan, startedAt);
+      // Conceder plano = liberar de verdade: aprova/ativa a conta junto
+      // (pendente ou bloqueada não pode ficar com plano e sem acesso) e
+      // zera os contadores do teste, para nenhum paywall de teste
+      // sobrar para quem acabou de ganhar o plano.
       patch = {
         plan,
+        status: "active",
         plan_started_at: startedAt.toISOString(),
         plan_expires_at: expiresAt ? expiresAt.toISOString() : null,
+        trial_search_used: false,
+        trial_site_used: false,
       };
       auditAction = "plan_changed";
     }
 
-    const { error } = await sb.from("profiles").update(patch).eq("id", userId);
+    const { data: updatedRows, error } = await sb
+      .from("profiles")
+      .update(patch)
+      .eq("id", userId)
+      .select("id, status, plan, plan_started_at, plan_expires_at");
     if (error) return NextResponse.json({ ok: false, error: "Não foi possível salvar: " + error.message }, { status: 500 });
+    if (!updatedRows || updatedRows.length === 0) {
+      return NextResponse.json({ ok: false, error: "Nenhuma linha foi atualizada — o perfil não existe ou o banco recusou a escrita. Nada foi concedido." }, { status: 500 });
+    }
+    const updated = updatedRows[0] as any;
 
     // Auditoria obrigatória: se o registro falhar, a ação é desfeita
     // (volta status/plano/datas anteriores) em vez de devolver ok:true sem rastro.
@@ -129,7 +144,15 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Ação desfeita: não foi possível registrar no histórico de auditoria." }, { status: 500 });
     }
 
-    return NextResponse.json({ ok: true, action: auditAction, userId });
+    return NextResponse.json({
+      ok: true,
+      action: auditAction,
+      userId,
+      status: updated.status,
+      plan: updated.plan,
+      planStartedAt: updated.plan_started_at,
+      planExpiresAt: updated.plan_expires_at,
+    });
   } catch (e: any) {
     if (e instanceof AdminError) {
       return NextResponse.json({ ok: false, error: e.message }, { status: e.status });

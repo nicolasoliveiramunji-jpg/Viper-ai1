@@ -9,6 +9,7 @@ import { getServerAnonSupabase, getServiceSupabase } from "../../../../lib/supab
 import { SHOP_BUCKET, SHOP_NOT_CONFIGURED_MSG } from "../../../../lib/shop";
 import { randomPathSuffix } from "../../../../lib/server-random";
 import { clientIp, rateLimited } from "../../../../lib/rate-limit";
+import { hasActivePaidPlan } from "../../../../lib/trial-shared";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -52,7 +53,7 @@ export async function POST(req: Request) {
   const planActive =
     isOwner ||
     profile.plan === "vitalicio" ||
-    (typeof profile.plan_expires_at === "string" && new Date(profile.plan_expires_at).getTime() > Date.now());
+    hasActivePaidPlan(profile);
   if (!isOwner && (profile.status !== "active" || !planActive)) {
     return NextResponse.json({ error: "Sua conta precisa estar aprovada e com plano ativo." }, { status: 403 });
   }
