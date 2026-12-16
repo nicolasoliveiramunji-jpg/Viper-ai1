@@ -614,9 +614,6 @@ export default function Hunter() {
           <div className="mt-5">
             <button className="btn btn-shine anim-glow w-full whitespace-nowrap px-7 max-sm:min-h-[52px] max-sm:text-base sm:w-auto" onClick={() => search()} disabled={searching}>{searching ? "Buscando…" : "Buscar empresas"}</button>
           </div>
-          {searchContext && results.length > 0 && (
-            <p className="hint mt-3">Última busca: {searchContext.niche} em {searchContext.city || searchContext.state}{searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""}, raio de {searchContext.radius}.</p>
-          )}
         </section>
 
 
@@ -648,95 +645,6 @@ export default function Hunter() {
           {unsupportedNiche && <p className="hint text-center mt-3">Esse nicho ainda não tem cobertura no mapa — escolha outro nicho na lista acima.</p>}
         </div>
       ) : (<>
-        <section className="card card-premium p-4 sm:p-5 fade-up-1" aria-label="Informações e filtros dos resultados">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="eyebrow">2 · Resultados</p>
-              <h2 className="section-title mt-1">Quem dá pra contatar</h2>
-              <p className="hint mt-1">
-                {searchContext ? `${searchContext.niche} em ${searchContext.city || searchContext.state}${searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""} · raio de ${searchContext.radius}` : "Resultados da busca atual"}
-              </p>
-            </div>
-            <button
-              type="button"
-              className={`${selectMode ? "btn" : "btn-ghost"} min-h-[44px] shrink-0 whitespace-nowrap px-3 text-[13px] transition active:scale-[.97] sm:px-3.5 sm:text-sm`}
-              aria-pressed={selectMode}
-              onClick={() => { setSelectMode(v => !v); setSelected(new Set()); }}
-            >
-              {selectMode ? "Sair da seleção" : "Selecionar empresas"}
-            </button>
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <p className="hint min-w-0"><b className="text-[#a5f3fc]">{rows.length}</b> de {results.length} empresas com os filtros escolhidos{phoneFilter === "yes" ? " · só com telefone" : ""}.</p>
-            {activeFilterCount > 0 && <button type="button" className="shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-bold text-[#a5f3fc] transition hover:bg-cyan-500/10 active:scale-[.97]" onClick={clearResultFilters}>Limpar filtros ✕</button>}
-          </div>
-
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
-            <div className="min-w-0">
-              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">WhatsApp</span>
-              <button
-                type="button"
-                className="chip group min-h-[44px] w-full min-w-0 justify-center gap-2 whitespace-nowrap rounded-xl px-2.5 text-[13px] font-bold transition active:scale-[.97]"
-                aria-pressed={whatsappOnly}
-                onClick={() => setWhatsappOnly(v => !v)}
-              >
-                <CheckSquare checked={whatsappOnly} />
-                <span className="truncate">Só WhatsApp ({counts.withWhatsapp})</span>
-              </button>
-            </div>
-            <label className="min-w-0">
-              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Ordenar</span>
-              <select value={sort} onChange={e => setSort(e.target.value as SortKey)} className="mt-0 min-h-[44px] w-full min-w-0 cursor-pointer truncate rounded-xl px-2.5 text-[13px] font-semibold" aria-label="Ordenar resultados">
-                {SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
-              </select>
-            </label>
-            <label className="col-span-2 min-w-0 sm:col-span-1">
-              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Lead Score</span>
-              <select value={minScore} onChange={e => setMinScore(Number(e.target.value))} className="mt-0 min-h-[44px] w-full min-w-0 cursor-pointer truncate rounded-xl px-2.5 text-[13px] font-semibold" aria-label="Lead Score mínimo">
-                <option value={0}>Score: todos</option>
-                <option value={40}>Score: 40 ou mais</option>
-                <option value={60}>Score: 60 ou mais</option>
-                <option value={80}>Score: 80 ou mais</option>
-              </select>
-            </label>
-          </div>
-        </section>
-
-        <div className="flex flex-wrap items-end justify-between gap-2 px-1 pt-2">
-          <div>
-            <h2 className="section-title">Todas as empresas</h2>
-            <p className="hint mt-0.5">Mostrando {Math.min(visibleCount, rows.length)} de {rows.length} com os filtros escolhidos.</p>
-          </div>
-          <p className="text-xs text-zinc-500">{sort === "score" ? "Maior score primeiro" : sort === "phone" ? "Com telefone primeiro" : "Nome A–Z"}</p>
-        </div>
-
-        {selectMode && (
-          <section className="aurora-solid sticky top-[4.35rem] z-20 rounded-2xl border border-cyan-400/35 p-3 shadow-pop anim-slide-up" aria-label="Salvar empresas selecionadas">
-            <div className="flex flex-wrap items-center gap-2">
-              <b className="mr-1 text-sm text-white tabular-nums">{selected.size} selecionada{selected.size === 1 ? "" : "s"}</b>
-              <button
-                type="button"
-                className="btn-ghost min-h-[44px] whitespace-nowrap px-3 text-[13px] sm:text-sm"
-                disabled={!visibleRows.length || bulkSaving}
-                onClick={() => setSelected(current => {
-                  const next = new Set(current);
-                  if (allVisibleSelected) visibleRows.forEach(({ r }) => next.delete(r.id));
-                  else visibleRows.forEach(({ r }) => next.add(r.id));
-                  return next;
-                })}
-              >
-                {allVisibleSelected ? "Desmarcar visíveis" : "Selecionar visíveis"}
-              </button>
-              <button type="button" className="btn-ghost min-h-[44px] whitespace-nowrap px-3 text-[13px] sm:text-sm" disabled={!selected.size || bulkSaving} onClick={() => setSelected(new Set())}>Limpar</button>
-              <button type="button" className="btn min-h-[44px] min-w-[170px] flex-1 whitespace-nowrap px-4 text-[13px] sm:flex-none sm:text-sm" disabled={!selected.size || bulkSaving} onClick={() => void saveSelected()}>
-                {bulkSaving ? "Salvando…" : `Salvar selecionados (${selected.size})`}
-              </button>
-            </div>
-            <p className="hint mt-2">Quem já estiver nos seus leads é reconhecido e não é duplicado.</p>
-          </section>
-        )}
-
         {rows.length === 0 && results.length === 0 && <EmptyState title="Nenhuma empresa encontrada" description={`Nenhuma empresa de ${searchContext?.niche ?? niche} foi encontrada num raio de ${searchContext?.radius ?? radius} de ${place}. Tente um raio maior, outra cidade ou outro nicho.`} action={<button type="button" className="btn-ghost min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />}
         {rows.length === 0 && results.length > 0 && <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros para ver a busca inteira." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />}
 
@@ -749,12 +657,6 @@ export default function Hunter() {
             >
               <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />
               <div className="flex items-start gap-3 sm:gap-4">
-                {selectMode && (
-                  <label className="group -ml-1 grid min-h-[44px] min-w-[36px] cursor-pointer place-items-center" aria-label={`Selecionar ${r.name}`}>
-                    <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="peer sr-only" />
-                    <CheckSquare checked={selected.has(r.id)} />
-                  </label>
-                )}
                 <ScoreRing score={s.score} size={72} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
