@@ -1834,3 +1834,68 @@ html[data-theme="light"] .landing-header .text-white { color: #0a1830; }
   .landing-mock { animation: none !important; }
   .backdrop-blur-md, .backdrop-blur-lg { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
 }
+
+/* ===== Avisos flutuantes empilhados (toast + lembrete de missões) =====
+   Uma pilha fixa só (.toast-stack, criada no body pelo Toast.tsx):
+   avisos empilham em coluna com respiro em vez de cada um ser fixed
+   no mesmo ponto — era isso que sobrepunha texto sobre texto.
+   Fundo 100% sólido (sem vidro/blur) para ler sobre qualquer card. */
+.toast-stack {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  /* Acima da nav inferior mobile (bottom-3 + ~3.9rem de altura). */
+  bottom: calc(6rem + env(safe-area-inset-bottom));
+  z-index: 120;
+  width: min(30rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 8rem - env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; gap: .5rem;
+  overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  pointer-events: none;
+}
+.toast-stack::-webkit-scrollbar { display: none; }
+.toast-stack > * { pointer-events: auto; }
+@media (min-width: 768px) {
+  .toast-stack { bottom: 1.5rem; max-height: calc(100dvh - 3rem); }
+}
+/* Digital tem barra fixa de publicar (bottom-[5.75rem], só mobile):
+   a pilha sobe para não cobrir o botão Publicar. */
+@media (max-width: 767px) {
+  body:has(div[class*="bottom-[5.75rem]"]) .toast-stack {
+    bottom: calc(9.75rem + env(safe-area-inset-bottom));
+    max-height: calc(100dvh - 11.75rem - env(safe-area-inset-bottom));
+  }
+}
+/* Dentro da pilha o toast não é mais fixed nem centralizado sozinho. */
+.toast-stack .toast {
+  position: relative; bottom: auto; left: auto; transform: none;
+  width: 100%; max-width: 100%; box-sizing: border-box; flex-shrink: 0;
+  backdrop-filter: none; -webkit-backdrop-filter: none;
+}
+.toast-success { background: #062030; }
+.toast-error { background: #2e0e14; }
+.toast-info { background: #0a1830; }
+.toast-msg {
+  min-width: 0; overflow-wrap: anywhere; word-break: break-word;
+  white-space: pre-line;
+}
+.toast-icon { margin-top: .1rem; }
+.toast-close { flex-shrink: 0; }
+/* Entrada sem translateX(-50%): quem centraliza agora é a pilha.
+   Redefinir o keyframe aqui vence as definições anteriores (inclusive
+   a regra pointer:coarse que referencia toast-in com !important). */
+@keyframes toast-in {
+  from { opacity: 0; transform: translateY(14px) scale(.97); }
+  to { opacity: 1; transform: none; }
+}
+/* Lembrete de missões na pilha: largura total, fundo sólido opaco. */
+.toast-stack .notice-card {
+  width: 100%; max-width: 100%; box-sizing: border-box; margin: 0;
+  flex-shrink: 0;
+  background: linear-gradient(180deg, #0d203d, #071226);
+  overflow-wrap: anywhere;
+}
+html[data-theme="light"] .toast-success { background: #e0f2fe; }
+html[data-theme="light"] .toast-error { background: #fdecec; }
+html[data-theme="light"] .toast-info { background: #ffffff; }
+html[data-theme="light"] .toast-stack .notice-card {
+  background: linear-gradient(180deg, #ffffff, #f2f7fd);
+}

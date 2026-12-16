@@ -7,18 +7,11 @@ import Radar from "./Radar";
 import PageHeader from "./ui/PageHeader";
 import { ErrorBox } from "./ui/EmptyState";
 import StatCard from "./ui/StatCard";
-import ScoreRing from "./ui/ScoreRing";
 import { useLoad } from "../lib/use-load";
 import { countSites, dataSource, listLeads, listSales, listSearches, totalFoundUnique, type LeadRec, type SearchRec } from "../lib/data";
 import { useOwnProfile } from "../lib/profile";
 import { PLANS } from "../lib/plans";
 import { brl, totals, type Sale } from "../lib/stats";
-import { waDigits } from "../lib/score";
-import { isBrazilianMobile } from "../lib/osm-search";
-
-// Só número de celular brasileiro vira link de WhatsApp: um fixo
-// (em l.phone ou guardado errado em l.whatsapp) nunca gera wa.me.
-const mobileWa = (p?: string | null) => (p && isBrazilianMobile(p) ? waDigits(p) : "");
 
 type Home = { sales: Sale[]; leads: LeadRec[]; searches: SearchRec[]; sites: number; source: "supabase" | "local" };
 
@@ -37,9 +30,9 @@ export default function DashboardHome() {
   if (loading && !data) {
     return (
       <div className="space-y-5" aria-label="Carregando central de comando">
-        <div className="card card-premium hero-band p-6 md:p-8 space-y-3"><div className="skeleton h-5 w-44" /><div className="skeleton h-9 w-72 max-w-full" /><div className="skeleton h-4 w-full max-w-md" /><div className="skeleton h-4 w-2/3 max-w-sm" /><div className="flex flex-wrap gap-3 pt-1"><div className="skeleton h-12 w-52 max-w-full" /><div className="skeleton h-12 w-40 max-w-full" /></div></div>
+        <div className="card card-premium hero-band p-6 md:p-8 space-y-3"><div className="skeleton h-5 w-44" /><div className="skeleton h-9 w-72 max-w-full" /><div className="skeleton h-4 w-full max-w-md" /><div className="skeleton h-4 w-2/3 max-w-sm" /><div className="flex flex-col gap-3.5 pt-1 sm:flex-row sm:flex-wrap sm:gap-3"><div className="skeleton h-[52px] w-full sm:w-52" /><div className="skeleton h-[52px] w-full sm:w-40" /></div></div>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[0, 1, 2, 3].map((i) => <div key={i} className="card p-4 space-y-2"><div className="skeleton h-3 w-24" /><div className="skeleton h-7 w-16" /><div className="skeleton h-3 w-28" /></div>)}</div>
-        <div className="grid md:grid-cols-[1.4fr_1fr] gap-3"><div className="card p-5"><div className="skeleton h-48 w-full" /></div><div className="card p-5 space-y-2"><div className="skeleton h-8 w-full" /><div className="skeleton h-8 w-full" /><div className="skeleton h-8 w-full" /></div></div>
+        <div className="card p-5 space-y-2"><div className="skeleton h-8 w-full" /><div className="skeleton h-8 w-full" /><div className="skeleton h-8 w-full" /></div>
       </div>
     );
   }
@@ -53,7 +46,6 @@ export default function DashboardHome() {
   const closed = won + lost;
   const closeRate = closed ? Math.round((won / closed) * 100) : null;
   const blips = leads.filter(l => typeof l.score === "number").slice(0, 24).map(l => ({ id: l.id, score: l.score as number }));
-  const topLeads = [...leads].filter(l => typeof l.score === "number").sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 3);
   // Follow-ups: leads com próximo contato hoje ou atrasado (só a data, sem hora).
   const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const dueDate = (v?: string) => (v ?? "").slice(0, 10);
@@ -76,9 +68,9 @@ export default function DashboardHome() {
           <p className="text-sm text-zinc-400 capitalize mt-3">{today}</p>
           <h1 className="mt-2"><span className="grad-text">Central de comando</span></h1>
           <p className="text-zinc-300 mt-3 max-w-md leading-relaxed">Aqui você acompanha empresas encontradas, leads, sites publicados e faturamento — e começa a próxima prospecção.</p>
-          <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 mt-6">
-            <Link href="/hunter" className="btn btn-shine anim-glow text-base px-7 py-3.5 w-full sm:w-auto">Iniciar prospecção</Link>
-            <Link href="/central" className="btn-ghost w-full sm:w-auto text-center py-3.5">Registrar venda</Link>
+          <div className="mt-6 flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
+            <Link href="/hunter" className="btn btn-shine anim-glow inline-flex min-h-[52px] w-full shrink-0 items-center justify-center px-6 py-3.5 text-center text-base leading-snug sm:w-auto">Iniciar prospecção</Link>
+            <Link href="/central" className="btn-ghost inline-flex min-h-[52px] w-full shrink-0 items-center justify-center px-6 py-3.5 text-center leading-snug sm:w-auto">Registrar venda</Link>
           </div>
         </div>
         <div className="mx-auto w-full max-w-[240px] md:max-w-[260px] grid place-items-center float-slow"><Radar size={240} blips={blips} /><p className="hint mt-1 text-center">{blips.length ? `${blips.length} lead${blips.length > 1 ? "s" : ""} no radar` : "Salve leads para vê-los no radar"}</p></div>
@@ -104,33 +96,6 @@ export default function DashboardHome() {
         <StatCard label="Faturamento total" value={t.total} format={n => brl(Math.round(n * 100) / 100)} detail={sales.length ? `Ticket médio ${brl(t.total / sales.length)}` : "Registre a primeira venda"} accent icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15.5 9.5c0-1.5-1.5-2.5-3.5-2.5s-3.5 1-3.5 2.5 1.4 2.2 3.5 2.5 3.5 1 3.5 2.5-1.5 2.5-3.5 2.5-3.5-1-3.5-2.5"/></svg>} />
         </div>
       </section>
-
-      {topLeads.length > 0 && (
-        <section className="card p-5 md:p-6 fade-up-2" aria-label="Oportunidades em destaque">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="section-title">Oportunidades em destaque</h2>
-              <p className="hint mt-0.5">Seus leads salvos com o maior Lead Score — comece por eles.</p>
-            </div>
-            <Link href="/crm" className="btn-ghost px-4 text-sm">Abrir funil no CRM →</Link>
-          </div>
-          <div className="divider my-4" aria-hidden="true" />
-          <div className="grid md:grid-cols-3 gap-3 stagger">
-            {topLeads.map((l) => { const wa = mobileWa(l.whatsapp); return (
-              <article key={l.id} className="rounded-2xl border border-white/10 bg-black/30 p-4 flex gap-3 items-start hover-lift transition-colors hover:border-cyan-400/35">
-                <ScoreRing score={l.score as number} size={58} />
-                <div className="min-w-0 flex-1">
-                  <b className="block break-words leading-snug text-sm">{l.name}</b>
-                  <span className="block text-xs text-zinc-400 break-words mt-0.5">{[l.niche, l.city].filter(Boolean).join(" · ")}</span>
-                  <div className="mt-2.5 flex flex-wrap gap-1.5">
-                    {wa && <a className="contact-btn contact-wpp min-h-[40px] px-3 text-xs" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
-                    <Link href="/crm" className="contact-btn contact-tel min-h-[40px] px-3 text-xs">Ver no CRM</Link>
-                  </div>
-                </div>
-              </article>); })}
-          </div>
-        </section>
-      )}
 
       {followUps.length > 0 && (
         <section className="card p-5 md:p-6 fade-up-2" aria-label="Follow-ups de hoje">

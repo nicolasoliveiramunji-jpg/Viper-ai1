@@ -30,7 +30,6 @@ type GeoState = { id: number; name: string; englishName?: string; code?: string;
 type GeoCity = { name: string; population?: number | null };
 /** Quantos resultados aparecem de cada vez na lista (o resto vem com "Ver mais"). */
 const PAGE_SIZE = 30;
-const POPULAR_NICHES = ["Barbearia", "Restaurante", "Dentista", "Mecânica", "Academia", "Salão de beleza", "Pizzaria", "Clínica médica"];
 type SiteFilter = "all" | "no" | "yes";
 type PhoneFilter = "all" | "yes" | "no";
 type RatingFilter = "all" | "yes" | "no";
@@ -59,6 +58,19 @@ const validWhatsapp = (r: Lead) => {
   return "";
 };
 const externalUrl = (raw?: string) => raw ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : "";
+
+/** Quadradinho de check pequeno e animado (filtros e seleção).
+ *  O input de verdade fica sr-only com a classe peer logo antes dele,
+ *  então o foco do teclado acende o anel aqui. */
+function CheckSquare({ checked }: { checked: boolean }) {
+  return (
+    <span aria-hidden="true" className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[6px] border transition-all duration-200 ease-out peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-300/70 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-black ${checked ? "scale-105 border-cyan-300 bg-gradient-to-br from-cyan-400 to-purple-500 shadow-[0_4px_14px_-4px_rgba(34,211,238,.9)]" : "border-zinc-500/70 bg-black/40 group-hover:border-cyan-300/60"}`}>
+      <svg viewBox="0 0 12 12" className="h-[11px] w-[11px] text-white" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M2 6.5 4.8 9 10 3" pathLength={1} className="transition-[stroke-dashoffset] duration-300 ease-out" style={{ strokeDasharray: 1, strokeDashoffset: checked ? 0 : 1 }} />
+      </svg>
+    </span>
+  );
+}
 
 /** Buscas salvas sem repetir o mesmo nicho+cidade+estado+país — fica a mais recente de cada. */
 function dedupSearches(list: SearchRec[]): SearchRec[] {
@@ -439,7 +451,6 @@ export default function Hunter() {
       ? Number(hasPhone(b.r)) - Number(hasPhone(a.r)) || b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
       : b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
   ), [scored, siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort]);
-  const topRows = useMemo(() => [...scored].sort((a, b) => b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")).slice(0, 3), [scored]);
   const visibleRows = rows.slice(0, visibleCount);
   const activeFilterCount = [siteFilter !== "all", phoneFilter !== "yes", ratingFilter !== "all", whatsappOnly, contactFilter !== "all", minScore > 0].filter(Boolean).length;
   const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(({ r }) => selected.has(r.id));
@@ -448,16 +459,16 @@ export default function Hunter() {
 
   const locationOf = (r: Lead) => [r.niche, [r.city, r.state].filter(Boolean).join("/"), searchContext?.country && searchContext.country !== "Brasil" ? searchContext.country : ""].filter(Boolean).join(" · ");
 
-  function resultActions(r: Lead, s: { score: number; reasons: string[] }, compact = false) {
+  function resultActions(r: Lead, s: { score: number; reasons: string[] }) {
     const wa = validWhatsapp(r);
     const ig = instagramUrl(r.instagram);
     const isSaved = saved.includes(r.id);
     const phone = r.phone || r.whatsapp;
     // Botões bonitos e sem estourar no celular: texto quebra em 2 linhas
     // se precisar, nada de nowrap, cada ação com sua cor.
-    const base = "inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-center text-sm font-bold leading-tight transition active:scale-[.97]";
+    const base = "inline-flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-normal break-words rounded-xl px-2 py-2 text-center text-[13px] font-bold leading-tight shadow-sm transition duration-150 hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:hover:translate-y-0 sm:px-3 sm:text-sm [&>span]:shrink-0";
     return (
-      <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
         {wa && <a className={`${base} bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_8px_22px_-8px_rgba(16,185,129,.8)] hover:brightness-110`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span>WhatsApp</a>}
         {ig && <a className={`${base} border border-pink-400/50 bg-pink-500/10 text-pink-200 hover:bg-pink-500/20`} href={ig} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">📷</span>Instagram</a>}
         {phone && <a className={`${base} border border-cyan-400/40 bg-cyan-500/[0.06] text-[#a5f3fc] hover:bg-cyan-500/[0.12]`} href={`tel:+${waDigits(phone)}`}><span aria-hidden="true">☎</span>Ligar</a>}
@@ -465,7 +476,7 @@ export default function Hunter() {
         <button type="button" className={`${base} ${isSaved ? "border border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : "bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-[0_8px_22px_-8px_rgba(37,99,235,.8)] hover:brightness-110"} disabled:opacity-70`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>{isSaved ? "✓ Lead salvo" : saving === r.id ? "Salvando…" : "💾 Salvar lead"}</button>
         <button type="button" className={`${base} border border-purple-400/50 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20 disabled:opacity-60`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>{creatingSite === r.id ? "Abrindo Studio…" : "✦ Criar site"}</button>
         {phone && <button type="button" className={`${base} border border-white/15 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]`} onClick={() => void copyPhone(r)}><span aria-hidden="true">📋</span>Copiar telefone</button>}
-        {!compact && r.website && <a className={`${base} border border-white/15 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]`} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">Ver site atual ↗</a>}
+        {r.website && <a className={`${base} border border-white/15 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]`} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">Ver site atual ↗</a>}
       </div>
     );
   }
@@ -486,12 +497,12 @@ export default function Hunter() {
           {validWhatsapp(r) && <span className="badge badge-green">WhatsApp válido</span>}
           {typeof r.rating === "number" && <span className="badge badge-amber">★ {r.rating.toFixed(1)}{typeof r.reviews === "number" && r.reviews > 0 ? ` (${r.reviews})` : ""}</span>}
         </div>
-        <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] px-4 py-3">
+        <div className="mt-3.5 min-w-0 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] px-3.5 py-2.5 sm:px-4 sm:py-3">
           <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300/80">Telefone / WhatsApp</span>
-          <span className="mt-1 block break-all text-[17px] font-extrabold tracking-wide text-white">{phone ? `☎ ${phone}` : "Telefone não informado"}</span>
+          <span className="mt-0.5 block max-w-full overflow-x-auto whitespace-nowrap text-[clamp(15px,4.8vw,18px)] font-extrabold tabular-nums tracking-tight text-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{phone ? `☎ ${phone}` : "Telefone não informado"}</span>
         </div>
         {r.instagram && (
-          <div className="mt-2.5 rounded-2xl border border-pink-400/25 bg-pink-500/[0.07] px-4 py-3">
+          <div className="mt-2.5 min-w-0 rounded-2xl border border-pink-400/25 bg-pink-500/[0.07] px-3.5 py-2.5 sm:px-4 sm:py-3">
             <span className="block text-[11px] font-bold uppercase tracking-wider text-pink-300/80">Instagram</span>
             {ig
               ? <a className="mt-1 block break-all text-[15px] font-extrabold text-pink-100 underline-offset-2 hover:underline" href={ig} target="_blank" rel="noopener noreferrer">📷 {r.instagram} ↗</a>
@@ -572,45 +583,40 @@ export default function Hunter() {
             )}</div>
             <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Raio</span><Picker value={radius} onChange={setRadius} options={radiusOptions} searchable={false} ariaLabel="Raio" /></div>
           </div>
-          <fieldset className="mt-4 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-3">
+          <fieldset className="mt-4 rounded-2xl border border-white/[0.08] bg-black/25 px-3 py-2.5 sm:px-3.5 sm:py-3">
             <legend className="px-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Filtrar empresas</legend>
-            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+            <div className="grid grid-cols-3 gap-1.5 sm:gap-3">
               {([
                 { label: "Telefone", value: phoneFilter, set: setPhoneFilter, yes: "Com telefone", no: "Sem telefone" },
                 { label: "Avaliação", value: ratingFilter, set: setRatingFilter, yes: "Com avaliação", no: "Sem avaliação" },
                 { label: "Site", value: siteFilter, set: setSiteFilter, yes: "Com site", no: "Sem site" },
               ] as const).map(group => (
-                <div key={group.label} className="min-w-0 space-y-1">
-                  <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">{group.label}</p>
+                <div key={group.label} className="min-w-0">
+                  <p className="mb-1 truncate px-1.5 text-[11px] font-bold uppercase tracking-wide text-zinc-400">{group.label}</p>
+                  <div className="space-y-0.5">
                   {(["yes", "no"] as const).map(opt => {
                     const checked = group.value === opt;
                     return (
-                      <label key={opt} className={`flex min-h-[36px] cursor-pointer select-none items-center gap-2 rounded-xl px-1.5 py-1 text-[13px] font-semibold leading-tight transition-colors duration-150 ${checked ? "bg-cyan-500/[0.10] text-white" : "text-zinc-300 hover:bg-white/[0.04]"}`}>
-                        <input type="checkbox" className="peer sr-only" checked={checked}
+                      <label key={opt} className={`group flex min-h-[38px] cursor-pointer select-none items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13px] font-semibold leading-none transition-all duration-150 active:scale-[.98] sm:gap-2 sm:px-2 ${checked ? "bg-cyan-500/[0.10] text-white" : "text-zinc-300 hover:bg-white/[0.04]"}`}>
+                        <input type="checkbox" className="peer sr-only" checked={checked} aria-label={opt === "yes" ? group.yes : group.no}
                           onChange={() => group.set(checked ? "all" : opt)} />
-                        <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-all duration-200 ease-out ${checked ? "scale-100 border-cyan-300 bg-gradient-to-br from-cyan-400 to-purple-500 shadow-[0_4px_14px_-4px_rgba(34,211,238,.9)]" : "border-zinc-500/70 bg-black/40"}`}>
-                          <svg viewBox="0 0 12 12" className={`h-3 w-3 text-white transition-all duration-200 ease-out ${checked ? "scale-100 rotate-0 opacity-100" : "scale-50 -rotate-45 opacity-0"}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M2 6.5 4.8 9 10 3" /></svg>
-                        </span>
-                        <span className="min-w-0">{opt === "yes" ? group.yes : group.no}</span>
+                        <CheckSquare checked={checked} />
+                        <span className="min-w-0 truncate">{opt === "yes" ? "Com" : "Sem"}</span>
                       </label>
                     );
                   })}
+                  </div>
                 </div>
               ))}
             </div>
             <p className="hint mt-2">Por padrão só aparecem empresas <b className="text-[#a5f3fc]">com telefone</b>. Desmarque para ver todas.</p>
           </fieldset>
           <div className="mt-5">
-            <button className="btn btn-shine anim-glow w-full sm:w-auto px-7 max-sm:py-3.5 max-sm:text-base" onClick={() => search()} disabled={searching}>{searching ? "Buscando…" : "Buscar empresas"}</button>
+            <button className="btn btn-shine anim-glow w-full whitespace-nowrap px-7 max-sm:min-h-[52px] max-sm:text-base sm:w-auto" onClick={() => search()} disabled={searching}>{searching ? "Buscando…" : "Buscar empresas"}</button>
           </div>
-          <div className="divider my-4" aria-hidden="true" />
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-500 mr-1">Populares:</span>
-            {POPULAR_NICHES.map(n => (
-              <button key={n} type="button" className="chip max-sm:px-3.5 max-sm:py-2" aria-pressed={niche === n} onClick={() => setNiche(n)}>{n}</button>
-            ))}
-          </div>
-          <p className="hint mt-4">{searchContext && results.length ? `Última busca: ${searchContext.niche} em ${searchContext.city || searchContext.state}${searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""}, raio de ${searchContext.radius}.` : "Escolha o nicho e a região e toque em Buscar empresas."}</p>
+          {searchContext && results.length > 0 && (
+            <p className="hint mt-3">Última busca: {searchContext.niche} em {searchContext.city || searchContext.state}{searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""}, raio de {searchContext.radius}.</p>
+          )}
         </section>
 
 
@@ -653,7 +659,7 @@ export default function Hunter() {
             </div>
             <button
               type="button"
-              className={`${selectMode ? "btn" : "btn-ghost"} min-h-[44px] shrink-0 px-3.5 text-sm`}
+              className={`${selectMode ? "btn" : "btn-ghost"} min-h-[44px] shrink-0 whitespace-nowrap px-3 text-[13px] transition active:scale-[.97] sm:px-3.5 sm:text-sm`}
               aria-pressed={selectMode}
               onClick={() => { setSelectMode(v => !v); setSelected(new Set()); }}
             >
@@ -661,91 +667,41 @@ export default function Hunter() {
             </button>
           </div>
 
-          <p className="hint mt-3"><b className="text-[#a5f3fc]">{rows.length}</b> de {results.length} empresas com os filtros escolhidos{phoneFilter === "yes" ? " · só com telefone" : ""}.</p>
-
-
-          <details className="mt-4 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-2.5">
-            <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 text-sm font-bold text-zinc-200 [&::-webkit-details-marker]:hidden">
-              <span>⚙️ Mais opções (WhatsApp, score, ordem){activeFilterCount ? ` · ${activeFilterCount} ativo${activeFilterCount > 1 ? "s" : ""}` : ""}</span>
-              <span className="text-[#a5f3fc]">Abrir</span>
-            </summary>
-          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
-            <div>
-              <h3 className="text-sm font-bold text-white">Escolha o que quer ver</h3>
-              <p className="hint mt-0.5"><b className="text-[#a5f3fc]">{rows.length}</b> de {results.length} empresas com os filtros atuais{activeFilterCount ? ` · ${activeFilterCount} filtro${activeFilterCount > 1 ? "s" : ""} ativo${activeFilterCount > 1 ? "s" : ""}` : ""}</p>
-            </div>
-            {activeFilterCount > 0 && <button type="button" className="btn-ghost min-h-[44px] px-3.5 text-sm" onClick={clearResultFilters}>Limpar filtros ✕</button>}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p className="hint min-w-0"><b className="text-[#a5f3fc]">{rows.length}</b> de {results.length} empresas com os filtros escolhidos{phoneFilter === "yes" ? " · só com telefone" : ""}.</p>
+            {activeFilterCount > 0 && <button type="button" className="shrink-0 whitespace-nowrap rounded-lg px-2 py-1.5 text-[13px] font-bold text-[#a5f3fc] transition hover:bg-cyan-500/10 active:scale-[.97]" onClick={clearResultFilters}>Limpar filtros ✕</button>}
           </div>
 
-          <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <button
-              type="button"
-              className="chip min-h-[48px] rounded-xl px-3.5 text-left font-bold"
-              aria-pressed={whatsappOnly}
-              onClick={() => setWhatsappOnly(v => !v)}
-            >
-              {whatsappOnly ? "✓ " : ""}Só com WhatsApp ({counts.withWhatsapp})
-            </button>
-            <label>
-              <span className="sr-only">Lead Score mínimo</span>
-              <select value={minScore} onChange={e => setMinScore(Number(e.target.value))} className="mt-0 min-h-[48px] cursor-pointer rounded-xl" aria-label="Lead Score mínimo">
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-2.5">
+            <div className="min-w-0">
+              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">WhatsApp</span>
+              <button
+                type="button"
+                className="chip group min-h-[44px] w-full min-w-0 justify-center gap-2 whitespace-nowrap rounded-xl px-2.5 text-[13px] font-bold transition active:scale-[.97]"
+                aria-pressed={whatsappOnly}
+                onClick={() => setWhatsappOnly(v => !v)}
+              >
+                <CheckSquare checked={whatsappOnly} />
+                <span className="truncate">Só WhatsApp ({counts.withWhatsapp})</span>
+              </button>
+            </div>
+            <label className="min-w-0">
+              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Ordenar</span>
+              <select value={sort} onChange={e => setSort(e.target.value as SortKey)} className="mt-0 min-h-[44px] w-full min-w-0 cursor-pointer truncate rounded-xl px-2.5 text-[13px] font-semibold" aria-label="Ordenar resultados">
+                {SORTS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+            </label>
+            <label className="col-span-2 min-w-0 sm:col-span-1">
+              <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Lead Score</span>
+              <select value={minScore} onChange={e => setMinScore(Number(e.target.value))} className="mt-0 min-h-[44px] w-full min-w-0 cursor-pointer truncate rounded-xl px-2.5 text-[13px] font-semibold" aria-label="Lead Score mínimo">
                 <option value={0}>Score: todos</option>
                 <option value={40}>Score: 40 ou mais</option>
                 <option value={60}>Score: 60 ou mais</option>
                 <option value={80}>Score: 80 ou mais</option>
               </select>
             </label>
-            <label>
-              <span className="sr-only">Ordenar resultados</span>
-              <select value={sort} onChange={e => setSort(e.target.value as SortKey)} className="mt-0 min-h-[48px] cursor-pointer rounded-xl" aria-label="Ordenar resultados">
-                {SORTS.map(([k, l]) => <option key={k} value={k}>Ordenar: {l}</option>)}
-              </select>
-            </label>
           </div>
-          </details>
         </section>
-
-        {topRows.length > 0 && (
-          <details className="card card-premium overflow-hidden p-4 sm:p-6" aria-label="Top oportunidades desta busca">
-            <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
-              <span>
-                <span className="eyebrow block">Atalho · opcional</span>
-                <span className="section-title mt-1 block">⭐ Top 3 oportunidades</span>
-                <span className="hint mt-0.5 block">Os 3 maiores Lead Scores — os mesmos cards também estão na lista abaixo.</span>
-              </span>
-              <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
-            </summary>
-            <div className="mt-4 grid gap-3 md:grid-cols-3">
-              {topRows.map(({ r, s }, i) => (
-                <article
-                  key={r.id}
-                  className={`relative overflow-hidden rounded-2xl border p-5 animate-rise hover-lift ${i === 0 ? "border-cyan-400/50 bg-cyan-400/[0.06] shadow-[0_0_34px_-12px_rgba(34,211,238,.65)]" : "border-white/10 bg-black/30"} ${selected.has(r.id) ? "border-cyan-300" : ""}`}
-                  style={{ animationDelay: `${i * 60}ms` }}
-                >
-                  <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />
-                  <div className="flex items-start gap-3">
-                    {selectMode && (
-                      <label className="grid min-h-[44px] min-w-[34px] cursor-pointer place-items-center" aria-label={`Selecionar ${r.name}`}>
-                        <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-cyan-400" />
-                      </label>
-                    )}
-                    <ScoreRing score={s.score} size={62} />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-start justify-between gap-2">
-                        <b className="break-words text-[16px] leading-snug text-white">{r.name}</b>
-                        <span className={`mono shrink-0 rounded-full border px-2 py-0.5 text-xs font-bold ${i === 0 ? "border-cyan-300/50 bg-cyan-400/15 text-[#a5f3fc]" : "border-white/10 bg-white/[0.04] text-zinc-300"}`}>#{i + 1}</span>
-                      </div>
-                      <span className="mt-1 block break-words text-[13px] text-zinc-400">{locationOf(r)}</span>
-                      <span className={`badge mt-2 ${s.score >= 80 ? "badge-green" : s.score >= 60 ? "badge-amber" : "badge-gray"}`}>{s.label}</span>
-                    </div>
-                  </div>
-                  {resultFacts(r)}
-                  <div className="mt-3.5 border-t border-white/[0.07] pt-3.5">{resultActions(r, s, true)}</div>
-                </article>
-              ))}
-            </div>
-          </details>
-        )}
 
         <div className="flex flex-wrap items-end justify-between gap-2 px-1 pt-2">
           <div>
@@ -761,7 +717,7 @@ export default function Hunter() {
               <b className="mr-1 text-sm text-white tabular-nums">{selected.size} selecionada{selected.size === 1 ? "" : "s"}</b>
               <button
                 type="button"
-                className="btn-ghost min-h-[44px] px-3 text-sm"
+                className="btn-ghost min-h-[44px] whitespace-nowrap px-3 text-[13px] sm:text-sm"
                 disabled={!visibleRows.length || bulkSaving}
                 onClick={() => setSelected(current => {
                   const next = new Set(current);
@@ -772,8 +728,8 @@ export default function Hunter() {
               >
                 {allVisibleSelected ? "Desmarcar visíveis" : "Selecionar visíveis"}
               </button>
-              <button type="button" className="btn-ghost min-h-[44px] px-3 text-sm" disabled={!selected.size || bulkSaving} onClick={() => setSelected(new Set())}>Limpar</button>
-              <button type="button" className="btn min-h-[44px] flex-1 px-4 text-sm sm:flex-none" disabled={!selected.size || bulkSaving} onClick={() => void saveSelected()}>
+              <button type="button" className="btn-ghost min-h-[44px] whitespace-nowrap px-3 text-[13px] sm:text-sm" disabled={!selected.size || bulkSaving} onClick={() => setSelected(new Set())}>Limpar</button>
+              <button type="button" className="btn min-h-[44px] min-w-[170px] flex-1 whitespace-nowrap px-4 text-[13px] sm:flex-none sm:text-sm" disabled={!selected.size || bulkSaving} onClick={() => void saveSelected()}>
                 {bulkSaving ? "Salvando…" : `Salvar selecionados (${selected.size})`}
               </button>
             </div>
@@ -784,18 +740,19 @@ export default function Hunter() {
         {rows.length === 0 && results.length === 0 && <EmptyState title="Nenhuma empresa encontrada" description={`Nenhuma empresa de ${searchContext?.niche ?? niche} foi encontrada num raio de ${searchContext?.radius ?? radius} de ${place}. Tente um raio maior, outra cidade ou outro nicho.`} action={<button type="button" className="btn-ghost min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />}
         {rows.length === 0 && results.length > 0 && <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros para ver a busca inteira." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />}
 
-        <section className="grid gap-5 sm:gap-6 lg:grid-cols-2" aria-label="Resultados da busca">
+        <section className="grid gap-4 sm:gap-6 lg:grid-cols-2" aria-label="Resultados da busca">
           {visibleRows.map(({ r, s }, i) => (
             <article
               key={r.id}
-              className={`card relative overflow-hidden p-5 animate-rise hover-lift sm:p-6 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
+              className={`card relative overflow-hidden p-4 animate-rise hover-lift sm:p-6 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
               style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
             >
               <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />
               <div className="flex items-start gap-3 sm:gap-4">
                 {selectMode && (
-                  <label className="grid min-h-[44px] min-w-[34px] cursor-pointer place-items-center" aria-label={`Selecionar ${r.name}`}>
-                    <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-cyan-400" />
+                  <label className="group -ml-1 grid min-h-[44px] min-w-[36px] cursor-pointer place-items-center" aria-label={`Selecionar ${r.name}`}>
+                    <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="peer sr-only" />
+                    <CheckSquare checked={selected.has(r.id)} />
                   </label>
                 )}
                 <ScoreRing score={s.score} size={68} />
@@ -817,7 +774,7 @@ export default function Hunter() {
         {rows.length > visibleCount && (
           <div className="flex flex-col items-center gap-2 pt-1">
             <p className="hint">Mostrando {visibleCount} de {rows.length} empresas com os filtros atuais</p>
-            <button type="button" className="btn-ghost min-h-[48px] px-5" onClick={() => setVisibleCount(v => v + PAGE_SIZE)}>Ver mais empresas ({rows.length - visibleCount} restantes)</button>
+            <button type="button" className="btn-ghost min-h-[48px] w-full whitespace-nowrap px-5 transition active:scale-[.98] sm:w-auto" onClick={() => setVisibleCount(v => v + PAGE_SIZE)}>Ver mais empresas ({rows.length - visibleCount} restantes)</button>
           </div>
         )}
       </>)}
