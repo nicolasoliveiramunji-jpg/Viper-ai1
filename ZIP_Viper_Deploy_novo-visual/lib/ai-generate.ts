@@ -92,7 +92,7 @@ const AI_BACKUP_MIN_BUDGET_MS = 25_000;
  * Reserva do OpenRouter quando ligado: Gemini não consome os
  * últimos 35 s do orçamento de 180 s.
  */
-const AI_BACKUP_RESERVE_MS = 35_000;
+const AI_BACKUP_RESERVE_MS = 30_000;
 
 /**
  * Parâmetros por modelo.
@@ -121,9 +121,9 @@ const AI_MODEL_SETTINGS: Record<
   string,
   { timeoutMs: number; maxOutputTokens: number; thinkingLevel: "MINIMAL" | "LOW" }
 > = {
-  "gemini-3.5-flash-lite": { timeoutMs: 40_000, maxOutputTokens: 8_192, thinkingLevel: "MINIMAL" },
-  "gemini-3.8-flash": { timeoutMs: 40_000, maxOutputTokens: 10_240, thinkingLevel: "LOW" },
-  "gemini-4-hydrogen": { timeoutMs: 50_000, maxOutputTokens: 12_288, thinkingLevel: "LOW" },
+  "gemini-3.5-flash-lite": { timeoutMs: 30_000, maxOutputTokens: 6_144, thinkingLevel: "MINIMAL" },
+  "gemini-3.8-flash": { timeoutMs: 32_000, maxOutputTokens: 8_192, thinkingLevel: "LOW" },
+  "gemini-4-hydrogen": { timeoutMs: 42_000, maxOutputTokens: 10_240, thinkingLevel: "LOW" },
 };
 const AI_TEMPERATURE = 0.8;
 const AI_TOP_P = 0.9;
@@ -132,7 +132,7 @@ export const AI_GENERATE_TIMEOUT_MS = AI_MODEL_SETTINGS[AI_MODEL].timeoutMs;
  * Orçamento TOTAL da geração: 180 s (rota maxDuration=300/Fluid).
  * É teto de resiliência, não tempo esperado.
  */
-export const AI_GENERATE_TOTAL_BUDGET_MS = 180_000;
+export const AI_GENERATE_TOTAL_BUDGET_MS = 135_000;
 /**
  * Fatia de cada modelo Gemini conforme AI_MODEL_SETTINGS.
  */
@@ -154,7 +154,7 @@ const AI_MIN_ATTEMPT_MS = 12_000;
  * quando ainda cabe uma tentativa útil além das reservas.
  */
 const AI_503_RETRY_MIN_BUDGET_MS = 12_000;
-const AI_503_RETRY_PAUSE_MS = 900;
+const AI_503_RETRY_PAUSE_MS = 500;
 const AI_PROVIDER_MAX_RETRIES = 2;
 /**
  * Varreduras da cadeia: se todos os modelos falham RÁPIDO (503 em
@@ -163,7 +163,7 @@ const AI_PROVIDER_MAX_RETRIES = 2;
  * ultracompacto (prompt menor = resposta mais rápida). Cadeia cheia:
  * até 3 varreduras; caminho barato (1 modelo): até 2.
  */
-const AI_CHAIN_MAX_SWEEPS = 3;
+const AI_CHAIN_MAX_SWEEPS = 2;
 const AI_CHAIN_SWEEP_PAUSE_MS = 2_000;
 export const MAX_GENERATED_HTML_BYTES = 1_000_000;
 
@@ -682,7 +682,7 @@ export function buildAiPrompt(inputRaw: AiGenerateInput, mode: AiPromptMode = "s
   const tabs = SITE_STRINGS[siteLang].tabs;
   const bs = BOOKING_SHOP_STRINGS[siteLang];
   const whatsappDigits = normalizeWhatsappDigits(input);
-  const services = (input.services ?? []).map((s) => s.trim()).filter(Boolean).slice(0, ultra ? 5 : 6);
+  const services = (input.services ?? []).map((s) => s.trim()).filter(Boolean).slice(0, 5);
   const photos = (input.photos ?? [])
     .filter((ph) => /^https:\/\/[a-z0-9-]+\.supabase\.co\/storage\/v1\/object\/public\/sites\//.test(ph.url))
     .slice(0, 12);
@@ -701,8 +701,8 @@ export function buildAiPrompt(inputRaw: AiGenerateInput, mode: AiPromptMode = "s
     .slice(0, MAX_SHOP_PRODUCTS);
   const shopOn = products.length > 0;
   const extras = (booking ? 1 : 0) + (shopOn ? 1 : 0);
-  const maxKb = (ultra ? 13 : 18) + extras * 3;
-  const minKb = (ultra ? 9.5 : 12) + extras * 2;
+  const maxKb = (ultra ? 12 : 15) + extras * 3;
+  const minKb = (ultra ? 9 : 10.5) + extras * 2;
   const serviceText = services.length
     ? services.map((s) => `- ${s.slice(0, 110)}`).join("\n")
     : `- crie ${ultra ? 4 : 5} serviços específicos deste nicho (nome concreto, sem preço inventado)`;
@@ -730,7 +730,7 @@ DADOS EXATOS: nome=${name}; nicho=${niche}; local=${location}; país=${country |
 Serviços:\n${serviceText}${input.headline ? `\nTítulo sugerido: ${input.headline.slice(0, 180)}` : ""}${input.about ? `\nSobre: ${input.about.slice(0, 320)}` : ""}${owner ? `\n${owner}` : ""}
 FOTOS (use todas, exatamente nestes lugares; alt curto, object-fit:cover, object-position do focus ou center 30% no hero):\n${photoText}${hasPlaces && heroIdx < 0 ? "\nSem capa marcada: nenhuma foto no hero." : ""}
 ${bookingText}${shopText}
-TAMANHO: HTML ${minKb}–${maxKb} KB; CSS minificado/reutilizável ${ultra ? "4,2–5" : "4,5–6"} KB. Textos curtos: hero ≤18 palavras, serviço ≤${ultra ? 12 : 16}, sobre ≤${ultra ? 42 : 58}, depoimento ≤24, FAQ resposta ≤20. No máximo ${ultra ? 5 : 6} serviços, ${ultra ? 2 : 3} depoimentos, ${ultra ? 3 : 4} FAQ. Não repita regras/componentes. Termine todas as tags.
+TAMANHO: HTML ${minKb}–${maxKb} KB; CSS minificado/reutilizável ${ultra ? "4,2–4,8" : "4,3–5,2"} KB. Textos curtos: hero ≤18 palavras, serviço ≤${ultra ? 12 : 16}, sobre ≤${ultra ? 42 : 58}, depoimento ≤24, FAQ resposta ≤20. No máximo 5 serviços, 2 depoimentos, 3 FAQ. Não repita regras/componentes. Termine todas as tags.
 SEGURANÇA: um único <style> no head; proibido script, iframe, atributo on*, javascript:, meta refresh, link/fonte/imagem externa. URLs só wa.me exato e fotos fornecidas. Sem lorem/placeholder/frase genérica, sem preço/prova social inventados.
 ABAS CSS: após body, radios name="viper-tab" ids tab-inicio, tab-servicos${booking ? ", tab-agendar" : ""}${shopOn ? ", tab-loja" : ""}, tab-sobre, tab-avaliacoes, tab-faq, tab-horarios, tab-contato (inicio checked); header sticky; nav.tabbar sticky com labels for correspondentes; main com section.panel.panel-inicio#inicio, panel-servicos#servicos${booking ? ", panel-agendar#agendar" : ""}${shopOn ? ", panel-loja#loja" : ""}, panel-sobre#sobre, panel-avaliacoes#avaliacoes, panel-faq#faq, panel-horarios#horarios, panel-contato#contato. CSS .panel{display:none}; #tab-X:checked~main .panel-X{display:block}; label ativo accent. Footer/CTA móvel fora dos painéis.
 CONTEÚDO: Início=hero editorial assimétrico, eyebrow nicho·cidade, h1 caixa mista com <em> itálico, lead, CTA principal${whatsappDigits ? " WhatsApp" : " Contato"}, CTA Serviços (label), destaque curto e galeria só se houver foto de galeria. Serviços=linhas/cards numerados com descrição concreta${whatsappDigits ? " e CTA wa.me" : ""}. Sobre=split + diferenciais específicos. Avaliações=cards article.card com ★★★★★ e detalhe concreto. FAQ=details/summary. Horários=tabela simples típica, sem fingir disponibilidade. Contato=faixa gradiente, cidade${whatsappDigits ? ", número e botão grande wa.me" : ""}. Footer reveal com nome exato, navegação por labels e cidade. Barra CTA fixa mobile.
@@ -1295,11 +1295,11 @@ function collectGeneratedHtmlIssues(
   // e o defeito volta no retry com o nome exato do que faltou.
   if (!/position\s*:\s*(?:sticky|fixed)/i.test(cssCore)) issues.push("faltou position sticky/fixed (header, tabbar e barra CTA)");
   if (!/@media\b/i.test(cssCore)) issues.push("faltou @media (responsivo max-width:768px)");
-  if (!/clamp\s*\(/i.test(cssCore)) issues.push("faltou clamp() na tipografia/espaçamento fluido");
+  if (!/clamp\s*\(/i.test(cssCore)) animationIssues.push("faltou clamp() na tipografia/espaçamento fluido");
   const gradients = cssCore.match(/(?:linear|radial|conic)-gradient\s*\(/gi) ?? [];
-  if (gradients.length < 2) issues.push("poucos gradientes (pelo menos 2: hero e faixa CTA/destaque)");
-  if (!/box-shadow\s*:/i.test(cssCore)) issues.push("faltou box-shadow (profundidade dos cards/botões)");
-  if (!/border-radius\s*:/i.test(cssCore)) issues.push("faltou border-radius coerente com o nicho");
+  if (gradients.length < 2) animationIssues.push("poucos gradientes (pelo menos 2: hero e faixa CTA/destaque)");
+  if (!/box-shadow\s*:/i.test(cssCore)) animationIssues.push("faltou box-shadow (profundidade dos cards/botões)");
+  if (!/border-radius\s*:/i.test(cssCore)) animationIssues.push("faltou border-radius coerente com o nicho");
   if (!/transition\s*:/i.test(css)) animationIssues.push("faltou transition (hover suave de cards/botões)");
   if (!/@keyframes\b/i.test(css) && !/animation\s*:/i.test(css)) animationIssues.push("faltou animação CSS (@keyframes de entrada/marquee)");
   // Sistema MUITO animado (nível Lovable, só CSS): cada riqueza do
@@ -2275,7 +2275,7 @@ export async function generateSiteHtml(
     } else {
       const plan = OPENROUTER_BACKUP_MODELS.map((model, i) => ({
         model,
-        capMs: i === 0 ? 40_000 : 45_000,
+        capMs: i === 0 ? 32_000 : 36_000,
       }));
       for (let planIndex = 0; planIndex < plan.length; planIndex++) {
         const { model, capMs } = plan[planIndex];

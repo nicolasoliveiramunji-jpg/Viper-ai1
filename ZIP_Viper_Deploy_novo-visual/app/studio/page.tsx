@@ -129,6 +129,13 @@ export default function Studio() {
   // hora, com aviso claro de que NÃO foi a IA. Ninguém fica preso.
   const [aiNotice, setAiNotice] = useState<string | null>(null);
   const [aiRetrying, setAiRetrying] = useState(false);
+  const [aiElapsed, setAiElapsed] = useState(0);
+  useEffect(() => {
+    if (!aiGenerating) { setAiElapsed(0); return; }
+    const t0 = Date.now();
+    const id = setInterval(() => setAiElapsed(Math.floor((Date.now() - t0) / 1000)), 1000);
+    return () => clearInterval(id);
+  }, [aiGenerating]);
   const [trialPaywall, setTrialPaywall] = useState(false);
   const [aiStale, setAiStale] = useState(false);
   const [markWarning, setMarkWarning] = useState<string | null>(null);
@@ -403,7 +410,7 @@ export default function Studio() {
         } catch {
           if (attempt === 0 && Date.now() - startedAt < 45_000) {
             setAiRetrying(true);
-            await new Promise(r => setTimeout(r, 4_000));
+            await new Promise(r => setTimeout(r, 1_500));
             continue;
           }
           fallbackToTemplate("Não consegui falar com o servidor agora.");
@@ -415,7 +422,7 @@ export default function Studio() {
           if (data?.code === TRIAL_EXHAUSTED_CODE) { setTrialPaywall(true); notifyTrialChanged(); }
           if (data?.code === "provider-busy" && attempt === 0 && Date.now() - startedAt < 45_000) {
             setAiRetrying(true);
-            await new Promise(r => setTimeout(r, 4_000));
+            await new Promise(r => setTimeout(r, 1_500));
             continue;
           }
           const msg = typeof data?.error === "string" && data.error ? data.error : "Não foi possível gerar o site com IA agora.";
@@ -728,10 +735,10 @@ export default function Studio() {
             <label>WhatsApp<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} placeholder="(85) 99999-9999" /></label>
           </div>
             <button type="button" className="btn btn-shine anim-glow w-full !py-4 text-base" onClick={() => generateWithAi()} disabled={aiGenerating || !ready}>
-              {aiGenerating ? "✨ Gerando o site com IA…" : "✨ Gerar site com IA"}
+              {aiGenerating ? `✨ Gerando o site com IA… ${aiElapsed}s` : "✨ Gerar site com IA"}
             </button>
             {!ready && <p className="hint text-center">Preencha o nome da empresa acima para gerar o site com IA.</p>}
-            {aiGenerating && <p className="hint text-center">{aiRetrying ? "A IA está ocupada — tentando de novo automaticamente…" : "A IA está criando o site com abas… pode levar até uns 3 minutos no pior caso (geralmente bem menos). Não feche esta tela."}</p>}
+            {aiGenerating && <p className="hint text-center">{aiRetrying ? "A IA está ocupada — tentando de novo automaticamente…" : aiElapsed < 20 ? "A IA está criando o site com abas… geralmente leva menos de 1 minuto. Não feche esta tela." : aiElapsed < 60 ? "Quase lá — a IA está montando as abas e o visual…" : "Demorando mais que o normal — a IA pode estar ocupada; se falhar, monto um modelo pronto na hora."}</p>}
             {aiNotice && !aiGenerating && <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-100 leading-snug space-y-2" role="status">
               <p>⚠️ {aiNotice}</p>
               <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => generateWithAi()} disabled={!ready}>✨ Tentar gerar com IA de novo</button>
