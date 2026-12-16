@@ -33,6 +33,7 @@ type SortKey = "score" | "recent" | "name" | "followup" | "rating";
 type Density = "cards" | "compact";
 type SiteFilter = "" | "com" | "sem";
 type WhatsappFilter = "" | "com" | "sem";
+type ContactFilter = "" | "phone" | "instagram" | "none";
 type VerifyState = {
   status: "idle" | "loading" | "done" | "error";
   whatsappButton?: boolean;
@@ -168,6 +169,7 @@ export default function Leads() {
   const [siteFilter, setSiteFilter] = useState<SiteFilter>("");
   const [whatsappFilter, setWhatsappFilter] = useState<WhatsappFilter>("");
   const [followUpOnly, setFollowUpOnly] = useState(false);
+  const [contactFilter, setContactFilter] = useState<ContactFilter>("");
   const [sort, setSort] = useState<SortKey>("score");
   const [density, setDensity] = useState<Density>(() => {
     try { return localStorage.getItem("aurora_leads_density") === "compact" ? "compact" : "cards"; } catch { return "cards"; }
@@ -223,6 +225,9 @@ export default function Leads() {
     followUps: leads.filter((lead) => followUpInfo(lead)?.due).length,
     semSite: leads.filter((lead) => !hasAnySite(lead, publishedByLead.get(lead.id)?.[0]?.url)).length,
     comWhatsapp: leads.filter((lead) => Boolean(leadWa(lead))).length,
+    comTelefone: leads.filter((lead) => Boolean(lead.phone?.trim() || lead.whatsapp?.trim())).length,
+    comInstagram: leads.filter((lead) => Boolean(lead.instagram?.trim())).length,
+    semContato: leads.filter((lead) => !lead.phone?.trim() && !lead.whatsapp?.trim() && !lead.instagram?.trim()).length,
     clientes: leads.filter((lead) => lead.stage === "Cliente conquistado").length,
   }), [leads, publishedByLead]);
 
@@ -231,6 +236,8 @@ export default function Leads() {
     const filtered = leads.filter((lead) => {
       const publishedUrl = publishedByLead.get(lead.id)?.[0]?.url;
       const hasWhatsapp = Boolean(leadWa(lead));
+      const hasPhoneLead = Boolean(lead.phone?.trim() || lead.whatsapp?.trim());
+      const hasIg = Boolean(lead.instagram?.trim());
       const searchable = normalize([
         lead.name, lead.niche, lead.city, lead.state, lead.country,
         lead.phone, lead.whatsapp, lead.instagram, lead.website, lead.stage,
@@ -243,6 +250,7 @@ export default function Leads() {
         && (!siteFilter || (siteFilter === "com" ? hasAnySite(lead, publishedUrl) : !hasAnySite(lead, publishedUrl)))
         && (!whatsappFilter || (whatsappFilter === "com" ? hasWhatsapp : !hasWhatsapp))
         && (!followUpOnly || Boolean(followUpInfo(lead)?.due))
+        && (!contactFilter || (contactFilter === "phone" ? hasPhoneLead : contactFilter === "instagram" ? hasIg : !hasPhoneLead && !hasIg))
         && (!query || searchable.includes(query));
     });
 
@@ -262,9 +270,9 @@ export default function Leads() {
         || String(b.createdAt ?? "").localeCompare(String(a.createdAt ?? ""))
         || a.name.localeCompare(b.name, "pt-BR");
     });
-  }, [leads, publishedByLead, q, stageFilter, scoreFilter, nicheFilter, cityFilter, siteFilter, whatsappFilter, followUpOnly, sort]);
+  }, [leads, publishedByLead, q, stageFilter, scoreFilter, nicheFilter, cityFilter, siteFilter, whatsappFilter, followUpOnly, contactFilter, sort]);
 
-  const activeFilterCount = [stageFilter, scoreFilter, nicheFilter, cityFilter, siteFilter, whatsappFilter]
+  const activeFilterCount = [stageFilter, scoreFilter, nicheFilter, cityFilter, siteFilter, whatsappFilter, contactFilter]
     .filter(Boolean).length + (followUpOnly ? 1 : 0);
   const filtersActive = Boolean(q.trim()) || activeFilterCount > 0;
   const visibleChecked = rows.filter((lead) => checked.has(lead.id)).length;
@@ -279,6 +287,7 @@ export default function Leads() {
     setSiteFilter("");
     setWhatsappFilter("");
     setFollowUpOnly(false);
+    setContactFilter("");
   }
 
   function patchLead(id: string, patch: Partial<LeadRec>) {
@@ -678,8 +687,8 @@ export default function Leads() {
       ) : (
         <>
           <div>
-            <h2 className="section-title">📊 Resumo da base</h2>
-            <p className="hint mt-0.5">Toca num número pra filtrar a lista na hora.</p>
+            <h2 className="section-title">1 · Resumo da base</h2>
+            <p className="hint mt-0.5">Toca num número pra filtrar a lista na hora. Contato: {counts.comTelefone} com telefone · {counts.comInstagram} com Instagram · {counts.semContato} sem contato.</p>
           </div>
           <section aria-label="Resumo dos leads" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
             {stats.map((stat, index) => (
@@ -703,11 +712,12 @@ export default function Leads() {
             ))}
           </section>
 
-          <section className="card p-3.5 sm:p-4 fade-up" aria-label="Funil por etapa">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="section-title">🪜 Funil por etapa</h2>
-              {stageFilter && <button type="button" onClick={() => setStageFilter("")} className="text-xs font-bold text-cyan-300 min-h-[36px] px-2">Ver todas ✕</button>}
-            </div>
+          <details className="card p-3.5 sm:p-4 fade-up" aria-label="Funil por etapa">
+            <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
+              <span className="section-title">🪜 Funil por etapa{stageFilter ? ` · ${stageFilter}` : ""}</span>
+              <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
+            </summary>
+            {stageFilter && <button type="button" onClick={() => setStageFilter("")} className="mt-1 text-xs font-bold text-cyan-300 min-h-[36px] px-2">Ver todas as etapas ✕</button>}
             <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {stageCounts.map(({ stage, color, count }) => (
                 <button key={stage} type="button" aria-pressed={stageFilter === stage}
@@ -720,11 +730,11 @@ export default function Leads() {
                 </button>
               ))}
             </div>
-          </section>
+          </details>
 
           <div>
-            <h2 className="section-title">🔎 Buscar e filtrar</h2>
-            <p className="hint mt-0.5">Acha rápido por nome, cidade, nicho, score ou etapa.</p>
+            <h2 className="section-title">2 · Buscar e filtrar</h2>
+            <p className="hint mt-0.5">Busca pelo nome ou toca num filtro de contato. O resto fica em Filtros avançados.</p>
           </div>
           <section className="card card-premium p-3.5 sm:p-5 fade-up" aria-label="Busca e filtros">
             <div className="flex flex-col gap-2.5 sm:flex-row">
@@ -762,9 +772,9 @@ export default function Leads() {
                   type="button"
                   onClick={() => setFiltersOpen((value) => !value)}
                   aria-expanded={filtersOpen}
-                  className="btn-ghost min-h-[48px] shrink-0 rounded-xl px-3.5 text-sm md:hidden"
+                  className="btn-ghost min-h-[48px] shrink-0 rounded-xl px-3.5 text-sm"
                 >
-                  Filtros{activeFilterCount ? ` (${activeFilterCount})` : ""} {filtersOpen ? "▴" : "▾"}
+                  ⚙️ Filtros avançados{activeFilterCount ? ` (${activeFilterCount})` : ""} {filtersOpen ? "▴" : "▾"}
                 </button>
               </div>
             </div>
@@ -788,7 +798,20 @@ export default function Leads() {
               )}
             </div>
 
-            <div className={`${filtersOpen ? "grid" : "hidden"} mt-3 grid-cols-2 gap-2.5 border-t border-white/[0.07] pt-3.5 md:grid md:grid-cols-3 xl:grid-cols-6`}>
+            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filtrar por contato">
+              {([
+                ["", `Todos (${counts.total})`],
+                ["phone", `☎ Com telefone (${counts.comTelefone})`],
+                ["instagram", `📷 Com Instagram (${counts.comInstagram})`],
+                ["none", `Sem contato (${counts.semContato})`],
+              ] as [ContactFilter, string][]).map(([value, label]) => (
+                <button key={value || "all"} type="button" className="chip min-h-[48px] flex-1 justify-center whitespace-nowrap px-3.5 font-bold sm:flex-none" aria-pressed={contactFilter === value} onClick={() => setContactFilter(value)}>
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div className={`${filtersOpen ? "grid" : "hidden"} mt-3 grid-cols-2 gap-2.5 border-t border-white/[0.07] pt-3.5 md:grid-cols-3 xl:grid-cols-6`}>
               <label>
                 <span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-500">Nicho</span>
                 <select value={nicheFilter} onChange={(e) => setNicheFilter(e.target.value)} className="mt-0 min-h-[46px] cursor-pointer">
@@ -837,7 +860,7 @@ export default function Leads() {
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-sm text-zinc-400 tabular-nums"><span className="font-bold text-white">🎯 Leads</span> · 
+            <p className="text-sm text-zinc-400 tabular-nums"><span className="font-bold text-white">3 · Leads</span> · 
               <b className="text-white">{rows.length}</b> de {leads.length} leads
               {filtersActive ? " · filtros ativos" : ""}
             </p>
@@ -988,6 +1011,17 @@ export default function Leads() {
                           <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300/80">Telefone / WhatsApp</span>
                           <span className="mt-1 block break-all text-[17px] font-extrabold tracking-wide text-white">{contact ? `☎ ${contact}` : "Sem telefone cadastrado"}</span>
                         </div>
+                        {lead.instagram && (
+                          <div className="mt-2.5 rounded-2xl border border-pink-400/25 bg-pink-500/[0.07] px-4 py-3">
+                            <span className="block text-[11px] font-bold uppercase tracking-wider text-pink-300/80">Instagram</span>
+                            {instagramUrl(lead.instagram)
+                              ? <a className="mt-1 block break-all text-[15px] font-extrabold text-pink-100 underline-offset-2 hover:underline" href={instagramUrl(lead.instagram)} target="_blank" rel="noopener noreferrer">📷 {lead.instagram} ↗</a>
+                              : <span className="mt-1 block break-all text-[15px] font-extrabold text-pink-100">📷 {lead.instagram}</span>}
+                          </div>
+                        )}
+                        {!contact && !lead.instagram && (
+                          <p className="mt-2.5 rounded-xl border border-amber-400/25 bg-amber-500/[0.07] px-3 py-2 text-[13px] font-semibold text-amber-200">Sem contato cadastrado — sem telefone nem Instagram.</p>
+                        )}
                         <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[13px] text-zinc-400">
                           {typeof lead.rating === "number" && (
                             <span className="text-amber-300">★ {lead.rating.toFixed(1)}{lead.reviews ? ` (${lead.reviews})` : ""}</span>
@@ -1021,7 +1055,7 @@ export default function Leads() {
                           href={`https://wa.me/${wa}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="contact-btn contact-wpp min-h-[50px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-extrabold"
+                          className="contact-btn contact-wpp min-h-[52px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-extrabold"
                         >
                           💬 Abrir WhatsApp
                         </a>
@@ -1029,9 +1063,19 @@ export default function Leads() {
                       {lead.phone && (
                         <a
                           href={`tel:+${waDigits(lead.phone)}`}
-                          className="contact-btn contact-tel min-h-[50px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-bold"
+                          className="contact-btn contact-tel min-h-[52px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-bold"
                         >
                           Ligar
+                        </a>
+                      )}
+                      {instagramUrl(lead.instagram) && (
+                        <a
+                          href={instagramUrl(lead.instagram)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex min-h-[52px] flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-pink-400/50 bg-pink-500/10 px-3 text-[15px] font-extrabold text-pink-200 transition hover:bg-pink-500/20 active:scale-[.98]"
+                        >
+                          📷 Instagram
                         </a>
                       )}
                       {contact && (
@@ -1109,9 +1153,9 @@ export default function Leads() {
                     href={`https://wa.me/${leadWa(selected)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="contact-btn contact-wpp min-h-[48px] justify-center text-center text-sm"
+                    className="contact-btn contact-wpp min-h-[52px] justify-center text-center text-[15px] font-extrabold"
                   >
-                    WhatsApp
+                    💬 Abrir WhatsApp
                   </a>
                 )}
                 {selected.phone && (
@@ -1138,8 +1182,8 @@ export default function Leads() {
                   </a>
                 )}
                 {instagramUrl(selected.instagram) && (
-                  <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="btn-ghost inline-flex min-h-[48px] items-center justify-center text-center text-sm">
-                    Abrir Instagram ↗
+                  <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[52px] items-center justify-center rounded-xl border border-pink-400/50 bg-pink-500/10 text-center text-[15px] font-extrabold text-pink-200 transition hover:bg-pink-500/20 active:scale-[.98]">
+                    📷 Abrir Instagram ↗
                   </a>
                 )}
                 <Link href="/crm" className="btn-ghost inline-flex min-h-[48px] items-center justify-center text-center text-sm">
@@ -1172,9 +1216,12 @@ export default function Leads() {
 
             <div className="divider my-0" aria-hidden="true" />
 
-            <section>
-              <h3 className="section-title mb-3">Por que esse score?</h3>
-              <ul className="space-y-1">
+            <details className="rounded-2xl border border-white/[0.08] bg-black/25 px-4 py-2">
+              <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                <span className="section-title">Por que esse score?</span>
+                <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
+              </summary>
+              <ul className="space-y-1 pb-3">
                 {detail.hasStoredReasons && (
                   <li className="list-row items-start gap-2.5 px-2.5 py-2 text-sm leading-relaxed text-zinc-300">
                     <span className="shrink-0 text-zinc-500">•</span>
@@ -1194,13 +1241,14 @@ export default function Leads() {
                   <b className="mono text-base text-[#22d3ee]">{detail.score}</b>
                 </li>
               </ul>
-            </section>
+            </details>
 
-            <div className="divider my-0" aria-hidden="true" />
-
-            <section>
-              <h3 className="section-title mb-3">Dados e verificação</h3>
-              <div className="grid gap-2.5 text-sm sm:grid-cols-2">
+            <details className="rounded-2xl border border-white/[0.08] bg-black/25 px-4 py-2">
+              <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+                <span className="section-title">Dados e verificação</span>
+                <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
+              </summary>
+              <div className="grid gap-2.5 pb-4 text-sm sm:grid-cols-2">
                 {sameNumber ? (
                   <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-3.5 transition-colors hover:border-cyan-400/30">
                     <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">WhatsApp / Telefone</div>
@@ -1278,7 +1326,7 @@ export default function Leads() {
                 )}
                 {verify.status === "error" && <p className="mt-2.5 text-sm text-red-300">{verify.error}</p>}
               </div>
-            </section>
+            </details>
 
             <div className="divider my-0" aria-hidden="true" />
 

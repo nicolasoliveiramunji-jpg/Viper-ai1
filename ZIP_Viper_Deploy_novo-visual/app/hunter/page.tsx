@@ -35,11 +35,20 @@ const POPULAR_NICHES = ["Barbearia", "Restaurante", "Dentista", "Mecânica", "Ac
 type SiteFilter = "all" | "no" | "yes";
 type PhoneFilter = "all" | "yes" | "no";
 type RatingFilter = "all" | "yes" | "no";
+type ContactFilter = "all" | "phone" | "instagram" | "none";
 type SortKey = "score" | "name" | "phone";
 type SearchContext = { niche: string; city: string; state: string; country: string; radius: string };
 const SORTS = [["score", "Maior Lead Score"], ["phone", "Com telefone primeiro"], ["name", "Nome (A–Z)"]] as const;
 
 const hasPhone = (r: Lead) => Boolean(r.phone?.trim() || r.whatsapp?.trim());
+const hasInstagram = (r: Lead) => Boolean(r.instagram?.trim());
+const instagramUrl = (raw?: string) => {
+  const v = raw?.trim();
+  if (!v || /\s/.test(v)) return "";
+  if (/^https?:\/\//i.test(v)) return v;
+  const handle = v.replace(/^@/, "").replace(/^instagram\.com\//i, "").replace(/\/$/, "");
+  return handle ? `https://instagram.com/${handle}` : "";
+};
 const hasRating = (r: Lead) => typeof r.rating === "number" || (typeof r.reviews === "number" && r.reviews > 0);
 const validWhatsapp = (r: Lead) => {
   if (isBrazilianMobile(r.whatsapp)) return waDigits(r.whatsapp);
@@ -81,6 +90,7 @@ export default function Hunter() {
   const [phoneFilter, setPhoneFilter] = useState<PhoneFilter>("all");
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>("all");
   const [whatsappOnly, setWhatsappOnly] = useState(false);
+  const [contactFilter, setContactFilter] = useState<ContactFilter>("all");
   const [minScore, setMinScore] = useState(0);
   const [sort, setSort] = useState<SortKey>("score");
   const [saved, setSaved] = useState<string[]>([]);
@@ -258,6 +268,7 @@ export default function Hunter() {
         setPhoneFilter(d.filters.phoneFilter ?? "all");
         setRatingFilter(d.filters.ratingFilter ?? "all");
         setWhatsappOnly(!!d.filters.whatsappOnly);
+        if (["all","phone","instagram","none"].includes(d.filters.contactFilter)) setContactFilter(d.filters.contactFilter);
         setMinScore(Number(d.filters.minScore) || 0);
         if (d.filters.sort) setSort(d.filters.sort);
       }
@@ -269,10 +280,10 @@ export default function Hunter() {
     try {
       window.sessionStorage.setItem("aurora-hunter-results", JSON.stringify({
         results, searchContext, source, sourceStatuses, saved,
-        filters: { siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort },
+        filters: { siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort },
       }));
     } catch { /* storage cheio: segue sem guardar */ }
-  }, [results, searched, searchContext, source, sourceStatuses, saved, siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort]);
+  }, [results, searched, searchContext, source, sourceStatuses, saved, siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort]);
   // Buscas salvas: uma só fonte (recordSearch/listSearches em
   // lib/data.ts, chave viper_searches) — sem espelho local separado.
   useEffect(() => {
@@ -316,7 +327,7 @@ export default function Hunter() {
   }
   function clearResultFilters() {
     setSiteFilter("all"); setPhoneFilter("all"); setRatingFilter("all");
-    setWhatsappOnly(false); setMinScore(0); setSort("score"); setVisibleCount(PAGE_SIZE);
+    setWhatsappOnly(false); setContactFilter("all"); setMinScore(0); setSort("score"); setVisibleCount(PAGE_SIZE);
   }
 
   async function save(r: Lead, s: { score: number; reasons: string[] }, quiet = false): Promise<"created" | "exists" | "error"> {
@@ -410,6 +421,9 @@ export default function Hunter() {
     withRating: scored.filter(({ r }) => hasRating(r)).length,
     noRating: scored.filter(({ r }) => !hasRating(r)).length,
     withWhatsapp: scored.filter(({ r }) => Boolean(validWhatsapp(r))).length,
+    withInstagram: scored.filter(({ r }) => hasInstagram(r)).length,
+    contactable: scored.filter(({ r }) => hasPhone(r) || hasInstagram(r)).length,
+    noContact: scored.filter(({ r }) => !hasPhone(r) && !hasInstagram(r)).length,
     excellent: scored.filter(({ s }) => s.score >= 80).length,
     average: scored.length ? Math.round(scored.reduce((sum, x) => sum + x.s.score, 0) / scored.length) : 0,
   }), [scored]);
@@ -417,34 +431,38 @@ export default function Hunter() {
     (siteFilter === "all" || (siteFilter === "no" ? !r.hasSite : r.hasSite)) &&
     (phoneFilter === "all" || (phoneFilter === "yes" ? hasPhone(r) : !hasPhone(r))) &&
     (ratingFilter === "all" || (ratingFilter === "yes" ? hasRating(r) : !hasRating(r))) &&
-    (!whatsappOnly || Boolean(validWhatsapp(r))) && s.score >= minScore
+    (!whatsappOnly || Boolean(validWhatsapp(r))) &&
+    (contactFilter === "all" || (contactFilter === "phone" ? hasPhone(r) : contactFilter === "instagram" ? hasInstagram(r) : !hasPhone(r) && !hasInstagram(r))) &&
+    s.score >= minScore
   ).sort((a, b) => sort === "name"
     ? a.r.name.localeCompare(b.r.name, "pt-BR")
     : sort === "phone"
       ? Number(hasPhone(b.r)) - Number(hasPhone(a.r)) || b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
       : b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
-  ), [scored, siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort]);
+  ), [scored, siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort]);
   const topRows = useMemo(() => [...scored].sort((a, b) => b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")).slice(0, 3), [scored]);
   const visibleRows = rows.slice(0, visibleCount);
-  const activeFilterCount = [siteFilter !== "all", phoneFilter !== "all", ratingFilter !== "all", whatsappOnly, minScore > 0].filter(Boolean).length;
+  const activeFilterCount = [siteFilter !== "all", phoneFilter !== "all", ratingFilter !== "all", whatsappOnly, contactFilter !== "all", minScore > 0].filter(Boolean).length;
   const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(({ r }) => selected.has(r.id));
 
-  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [siteFilter, phoneFilter, ratingFilter, whatsappOnly, minScore, sort]);
+  useEffect(() => { setVisibleCount(PAGE_SIZE); }, [siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort]);
 
   const locationOf = (r: Lead) => [r.niche, [r.city, r.state].filter(Boolean).join("/"), searchContext?.country && searchContext.country !== "Brasil" ? searchContext.country : ""].filter(Boolean).join(" · ");
 
   function resultActions(r: Lead, s: { score: number; reasons: string[] }, compact = false) {
     const wa = validWhatsapp(r);
+    const ig = instagramUrl(r.instagram);
     const isSaved = saved.includes(r.id);
     const phone = r.phone || r.whatsapp;
-    const base = "min-h-[50px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-bold";
+    const base = "min-h-[52px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-bold";
     return (
       <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
+        {wa && <a className={`contact-btn contact-wpp ${base} font-extrabold`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer">💬 Abrir WhatsApp</a>}
+        {ig && <a className={`inline-flex items-center rounded-xl border border-pink-400/50 bg-pink-500/10 text-pink-200 transition hover:bg-pink-500/20 active:scale-[.98] ${base}`} href={ig} target="_blank" rel="noopener noreferrer">📷 Instagram</a>}
+        {phone && <a className={`contact-btn contact-tel ${base}`} href={`tel:+${waDigits(phone)}`}>☎ Ligar</a>}
         <button type="button" className={`btn ${base}`} onClick={() => setApproachLead(r)}>💬 Abordar com IA</button>
-        {wa && <a className={`contact-btn contact-wpp ${base}`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer">💬 Abrir WhatsApp</a>}
         <button type="button" className={`${isSaved ? "btn-ghost" : "btn"} ${base}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>{isSaved ? "✓ Lead salvo" : saving === r.id ? "Salvando…" : "Salvar lead"}</button>
         <button type="button" className={`btn-ghost ${base}`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>{creatingSite === r.id ? "Abrindo Studio…" : "✦ Criar site"}</button>
-        {!compact && phone && <a className={`contact-btn contact-tel ${base}`} href={`tel:+${waDigits(phone)}`}>Ligar</a>}
         {phone && <button type="button" className={`btn-ghost ${base}`} onClick={() => void copyPhone(r)}>📋 Copiar telefone</button>}
         {!compact && r.website && <a className={`btn-ghost inline-flex items-center ${base}`} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">Ver site atual ↗</a>}
       </div>
@@ -453,30 +471,44 @@ export default function Hunter() {
 
   function resultFacts(r: Lead) {
     const phone = r.whatsapp || r.phone;
+    const ig = instagramUrl(r.instagram);
     return (
       <>
         <div className="mt-3.5 flex flex-wrap gap-2">
           <span className={`badge ${r.hasSite ? "badge-gray" : "badge-green"}`}>{r.hasSite ? "Com site" : "Sem site"}</span>
-          <span className={`badge ${hasPhone(r) ? "badge-gray" : "badge-amber"}`}>{hasPhone(r) ? "Com telefone" : "Sem telefone"}</span>
-          <span className={`badge ${hasRating(r) ? "badge-amber" : "badge-gray"}`}>{hasRating(r) ? "Com avaliação" : "Sem avaliação"}</span>
+          {hasPhone(r)
+            ? <span className="badge badge-green">☎ Com telefone</span>
+            : hasInstagram(r)
+              ? <span className="badge badge-amber">Sem telefone · tem Instagram</span>
+              : <span className="badge badge-amber">Sem contato</span>}
+          {hasInstagram(r) && <span className="badge badge-gray">📷 Com Instagram</span>}
           {validWhatsapp(r) && <span className="badge badge-green">WhatsApp válido</span>}
-          {r.hasWhatsappButton === false && <span className="badge badge-green">Sem botão de WhatsApp</span>}
-          {r.instagram && <span className="badge badge-gray max-w-full break-all whitespace-normal text-left">{r.instagram}</span>}
-          {(r.sources?.length ? r.sources : r.source ? [r.source] : []).map(src => <span key={src} className="badge badge-gray">Fonte: {src}</span>)}
+          {typeof r.rating === "number" && <span className="badge badge-amber">★ {r.rating.toFixed(1)}{typeof r.reviews === "number" && r.reviews > 0 ? ` (${r.reviews})` : ""}</span>}
         </div>
         <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] px-4 py-3">
           <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300/80">Telefone / WhatsApp</span>
           <span className="mt-1 block break-all text-[17px] font-extrabold tracking-wide text-white">{phone ? `☎ ${phone}` : "Telefone não informado"}</span>
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[13px] text-zinc-400">
-          {r.address && <span className="break-all">📍 {r.address}</span>}
-          {r.sourceUrl && <a className="font-semibold text-cyan-300 underline-offset-2 hover:underline" href={r.sourceUrl} target="_blank" rel="noopener noreferrer">Conferir fonte ↗</a>}
-          {typeof r.rating === "number"
-            ? <span className="text-amber-300">★ {r.rating.toFixed(1)}{typeof r.reviews === "number" && r.reviews > 0 ? ` (${r.reviews} avaliações)` : ""}</span>
-            : typeof r.reviews === "number" && r.reviews > 0
+        {r.instagram && (
+          <div className="mt-2.5 rounded-2xl border border-pink-400/25 bg-pink-500/[0.07] px-4 py-3">
+            <span className="block text-[11px] font-bold uppercase tracking-wider text-pink-300/80">Instagram</span>
+            {ig
+              ? <a className="mt-1 block break-all text-[15px] font-extrabold text-pink-100 underline-offset-2 hover:underline" href={ig} target="_blank" rel="noopener noreferrer">📷 {r.instagram} ↗</a>
+              : <span className="mt-1 block break-all text-[15px] font-extrabold text-pink-100">📷 {r.instagram}</span>}
+          </div>
+        )}
+        <details className="mt-3 rounded-xl border border-white/[0.07] bg-black/25 px-3 py-1.5">
+          <summary className="flex min-h-[40px] cursor-pointer list-none select-none items-center text-xs font-semibold text-zinc-400 [&::-webkit-details-marker]:hidden">Mais detalhes (endereço, fonte, avaliação)</summary>
+          <div className="flex flex-wrap gap-x-3 gap-y-1.5 pb-2 text-[13px] text-zinc-400">
+            {r.address && <span className="break-all">📍 {r.address}</span>}
+            {(r.sources?.length ? r.sources : r.source ? [r.source] : []).map(src => <span key={src}>Fonte: {src}</span>)}
+            {r.sourceUrl && <a className="font-semibold text-cyan-300 underline-offset-2 hover:underline" href={r.sourceUrl} target="_blank" rel="noopener noreferrer">Conferir fonte ↗</a>}
+            {r.hasWhatsappButton === false && <span>Sem botão de WhatsApp no site</span>}
+            {typeof r.rating !== "number" && (typeof r.reviews === "number" && r.reviews > 0
               ? <span>{r.reviews} avaliações</span>
-              : <span>Avaliação não informada</span>}
-        </div>
+              : <span>Avaliação não informada</span>)}
+          </div>
+        </details>
       </>
     );
   }
@@ -506,8 +538,8 @@ export default function Hunter() {
           <div className="flex items-start gap-3 mb-4 sm:mb-5">
             <span className="icon-chip shrink-0" aria-hidden="true">⌕</span>
             <div className="min-w-0">
-              <h2 className="section-title">Buscar empresas</h2>
-              <p className="hint mt-0.5">Escolha o nicho e a região — o Hunter ordena quem mais vale o contato.</p>
+              <h2 className="section-title">1 · Buscar</h2>
+              <p className="hint mt-0.5">Escolha o nicho e a região e toque em Buscar empresas. Os resultados aparecem na seção 2, logo abaixo.</p>
             </div>
           </div>
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
@@ -587,19 +619,20 @@ export default function Hunter() {
       </div>
 
       {savedSearches.length > 0 && (
-        <section className="card p-4 sm:p-5 fade-up-1" aria-label="Buscas salvas">
-          <div className="mb-3">
-            <h2 className="section-title">Buscas salvas</h2>
-            <p className="hint mt-0.5">Toque numa busca para rodar de novo com os mesmos filtros.</p>
-          </div>
-          <div className="flex flex-wrap gap-2">
+        <details className="card p-4 sm:p-5 fade-up-1" aria-label="Buscas salvas">
+          <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+            <span className="section-title">Buscas salvas ({savedSearches.length})</span>
+            <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
+          </summary>
+          <p className="hint mt-1">Toque numa busca para rodar de novo com os mesmos filtros.</p>
+          <div className="mt-3 flex flex-wrap gap-2">
             {savedSearches.map(s => (
               <button key={s.id} type="button" className="chip max-sm:px-3.5 max-sm:py-2 max-w-full break-words text-left" disabled={searching} onClick={() => search({ niche: s.niche, city: s.city, state: s.state ?? "", country: s.country })}>
                 {s.niche} · {[s.city || s.state, s.country && s.country !== "Brasil" ? s.country : ""].filter(Boolean).join(", ")}{s.count ? ` (${s.count})` : ""}
               </button>
             ))}
           </div>
-        </section>
+        </details>
       )}
 
       {searching && (
@@ -633,8 +666,8 @@ export default function Hunter() {
         <section className="card card-premium p-4 sm:p-5 fade-up-1" aria-label="Informações e filtros dos resultados">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="eyebrow">Informações da busca</p>
-              <h2 className="section-title mt-1">O que foi encontrado</h2>
+              <p className="eyebrow">2 · Resultados</p>
+              <h2 className="section-title mt-1">Quem dá pra contatar</h2>
               <p className="hint mt-1">
                 {searchContext ? `${searchContext.niche} em ${searchContext.city || searchContext.state}${searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""} · raio de ${searchContext.radius}` : "Resultados da busca atual"}
                 {" · "}Fontes: {source}
@@ -653,10 +686,10 @@ export default function Hunter() {
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6" aria-label="Resumo clicável dos resultados">
             {[
               { label: "Encontradas", value: counts.total, sub: "nesta busca", active: activeFilterCount === 0, action: clearResultFilters },
+              { label: "Com telefone", value: counts.withPhone, sub: "chama no WhatsApp/ligação", active: contactFilter === "phone", action: () => setContactFilter(contactFilter === "phone" ? "all" : "phone") },
+              { label: "Com Instagram", value: counts.withInstagram, sub: "chama na DM", active: contactFilter === "instagram", action: () => setContactFilter(contactFilter === "instagram" ? "all" : "instagram") },
+              { label: "Sem contato", value: counts.noContact, sub: "sem telefone nem Instagram", active: contactFilter === "none", action: () => setContactFilter(contactFilter === "none" ? "all" : "none") },
               { label: "Sem site", value: counts.noSite, sub: "oportunidade direta", active: siteFilter === "no", action: () => setSiteFilter(siteFilter === "no" ? "all" : "no") },
-              { label: "Com telefone", value: counts.withPhone, sub: "prontas para contato", active: phoneFilter === "yes", action: () => setPhoneFilter(phoneFilter === "yes" ? "all" : "yes") },
-              { label: "Com avaliação", value: counts.withRating, sub: "nota conhecida", active: ratingFilter === "yes", action: () => setRatingFilter(ratingFilter === "yes" ? "all" : "yes") },
-              { label: "Com WhatsApp", value: counts.withWhatsapp, sub: "celular validado", active: whatsappOnly, action: () => setWhatsappOnly(v => !v) },
               { label: "Score médio", value: counts.average, sub: `${counts.excellent} excelente${counts.excellent === 1 ? "" : "s"} (80+)`, active: minScore === 80, action: () => setMinScore(minScore === 80 ? 0 : 80) },
             ].map(stat => (
               <button
@@ -672,6 +705,20 @@ export default function Hunter() {
               </button>
             ))}
           </div>
+
+          <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filtrar por contato">
+            {([
+              ["all", `Todos (${counts.total})`],
+              ["phone", `☎ Com telefone (${counts.withPhone})`],
+              ["instagram", `📷 Com Instagram (${counts.withInstagram})`],
+              ["none", `Sem contato (${counts.noContact})`],
+            ] as [ContactFilter, string][]).map(([value, label]) => (
+              <button key={value} type="button" className="chip min-h-[48px] flex-1 justify-center whitespace-nowrap px-3.5 font-bold sm:flex-none" aria-pressed={contactFilter === value} onClick={() => setContactFilter(value)}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="hint mt-2">{counts.contactable} de {counts.total} empresas têm algum contato (telefone ou Instagram).</p>
 
           <details className="mt-3 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-2.5">
             <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between [&::-webkit-details-marker]:hidden gap-3 text-sm font-bold text-zinc-200">
@@ -695,8 +742,12 @@ export default function Hunter() {
             </div>
           )}
 
-          <div className="divider my-4" aria-hidden="true" />
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <details className="mt-4 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-2.5">
+            <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 text-sm font-bold text-zinc-200 [&::-webkit-details-marker]:hidden">
+              <span>⚙️ Filtros avançados (site, telefone, avaliação, score, ordem){activeFilterCount ? ` · ${activeFilterCount} ativo${activeFilterCount > 1 ? "s" : ""}` : ""}</span>
+              <span className="text-[#a5f3fc]">Abrir</span>
+            </summary>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.07] pt-3">
             <div>
               <h3 className="text-sm font-bold text-white">Escolha o que quer ver</h3>
               <p className="hint mt-0.5"><b className="text-[#a5f3fc]">{rows.length}</b> de {results.length} empresas com os filtros atuais{activeFilterCount ? ` · ${activeFilterCount} filtro${activeFilterCount > 1 ? "s" : ""} ativo${activeFilterCount > 1 ? "s" : ""}` : ""}</p>
@@ -763,23 +814,24 @@ export default function Hunter() {
               </select>
             </label>
           </div>
+          </details>
         </section>
 
         {topRows.length > 0 && (
-          <section className="card card-premium overflow-hidden p-4 sm:p-6" aria-label="Top oportunidades desta busca">
-            <div className="flex flex-wrap items-start justify-between gap-2">
-              <div>
-                <p className="eyebrow">Comece por aqui</p>
-                <h2 className="section-title mt-1">Top oportunidades desta busca</h2>
-                <p className="hint mt-0.5">Os 3 maiores Lead Scores da busca — salve, crie o site ou entre em contato primeiro.</p>
-              </div>
-              <span className="badge badge-gray shrink-0 max-w-full whitespace-normal text-left">{source}</span>
-            </div>
+          <details className="card card-premium overflow-hidden p-4 sm:p-6" aria-label="Top oportunidades desta busca">
+            <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
+              <span>
+                <span className="eyebrow block">Atalho · opcional</span>
+                <span className="section-title mt-1 block">⭐ Top 3 oportunidades</span>
+                <span className="hint mt-0.5 block">Os 3 maiores Lead Scores — os mesmos cards também estão na lista abaixo.</span>
+              </span>
+              <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
+            </summary>
             <div className="mt-4 grid gap-3 md:grid-cols-3">
               {topRows.map(({ r, s }, i) => (
                 <article
                   key={r.id}
-                  className={`relative overflow-hidden rounded-2xl border p-4 animate-rise hover-lift ${i === 0 ? "border-cyan-400/50 bg-cyan-400/[0.06] shadow-[0_0_34px_-12px_rgba(34,211,238,.65)]" : "border-white/10 bg-black/30"} ${selected.has(r.id) ? "border-cyan-300" : ""}`}
+                  className={`relative overflow-hidden rounded-2xl border p-5 animate-rise hover-lift ${i === 0 ? "border-cyan-400/50 bg-cyan-400/[0.06] shadow-[0_0_34px_-12px_rgba(34,211,238,.65)]" : "border-white/10 bg-black/30"} ${selected.has(r.id) ? "border-cyan-300" : ""}`}
                   style={{ animationDelay: `${i * 60}ms` }}
                 >
                   <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />
@@ -805,12 +857,12 @@ export default function Hunter() {
                 </article>
               ))}
             </div>
-          </section>
+          </details>
         )}
 
-        <div className="flex flex-wrap items-end justify-between gap-2 px-1 pt-1">
+        <div className="flex flex-wrap items-end justify-between gap-2 px-1 pt-2">
           <div>
-            <h2 className="section-title">Empresas encontradas</h2>
+            <h2 className="section-title">Todas as empresas</h2>
             <p className="hint mt-0.5">Mostrando {Math.min(visibleCount, rows.length)} de {rows.length} com os filtros escolhidos.</p>
           </div>
           <p className="text-xs text-zinc-500">{sort === "score" ? "Maior score primeiro" : sort === "phone" ? "Com telefone primeiro" : "Nome A–Z"}</p>
@@ -845,11 +897,11 @@ export default function Hunter() {
         {rows.length === 0 && results.length === 0 && <EmptyState title="Nenhuma empresa encontrada" description={`Nenhuma empresa de ${searchContext?.niche ?? niche} foi encontrada num raio de ${searchContext?.radius ?? radius} de ${place}. Tente um raio maior, outra cidade ou outro nicho.`} action={<button type="button" className="btn-ghost min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />}
         {rows.length === 0 && results.length > 0 && <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros para ver a busca inteira." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />}
 
-        <section className="grid gap-3 sm:gap-4 lg:grid-cols-2" aria-label="Resultados da busca">
+        <section className="grid gap-5 sm:gap-6 lg:grid-cols-2" aria-label="Resultados da busca">
           {visibleRows.map(({ r, s }, i) => (
             <article
               key={r.id}
-              className={`card relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
+              className={`card relative overflow-hidden p-5 animate-rise hover-lift sm:p-6 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
               style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
             >
               <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />

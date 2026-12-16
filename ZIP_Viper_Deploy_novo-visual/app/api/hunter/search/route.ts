@@ -7,8 +7,10 @@
 // 502 com erro amigável — NUNCA volta para os dados de demonstração.
 // Cidade pequena/mundo todo: OSM sozinho tem buracos. A rota MESCLA
 // Overpass + Nominatim/Photon (OSM), Foursquare quando FSQ_API_KEY
-// existe e listagens públicas da web (Bing RSS/DuckDuckGo), com
-// dedupe e fonte rotulada por lead — nunca inventa empresa.
+// existe e listagens públicas da web (Bing RSS/DuckDuckGo, incl.
+// consultas Instagram/WhatsApp/telefone), enriquece contato pelo
+// nome, amplia o mapa se vier <=5 e ordena abordável primeiro —
+// dedupe e fonte rotulada por lead, nunca inventa empresa/contato.
 import { NextResponse } from "next/server";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { NICHE_OSM } from "../../../../lib/osm-tags";
@@ -20,8 +22,9 @@ import {
   foursquareApiKey, foursquarePlaceToLead, searchFoursquarePlaces,
 } from "../../../../lib/foursquare";
 import {
-  mergeHunterPlaces, nicheTerms, searchNominatimPlaces, searchPhotonPlaces,
-  searchWebListings, type HunterPlace, type HunterSourceStatus, type PlaceSearchOpts,
+  contactabilityRank, enrichHunterPlaces, mergeHunterPlaces, nicheTerms,
+  searchNominatimPlaces, searchPhotonPlaces, searchWebListings,
+  type HunterPlace, type HunterSourceStatus, type PlaceSearchOpts,
 } from "../../../../lib/hunter-sources";
 import { leadScore, type Lead } from "../../../../lib/score";
 import { requireApprovedUser } from "../../../../lib/server-auth";
@@ -34,7 +37,7 @@ export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 export const runtime = "nodejs";
 
-const MAX_RESULTS = 150;
+const MAX_RESULTS = 200;
 type ScoredLead = Lead & { score: number; reasons: string[]; enriched?: boolean };
 const OVERPASS_TIMEOUT_MS = 15000;
 const GEOCODE_TIMEOUT_MS = 8000;
@@ -269,15 +272,29 @@ export async function GET(req: Request) {
   };
 
   const apiKey = foursquareApiKey();
-  const fsqPromise = apiKey
-    ? searchFoursquarePlaces({
-        apiKey, query: nicheTerms(niche, country)[0], lat: coords.lat, lon: coords.lon,
-        radiusM: radius * 1000, limit: 50, timeoutMs: 9000,
-      }).then((places) => places
-        .map((place) => foursquarePlaceToLead(place, niche, fallbackCity, state))
-        .filter(Boolean)
-        .map((lead) => ({ ...(lead as Lead), source: "Foursquare", sources: ["Foursquare"] }) as HunterPlace))
-    : Promise.resolve([] as HunterPlace[]);
+  const fsqTerms = nicheTerms(niche, country);
+  const fsqSearch = async (query: string): Promise<HunterPlace[]> => {
+    if (!apiKey) return [];
+    const places = await searchFoursquarePlaces({
+      apiKey, query, lat: coords.lat, lon: coords.lon,
+      radiusM: radius * 1000, limit: 50, timeoutMs: 9000,
+    });
+    return places
+      .map((place) => foursquarePlaceToLead(place, niche, fallbackCity, state))
+      .filter(Boolean)
+      .map((lead) => ({ ...(lead as Lead), source: "Foursquare", sources: ["Foursquare"] }) as HunterPlace);
+  };
+  // limit 50 é o teto da API; segundo termo só se o primeiro trouxe
+  // pouco (<=5), para não queimar quota à toa em cidade grande.
+  const fsqPromise = (async (): Promise<HunterPlace[]> => {
+    const first = await fsqSearch(fsqTerms[0]);
+    if (first.length > 5 || !fsqTerms[1] || fsqTerms[1] === fsqTerms[0]) return first;
+    try {
+      return [...first, ...(await fsqSearch(fsqTerms[1]))];
+    } catch {
+      return first;
+    }
+  })();
 
   const [osmSettled, fsqSettled, nominatimSettled, photonSettled, webSettled] = await Promise.allSettled([
     osmAtRadius(radius),
@@ -311,18 +328,35 @@ export async function GET(req: Request) {
   let merged = mergeHunterPlaces([fsqLeads, osm.leads, nominatimLeads, photonLeads, web.leads]);
   let usedRadius = radius;
 
-  // Só amplia para cidades vizinhas se NENHUMA fonte achou empresa na
-  // região escolhida — antes a ampliação escondia o buraco da cidade.
-  if (merged.length === 0 && mapping) {
+  // Cidade pequena rende <=5 em quase todo nicho. Nesse caso amplia
+  // o MAPA (30, depois 50 km) MESCLANDO com o que já veio — nunca
+  // substituindo — e o aviso abaixo diz que entrou cidade vizinha.
+  // Com >5 na região escolhida, não amplia: o raio do usuário manda.
+  if (merged.length <= 5 && mapping) {
     for (const r of [30, 50].filter((x) => x > radius)) {
+      if (merged.length > 5) break;
+      if (Date.now() - startedAt > ROUTE_DEADLINE_MS - OVERPASS_TIMEOUT_MS - 5000) break;
       const expanded = await osmAtRadius(r);
       if (expanded.failed) break;
       usedRadius = r;
       if (expanded.leads.length) {
-        merged = mergeHunterPlaces([expanded.leads]);
-        statuses[0].found += expanded.leads.length;
-        break;
+        const before = merged.length;
+        merged = mergeHunterPlaces([merged, expanded.leads]);
+        statuses[0].found += merged.length - before;
       }
+    }
+  }
+
+  // Enriquecimento: empresa do mapa sem telefone/Instagram ganha
+  // uma consulta web pelo nome (até 12, só se ainda há prazo).
+  // Só preenche contato que aparece em resultado casado pelo nome.
+  if (merged.length > 0 && Date.now() - startedAt < ROUTE_DEADLINE_MS - 20000) {
+    try {
+      const enriched = await enrichHunterPlaces(merged, placeOpts, 12);
+      merged = enriched.leads;
+      statuses.push(enriched.status);
+    } catch {
+      statuses.push({ name: "Web (enriquecimento)", status: "não respondeu", found: 0 });
     }
   }
 
@@ -337,7 +371,9 @@ export async function GET(req: Request) {
       const sc = leadScore(lead);
       return { ...lead, score: sc.score, reasons: sc.reasons };
     })
-    .sort((a, b) => b.score - a.score || Number(!!b.phone) - Number(!!a.phone) || a.name.localeCompare(b.name, "pt-BR"))
+    // Abordável primeiro: telefone/WhatsApp+Instagram > telefone >
+    // Instagram > sem contato; dentro do grupo, maior score.
+    .sort((a, b) => contactabilityRank(b) - contactabilityRank(a) || b.score - a.score || a.name.localeCompare(b.name, "pt-BR"))
     .slice(0, MAX_RESULTS);
 
   if (results.length === 0) await refundOnce();
@@ -346,7 +382,7 @@ export async function GET(req: Request) {
   const note = results.length === 0
     ? `Nenhuma empresa de ${niche} foi encontrada nas fontes públicas num raio de ${usedRadius} km de ${fallbackCity}. Isso não prova que não existe empresa na cidade — confira o nicho/cidade ou tente um raio maior.`
     : usedRadius > radius
-      ? `Não achei empresa na região escolhida e ampliei o mapa para ${usedRadius} km (cidades vizinhas). Confira a cidade de cada resultado antes de abordar.`
+      ? `Achei poucas empresas na região escolhida e ampliei o mapa para ${usedRadius} km — pode incluir cidades vizinhas. Confira a cidade de cada resultado antes de abordar.`
       : sourceNames.some((x) => x.startsWith("Web"))
         ? "Resultados mesclados de mapa e listagens públicas da web. Confira telefone/site no link da fonte antes de abordar."
         : undefined;

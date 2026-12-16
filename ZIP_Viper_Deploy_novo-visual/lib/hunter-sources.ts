@@ -5,7 +5,10 @@
 // fontes públicas/gratuitas, sempre rotuladas e sem inventar empresa:
 // - Foursquare Places (só com FSQ_API_KEY; ver lib/foursquare.ts)
 // - Nominatim amenity/name search e Photon (ambos OpenStreetMap)
-// - listagens públicas indexadas por Bing RSS e DuckDuckGo HTML
+// - listagens públicas indexadas por Bing RSS e DuckDuckGo HTML,
+//   com consultas extras de Instagram/WhatsApp/telefone e uma
+//   passada de enriquecimento por empresa (só preenche contato que
+//   aparece num resultado público casado pelo nome — nunca inventa)
 //
 // A web NÃO é uma base de empresas: resultado genérico, lista
 // ("melhores academias em..."), notícia e página institucional são
@@ -32,6 +35,25 @@ async function fetchWithTimeout(url: string, ms: number, init?: RequestInit): Pr
   } finally {
     clearTimeout(timer);
   }
+}
+
+/** Roda jobs com concorrência limitada: muitas consultas web sem
+ * disparar dezenas de requisições simultâneas no mesmo buscador. */
+async function mapPool<T, R>(items: T[], limit: number, fn: (item: T) => Promise<R>): Promise<PromiseSettledResult<R>[]> {
+  const out: PromiseSettledResult<R>[] = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      try {
+        out[i] = { status: "fulfilled", value: await fn(items[i]) };
+      } catch (reason) {
+        out[i] = { status: "rejected", reason };
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return out;
 }
 
 /** Termos de busca por nicho: português + inglês (mundo todo). */
@@ -211,15 +233,23 @@ export function parseNominatimPlaces(data: unknown, opts: PlaceSearchOpts): Hunt
 export async function searchNominatimPlaces(opts: PlaceSearchOpts): Promise<HunterPlace[]> {
   const [minLon, minLat, maxLon, maxLat] = bbox(opts.lat, opts.lon, opts.radiusKm);
   const terms = nicheTerms(opts.niche, opts.country);
-  const queries = [
-    `[${terms[terms.length - 1]}]`,
+  const raw = NICHE_SEARCH_TERMS[opts.niche];
+  // Amenity search "[gym]" só entende o termo OSM em inglês; name
+  // search com cidade pega quem foi mapeado só pelo nome. Até 4
+  // consultas (limit 50 é o teto da API), sequenciais pelo 1 req/s.
+  const queries = Array.from(new Set([
+    raw?.en[0] ? `[${raw.en[0]}]` : `[${terms[terms.length - 1]}]`,
     `${terms[0]} ${opts.city}`,
-  ];
+    terms[1] && terms[1] !== terms[0] ? `${terms[1]} ${opts.city}` : "",
+    raw?.en[1] ? `[${raw.en[1]}]` : "",
+  ].filter(Boolean))).slice(0, 4);
   const all: HunterPlace[] = [];
-  for (const q of queries) {
+  let answered = 0;
+  for (let i = 0; i < queries.length; i++) {
+    if (i > 0) await new Promise((r) => setTimeout(r, 1100)); // política: 1 req/s
     const url = new URL("https://nominatim.openstreetmap.org/search");
     url.searchParams.set("format", "jsonv2");
-    url.searchParams.set("q", q);
+    url.searchParams.set("q", queries[i]);
     url.searchParams.set("viewbox", `${minLon},${maxLat},${maxLon},${minLat}`);
     url.searchParams.set("bounded", "1");
     url.searchParams.set("limit", "50");
@@ -227,14 +257,16 @@ export async function searchNominatimPlaces(opts: PlaceSearchOpts): Promise<Hunt
     url.searchParams.set("namedetails", "1");
     url.searchParams.set("addressdetails", "1");
     url.searchParams.set("accept-language", PT_COUNTRIES.has(opts.country) ? "pt-BR" : "en");
-    const res = await fetchWithTimeout(url.toString(), opts.timeoutMs ?? 9000, {
-      headers: { "User-Agent": OSM_UA, Referer: "https://aurora-ai-app.vercel.app" },
-    });
-    if (!res.ok) throw new Error(`Nominatim ${res.status}`);
-    all.push(...parseNominatimPlaces(await res.json(), opts));
-    // Política do Nominatim: no máximo 1 requisição/segundo.
-    await new Promise((r) => setTimeout(r, 1100));
+    try {
+      const res = await fetchWithTimeout(url.toString(), Math.min(opts.timeoutMs ?? 9000, 7000), {
+        headers: { "User-Agent": OSM_UA, Referer: "https://aurora-ai-app.vercel.app" },
+      });
+      if (!res.ok) continue;
+      answered++;
+      all.push(...parseNominatimPlaces(await res.json(), opts));
+    } catch { /* uma consulta falhar não apaga as outras */ }
   }
+  if (answered === 0) throw new Error("Nominatim não respondeu");
   return all;
 }
 
@@ -271,21 +303,29 @@ export function parsePhotonPlaces(data: unknown, opts: PlaceSearchOpts): HunterP
 export async function searchPhotonPlaces(opts: PlaceSearchOpts): Promise<HunterPlace[]> {
   const [minLon, minLat, maxLon, maxLat] = bbox(opts.lat, opts.lon, opts.radiusKm);
   const terms = nicheTerms(opts.niche, opts.country);
-  const url = new URL("https://photon.komoot.io/api/");
-  url.searchParams.set("q", `${terms[0]} ${opts.city}`.trim());
-  url.searchParams.set("lat", String(opts.lat));
-  url.searchParams.set("lon", String(opts.lon));
-  url.searchParams.set("bbox", `${minLon},${minLat},${maxLon},${maxLat}`);
-  url.searchParams.set("limit", "50");
-  url.searchParams.set("lang", PT_COUNTRIES.has(opts.country) ? "pt" : "en");
-  for (const q of (opts.mapping ?? []).filter((x) => !x.nameRegex).slice(0, 6)) {
-    url.searchParams.append("osm_tag", `${q.key}:${q.value}`);
-  }
-  const res = await fetchWithTimeout(url.toString(), opts.timeoutMs ?? 9000, {
-    headers: { "User-Agent": OSM_UA, Accept: "application/json" },
-  });
-  if (!res.ok) throw new Error(`Photon ${res.status}`);
-  return parsePhotonPlaces(await res.json(), opts);
+  // Um termo só devolve no máximo 50 e enviesa para quem tem o termo
+  // no nome; até 3 termos (pt + en) em paralelo, dedupe no merge.
+  const queries = Array.from(new Set([terms[0], terms[1], terms[terms.length - 1]].filter(Boolean))).slice(0, 3);
+  const settled = await Promise.allSettled(queries.map(async (term) => {
+    const url = new URL("https://photon.komoot.io/api/");
+    url.searchParams.set("q", `${term} ${opts.city}`.trim());
+    url.searchParams.set("lat", String(opts.lat));
+    url.searchParams.set("lon", String(opts.lon));
+    url.searchParams.set("bbox", `${minLon},${minLat},${maxLon},${maxLat}`);
+    url.searchParams.set("limit", "50");
+    url.searchParams.set("lang", PT_COUNTRIES.has(opts.country) ? "pt" : "en");
+    for (const q of (opts.mapping ?? []).filter((x) => !x.nameRegex).slice(0, 6)) {
+      url.searchParams.append("osm_tag", `${q.key}:${q.value}`);
+    }
+    const res = await fetchWithTimeout(url.toString(), Math.min(opts.timeoutMs ?? 9000, 8000), {
+      headers: { "User-Agent": OSM_UA, Accept: "application/json" },
+    });
+    if (!res.ok) throw new Error(`Photon ${res.status}`);
+    return parsePhotonPlaces(await res.json(), opts);
+  }));
+  const ok = settled.filter((s): s is PromiseFulfilledResult<HunterPlace[]> => s.status === "fulfilled");
+  if (ok.length === 0) throw new Error("Photon não respondeu");
+  return ok.flatMap((s) => s.value);
 }
 
 /* ---------------- Web pública (Bing RSS + DuckDuckGo) ---------------- */
@@ -313,21 +353,44 @@ function isDomain(host: string, list: string[]): boolean {
   return list.some((d) => host === d || host.endsWith(`.${d}`) || host.includes(d));
 }
 
-function extractPhone(text: string): string | undefined {
+/** Telefone/WhatsApp SÓ quando aparece no resultado público:
+ * link wa.me/api.whatsapp, rótulo (WhatsApp/telefone/contato) ou
+ * formato telefônico claro. Número solto de 8-9 dígitos sem rótulo
+ * não entra (pode ser CEP, data, código) — nada é inventado. */
+export function extractContact(text: string): { phone?: string; whatsapp?: string } {
+  const wa = /(?:wa\.me\/|api\.whatsapp\.com\/send\?phone=|whatsapp\.com\/send\?phone=)(\+?\d{10,15})/i.exec(text);
+  if (wa) {
+    const digits = wa[1].replace(/\D/g, "");
+    const phone = `+${digits}`;
+    return { phone, whatsapp: phone };
+  }
+  const labeled = /(?:whatsapp|whats|telefone|fone|celular|contato|ligue|phone|tel\.?)\s*[:\-]?\s*(\+?\d[\d\s().-]{7,17}\d)/i.exec(text);
   const patterns = [
     /\+\d{1,3}[\s().-]*\d{2,4}[\s().-]*\d{3,5}[\s.-]*\d{4}\b/,
     /\(\d{2}\)\s*9?\d{4}[- ]\d{4}\b/,
     /\b\d{2}\s9\d{4}[- ]\d{4}\b/,
+    /\b\d{2}\s[2-5]\d{3}[- ]\d{4}\b/,
     /\b0\d{2,4}[\s.-]\d{3,4}[\s.-]\d{3,4}\b/,
   ];
-  for (const re of patterns) {
-    const m = re.exec(text);
-    if (m) {
-      const digits = m[0].replace(/\D/g, "");
-      if (digits.length >= 8 && digits.length <= 15) return m[0].trim();
+  let phone: string | undefined;
+  if (labeled) {
+    const digits = labeled[1].replace(/\D/g, "");
+    if (digits.length >= 8 && digits.length <= 15) phone = labeled[1].trim();
+  }
+  if (!phone) {
+    for (const re of patterns) {
+      const m = re.exec(text);
+      if (m) {
+        const digits = m[0].replace(/\D/g, "");
+        if (digits.length >= 8 && digits.length <= 15) { phone = m[0].trim(); break; }
+      }
     }
   }
-  return undefined;
+  if (!phone) return {};
+  // WhatsApp só com evidência: rótulo whatsapp perto do número ou
+  // celular brasileiro (9 dígitos com DDD) — mesmo critério de antes.
+  const nearWhats = /whatsapp|whats\b/i.test(text.slice(Math.max(0, text.indexOf(phone) - 40), text.indexOf(phone) + phone.length + 10));
+  return { phone, whatsapp: nearWhats || isBrazilianMobile(phone) ? phone : undefined };
 }
 
 function extractRating(text: string): { rating?: number; reviews?: number } {
@@ -342,12 +405,17 @@ function extractRating(text: string): { rating?: number; reviews?: number } {
   };
 }
 
-function extractInstagram(item: WebItem): string | undefined {
-  const fromText = /instagram\.com\/([A-Za-z0-9._]+)/i.exec(`${item.link} ${item.description}`)
+const IG_RESERVED = new Set(["p", "reel", "reels", "explore", "stories", "accounts", "instagram", "direct", "tv"]);
+export function extractInstagram(item: WebItem): string | undefined {
+  // 1) URL do perfil no link/resumo. 2) "@handle" colado num rótulo
+  // Instagram/insta/ig no resumo. 3) "@handle" no título. "@" solto
+  // no resumo não entra: pode ser menção a terceiro ou e-mail.
+  const fromText = /instagram\.com\/([A-Za-z0-9._]{3,30})/i.exec(`${item.link} ${item.description} ${item.title}`)
+    ?? /(?:instagram|insta|\big\b)[^@]{0,30}@([A-Za-z0-9._]{3,30})/i.exec(item.description)
     ?? /@([A-Za-z0-9._]{3,30})\b/.exec(item.title);
   if (!fromText) return undefined;
-  const handle = fromText[1].replace(/\/$/, "");
-  if (["p", "reel", "reels", "explore", "stories", "accounts"].includes(handle.toLowerCase())) return undefined;
+  const handle = fromText[1].replace(/[./]+$/, "");
+  if (handle.length < 3 || IG_RESERVED.has(handle.toLowerCase())) return undefined;
   return normalizeInstagram(handle);
 }
 
@@ -390,8 +458,15 @@ export function webItemToLead(item: WebItem, opts: PlaceSearchOpts): HunterPlace
   const cityNorm = normalizePlaceName(opts.city);
   const terms = nicheTerms(opts.niche, opts.country).map(normalizePlaceName);
   const hasCity = !!cityNorm && haystack.includes(cityNorm);
-  const hasNiche = terms.some((t) => t && haystack.includes(t));
-  const phone = extractPhone(`${title} ${desc}`);
+  // Evidência de nicho: termo inteiro OU palavra distintiva dele
+  // ("barber" em "Barber Shop", "odonto" não; "beleza" sozinha é
+  // genérica demais e fica de fora). Sem isso, perfil real cuja bio
+  // diz só "barber | Potirendaba" era descartado.
+  const GENERIC_TOKENS = new Set(["loja", "clinica", "studio", "escola", "centro", "empresa", "servicos", "beleza", "shop", "store", "center", "salon", "salao", "aula", "curso", "casa", "de", "do", "da", "e"]);
+  const hayWords = new Set(haystack.split(" "));
+  const hasNiche = terms.some((t) => t && haystack.includes(t))
+    || terms.flatMap((t) => t.split(" ")).some((w) => w.length >= 4 && !GENERIC_TOKENS.has(w) && hayWords.has(w));
+  const { phone, whatsapp } = extractContact(`${title} ${desc} ${item.link}`);
   const isSocial = isDomain(host, SOCIAL_DOMAINS);
   const isDirectory = isDomain(host, DIRECTORY_DOMAINS);
 
@@ -419,7 +494,7 @@ export function webItemToLead(item: WebItem, opts: PlaceSearchOpts): HunterPlace
     id: `web-${hash(`${nameNorm}|${host}|${opts.city}`)}`,
     name,
     phone,
-    whatsapp: isBrazilianMobile(phone) ? phone : undefined,
+    whatsapp,
     instagram,
     website,
     rating,
@@ -462,33 +537,48 @@ function parseDuckDuckGo(html: string): WebItem[] {
   return items;
 }
 
+async function fetchBingItems(query: string, first: number, timeoutMs: number): Promise<WebItem[]> {
+  const url = new URL("https://www.bing.com/search");
+  url.searchParams.set("format", "rss");
+  url.searchParams.set("q", query);
+  url.searchParams.set("count", "20");
+  url.searchParams.set("first", String(first));
+  const res = await fetchWithTimeout(url.toString(), timeoutMs, { headers: { "User-Agent": UA } });
+  if (!res.ok) throw new Error(`Bing ${res.status}`);
+  return parseBingRss(await res.text());
+}
+
 export async function searchWebListings(opts: PlaceSearchOpts): Promise<{ leads: HunterPlace[]; statuses: HunterSourceStatus[] }> {
   const terms = nicheTerms(opts.niche, opts.country);
   const place = [opts.city, opts.state, opts.country].filter(Boolean).join(" ");
   const pt = PT_COUNTRIES.has(opts.country);
+  const t0 = terms[0], t1 = terms[1] && terms[1] !== terms[0] ? terms[1] : "";
+  const last = terms[terms.length - 1];
+  // Consultas de contato (Instagram/WhatsApp/telefone) são as que
+  // trazem empresa pequena de cidade pequena: ela raramente tem
+  // site, mas quase sempre tem perfil e número indexados.
   const queries = Array.from(new Set([
-    `"${terms[0]}" "${opts.city}" ${opts.state} ${pt ? "telefone endereço" : "phone address"}`,
-    `${terms[0]} ${pt ? "em" : "in"} ${place}`,
-    terms[1] ? `"${terms[1]}" "${opts.city}" ${opts.country}` : "",
-    `site:instagram.com "${terms[0]}" "${opts.city}"`,
-    `site:facebook.com "${terms[0]}" "${opts.city}"`,
-    `"${opts.city}" "${terms[terms.length - 1]}" ${pt ? "telefone" : "phone"}`,
-  ].filter(Boolean))).slice(0, 6);
+    `"${t0}" "${opts.city}" ${opts.state} ${pt ? "telefone endereço" : "phone address"}`,
+    `${t0} ${pt ? "em" : "in"} ${place}`,
+    t1 ? `"${t1}" "${opts.city}" ${opts.country}` : "",
+    `site:instagram.com "${t0}" "${opts.city}"`,
+    t1 ? `site:instagram.com "${t1}" "${opts.city}"` : `site:instagram.com ${t0} ${opts.city} ${opts.state}`,
+    `${t0} ${opts.city} whatsapp`,
+    `${t0} ${opts.city} ${pt ? "telefone whatsapp instagram" : "phone whatsapp instagram"}`,
+    `site:facebook.com "${t0}" "${opts.city}"`,
+    `"${opts.city}" "${last}" ${pt ? "telefone" : "phone"}`,
+    t1 ? `${t1} ${opts.city} whatsapp ${pt ? "telefone" : "phone"}` : "",
+    `${t0} ${opts.city} ${pt ? "contato instagram" : "contact instagram"}`,
+  ].filter(Boolean))).slice(0, 11);
 
   const statuses: HunterSourceStatus[] = [];
   const leads: HunterPlace[] = [];
+  const timeoutMs = Math.min(opts.timeoutMs ?? 9000, 8000);
 
-  const bingJobs = queries.flatMap((q, qi) => (qi < 3 ? [1, 11] : [1]).map(async (first) => {
-    const url = new URL("https://www.bing.com/search");
-    url.searchParams.set("format", "rss");
-    url.searchParams.set("q", q);
-    url.searchParams.set("count", "20");
-    url.searchParams.set("first", String(first));
-    const res = await fetchWithTimeout(url.toString(), opts.timeoutMs ?? 9000, { headers: { "User-Agent": UA } });
-    if (!res.ok) throw new Error(`Bing ${res.status}`);
-    return parseBingRss(await res.text());
-  }));
-  const bingSettled = await Promise.allSettled(bingJobs);
+  // Página 1 de todas + página 2 das 4 principais (first=11):
+  // empresa local costuma cair na 2ª página atrás de diretórios.
+  const bingJobs = queries.flatMap((q, qi) => (qi < 4 ? [1, 11] : [1]).map((first) => ({ q, first })));
+  const bingSettled = await mapPool(bingJobs, 8, (job) => fetchBingItems(job.q, job.first, timeoutMs));
   let bingOk = 0;
   let bingFound = 0;
   for (const s of bingSettled) {
@@ -505,56 +595,120 @@ export async function searchWebListings(opts: PlaceSearchOpts): Promise<{ leads:
     found: bingFound,
   });
 
-  let ddgFound = 0;
-  let ddgStatus = "não respondeu";
-  try {
+  // DuckDuckGo: consulta geral + consulta de contato. Se bloquear
+  // (CAPTCHA), registra honesto e não tenta burlar.
+  const ddgQueries = [`${t0} ${place}`, `${t0} ${opts.city} whatsapp instagram`];
+  const ddgSettled = await mapPool(ddgQueries, 2, async (q) => {
     const url = new URL("https://html.duckduckgo.com/html/");
-    url.searchParams.set("q", `${terms[0]} ${place}`);
-    const res = await fetchWithTimeout(url.toString(), opts.timeoutMs ?? 9000, { headers: { "User-Agent": UA } });
+    url.searchParams.set("q", q);
+    const res = await fetchWithTimeout(url.toString(), timeoutMs, { headers: { "User-Agent": UA } });
     const html = await res.text();
-    if (/captcha|bots use duckduckgo|anomaly/i.test(html)) {
-      ddgStatus = "bloqueou robôs (CAPTCHA) — sem burlar";
-    } else if (!res.ok) {
-      throw new Error(`DuckDuckGo ${res.status}`);
-    } else {
-      ddgStatus = "respondeu";
-      for (const item of parseDuckDuckGo(html)) {
-        const lead = webItemToLead(item, opts);
-        if (lead) { leads.push(lead); ddgFound++; }
-      }
+    if (/captcha|bots use duckduckgo|anomaly/i.test(html)) throw new Error("captcha");
+    if (!res.ok) throw new Error(`DuckDuckGo ${res.status}`);
+    return parseDuckDuckGo(html);
+  });
+  let ddgFound = 0;
+  let ddgOk = 0;
+  let ddgCaptcha = false;
+  for (const s of ddgSettled) {
+    if (s.status === "rejected") {
+      if (String((s.reason as Error)?.message ?? s.reason).includes("captcha")) ddgCaptcha = true;
+      continue;
     }
-  } catch { /* status honesto acima */ }
-  statuses.push({ name: "Web (DuckDuckGo)", status: ddgStatus, found: ddgFound });
+    ddgOk++;
+    for (const item of s.value) {
+      const lead = webItemToLead(item, opts);
+      if (lead) { leads.push(lead); ddgFound++; }
+    }
+  }
+  statuses.push({
+    name: "Web (DuckDuckGo)",
+    status: ddgOk > 0 ? "respondeu" : ddgCaptcha ? "bloqueou robôs (CAPTCHA) — sem burlar" : "não respondeu",
+    found: ddgFound,
+  });
   return { leads, statuses };
 }
 
-/* ---------------- Merge / dedupe ---------------- */
+/* ---------------- Merge / dedupe / enriquecimento ---------------- */
 
 function phoneKey(phone?: string): string {
   const d = (phone ?? "").replace(/\D/g, "");
   return d.length >= 8 ? d.slice(-10) : "";
+}
+function instagramKey(instagram?: string): string {
+  return (instagram ?? "").replace(/^@/, "").toLowerCase();
 }
 function domainKey(website?: string): string {
   if (!website) return "";
   const host = hostOf(website.startsWith("http") ? website : `https://${website}`);
   return isDomain(host, [...DIRECTORY_DOMAINS, ...SOCIAL_DOMAINS]) ? "" : host;
 }
-function nameTokens(name: string, niche: string): Set<string> {
-  const generic = new Set(nicheTerms(niche, "Brasil").flatMap((t) => normalizePlaceName(t).split(" ")));
+const NAME_GENERIC = new Set(["loja", "clinica", "studio", "escola", "centro", "empresa", "servicos", "beleza", "shop", "store", "center", "salon", "salao", "fitness", "gym", "oficial", "official", "brasil", "brazil"]);
+/** Tokens distintivos do nome: fora termo do nicho e palavra genérica. */
+export function nameTokens(name: string, niche: string): Set<string> {
+  const generic = new Set([
+    ...nicheTerms(niche, "Brasil").flatMap((t) => normalizePlaceName(t).split(" ")),
+    ...Array.from(NAME_GENERIC),
+  ]);
   return new Set(normalizePlaceName(name).split(" ").filter((w) => w.length > 2 && !generic.has(w)));
+}
+/** Casamento de token tolerante: igual, plural/prefixo (min. 5) ou
+ * 1 letra de diferença em token longo (grafia divergente entre fontes). */
+function tokenMatch(a: string, b: string): boolean {
+  if (a === b) return true;
+  const [short, long] = a.length <= b.length ? [a, b] : [b, a];
+  if (short.length >= 5 && long.startsWith(short)) return true;
+  if (short.length >= 6 && long.length - short.length <= 1) {
+    let diff = 0, i = 0, j = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] === b[j]) { i++; j++; continue; }
+      if (++diff > 1) return false;
+      if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; }
+    }
+    return diff + (a.length - i) + (b.length - j) <= 1;
+  }
+  return false;
+}
+/** Quantos tokens distintivos de `a` casam com algum de `b`. */
+export function tokenHits(a: Set<string>, b: Set<string>): number {
+  const used = new Set<string>();
+  let hits = 0;
+  for (const w of Array.from(a)) {
+    const hit = Array.from(b).find((x) => !used.has(x) && tokenMatch(w, x));
+    if (hit) { used.add(hit); hits++; }
+  }
+  return hits;
+}
+/** Mesmo negócio pelos tokens distintivos do nome. 2+ tokens com
+ * cobertura alta, ou 1 token longo que é o nome distintivo inteiro
+ * de um dos lados ("Barbearia Navalha" x "Navalha Barbearia
+ * Potirendaba"). É o que permite o resultado web com telefone/
+ * Instagram enriquecer o lead do mapa em vez de virar duplicata. */
+export function sameNameTokens(aName: string, bName: string, niche: string): boolean {
+  const ta = nameTokens(aName, niche), tb = nameTokens(bName, niche);
+  if (!ta.size || !tb.size) return false;
+  const hits = tokenHits(ta, tb);
+  if (hits >= 2 && hits / Math.min(ta.size, tb.size) >= 0.66) return true;
+  if (hits === 1 && Math.min(ta.size, tb.size) === 1 && Math.max(ta.size, tb.size) <= 2) {
+    const only = Array.from(ta.size === 1 ? ta : tb)[0];
+    return only.length >= 5;
+  }
+  return false;
 }
 function sameBusiness(a: HunterPlace, b: HunterPlace): boolean {
   const pa = phoneKey(a.phone || a.whatsapp), pb = phoneKey(b.phone || b.whatsapp);
   if (pa && pa === pb) return true;
-  if (a.instagram && b.instagram && a.instagram.toLowerCase() === b.instagram.toLowerCase()) return true;
+  const ia = instagramKey(a.instagram), ib = instagramKey(b.instagram);
+  if (ia && ia === ib) return true;
+  // Contato conflitante (telefone ou Instagram diferentes dos dois
+  // lados) bloqueia merge só por nome/domínio: são empresas distintas
+  // com nome parecido, e fundir roubaria o contato de uma p/ outra.
+  if ((pa && pb && pa !== pb) || (ia && ib && ia !== ib)) return false;
   const na = normalizePlaceName(a.name), nb = normalizePlaceName(b.name);
   if (na && na === nb) return true;
   const da = domainKey(a.website), db = domainKey(b.website);
   if (da && da === db) return true;
-  const ta = nameTokens(a.name, a.niche), tb = nameTokens(b.name, b.niche);
-  if (!ta.size || !tb.size) return false;
-  const hits = Array.from(ta).filter((w) => tb.has(w)).length;
-  return hits >= 2 && hits / Math.min(ta.size, tb.size) >= 0.8;
+  return sameNameTokens(a.name, b.name, a.niche);
 }
 
 const SOURCE_PRIORITY = ["Foursquare", "OpenStreetMap", "Web (Bing)", "Web (DuckDuckGo)"];
@@ -563,7 +717,8 @@ function sourceRank(source: string): number {
   return i === -1 ? 99 : i;
 }
 
-/** Junta a mesma empresa vinda de várias fontes, preenchendo só o que falta. */
+/** Junta a mesma empresa vinda de várias fontes, preenchendo só o
+ * que falta (telefone/WhatsApp/Instagram/endereço/avaliação). */
 export function mergeHunterPlaces(groups: HunterPlace[][]): HunterPlace[] {
   const flat = groups.flat().sort((a, b) => sourceRank(a.source) - sourceRank(b.source));
   const out: HunterPlace[] = [];
@@ -573,17 +728,127 @@ export function mergeHunterPlaces(groups: HunterPlace[][]): HunterPlace[] {
       out.push({ ...lead, sources: Array.from(new Set(lead.sources?.length ? lead.sources : [lead.source])) });
       continue;
     }
-    existing.phone = existing.phone ?? lead.phone;
-    existing.whatsapp = existing.whatsapp ?? lead.whatsapp;
+    existing.phone = existing.phone ?? lead.phone ?? lead.whatsapp;
+    existing.whatsapp = existing.whatsapp ?? lead.whatsapp
+      ?? (isBrazilianMobile(existing.phone) ? existing.phone : undefined);
     existing.instagram = existing.instagram ?? lead.instagram;
-    existing.website = existing.website ?? lead.website;
+    // Site de verdade ganha de link social/diretório gravado como site.
+    if (!existing.website || (!domainKey(existing.website) && domainKey(lead.website))) {
+      existing.website = lead.website ?? existing.website;
+    }
     existing.rating = existing.rating ?? lead.rating;
     existing.reviews = existing.reviews ?? lead.reviews;
-    existing.address = existing.address ?? lead.address;
+    if (!existing.address || (lead.address && lead.address.length > existing.address.length + 12)) {
+      existing.address = lead.address ?? existing.address;
+    }
     existing.sourceUrl = existing.sourceUrl ?? lead.sourceUrl;
-    existing.hasSite = !!existing.website;
     existing.sources = Array.from(new Set([...(existing.sources ?? [existing.source]), ...(lead.sources ?? [lead.source])]));
     existing.source = existing.sources.join(" + ");
   }
+  // WhatsApp derivado só de celular BR já presente (sem inventar).
+  for (const lead of out) {
+    lead.phone = lead.phone ?? lead.whatsapp;
+    lead.whatsapp = lead.whatsapp ?? (isBrazilianMobile(lead.phone) ? lead.phone : undefined);
+    // Link social/diretório gravado como "site" não é site próprio.
+    lead.hasSite = !!domainKey(lead.website);
+    if (!lead.instagram && lead.website && hostOf(lead.website.startsWith("http") ? lead.website : `https://${lead.website}`).includes("instagram.com")) {
+      lead.instagram = extractInstagram({ title: "", link: lead.website, description: "", engine: "Bing" });
+    }
+  }
   return out;
+}
+
+/** Prioridade de contato: telefone/WhatsApp + Instagram > só
+ * telefone/WhatsApp > só Instagram > sem contato. A rota ordena
+ * por isto antes do score: lead abordável primeiro. */
+export function contactabilityRank(lead: { phone?: string; whatsapp?: string; instagram?: string }): number {
+  const direct = !!(lead.phone || lead.whatsapp);
+  if (direct && lead.instagram) return 3;
+  if (direct) return 2;
+  if (lead.instagram) return 1;
+  return 0;
+}
+
+/** Contato extraível de um resultado web para UMA empresa conhecida.
+ * Só devolve algo se o resultado casa com o nome distintivo dela
+ * (título, resumo ou handle do Instagram); nunca cria empresa nova
+ * nem sobrescreve contato existente. */
+export function enrichmentFromWebItem(
+  item: WebItem,
+  lead: { name: string; niche: string; phone?: string; whatsapp?: string; instagram?: string },
+): { phone?: string; whatsapp?: string; instagram?: string } | null {
+  const tokens = nameTokens(lead.name, lead.niche);
+  if (!tokens.size) return null;
+  const hayWords = new Set(normalizePlaceName(`${item.title} ${item.description}`).split(" "));
+  const hits = tokenHits(tokens, hayWords);
+  const instagram = extractInstagram(item);
+  // Handle "@barbearianavalha" contém os tokens colados: evidência forte.
+  const handle = instagramKey(instagram).replace(/[^a-z0-9]/g, "");
+  const handleHits = handle
+    ? Array.from(tokens).filter((w) => w.length >= 4 && handle.includes(w)).length
+    : 0;
+  const strong = hits >= 2 || (hits === 1 && tokens.size === 1 && Array.from(tokens)[0].length >= 5)
+    || handleHits >= 2 || (handleHits === 1 && tokens.size === 1);
+  if (!strong) return null;
+  const { phone, whatsapp } = extractContact(`${item.title} ${item.description} ${item.link}`);
+  const out: { phone?: string; whatsapp?: string; instagram?: string } = {};
+  if (!lead.phone && !lead.whatsapp && (phone || whatsapp)) {
+    out.phone = phone ?? whatsapp;
+    out.whatsapp = whatsapp;
+  }
+  if (!lead.instagram && instagram) out.instagram = instagram;
+  return Object.keys(out).length ? out : null;
+}
+
+/** Passada de enriquecimento: para até `maxLeads` empresas sem
+ * telefone e/ou Instagram, 1 consulta Bing por empresa
+ * ("nome" cidade whatsapp instagram telefone). Só preenche o que
+ * um resultado casado pelo nome realmente mostra. */
+export async function enrichHunterPlaces(
+  leads: HunterPlace[],
+  opts: PlaceSearchOpts,
+  maxLeads = 12,
+): Promise<{ leads: HunterPlace[]; status: HunterSourceStatus }> {
+  const candidates = leads
+    .filter((l) => !(l.phone || l.whatsapp) || !l.instagram)
+    .sort((a, b) => contactabilityRank(a) - contactabilityRank(b))
+    .slice(0, maxLeads);
+  if (!candidates.length) {
+    return { leads, status: { name: "Web (enriquecimento)", status: "todos já tinham contato", found: 0 } };
+  }
+  const pt = PT_COUNTRIES.has(opts.country);
+  const settled = await mapPool(candidates, 6, async (lead) => {
+    const q = `"${lead.name}" ${opts.city} ${pt ? "whatsapp instagram telefone" : "whatsapp instagram phone"}`;
+    const items = await fetchBingItems(q, 1, Math.min(opts.timeoutMs ?? 9000, 7000));
+    return { lead, items };
+  });
+  let answered = 0;
+  let enriched = 0;
+  for (const s of settled) {
+    if (s.status !== "fulfilled") continue;
+    answered++;
+    const { lead, items } = s.value;
+    let gained = false;
+    for (const item of items) {
+      const extra = enrichmentFromWebItem(item, lead);
+      if (!extra) continue;
+      if (extra.phone && !lead.phone) { lead.phone = extra.phone; gained = true; }
+      if (extra.whatsapp && !lead.whatsapp) { lead.whatsapp = extra.whatsapp; gained = true; }
+      if (extra.instagram && !lead.instagram) { lead.instagram = extra.instagram; gained = true; }
+      if ((lead.phone || lead.whatsapp) && lead.instagram) break;
+    }
+    if (gained) {
+      enriched++;
+      lead.sources = Array.from(new Set([...(lead.sources ?? [lead.source]), "Web (Bing)"]));
+      lead.source = lead.sources.join(" + ");
+    }
+  }
+  return {
+    leads,
+    status: {
+      name: "Web (enriquecimento)",
+      status: answered === 0 ? "não respondeu" : `${answered}/${candidates.length} empresas consultadas`,
+      found: enriched,
+    },
+  };
 }
