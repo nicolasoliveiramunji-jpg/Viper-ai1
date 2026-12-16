@@ -36,7 +36,7 @@ type RatingFilter = "all" | "yes" | "no";
 type ContactFilter = "all" | "phone" | "instagram" | "none";
 type SortKey = "score" | "name" | "phone";
 type SearchContext = { niche: string; city: string; state: string; country: string; radius: string };
-const SORTS = [["score", "Maior Lead Score"], ["phone", "Com telefone primeiro"], ["name", "Nome (A–Z)"]] as const;
+const SORTS = [["score", "Maior score"], ["phone", "Telefone primeiro"], ["name", "Nome (A–Z)"]] as const;
 
 const hasPhone = (r: Lead) => Boolean(r.phone?.trim() || r.whatsapp?.trim());
 const hasInstagram = (r: Lead) => Boolean(r.instagram?.trim());
@@ -58,6 +58,34 @@ const validWhatsapp = (r: Lead) => {
   return "";
 };
 const externalUrl = (raw?: string) => raw ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : "";
+const mapsUrl = (r: Lead) => r.address ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${r.name} ${r.address}`)}` : "";
+/** Classificação exibida no card (faixas do redesign premium). */
+const opportunityLabel = (score: number) => score >= 80 ? "Excelente oportunidade" : score >= 60 ? "Boa oportunidade" : score >= 40 ? "Oportunidade moderada" : "Lead frio";
+const normalizeText = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** Ícones minimalistas (traço fino, currentColor) das ações do lead. */
+function LeadIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
+  const paths: Record<string, React.ReactNode> = {
+    chat: <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5Z" />,
+    phone: <path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />,
+    camera: <><rect x="3" y="7" width="18" height="13" rx="3" /><circle cx="12" cy="13.5" r="3.5" /><path d="M8.5 7 10 4h4l1.5 3" /></>,
+    globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></>,
+    pin: <><path d="M12 21s7-5.5 7-11a7 7 0 1 0-14 0c0 5.5 7 11 7 11Z" /><circle cx="12" cy="10" r="2.6" /></>,
+    star: <path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6L3.2 9.4l6.1-.8L12 3Z" />,
+    spark: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" />,
+    save: <><path d="M6 3h12v18l-6-4-6 4V3Z" /></>,
+    site: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01" /></>,
+    copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>,
+    eye: <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" /><circle cx="12" cy="12" r="3" /></>,
+    check: <path d="m4.5 12.5 5 5L19.5 7" />,
+    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></>,
+  };
+  return (
+    <svg viewBox="0 0 24 24" className={`${className} shrink-0`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
+}
 
 /** Quadradinho de check pequeno e animado (filtros e seleção).
  *  O input de verdade fica sr-only com a classe peer logo antes dele,
@@ -114,6 +142,9 @@ export default function Hunter() {
   const [source, setSource] = useState("OpenStreetMap");
   const [sourceStatuses, setSourceStatuses] = useState<HunterSourceStatus[]>([]);
   const [approachLead, setApproachLead] = useState<Lead | null>(null);
+  const [query, setQuery] = useState("");
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [detail, setDetail] = useState<{ r: HunterResult; s: { score: number; label: string; reasons: string[] } } | null>(null);
   const router = useRouter();
   const t = useToastState();
   const place = [city.trim() || state, !isBrazil && country ? country : ""].filter(Boolean).join(", ");
@@ -339,6 +370,7 @@ export default function Hunter() {
   function clearResultFilters() {
     setSiteFilter("all"); setPhoneFilter("yes"); setRatingFilter("all");
     setWhatsappOnly(false); setContactFilter("all"); setMinScore(0); setSort("score"); setVisibleCount(PAGE_SIZE);
+    setQuery(""); setOpenMenu(null);
   }
 
   async function save(r: Lead, s: { score: number; reasons: string[] }, quiet = false): Promise<"created" | "exists" | "error"> {
@@ -438,86 +470,176 @@ export default function Hunter() {
     excellent: scored.filter(({ s }) => s.score >= 80).length,
     average: scored.length ? Math.round(scored.reduce((sum, x) => sum + x.s.score, 0) / scored.length) : 0,
   }), [scored]);
-  const rows = useMemo(() => scored.filter(({ r, s }) =>
+  const rows = useMemo(() => scored.filter(({ r, s }) => {
+    const q = normalizeText(query.trim());
+    const qDigits = query.replace(/\D/g, "");
+    const matchesQuery = !q || normalizeText([r.name, r.niche, r.city, r.state ?? "", r.address ?? "", r.instagram ?? ""].join(" ")).includes(q)
+      || (qDigits.length >= 4 && `${r.phone ?? ""}${r.whatsapp ?? ""}`.replace(/\D/g, "").includes(qDigits));
+    return matchesQuery && (
     (siteFilter === "all" || (siteFilter === "no" ? !r.hasSite : r.hasSite)) &&
     (phoneFilter === "all" || (phoneFilter === "yes" ? hasPhone(r) : !hasPhone(r))) &&
     (ratingFilter === "all" || (ratingFilter === "yes" ? hasRating(r) : !hasRating(r))) &&
     (!whatsappOnly || Boolean(validWhatsapp(r))) &&
     (contactFilter === "all" || (contactFilter === "phone" ? hasPhone(r) : contactFilter === "instagram" ? hasInstagram(r) : !hasPhone(r) && !hasInstagram(r))) &&
-    s.score >= minScore
-  ).sort((a, b) => sort === "name"
+    s.score >= minScore);
+  }).sort((a, b) => sort === "name"
     ? a.r.name.localeCompare(b.r.name, "pt-BR")
     : sort === "phone"
       ? Number(hasPhone(b.r)) - Number(hasPhone(a.r)) || b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
       : b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
-  ), [scored, siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort]);
+  ), [scored, query, siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort]);
   const visibleRows = rows.slice(0, visibleCount);
-  const activeFilterCount = [siteFilter !== "all", phoneFilter !== "yes", ratingFilter !== "all", whatsappOnly, contactFilter !== "all", minScore > 0].filter(Boolean).length;
+  const activeFilterCount = [siteFilter !== "all", phoneFilter !== "yes", ratingFilter !== "all", whatsappOnly, contactFilter !== "all", minScore > 0, Boolean(query.trim())].filter(Boolean).length;
   const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(({ r }) => selected.has(r.id));
 
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, [siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort]);
 
   const locationOf = (r: Lead) => [r.niche, [r.city, r.state].filter(Boolean).join("/"), searchContext?.country && searchContext.country !== "Brasil" ? searchContext.country : ""].filter(Boolean).join(" · ");
 
-  function resultActions(r: Lead, s: { score: number; reasons: string[] }) {
+  /** Ações primárias do card (máx. 4) + menu de 3 pontos com as secundárias. */
+  function resultActions(r: HunterResult, s: { score: number; label: string; reasons: string[] }) {
     const wa = validWhatsapp(r);
     const ig = instagramUrl(r.instagram);
     const isSaved = saved.includes(r.id);
     const phone = r.phone || r.whatsapp;
-    // Botões bonitos e sem estourar no celular: texto quebra em 2 linhas
-    // se precisar, nada de nowrap, cada ação com sua cor.
-    const base = "inline-flex min-h-[48px] min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-normal break-words rounded-xl px-2 py-2 text-center text-[13px] font-bold leading-tight shadow-sm transition duration-150 hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:hover:translate-y-0 sm:px-3 sm:text-sm [&>span]:shrink-0";
+    const primary = "inline-flex min-h-[46px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-[13px] font-bold leading-tight transition duration-150 hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0";
+    const menuItem = "flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.06] active:scale-[.99]";
+    const menuOpen = openMenu === r.id;
     return (
-      <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:gap-2.5">
-        {wa && <a className={`${base} bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_8px_22px_-8px_rgba(16,185,129,.8)] hover:brightness-110`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span>WhatsApp</a>}
-        {ig && <a className={`${base} border border-pink-400/50 bg-pink-500/10 text-pink-200 hover:bg-pink-500/20`} href={ig} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">📷</span>Instagram</a>}
-        {phone && <a className={`${base} border border-cyan-400/40 bg-cyan-500/[0.06] text-[#a5f3fc] hover:bg-cyan-500/[0.12]`} href={`tel:+${waDigits(phone)}`}><span aria-hidden="true">☎</span>Ligar</a>}
-        <button type="button" className={`btn ${base}`} onClick={() => setApproachLead(r)}><span aria-hidden="true">✨</span>Abordar com IA</button>
-        <button type="button" className={`${base} ${isSaved ? "border border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : "bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-[0_8px_22px_-8px_rgba(37,99,235,.8)] hover:brightness-110"} disabled:opacity-70`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>{isSaved ? "✓ Lead salvo" : saving === r.id ? "Salvando…" : "💾 Salvar lead"}</button>
-        <button type="button" className={`${base} border border-purple-400/50 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20 disabled:opacity-60`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>{creatingSite === r.id ? "Abrindo Studio…" : "✦ Criar site"}</button>
-        {phone && <button type="button" className={`${base} border border-white/15 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]`} onClick={() => void copyPhone(r)}><span aria-hidden="true">📋</span>Copiar telefone</button>}
-        {r.website && <a className={`${base} border border-white/15 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]`} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">Ver site atual ↗</a>}
+      <div className="relative">
+        <div className="grid grid-cols-2 gap-2">
+          {wa
+            ? <a className={`${primary} bg-gradient-to-br from-[#2ee06f] to-[#0e9f6e] text-white shadow-[0_8px_22px_-10px_rgba(37,211,102,.85)]`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer"><LeadIcon name="chat" />WhatsApp</a>
+            : phone
+              ? <a className={`${primary} border border-cyan-400/40 bg-cyan-500/[0.07] text-[#a5f3fc]`} href={`tel:+${waDigits(phone)}`}><LeadIcon name="phone" />Ligar</a>
+              : ig
+                ? <a className={`${primary} border border-pink-400/40 bg-pink-500/[0.08] text-pink-200`} href={ig} target="_blank" rel="noopener noreferrer"><LeadIcon name="camera" />Instagram</a>
+                : <button type="button" className={`${primary} border border-white/12 bg-white/[0.04] text-zinc-200`} onClick={() => setDetail({ r, s })}><LeadIcon name="eye" />Detalhes</button>}
+          <button type="button" className={`btn ${primary}`} onClick={() => setApproachLead(r)}><LeadIcon name="spark" />Abordar com IA</button>
+          <button type="button" className={`${primary} ${isSaved ? "border border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : "bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-[0_8px_22px_-10px_rgba(37,99,235,.9)]"}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>
+            <LeadIcon name={isSaved ? "check" : "save"} />{isSaved ? "Lead salvo" : saving === r.id ? "Salvando…" : "Salvar lead"}
+          </button>
+          <button type="button" className={`${primary} border border-purple-400/40 bg-purple-500/[0.09] text-purple-200 hover:bg-purple-500/[0.16]`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>
+            <LeadIcon name="site" />{creatingSite === r.id ? "Abrindo Studio…" : "Criar site"}
+          </button>
+        </div>
+        {menuOpen && (
+          <>
+            <button type="button" aria-label="Fechar menu de ações" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpenMenu(null)} />
+            <div className="absolute bottom-full right-0 z-40 mb-2 w-60 max-w-[calc(100vw-3rem)] rounded-2xl border border-white/12 bg-[#07142e] p-1.5 shadow-[0_24px_50px_-16px_rgba(0,0,0,.9)] animate-rise" role="menu" aria-label={`Mais ações de ${r.name}`}>
+              <button type="button" className={menuItem} onClick={() => { setOpenMenu(null); setDetail({ r, s }); }}><LeadIcon name="eye" />Ver detalhes</button>
+              {phone && <a className={menuItem} href={`tel:+${waDigits(phone)}`} onClick={() => setOpenMenu(null)}><LeadIcon name="phone" />Ligar</a>}
+              {ig && <a className={menuItem} href={ig} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="camera" />Abrir Instagram</a>}
+              {r.website && <a className={menuItem} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="globe" />Ver site atual</a>}
+              {r.address && <a className={menuItem} href={mapsUrl(r)} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="pin" />Abrir localização</a>}
+              {phone && <button type="button" className={menuItem} onClick={() => { setOpenMenu(null); void copyPhone(r); }}><LeadIcon name="copy" />Copiar telefone</button>}
+            </div>
+          </>
+        )}
       </div>
     );
   }
 
+  /** Etiquetas + linhas de informação do card (só o que a fonte informou). */
   function resultFacts(r: Lead) {
     const phone = r.whatsapp || r.phone;
     const ig = instagramUrl(r.instagram);
+    const row = "flex min-w-0 items-center gap-2.5 text-[13.5px] leading-snug";
+    const iconBox = "grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-cyan-300";
     return (
       <>
-        <div className="mt-3.5 flex flex-wrap gap-2">
-          <span className={`badge ${r.hasSite ? "badge-gray" : "badge-green"}`}>{r.hasSite ? "Com site" : "Sem site"}</span>
-          {hasPhone(r)
-            ? <span className="badge badge-green">☎ Com telefone</span>
-            : hasInstagram(r)
-              ? <span className="badge badge-amber">Sem telefone · tem Instagram</span>
-              : <span className="badge badge-amber">Sem contato</span>}
-          {hasInstagram(r) && <span className="badge badge-gray">📷 Com Instagram</span>}
-          {validWhatsapp(r) && <span className="badge badge-green">WhatsApp válido</span>}
-          {typeof r.rating === "number" && <span className="badge badge-amber">★ {r.rating.toFixed(1)}{typeof r.reviews === "number" && r.reviews > 0 ? ` (${r.reviews})` : ""}</span>}
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          <span className={`badge ${r.hasSite ? "badge-gray" : "badge-green"}`}>{r.hasSite ? "Site identificado" : "Sem site"}</span>
+          {hasPhone(r) && <span className="badge badge-green">Com telefone</span>}
+          {validWhatsapp(r) && <span className="badge badge-green">WhatsApp disponível</span>}
+          {hasInstagram(r) && <span className="badge badge-gray">Com Instagram</span>}
+          {!hasPhone(r) && !hasInstagram(r) && <span className="badge badge-amber">Sem contato</span>}
         </div>
-        <div className="mt-3.5 min-w-0 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] px-3.5 py-2.5 sm:px-4 sm:py-3">
-          <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300/80">Telefone / WhatsApp</span>
-          <span className="mt-0.5 block max-w-full overflow-x-auto whitespace-nowrap text-[clamp(15px,4.8vw,18px)] font-extrabold tabular-nums tracking-tight text-white [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">{phone ? `☎ ${phone}` : "Telefone não informado"}</span>
+        <div className="mt-3.5 space-y-2 border-t border-white/[0.06] pt-3.5">
+          {phone && (
+            <p className={row}>
+              <span className={iconBox}><LeadIcon name="phone" className="h-3.5 w-3.5" /></span>
+              <a href={`tel:+${waDigits(phone)}`} className="min-w-0 truncate font-extrabold tabular-nums tracking-tight text-white hover:text-cyan-200">{phone}</a>
+            </p>
+          )}
+          {r.instagram && (
+            <p className={row}>
+              <span className={`${iconBox} text-pink-300`}><LeadIcon name="camera" className="h-3.5 w-3.5" /></span>
+              {ig
+                ? <a className="min-w-0 truncate font-semibold text-pink-100 underline-offset-2 hover:underline" href={ig} target="_blank" rel="noopener noreferrer">{r.instagram}</a>
+                : <span className="min-w-0 truncate font-semibold text-pink-100">{r.instagram}</span>}
+            </p>
+          )}
+          {r.website && (
+            <p className={row}>
+              <span className={iconBox}><LeadIcon name="globe" className="h-3.5 w-3.5" /></span>
+              <a className="min-w-0 truncate font-medium text-zinc-300 underline-offset-2 hover:text-cyan-200 hover:underline" href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">{r.website.replace(/^https?:\/\//i, "").replace(/\/$/, "")}</a>
+            </p>
+          )}
+          {typeof r.rating === "number" && (
+            <p className={row}>
+              <span className={`${iconBox} text-amber-300`}><LeadIcon name="star" className="h-3.5 w-3.5" /></span>
+              <span className="font-semibold text-zinc-200">{r.rating.toFixed(1)}{typeof r.reviews === "number" && r.reviews > 0 ? <span className="font-normal text-zinc-400"> · {r.reviews} avaliações</span> : null}</span>
+            </p>
+          )}
+          {r.address && (
+            <p className={`${row} items-start`}>
+              <span className={`${iconBox} mt-0.5`}><LeadIcon name="pin" className="h-3.5 w-3.5" /></span>
+              <a className="min-w-0 break-words font-medium text-zinc-400 underline-offset-2 hover:text-cyan-200 hover:underline" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.address}</a>
+            </p>
+          )}
+          {!phone && !r.instagram && !r.website && !r.address && typeof r.rating !== "number" && (
+            <p className="text-[13px] text-zinc-500">A fonte não informou contato desta empresa.</p>
+          )}
         </div>
-        {r.instagram && (
-          <div className="mt-2.5 min-w-0 rounded-2xl border border-pink-400/25 bg-pink-500/[0.07] px-3.5 py-2.5 sm:px-4 sm:py-3">
-            <span className="block text-[11px] font-bold uppercase tracking-wider text-pink-300/80">Instagram</span>
-            {ig
-              ? <a className="mt-1 block break-all text-[15px] font-extrabold text-pink-100 underline-offset-2 hover:underline" href={ig} target="_blank" rel="noopener noreferrer">📷 {r.instagram} ↗</a>
-              : <span className="mt-1 block break-all text-[15px] font-extrabold text-pink-100">📷 {r.instagram}</span>}
-          </div>
-        )}
-        {(r.address || typeof r.rating !== "number") && (
-          <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-zinc-400">
-            {r.address && <span className="break-all">📍 {r.address}</span>}
-            {typeof r.rating !== "number" && (typeof r.reviews === "number" && r.reviews > 0
-              ? <span>{r.reviews} avaliações</span>
-              : <span>Avaliação não informada</span>)}
-          </p>
-        )}
       </>
+    );
+  }
+
+  /** Painel de detalhes: lateral no desktop, folha inferior no celular. */
+  function detailPanel() {
+    if (!detail) return null;
+    const { r, s } = detail;
+    const phone = r.whatsapp || r.phone;
+    const ig = instagramUrl(r.instagram);
+    const fact = (label: string, value: React.ReactNode) => (
+      <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5">
+        <span className="block text-[10.5px] font-bold uppercase tracking-wider text-zinc-500">{label}</span>
+        <span className="mt-0.5 block break-words text-sm font-semibold text-zinc-100">{value}</span>
+      </div>
+    );
+    return (
+      <div className="fixed inset-0 z-50" role="dialog" aria-modal="true" aria-label={`Detalhes de ${r.name}`}>
+        <button type="button" aria-label="Fechar detalhes" className="absolute inset-0 bg-black/70 backdrop-blur-[2px]" onClick={() => setDetail(null)} />
+        <aside className="lead-modal-panel absolute inset-x-0 bottom-0 max-h-[92dvh] overflow-y-auto rounded-t-3xl border border-white/12 bg-[#050f26] p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-24px_60px_-20px_rgba(0,0,0,.95)] sm:inset-x-auto sm:right-0 sm:top-0 sm:h-full sm:max-h-none sm:w-[420px] sm:max-w-[92vw] sm:rounded-none sm:border-y-0 sm:border-r-0 sm:p-6">
+          <div className="mb-4 flex items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3.5">
+              <ScoreRing score={s.score} size={68} />
+              <div className="min-w-0">
+                <h3 className="break-words text-lg font-extrabold leading-tight tracking-tight text-white">{r.name}</h3>
+                <p className="mt-0.5 break-words text-[13px] text-zinc-400">{locationOf(r)}</p>
+                <div className="mt-1.5"><ScoreBadge score={s.score} label={opportunityLabel(s.score)} /></div>
+              </div>
+            </div>
+            <button type="button" aria-label="Fechar" onClick={() => setDetail(null)} className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/12 bg-white/[0.04] text-lg text-zinc-200 transition hover:bg-white/[0.09] active:scale-95">✕</button>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-white/[0.07]" aria-hidden="true">
+            <div className="h-full rounded-full transition-all duration-500" style={{ width: `${Math.max(0, Math.min(100, s.score))}%`, background: scoreColor(s.score) }} />
+          </div>
+          <p className="mt-1.5 text-xs text-zinc-500">Lead Score {s.score} de 100 · {opportunityLabel(s.score)}</p>
+          {resultFacts(r)}
+          <div className="mt-4 grid grid-cols-1 gap-2">
+            {phone && fact("Telefone / WhatsApp", phone)}
+            {r.instagram && fact("Instagram", ig ? <a className="underline-offset-2 hover:underline" href={ig} target="_blank" rel="noopener noreferrer">{r.instagram}</a> : r.instagram)}
+            {r.website && fact("Site", <a className="break-all underline-offset-2 hover:underline" href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">{r.website}</a>)}
+            {r.address && fact("Endereço", <a className="underline-offset-2 hover:underline" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.address}</a>)}
+            {typeof r.rating === "number" && fact("Avaliação", `${r.rating.toFixed(1)}${typeof r.reviews === "number" && r.reviews > 0 ? ` · ${r.reviews} avaliações` : ""}`)}
+            {r.source && fact("Fonte", r.sourceUrl ? <a className="underline-offset-2 hover:underline" href={r.sourceUrl} target="_blank" rel="noopener noreferrer">{r.source} · conferir ↗</a> : r.source)}
+          </div>
+          <div className="mt-5">{resultActions(r, s)}</div>
+          <p className="hint mt-4">Telefone, site e avaliação só aparecem quando a fonte informa — confirme antes de ligar.</p>
+        </aside>
+      </div>
     );
   }
 
@@ -626,7 +748,7 @@ export default function Hunter() {
           {[0, 1, 2].map(i => (
             <div key={i} className="card p-4 sm:p-5 space-y-3">
               <div className="flex gap-4">
-                <div className="skeleton h-[72px] w-[72px] rounded-full shrink-0" />
+                <div className="skeleton h-[66px] w-[66px] rounded-full shrink-0" />
                 <div className="flex-1 space-y-2 pt-1"><div className="skeleton h-5 w-2/3" /><div className="skeleton h-4 w-1/2" /><div className="skeleton h-4 w-1/3" /></div>
               </div>
               <div className="skeleton h-9 w-full" />
@@ -648,23 +770,88 @@ export default function Hunter() {
         {rows.length === 0 && results.length === 0 && <EmptyState title="Nenhuma empresa encontrada" description={`Nenhuma empresa de ${searchContext?.niche ?? niche} foi encontrada num raio de ${searchContext?.radius ?? radius} de ${place}. Tente um raio maior, outra cidade ou outro nicho.`} action={<button type="button" className="btn-ghost min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />}
         {rows.length === 0 && results.length > 0 && <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros para ver a busca inteira." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />}
 
-        <section className="grid gap-4 sm:gap-6 lg:grid-cols-2" aria-label="Resultados da busca">
+        {results.length > 0 && (
+          <div className="card fade-up p-3 sm:p-4" aria-label="Pesquisar e ordenar resultados">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0 flex-1 basis-full sm:basis-56">
+                <label className="relative block">
+                  <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500"><LeadIcon name="search" className="h-4 w-4" /></span>
+                  <input
+                    type="search"
+                    value={query}
+                    onChange={e => setQuery(e.target.value)}
+                    placeholder="Pesquisar nos resultados…"
+                    aria-label="Pesquisar nos resultados"
+                    className="input min-h-[46px] w-full !pl-10 text-sm"
+                  />
+                </label>
+              </div>
+              <select value={sort} onChange={e => setSort(e.target.value as SortKey)} aria-label="Ordenar resultados" className="min-h-[46px] w-auto min-w-0 flex-1 basis-32 rounded-xl px-3 text-sm font-semibold sm:flex-none sm:basis-auto">
+                {SORTS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
+              </select>
+              <select value={minScore} onChange={e => setMinScore(Number(e.target.value))} aria-label="Score mínimo" className="min-h-[46px] w-auto min-w-0 flex-1 basis-32 rounded-xl px-3 text-sm font-semibold sm:flex-none sm:basis-auto">
+                <option value={0}>Score: todos</option>
+                <option value={40}>Score 40+</option>
+                <option value={60}>Score 60+</option>
+                <option value={80}>Score 80+</option>
+              </select>
+              <button
+                type="button"
+                aria-pressed={whatsappOnly}
+                onClick={() => setWhatsappOnly(v => !v)}
+                className={`min-h-[46px] min-w-0 flex-1 basis-28 whitespace-nowrap rounded-xl border px-3 text-sm font-bold transition active:scale-[.97] sm:flex-none sm:basis-auto ${whatsappOnly ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200" : "border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]"}`}
+              >
+                Só WhatsApp
+              </button>
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5">
+              <p className="text-[13px] text-zinc-400">
+                <b className="text-white">{rows.length}</b> de {results.length} {results.length === 1 ? "empresa" : "empresas"}
+                {searchContext ? <> · {searchContext.niche} em {searchContext.city}{searchContext.state && searchContext.city !== searchContext.state ? `/${searchContext.state}` : ""}</> : null}
+                {phoneFilter === "yes" ? <> · só com telefone</> : null}
+              </p>
+              {activeFilterCount > 0 && (
+                <button type="button" onClick={clearResultFilters} className="min-h-[36px] text-[13px] font-bold text-cyan-300 underline-offset-2 transition hover:underline active:scale-95">
+                  Limpar filtros ({activeFilterCount})
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <section className="grid items-start gap-4 sm:gap-5 xl:grid-cols-2" aria-label="Resultados da busca">
           {visibleRows.map(({ r, s }, i) => (
             <article
               key={r.id}
-              className={`card relative overflow-hidden p-4 animate-rise hover-lift sm:p-6 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
+              className={`card group relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
               style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
             >
-              <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: scoreColor(s.score) }} aria-hidden="true" />
-              <div className="flex items-start gap-3 sm:gap-4">
-                <ScoreRing score={s.score} size={72} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                    <h3 className="break-words text-[16px] font-bold leading-snug tracking-tight text-white">{r.name}</h3>
-                    <ScoreBadge score={s.score} label={s.label} />
+              <span className="absolute inset-y-0 left-0 w-[3px] opacity-90" style={{ background: `linear-gradient(180deg, ${scoreColor(s.score)}, transparent 130%)` }} aria-hidden="true" />
+              <div className="flex items-start gap-3.5 sm:gap-4">
+                <button type="button" onClick={() => setDetail({ r, s })} aria-label={`Ver detalhes de ${r.name}`} className="shrink-0 rounded-full transition hover:scale-[1.04] active:scale-95">
+                  <ScoreRing score={s.score} size={66} />
+                </button>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <div className="flex items-start gap-2">
+                    <button type="button" onClick={() => setDetail({ r, s })} className="min-w-0 flex-1 text-left">
+                      <h3 className="break-words text-[16.5px] font-extrabold leading-snug tracking-tight text-white transition group-hover:text-cyan-50">{r.name}</h3>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Mais ações de ${r.name}`}
+                      aria-haspopup="menu"
+                      aria-expanded={openMenu === r.id}
+                      onClick={() => setOpenMenu(openMenu === r.id ? null : r.id)}
+                      className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-lg leading-none text-zinc-300 transition hover:bg-white/[0.09] hover:text-white active:scale-95"
+                    >
+                      <span aria-hidden="true" className="-mt-2 tracking-[2px]">…</span>
+                    </button>
+                  </div>
+                  <p className="mt-0.5 break-words text-[13px] font-medium text-zinc-400">{locationOf(r)}</p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                    <ScoreBadge score={s.score} label={opportunityLabel(s.score)} />
                     {saved.includes(r.id) && <span className="badge badge-green">✓ Nos leads</span>}
                   </div>
-                  <p className="mt-1 break-words text-[13px] text-zinc-400">{locationOf(r)}</p>
                   {resultFacts(r)}
                 </div>
               </div>
@@ -680,6 +867,7 @@ export default function Hunter() {
           </div>
         )}
       </>)}
+      {detailPanel()}
       {trialPaywall && <TrialPaywallModal kind="search" onClose={() => setTrialPaywall(false)} />}
       {approachLead && (
         <ApproachPanel
