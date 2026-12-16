@@ -4,17 +4,15 @@
 "use client";
 import Link from "next/link";
 import Radar from "./Radar";
-import MissionsCard from "./MissionsCard";
 import PageHeader from "./ui/PageHeader";
-import RevenueChart from "./ui/RevenueChart";
-import EmptyState, { ErrorBox } from "./ui/EmptyState";
+import { ErrorBox } from "./ui/EmptyState";
 import StatCard from "./ui/StatCard";
 import ScoreRing from "./ui/ScoreRing";
 import { useLoad } from "../lib/use-load";
-import { buildActivity, countSites, dataSource, listLeads, listSales, listSearches, totalFoundUnique, type Activity, type LeadRec, type SearchRec } from "../lib/data";
+import { countSites, dataSource, listLeads, listSales, listSearches, totalFoundUnique, type LeadRec, type SearchRec } from "../lib/data";
 import { useOwnProfile } from "../lib/profile";
 import { PLANS } from "../lib/plans";
-import { brl, dailyRevenue, timeAgo, totals, type Sale } from "../lib/stats";
+import { brl, totals, type Sale } from "../lib/stats";
 import { waDigits } from "../lib/score";
 import { isBrazilianMobile } from "../lib/osm-search";
 
@@ -23,8 +21,6 @@ import { isBrazilianMobile } from "../lib/osm-search";
 const mobileWa = (p?: string | null) => (p && isBrazilianMobile(p) ? waDigits(p) : "");
 
 type Home = { sales: Sale[]; leads: LeadRec[]; searches: SearchRec[]; sites: number; source: "supabase" | "local" };
-const KIND_LABEL: Record<Activity["kind"], string> = { sale: "Venda", lead: "Lead", search: "Busca" };
-const KIND_CLASS: Record<Activity["kind"], string> = { sale: "badge-green", lead: "badge-amber", search: "badge-gray" };
 
 export default function DashboardHome() {
   // CORRIGIDO (2026-12-09): se o banco demorar demais (timeout de 8 s),
@@ -56,8 +52,6 @@ export default function DashboardHome() {
   const lost = leads.filter(l => l.stage === "Perdido").length;
   const closed = won + lost;
   const closeRate = closed ? Math.round((won / closed) * 100) : null;
-  const activity = buildActivity(sales, leads, searches);
-  const steps: [string, string, boolean][] = [["Buscar empresas no Hunter", "/hunter", found > 0], ["Salvar o primeiro lead", "/leads", leads.length > 0], ["Registrar a primeira venda", "/central", sales.length > 0]];
   const blips = leads.filter(l => typeof l.score === "number").slice(0, 24).map(l => ({ id: l.id, score: l.score as number }));
   const topLeads = [...leads].filter(l => typeof l.score === "number").sort((a, b) => (b.score ?? 0) - (a.score ?? 0)).slice(0, 3);
   // Follow-ups: leads com próximo contato hoje ou atrasado (só a data, sem hora).
@@ -89,8 +83,6 @@ export default function DashboardHome() {
         </div>
         <div className="mx-auto w-full max-w-[240px] md:max-w-[260px] grid place-items-center float-slow"><Radar size={240} blips={blips} /><p className="hint mt-1 text-center">{blips.length ? `${blips.length} lead${blips.length > 1 ? "s" : ""} no radar` : "Salve leads para vê-los no radar"}</p></div>
       </section>
-
-      <MissionsCard />
 
       <section className="grid grid-cols-2 items-stretch lg:grid-cols-3 xl:grid-cols-6 gap-3 stagger" aria-label="Resumo">
         <div className="[&>div]:h-full">
@@ -166,42 +158,6 @@ export default function DashboardHome() {
         </section>
       )}
 
-      <section className="grid lg:grid-cols-[1.5fr_1fr] gap-3 fade-up-2">
-        <div className="card p-5 md:p-6">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-4"><div><h2 className="section-title">Faturamento</h2><p className="hint mt-0.5">Últimos 14 dias, a partir das vendas registradas.</p></div>
-            <div className="flex flex-wrap gap-2 text-xs text-zinc-400"><span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2">Hoje<b className="block mono text-sm text-[#a5f3fc] mt-0.5">{brl(t.hoje)}</b></span><span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2">7 dias<b className="block mono text-sm text-[#a5f3fc] mt-0.5">{brl(t.semana)}</b></span><span className="rounded-xl border border-white/10 bg-black/30 px-3 py-2">Mês<b className="block mono text-sm text-[#a5f3fc] mt-0.5">{brl(t.mes)}</b></span></div></div>
-          <RevenueChart data={dailyRevenue(sales, 14)} />
-        </div>
-        <div className="card p-5 md:p-6">
-          <div className="flex items-center gap-2"><span className="pulse-dot" aria-hidden="true" /><h2 className="section-title">Atividade recente</h2><span className="text-[11px] text-zinc-500 ml-auto">tempo real</span></div>
-          <div className="divider my-3" aria-hidden="true" />
-          {activity.length === 0 ? <EmptyState title="Nada por aqui ainda" description="Suas buscas, leads e vendas aparecem aqui assim que você começar." /> : (
-            <ul className="space-y-1 stagger">{activity.map(a => (
-              <li key={a.id} className="list-row items-start"><span className={`badge ${KIND_CLASS[a.kind]} mt-0.5 shrink-0`}>{KIND_LABEL[a.kind]}</span>
-                <div className="min-w-0 flex-1"><div className="text-sm font-semibold leading-snug break-words">{a.title}</div><div className="text-xs text-zinc-500 break-words mt-0.5">{a.detail} · {timeAgo(a.at)}</div></div></li>))}
-            </ul>)}
-        </div>
-      </section>
-
-      <section className="grid md:grid-cols-[1.2fr_1fr] gap-3 fade-up-3">
-        <div className="card p-5 md:p-6 hover-lift">
-          <h2 className="section-title">Primeiros passos</h2>
-          <div className="divider my-3" aria-hidden="true" />
-          <ul className="space-y-1 stagger">{steps.map(([s, h, done]) => (
-            <li key={s}><Link href={h} className="list-row min-h-[48px]">
-              <span className={`grid place-items-center w-6 h-6 shrink-0 rounded-full text-xs font-black ${done ? "bg-gradient-to-br from-cyan-400 to-purple-500 text-white" : "border border-zinc-600 text-transparent"}`} aria-hidden="true">✓</span>
-              <span className={done ? "text-zinc-500 line-through" : ""}>{s}</span></Link></li>))}
-          </ul>
-        </div>
-        <div className="card p-5 md:p-6 text-sm hover-lift">
-          <h2 className="section-title">Atalhos</h2>
-          <div className="divider my-3" aria-hidden="true" />
-          <div className="space-y-1 stagger">
-          {[["Hunter", "/hunter", "Buscar empresas sem site"], ["Sales", "/sales", "Consultar vendas"], ["Studio", "/studio", "Criar sites com IA"], ["CRM", "/crm", "Funil de 7 etapas"]].map(([s, h, d]) => (
-            <Link key={h} href={h} className="list-row min-h-[48px] justify-between"><b className="shrink-0">{s}</b><span className="text-zinc-400 text-right min-w-0">{d}</span><span className="text-zinc-600 shrink-0" aria-hidden="true">→</span></Link>))}
-          </div>
-        </div>
-      </section>
       <p className="hint">{source === "supabase" ? "Os números vêm da sua conta (banco de dados Supabase). Nada aqui é inventado." : "Modo demonstração: os números vêm do que você fez neste navegador. Entre com uma conta para salvar no banco."}</p>
     </div>
   );

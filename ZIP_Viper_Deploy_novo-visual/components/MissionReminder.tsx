@@ -2,7 +2,7 @@
 // Lembrete de missões: com o app aberto, confere a cada 3h (e ao abrir).
 // Se faltar missão e já passaram 3h do último lembrete, mostra banner
 // e, se a pessoa autorizou, notificação do navegador. Missões feitas
-// = silêncio total. Opt-in fica no card de missões da Central.
+// = silêncio total. Opt-in fica no card de missões em Configurações.
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { authedFetch } from "../lib/authed-fetch";
@@ -57,7 +57,7 @@ export default function MissionReminder() {
           <p className="font-bold text-sm">Faltam {missing} {missing === 1 ? "missão" : "missões"} hoje</p>
           <p className="text-xs text-zinc-400 mt-0.5">Fecha o dia pra manter o streak 🔥</p>
           <div className="flex gap-2 mt-3">
-            <Link href="/#missoes" onClick={() => setShow(false)} className="btn !py-2 text-sm flex-1 text-center">Ver missões</Link>
+            <Link href="/config?aba=missoes" onClick={() => setShow(false)} className="btn !py-2 text-sm flex-1 text-center">Ver missões</Link>
             <button type="button" onClick={() => setShow(false)} className="btn-ghost !py-2 text-sm">Depois</button>
           </div>
         </div>

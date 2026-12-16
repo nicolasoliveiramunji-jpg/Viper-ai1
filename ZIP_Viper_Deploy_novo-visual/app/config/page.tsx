@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import PlanCheckout from "../../components/PlanCheckout";
 import AuroraMark from "../../components/AuroraMark";
+import MissionsCard from "../../components/MissionsCard";
 import PageHeader from "../../components/ui/PageHeader";
 import InstallApp, { useIsMobileTouch } from "../../components/InstallApp";
 import { PerfilPanel, AparenciaPanel, NotificacoesPanel, SegurancaPanel, SuportePanel, PreferenciasPanel, Section } from "../../components/settings/Panels";
@@ -23,13 +24,15 @@ const KIWIFY_CHECKOUTS: { id: PlanId; url: string }[] = [
   { id: "anual", url: "https://pay.kiwify.com.br/C7YveZT" },
   { id: "vitalicio", url: "https://pay.kiwify.com.br/eotIo0T" },
 ];
-const TABS = ["Perfil", "Aparência", "Notificações", "Segurança", "Ajuda e Suporte", "Assinatura e Planos", "Preferências"];
+const TABS = ["Perfil", "Aparência", "Notificações", "Missões", "Segurança", "Ajuda e Suporte", "Assinatura e Planos", "Preferências"];
 // Deep-link ?aba=assinatura|perfil|... (F-07): "Ver assinatura" e
 // "Gerenciar planos" caem direto na aba certa, sem caçar no menu.
 const ABA_SLUGS: Record<string, string> = {
   perfil: "Perfil",
   aparencia: "Aparência",
   notificacoes: "Notificações",
+  missoes: "Missões",
+  "missões": "Missões",
   seguranca: "Segurança",
   suporte: "Ajuda e Suporte",
   ajuda: "Ajuda e Suporte",
@@ -238,7 +241,7 @@ export default function Config() {
     <div className="space-y-5 page-enter">
       <div className="flex items-start gap-3">
         <span className="icon-chip shrink-0 mt-1" aria-hidden="true"><AuroraMark size={20} glow /></span>
-        <PageHeader eyebrow="Conta · Perfil e assinatura" title="Configurações" description="Ajuste seu perfil, aparência, notificações, segurança, ajuda, plano e preferências em um só lugar." />
+        <PageHeader eyebrow="Conta · Perfil e assinatura" title="Configurações" description="Ajuste seu perfil, aparência, notificações, missões, segurança, ajuda, plano e preferências em um só lugar." />
       </div>
       <div className="grid md:grid-cols-[14.5rem_1fr] gap-4 items-start">
         <div className="contents md:block card md:p-2">
@@ -260,6 +263,7 @@ export default function Config() {
         </div>}
         {tab === "Aparência" && <AparenciaPanel />}
         {tab === "Notificações" && <NotificacoesPanel />}
+        {tab === "Missões" && <MissionsCard embedded />}
         {tab === "Segurança" && <SegurancaPanel />}
         {tab === "Ajuda e Suporte" && <SuportePanel />}
         {tab === "Assinatura e Planos" && <Section title="Assinatura e planos" description="Plano atual, pagamento e links de compra."><div className="space-y-5">

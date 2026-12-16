@@ -453,17 +453,19 @@ export default function Hunter() {
     const ig = instagramUrl(r.instagram);
     const isSaved = saved.includes(r.id);
     const phone = r.phone || r.whatsapp;
-    const base = "min-h-[52px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-bold";
+    // Botões bonitos e sem estourar no celular: texto quebra em 2 linhas
+    // se precisar, nada de nowrap, cada ação com sua cor.
+    const base = "inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl px-2.5 py-2 text-center text-sm font-bold leading-tight transition active:scale-[.97]";
     return (
       <div className="grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
-        {wa && <a className={`contact-btn contact-wpp ${base} font-extrabold`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer">💬 Abrir WhatsApp</a>}
-        {ig && <a className={`inline-flex items-center rounded-xl border border-pink-400/50 bg-pink-500/10 text-pink-200 transition hover:bg-pink-500/20 active:scale-[.98] ${base}`} href={ig} target="_blank" rel="noopener noreferrer">📷 Instagram</a>}
-        {phone && <a className={`contact-btn contact-tel ${base}`} href={`tel:+${waDigits(phone)}`}>☎ Ligar</a>}
-        <button type="button" className={`btn ${base}`} onClick={() => setApproachLead(r)}>💬 Abordar com IA</button>
-        <button type="button" className={`${isSaved ? "btn-ghost" : "btn"} ${base}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>{isSaved ? "✓ Lead salvo" : saving === r.id ? "Salvando…" : "Salvar lead"}</button>
-        <button type="button" className={`btn-ghost ${base}`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>{creatingSite === r.id ? "Abrindo Studio…" : "✦ Criar site"}</button>
-        {phone && <button type="button" className={`btn-ghost ${base}`} onClick={() => void copyPhone(r)}>📋 Copiar telefone</button>}
-        {!compact && r.website && <a className={`btn-ghost inline-flex items-center ${base}`} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">Ver site atual ↗</a>}
+        {wa && <a className={`${base} bg-gradient-to-br from-emerald-400 to-emerald-600 text-white shadow-[0_8px_22px_-8px_rgba(16,185,129,.8)] hover:brightness-110`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">💬</span>WhatsApp</a>}
+        {ig && <a className={`${base} border border-pink-400/50 bg-pink-500/10 text-pink-200 hover:bg-pink-500/20`} href={ig} target="_blank" rel="noopener noreferrer"><span aria-hidden="true">📷</span>Instagram</a>}
+        {phone && <a className={`${base} border border-cyan-400/40 bg-cyan-500/[0.06] text-[#a5f3fc] hover:bg-cyan-500/[0.12]`} href={`tel:+${waDigits(phone)}`}><span aria-hidden="true">☎</span>Ligar</a>}
+        <button type="button" className={`btn ${base}`} onClick={() => setApproachLead(r)}><span aria-hidden="true">✨</span>Abordar com IA</button>
+        <button type="button" className={`${base} ${isSaved ? "border border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : "bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-[0_8px_22px_-8px_rgba(37,99,235,.8)] hover:brightness-110"} disabled:opacity-70`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>{isSaved ? "✓ Lead salvo" : saving === r.id ? "Salvando…" : "💾 Salvar lead"}</button>
+        <button type="button" className={`${base} border border-purple-400/50 bg-purple-500/10 text-purple-200 hover:bg-purple-500/20 disabled:opacity-60`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>{creatingSite === r.id ? "Abrindo Studio…" : "✦ Criar site"}</button>
+        {phone && <button type="button" className={`${base} border border-white/15 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]`} onClick={() => void copyPhone(r)}><span aria-hidden="true">📋</span>Copiar telefone</button>}
+        {!compact && r.website && <a className={`${base} border border-white/15 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]`} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">Ver site atual ↗</a>}
       </div>
     );
   }
@@ -496,34 +498,15 @@ export default function Hunter() {
               : <span className="mt-1 block break-all text-[15px] font-extrabold text-pink-100">📷 {r.instagram}</span>}
           </div>
         )}
-        <details className="mt-3 rounded-xl border border-white/[0.07] bg-black/25 px-3 py-1.5">
-          <summary className="flex min-h-[40px] cursor-pointer list-none select-none items-center text-xs font-semibold text-zinc-400 [&::-webkit-details-marker]:hidden">Mais detalhes (endereço, fonte, avaliação)</summary>
-          <div className="flex flex-wrap gap-x-3 gap-y-1.5 pb-2 text-[13px] text-zinc-400">
+        {(r.address || typeof r.rating !== "number") && (
+          <p className="mt-2.5 flex flex-wrap gap-x-3 gap-y-1 text-[13px] text-zinc-400">
             {r.address && <span className="break-all">📍 {r.address}</span>}
-            {(r.sources?.length ? r.sources : r.source ? [r.source] : []).map(src => <span key={src}>Fonte: {src}</span>)}
-            {r.sourceUrl && <a className="font-semibold text-cyan-300 underline-offset-2 hover:underline" href={r.sourceUrl} target="_blank" rel="noopener noreferrer">Conferir fonte ↗</a>}
-            {r.hasWhatsappButton === false && <span>Sem botão de WhatsApp no site</span>}
             {typeof r.rating !== "number" && (typeof r.reviews === "number" && r.reviews > 0
               ? <span>{r.reviews} avaliações</span>
               : <span>Avaliação não informada</span>)}
-          </div>
-        </details>
+          </p>
+        )}
       </>
-    );
-  }
-
-  function scoreDetails(s: { score: number; reasons: string[] }) {
-    return (
-      <details className="mt-3 rounded-xl border border-white/[0.07] bg-black/25 px-3 py-2.5">
-        <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center gap-2 [&::-webkit-details-marker]:hidden text-xs font-semibold text-zinc-400 hover:text-cyan-600">
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-cyan-400/70" aria-hidden="true" />Por que esse score?
-        </summary>
-        <ul className="mt-2 space-y-1 text-xs leading-relaxed text-zinc-400">
-          <li><b className="text-zinc-200">35 · Base</b> — todo lead começa com 35 pontos</li>
-          {s.reasons.map((reason, i) => <li key={i}>{reason}</li>)}
-          <li className="mt-1.5 flex items-center justify-between border-t border-white/[0.07] pt-1.5"><span className="font-bold text-zinc-200">Total</span><b className="mono text-sm text-[#22d3ee]">{s.score}</b></li>
-        </ul>
-      </details>
     );
   }
 
@@ -589,23 +572,29 @@ export default function Hunter() {
             )}</div>
             <div><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Raio</span><Picker value={radius} onChange={setRadius} options={radiusOptions} searchable={false} ariaLabel="Raio" /></div>
           </div>
-          <fieldset className="mt-4 rounded-2xl border border-white/[0.08] bg-black/25 p-3.5">
+          <fieldset className="mt-4 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-3">
             <legend className="px-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Filtrar empresas</legend>
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
               {([
                 { label: "Telefone", value: phoneFilter, set: setPhoneFilter, yes: "Com telefone", no: "Sem telefone" },
                 { label: "Avaliação", value: ratingFilter, set: setRatingFilter, yes: "Com avaliação", no: "Sem avaliação" },
                 { label: "Site", value: siteFilter, set: setSiteFilter, yes: "Com site", no: "Sem site" },
               ] as const).map(group => (
-                <div key={group.label} className="space-y-1.5">
-                  <p className="text-xs font-bold text-zinc-300">{group.label}</p>
-                  {(["yes", "no"] as const).map(opt => (
-                    <label key={opt} className="flex min-h-[40px] cursor-pointer items-center gap-2.5 rounded-xl px-2 text-sm font-semibold text-zinc-200 hover:bg-white/[0.04]">
-                      <input type="checkbox" className="h-5 w-5 accent-cyan-400" checked={group.value === opt}
-                        onChange={() => group.set(group.value === opt ? "all" : opt)} />
-                      {opt === "yes" ? group.yes : group.no}
-                    </label>
-                  ))}
+                <div key={group.label} className="min-w-0 space-y-1">
+                  <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">{group.label}</p>
+                  {(["yes", "no"] as const).map(opt => {
+                    const checked = group.value === opt;
+                    return (
+                      <label key={opt} className={`flex min-h-[36px] cursor-pointer select-none items-center gap-2 rounded-xl px-1.5 py-1 text-[13px] font-semibold leading-tight transition-colors duration-150 ${checked ? "bg-cyan-500/[0.10] text-white" : "text-zinc-300 hover:bg-white/[0.04]"}`}>
+                        <input type="checkbox" className="peer sr-only" checked={checked}
+                          onChange={() => group.set(checked ? "all" : opt)} />
+                        <span aria-hidden="true" className={`grid h-5 w-5 shrink-0 place-items-center rounded-md border transition-all duration-200 ease-out ${checked ? "scale-100 border-cyan-300 bg-gradient-to-br from-cyan-400 to-purple-500 shadow-[0_4px_14px_-4px_rgba(34,211,238,.9)]" : "border-zinc-500/70 bg-black/40"}`}>
+                          <svg viewBox="0 0 12 12" className={`h-3 w-3 text-white transition-all duration-200 ease-out ${checked ? "scale-100 rotate-0 opacity-100" : "scale-50 -rotate-45 opacity-0"}`} fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M2 6.5 4.8 9 10 3" /></svg>
+                        </span>
+                        <span className="min-w-0">{opt === "yes" ? group.yes : group.no}</span>
+                      </label>
+                    );
+                  })}
                 </div>
               ))}
             </div>
@@ -660,7 +649,6 @@ export default function Hunter() {
               <h2 className="section-title mt-1">Quem dá pra contatar</h2>
               <p className="hint mt-1">
                 {searchContext ? `${searchContext.niche} em ${searchContext.city || searchContext.state}${searchContext.country && searchContext.country !== "Brasil" ? `, ${searchContext.country}` : ""} · raio de ${searchContext.radius}` : "Resultados da busca atual"}
-                {" · "}Fontes: {source}
               </p>
             </div>
             <button
@@ -675,28 +663,6 @@ export default function Hunter() {
 
           <p className="hint mt-3"><b className="text-[#a5f3fc]">{rows.length}</b> de {results.length} empresas com os filtros escolhidos{phoneFilter === "yes" ? " · só com telefone" : ""}.</p>
 
-
-          <details className="mt-3 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-2.5">
-            <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between [&::-webkit-details-marker]:hidden gap-3 text-sm font-bold text-zinc-200">
-              <span>ⓘ Informações: como entender o score e os filtros</span><span className="text-[#a5f3fc]">Abrir</span>
-            </summary>
-            <div className="grid gap-3 border-t border-white/[0.07] pt-3 text-[13px] leading-relaxed text-zinc-400 sm:grid-cols-2">
-              <p><b className="text-zinc-100">Lead Score (0–100):</b> quanto maior, maior a chance de a empresa precisar de um site e valer o contato. <b className="text-[#a5f3fc]">80+</b> excelente · <b className="text-amber-300">60–79</b> boa · <b className="text-zinc-200">40–59</b> moderada · abaixo de 40, prioridade menor.</p>
-              <p><b className="text-zinc-100">Sem site</b> mostra quem ainda não tem site identificado. <b className="text-zinc-100">Com telefone</b> mostra quem dá para contatar agora. <b className="text-zinc-100">Com avaliação</b> mostra só quem tem nota/avaliações conhecidas; “sem avaliação” significa dado desconhecido, não empresa ruim.</p>
-              <p>Os filtros se somam: por exemplo, <b className="text-zinc-100">Sem site + Com telefone + Score 60+</b> deixa só empresas sem site, contatáveis e com boa oportunidade.</p>
-              <p>Fontes mescladas: {source}. Telefone, site e avaliação só aparecem quando uma fonte pública informa; listagem da web pode estar desatualizada, então confira no link da fonte antes de ligar ou mandar mensagem.</p>
-            </div>
-          </details>
-
-          {sourceStatuses.length > 0 && (
-            <div className="mt-3 flex flex-wrap gap-1.5" aria-label="Fontes consultadas">
-              {sourceStatuses.map(src => (
-                <span key={src.name} className="badge badge-gray whitespace-normal text-left" title={src.status}>
-                  {src.name}: {src.found} encontrada{src.found === 1 ? "" : "s"} · {src.status}
-                </span>
-              ))}
-            </div>
-          )}
 
           <details className="mt-4 rounded-2xl border border-white/[0.08] bg-black/25 px-3.5 py-2.5">
             <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 text-sm font-bold text-zinc-200 [&::-webkit-details-marker]:hidden">
@@ -775,7 +741,6 @@ export default function Hunter() {
                   </div>
                   {resultFacts(r)}
                   <div className="mt-3.5 border-t border-white/[0.07] pt-3.5">{resultActions(r, s, true)}</div>
-                  {scoreDetails(s)}
                 </article>
               ))}
             </div>
@@ -845,7 +810,6 @@ export default function Hunter() {
                 </div>
               </div>
               <div className="mt-4 border-t border-white/[0.07] pt-3.5">{resultActions(r, s)}</div>
-              {scoreDetails(s)}
             </article>
           ))}
         </section>

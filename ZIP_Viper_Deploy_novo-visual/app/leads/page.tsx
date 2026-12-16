@@ -1055,7 +1055,7 @@ export default function Leads() {
                           href={`https://wa.me/${wa}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="contact-btn contact-wpp min-h-[52px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-extrabold"
+                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 px-2.5 py-2 text-center text-sm font-bold leading-tight text-white shadow-[0_8px_22px_-8px_rgba(16,185,129,.8)] transition hover:brightness-110 active:scale-[.97]"
                         >
                           💬 Abrir WhatsApp
                         </a>
@@ -1063,7 +1063,7 @@ export default function Leads() {
                       {lead.phone && (
                         <a
                           href={`tel:+${waDigits(lead.phone)}`}
-                          className="contact-btn contact-tel min-h-[52px] flex-1 justify-center whitespace-nowrap px-3 text-[15px] font-bold"
+                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#a5f3fc] transition hover:bg-cyan-500/[0.12] active:scale-[.97]"
                         >
                           Ligar
                         </a>
@@ -1073,7 +1073,7 @@ export default function Leads() {
                           href={instagramUrl(lead.instagram)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-[52px] flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-pink-400/50 bg-pink-500/10 px-3 text-[15px] font-extrabold text-pink-200 transition hover:bg-pink-500/20 active:scale-[.98]"
+                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-pink-400/50 bg-pink-500/10 px-2.5 py-2 text-center text-sm font-bold leading-tight text-pink-200 transition hover:bg-pink-500/20 active:scale-[.97]"
                         >
                           📷 Instagram
                         </a>
@@ -1082,21 +1082,21 @@ export default function Leads() {
                         <button
                           type="button"
                           onClick={() => void copyPhone(lead)}
-                          className="btn-ghost min-h-[50px] flex-1 px-3 text-[15px] font-bold"
+                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-2.5 py-2 text-center text-sm font-bold leading-tight text-zinc-200 transition hover:bg-white/[0.08] active:scale-[.97]"
                         >
                           📋 Copiar telefone
                         </button>
                       )}
                       <Link
                         href={`/studio?lead=${lead.id}`}
-                        className="inline-flex min-h-[50px] flex-1 items-center justify-center whitespace-nowrap rounded-xl border border-cyan-400/50 bg-cyan-500/10 px-3 text-sm font-bold text-[#a5f3fc] transition hover:border-cyan-400/70 hover:bg-cyan-500/20 active:scale-[.98]"
+                        className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-purple-400/50 bg-purple-500/10 px-2.5 py-2 text-center text-sm font-bold leading-tight text-purple-200 transition hover:bg-purple-500/20 active:scale-[.97]"
                       >
                         ✦ Criar site
                       </Link>
                       <button
                         type="button"
                         onClick={() => setSelectedId(lead.id)}
-                        className="btn-ghost min-h-[50px] flex-1 px-3 text-[15px] font-bold"
+                        className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-2.5 py-2 text-center text-sm font-bold leading-tight text-zinc-200 transition hover:bg-white/[0.08] active:scale-[.97]"
                       >
                         Opções
                       </button>
@@ -1153,13 +1153,13 @@ export default function Leads() {
                     href={`https://wa.me/${leadWa(selected)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="contact-btn contact-wpp min-h-[52px] justify-center text-center text-[15px] font-extrabold"
+                    className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 px-2.5 py-2 text-center text-sm font-bold leading-tight text-white shadow-[0_8px_22px_-8px_rgba(16,185,129,.8)] transition hover:brightness-110 active:scale-[.97]"
                   >
                     💬 Abrir WhatsApp
                   </a>
                 )}
                 {selected.phone && (
-                  <a href={`tel:+${waDigits(selected.phone)}`} className="contact-btn contact-tel min-h-[48px] justify-center text-center text-sm">
+                  <a href={`tel:+${waDigits(selected.phone)}`} className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#a5f3fc] transition hover:bg-cyan-500/[0.12] active:scale-[.97]">
                     Ligar
                   </a>
                 )}
@@ -1182,7 +1182,7 @@ export default function Leads() {
                   </a>
                 )}
                 {instagramUrl(selected.instagram) && (
-                  <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[52px] items-center justify-center rounded-xl border border-pink-400/50 bg-pink-500/10 text-center text-[15px] font-extrabold text-pink-200 transition hover:bg-pink-500/20 active:scale-[.98]">
+                  <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-pink-400/50 bg-pink-500/10 px-2.5 py-2 text-center text-sm font-bold leading-tight text-pink-200 transition hover:bg-pink-500/20 active:scale-[.97]">
                     📷 Abrir Instagram ↗
                   </a>
                 )}

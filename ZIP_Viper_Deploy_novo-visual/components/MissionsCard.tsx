@@ -1,6 +1,6 @@
 "use client";
-// Missões Diárias — SOMENTE card/banner na Central de comando (home).
-// Sem opção no menu e sem página própria (decisão do dono).
+// Missões Diárias — dentro de Configurações (aba Missões), fora da
+// Central/home (decisão do dono). Lembrete de 3h segue no AppShell.
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { MISSIONS, MISSION_BY_ID } from "../lib/missions";
@@ -9,7 +9,7 @@ import { authedFetch } from "../lib/authed-fetch";
 interface MissionState { id: string; count: number; target: number; done: boolean; kind: "auto" | "manual" }
 interface Payload { day: string; missions: MissionState[]; streak: number; doneCount: number; tierLabel?: string }
 
-export default function MissionsCard() {
+export default function MissionsCard({ embedded = false }: { embedded?: boolean }) {
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
@@ -43,7 +43,7 @@ export default function MissionsCard() {
   const pct = data ? Math.round((data.doneCount / MISSIONS.length) * 100) : 0;
 
   return (
-    <section id="missoes" className="card card-premium p-5 md:p-6 fade-up scroll-mt-24" aria-label="Missões do dia">
+    <section id="missoes" className={embedded ? "fade-up scroll-mt-24" : "card card-premium p-5 md:p-6 fade-up scroll-mt-24"} aria-label="Missões do dia">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="section-title">🎯 Missões do dia</h2>
