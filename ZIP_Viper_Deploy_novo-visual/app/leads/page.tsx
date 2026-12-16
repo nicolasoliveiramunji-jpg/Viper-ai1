@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import PageHeader from "../../components/ui/PageHeader";
-import ScoreRing, { scoreColor } from "../../components/ui/ScoreRing";
+import ScoreRing, { ScoreBadge, scoreColor } from "../../components/ui/ScoreRing";
 import AnimatedNumber from "../../components/ui/AnimatedNumber";
 import Modal from "../../components/ui/Modal";
 import Toast from "../../components/Toast";
@@ -605,7 +605,7 @@ export default function Leads() {
   const stats = [
     { label: "Leads salvos", value: counts.total, sub: "na sua base", accent: "#22d3ee", action: clearFilters },
     { label: "Sem site", value: counts.semSite, sub: "oportunidade pra vender site", accent: "#a855f7", action: () => { clearFilters(); setSiteFilter("sem"); } },
-    { label: "Excelentes", value: counts.excelente, sub: "score 80 ou mais", accent: "#ffc24d", action: () => { clearFilters(); setScoreFilter("excelente"); } },
+    { label: "Excelentes", value: counts.excelente, sub: "score 80 ou mais", accent: "#22d3ee", action: () => { clearFilters(); setScoreFilter("excelente"); } },
     { label: "Follow-ups", value: counts.followUps, sub: "hoje ou atrasados", accent: "#fb923c", action: () => { clearFilters(); setFollowUpOnly(true); } },
     { label: "Com WhatsApp", value: counts.comWhatsapp, sub: "chama direto no zap", accent: "#34d399", action: () => { clearFilters(); setWhatsappFilter("com"); } },
     { label: "Clientes", value: counts.clientes, sub: "conquistados 🎉", accent: "#4cc9f0", action: () => { clearFilters(); setStageFilter("Cliente conquistado"); } },
@@ -954,7 +954,7 @@ export default function Leads() {
                       )}
 
                       {typeof lead.score === "number" ? (
-                        <ScoreRing score={lead.score} size={density === "compact" ? 52 : 66} />
+                        <ScoreRing score={lead.score} size={density === "compact" ? 56 : 72} />
                       ) : (
                         <div className="grid h-[66px] w-[66px] shrink-0 place-items-center rounded-full border border-white/10 text-zinc-500" aria-label="Score não registrado">—</div>
                       )}
@@ -985,9 +985,9 @@ export default function Leads() {
                             <span className="h-1.5 w-1.5 rounded-full" style={{ background: stageColor(lead.stage) }} aria-hidden="true" />
                             {lead.stage}
                           </span>
-                          <span className="badge" style={{ color, background: `${color}18`, borderColor: `${color}45` }}>
-                            {scoreLabel(lead.score)}
-                          </span>
+                          {typeof lead.score === "number"
+                            ? <ScoreBadge score={lead.score} label={scoreLabel(lead.score)} />
+                            : <span className="badge badge-gray">{scoreLabel(lead.score)}</span>}
                           {publishedUrl ? (
                             <a href={externalUrl(publishedUrl)} target="_blank" rel="noopener noreferrer" className="badge badge-green min-h-[32px] px-2.5">✓ Site online ↗</a>
                           ) : lead.has_published_site ? (
@@ -1120,10 +1120,10 @@ export default function Leads() {
               }}
             >
               <div className="flex items-center gap-4">
-                <ScoreRing score={detail.score} size={92} />
+                <ScoreRing score={detail.score} size={96} />
                 <div className="min-w-0">
                   <div className="flex flex-wrap gap-1.5">
-                    <span className={`badge ${detail.score >= 80 ? "badge-green" : detail.score >= 60 ? "badge-amber" : "badge-gray"}`}>{detail.label}</span>
+                    <ScoreBadge score={detail.score} label={detail.label} />
                     {selectedPublishedUrl || selected.has_published_site ? (
                       <span className="badge badge-green">✓ Site online</span>
                     ) : selected.hasSite ? (
@@ -1238,7 +1238,7 @@ export default function Leads() {
                 ))}
                 <li className="list-row justify-between gap-2.5 border-t border-white/10 px-2.5 py-2 text-sm">
                   <span className="font-bold text-zinc-100">Total</span>
-                  <b className="mono text-base text-[#22d3ee]">{detail.score}</b>
+                  <b className="mono text-base" style={{ color: scoreColor(detail.score) }}>{detail.score}</b>
                 </li>
               </ul>
             </details>

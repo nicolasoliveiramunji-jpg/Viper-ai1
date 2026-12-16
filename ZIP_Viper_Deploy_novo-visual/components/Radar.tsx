@@ -1,4 +1,5 @@
 import { hashStr } from "../lib/score";
+import { scoreColor } from "./ui/ScoreRing";
 export type Blip = { id: string; score: number };
 // Radar da Aurora: quanto maior o Lead Score, mais perto do centro o ponto aparece.
 export default function Radar({ blips = [], size = 300 }: { blips?: Blip[]; size?: number }) {
@@ -18,7 +19,7 @@ export default function Radar({ blips = [], size = 300 }: { blips?: Blip[]; size
       {blips.map(b => {
         const h = hashStr(b.id); const a = ((h % 360) * Math.PI) / 180; const r = 24 + (100 - b.score) * 1.15;
         const x = 150 + Math.cos(a) * r, y = 150 + Math.sin(a) * r; const hot = b.score >= 80;
-        const c = hot ? "#22d3ee" : b.score >= 60 ? "#ffc24d" : "#7186a3";
+        const c = scoreColor(b.score);
         return (<g key={b.id}>
           {hot && <circle cx={x} cy={y} r="4" fill={c} className="animate-ping2" style={{ transformOrigin: `${x}px ${y}px` }} />}
           <circle cx={x} cy={y} r="4.5" fill={c} stroke="#020617" strokeWidth="1.5" />

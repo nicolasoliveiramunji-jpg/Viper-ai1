@@ -29,7 +29,7 @@ function LeadCard({ l, onGrip, onMove, dragging }: { l: LeadRec; onGrip?: (e: Re
       <div className="flex items-start gap-2">
         {onGrip && <span className="drag-grip -m-1 grid min-h-[44px] min-w-[36px] shrink-0 place-items-center text-base leading-none" onPointerDown={onGrip} role="button" aria-label={`Arrastar ${l.name}`} title="Arraste para outra etapa">⠿</span>}
         <div className="min-w-0 flex-1"><b className="block leading-snug break-words">{l.name}</b><span className="block mt-0.5 text-xs text-zinc-500 break-words">{[l.niche, l.city].filter(Boolean).join(" · ")}</span></div>
-        {typeof l.score === "number" && <ScoreRing score={l.score} size={44} label={false} />}
+        {typeof l.score === "number" && <ScoreRing score={l.score} size={48} label={false} />}
       </div>
       {(wa || l.phone) && <div className="flex gap-1.5 mt-2.5 pt-2.5 border-t border-white/5 flex-wrap">
         {wa && <a className="contact-btn contact-wpp min-h-[40px] px-3 text-xs" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}

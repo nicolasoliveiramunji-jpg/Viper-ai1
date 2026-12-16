@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import PageHeader from "../../components/ui/PageHeader";
+import { ScoreBadge } from "../../components/ui/ScoreRing";
 import TrialBanner, { TrialPaywallModal } from "../../components/TrialBanner";
 import { hasActivePaidPlan, notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../../lib/trial-shared";
 import { loadOwnProfile } from "../../lib/profile";
@@ -650,7 +651,7 @@ export default function Studio() {
           <span className="grid place-items-center w-8 h-8 shrink-0 rounded-lg bg-cyan-400 text-black font-bold shadow-[0_0_20px_-4px_rgba(34,211,238,.7)]" aria-hidden="true">✦</span>
           <p className="min-w-0 flex-1 text-sm leading-snug flex flex-wrap items-center gap-2">
             <span>Criando site para <b className="text-white">{lead.name}</b></span>
-            {typeof lead.score === "number" && <span className="badge badge-green">Lead Score {lead.score}</span>}
+            {typeof lead.score === "number" && <ScoreBadge score={lead.score} label="" showScore />}
           </p>
           <button type="button" className="btn-ghost !py-2 !px-3 text-xs shrink-0" onClick={clearLead}>Começar do zero</button>
         </div>

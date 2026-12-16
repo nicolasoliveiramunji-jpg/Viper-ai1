@@ -1899,3 +1899,15 @@ html[data-theme="light"] .toast-info { background: #ffffff; }
 html[data-theme="light"] .toast-stack .notice-card {
   background: linear-gradient(180deg, #ffffff, #f2f7fd);
 }
+
+/* ===== Lead Score premium (2026-12-15): badge por faixa, legível nos 2 temas ===== */
+.score-badge-excellent { color: #a5f3fc; }
+.score-badge-good { color: #fde68a; }
+.score-badge-moderate { color: #bfdbfe; }
+.score-badge-cold { color: #e2e8f0; }
+.score-badge-low { color: #fecdd3; }
+html[data-theme="light"] .score-badge-excellent { color: #0e7490; }
+html[data-theme="light"] .score-badge-good { color: #92400e; }
+html[data-theme="light"] .score-badge-moderate { color: #1d4ed8; }
+html[data-theme="light"] .score-badge-cold { color: #475569; }
+html[data-theme="light"] .score-badge-low { color: #be123c; }

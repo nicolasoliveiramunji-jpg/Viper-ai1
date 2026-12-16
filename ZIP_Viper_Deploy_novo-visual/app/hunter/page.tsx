@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import ScoreRing, { scoreColor } from "../../components/ui/ScoreRing";
+import ScoreRing, { ScoreBadge, scoreColor } from "../../components/ui/ScoreRing";
 import PageHeader from "../../components/ui/PageHeader";
 import EmptyState, { ErrorBox } from "../../components/ui/EmptyState";
 import Toast from "../../components/Toast";
@@ -755,11 +755,11 @@ export default function Hunter() {
                     <CheckSquare checked={selected.has(r.id)} />
                   </label>
                 )}
-                <ScoreRing score={s.score} size={68} />
+                <ScoreRing score={s.score} size={72} />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
                     <h3 className="break-words text-[16px] font-bold leading-snug tracking-tight text-white">{r.name}</h3>
-                    <span className={`badge ${s.score >= 80 ? "badge-green" : s.score >= 60 ? "badge-amber" : "badge-gray"}`}>{s.label}</span>
+                    <ScoreBadge score={s.score} label={s.label} />
                     {saved.includes(r.id) && <span className="badge badge-green">✓ Nos leads</span>}
                   </div>
                   <p className="mt-1 break-words text-[13px] text-zinc-400">{locationOf(r)}</p>

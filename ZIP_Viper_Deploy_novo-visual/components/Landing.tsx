@@ -9,6 +9,7 @@
 // a compra continua dentro da plataforma/afiliados — aqui o CTA é
 // criar conta e fazer o teste.
 import Link from "next/link";
+import ScoreRing from "./ui/ScoreRing";
 import { useEffect } from "react";
 import AuroraMark from "./AuroraMark";
 import { PLANS } from "../lib/plans";
@@ -133,10 +134,7 @@ export default function Landing() {
                       <p className="truncate text-sm font-bold text-white">{name}</p>
                       <span className="badge badge-green mt-1">{tag}</span>
                     </div>
-                    <div className="text-right">
-                      <p className="mono text-lg font-black text-cyan-300">{score}</p>
-                      <p className="text-[10px] uppercase tracking-wider text-zinc-500">Lead Score</p>
-                    </div>
+                    <ScoreRing score={score as number} size={56} />
                     <div className="landing-score-bar absolute inset-x-3.5 bottom-1.5"><span style={{ width: `${score}%` }} /></div>
                   </div>
                 ))}
