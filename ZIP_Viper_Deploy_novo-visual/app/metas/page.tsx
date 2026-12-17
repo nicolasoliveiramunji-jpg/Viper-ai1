@@ -100,7 +100,7 @@ export default function Metas() {
                   <b className="mono text-3xl text-cyan-400">{avg}%</b>
                 </div>
               </div>
-              <div className="funnel-track h-2.5 mt-4" role="img" aria-label={`Progresso geral: ${avg}%`}><span className="funnel-seg" style={{ width: `${avg}%`, background: "#2b93ad" }} /></div>
+              <div className="funnel-track h-2.5 mt-4" role="img" aria-label={`Progresso geral: ${avg}%`}><span className="funnel-seg" style={{ width: `${avg}%`, background: "linear-gradient(90deg,#22d3ee,#2563eb,#a855f7)" }} /></div>
               <div className="divider" aria-hidden="true" />
               <dl className="grid grid-cols-3 gap-3 text-center">
                 <div className="min-w-0"><dt className="hint">Hoje</dt><dd className="mono text-sm sm:text-base text-zinc-100 mt-0.5 truncate">{brl(tot.hoje)}</dd></div>
@@ -120,7 +120,7 @@ export default function Metas() {
               <article key={g.id ?? i} className="card card-premium hover-lift p-5 animate-rise" style={{ animationDelay: `${i * 60}ms` }}>
                 <div className="flex justify-between items-start gap-3"><b className="break-words min-w-0 leading-snug">{g.name}</b><span className="mono text-sm sm:text-base text-cyan-400 shrink-0">{brl(g.value)}</span></div>
                 <div className="flex flex-wrap items-center gap-2 mt-2"><span className="badge badge-gray">{g.period}</span>{g.deadline ? <span className="hint">até {fmtDateBr(g.deadline)}</span> : null}{pct >= 100 && <span className="badge badge-green">Meta batida!</span>}</div>
-                <div className="funnel-track h-2 mt-4"><span className="funnel-seg" style={{ width: `${pct}%`, background: "#2b93ad" }} /></div>
+                <div className="funnel-track h-2 mt-4"><span className="funnel-seg" style={{ width: `${pct}%`, background: "linear-gradient(90deg,#22d3ee,#2563eb,#a855f7)" }} /></div>
                 <div className="flex justify-between items-baseline gap-2 text-sm mt-2.5"><span className="text-zinc-400">Faturado <b className="mono text-zinc-100">{brl(d)}</b></span><b className="mono text-cyan-400">{pct}%</b></div>
                 {g.id && <><div className="divider" aria-hidden="true" /><button type="button" onClick={() => setConfirmDelete(g)} className="btn-danger text-xs rounded-lg px-3.5 py-2 transition-colors">Remover</button></>}</article>); })}</div>)}
         </section>

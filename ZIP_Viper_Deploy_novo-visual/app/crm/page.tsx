@@ -25,7 +25,7 @@ type Drag = { id: string; x: number; y: number; w: number; dx: number; dy: numbe
 function LeadCard({ l, onGrip, onMove, dragging }: { l: LeadRec; onGrip?: (e: React.PointerEvent) => void; onMove?: (stage: string) => void; dragging?: boolean }) {
   const wa = mobileWa(l.whatsapp);
   return (
-    <div data-card data-dragging={dragging ? "true" : "false"} className="kanban-card hover-lift rounded-2xl bg-black/40 border border-white/10 p-3 text-sm transition-all hover:border-cyan-400/35 hover:shadow-[0_10px_28px_-12px_rgba(79,179,201,0.35)]">
+    <div data-card data-dragging={dragging ? "true" : "false"} className="kanban-card hover-lift rounded-2xl bg-black/40 border border-white/10 p-3 text-sm transition-all hover:border-cyan-400/35 hover:shadow-[0_10px_28px_-12px_rgba(34,211,238,0.35)]">
       <div className="flex items-start gap-2">
         {onGrip && <span className="drag-grip -m-1 grid min-h-[44px] min-w-[36px] shrink-0 place-items-center text-base leading-none" onPointerDown={onGrip} role="button" aria-label={`Arrastar ${l.name}`} title="Arraste para outra etapa">⠿</span>}
         <div className="min-w-0 flex-1"><b className="block leading-snug break-words">{l.name}</b><span className="block mt-0.5 text-xs text-zinc-500 break-words">{[l.niche, l.city].filter(Boolean).join(" · ")}</span></div>
@@ -154,9 +154,9 @@ export default function Crm() {
               </div>
               <div className="text-right shrink-0">
                 <div className="text-xs text-zinc-400">Taxa de fechamento</div>
-                <div className="mono text-2xl font-bold text-[#4fb3c9]">{rate === null ? "—" : `${rate}%`}</div>
+                <div className="mono text-2xl font-bold text-[#22d3ee]">{rate === null ? "—" : `${rate}%`}</div>
                 <div className="text-[11px] text-zinc-500">{closed ? `${won} de ${closed} finalizados` : "nenhum lead finalizado ainda"}</div>
-                {rate !== null && <div className="funnel-track mt-1.5 w-24 ml-auto" aria-hidden="true"><span className="funnel-seg" style={{ width: `${rate}%`, background: "#4fb3c9" }} /></div>}
+                {rate !== null && <div className="funnel-track mt-1.5 w-24 ml-auto" aria-hidden="true"><span className="funnel-seg" style={{ width: `${rate}%`, background: "#22d3ee" }} /></div>}
               </div>
             </div>
             <div className="grid grid-cols-3 gap-2 mt-4">
@@ -166,7 +166,7 @@ export default function Crm() {
               </div>
               <div className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 min-w-0">
                 <div className="text-[11px] text-zinc-500 truncate">Conquistados</div>
-                <div className="mono text-xl font-bold text-[#4fb3c9]">{won}</div>
+                <div className="mono text-xl font-bold text-[#22d3ee]">{won}</div>
               </div>
               <div className="rounded-xl border border-white/10 bg-black/30 px-3 py-2.5 min-w-0">
                 <div className="text-[11px] text-zinc-500 truncate">Perdidos</div>

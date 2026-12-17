@@ -603,9 +603,9 @@ export default function Leads() {
   })() : false;
 
   const stats = [
-    { label: "Leads salvos", value: counts.total, sub: "na sua base", accent: "#4fb3c9", action: clearFilters },
-    { label: "Sem site", value: counts.semSite, sub: "oportunidade pra vender site", accent: "#9385c9", action: () => { clearFilters(); setSiteFilter("sem"); } },
-    { label: "Excelentes", value: counts.excelente, sub: "score 80 ou mais", accent: "#4fb3c9", action: () => { clearFilters(); setScoreFilter("excelente"); } },
+    { label: "Leads salvos", value: counts.total, sub: "na sua base", accent: "#22d3ee", action: clearFilters },
+    { label: "Sem site", value: counts.semSite, sub: "oportunidade pra vender site", accent: "#a855f7", action: () => { clearFilters(); setSiteFilter("sem"); } },
+    { label: "Excelentes", value: counts.excelente, sub: "score 80 ou mais", accent: "#22d3ee", action: () => { clearFilters(); setScoreFilter("excelente"); } },
     { label: "Follow-ups", value: counts.followUps, sub: "hoje ou atrasados", accent: "#fb923c", action: () => { clearFilters(); setFollowUpOnly(true); } },
     { label: "Com WhatsApp", value: counts.comWhatsapp, sub: "chama direto no zap", accent: "#34d399", action: () => { clearFilters(); setWhatsappFilter("com"); } },
     { label: "Clientes", value: counts.clientes, sub: "conquistados 🎉", accent: "#4cc9f0", action: () => { clearFilters(); setStageFilter("Cliente conquistado"); } },
@@ -715,7 +715,7 @@ export default function Leads() {
           <details className="card p-3.5 sm:p-4 fade-up" aria-label="Funil por etapa">
             <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
               <span className="section-title">🪜 Funil por etapa{stageFilter ? ` · ${stageFilter}` : ""}</span>
-              <span className="text-sm font-bold text-[#bfe3ec]">Abrir</span>
+              <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
             </summary>
             {stageFilter && <button type="button" onClick={() => setStageFilter("")} className="mt-1 text-xs font-bold text-cyan-300 min-h-[36px] px-2">Ver todas as etapas ✕</button>}
             <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -937,7 +937,7 @@ export default function Leads() {
                 return (
                   <article
                     key={lead.id}
-                    className={`card relative overflow-hidden animate-rise hover-lift ${density === "compact" ? "p-4" : "p-5 sm:p-6"} ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(79,179,201,.65)]" : ""}`}
+                    className={`card relative overflow-hidden animate-rise hover-lift ${density === "compact" ? "p-4" : "p-5 sm:p-6"} ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
                     style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
                   >
                     <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: color }} aria-hidden="true" />
@@ -1055,7 +1055,7 @@ export default function Leads() {
                           href={`https://wa.me/${wa}`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-[#128c4a] px-2.5 py-2 text-center text-sm font-bold leading-tight text-white transition hover:brightness-110 active:scale-[.97]"
+                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 px-2.5 py-2 text-center text-sm font-bold leading-tight text-white shadow-[0_8px_22px_-8px_rgba(16,185,129,.8)] transition hover:brightness-110 active:scale-[.97]"
                         >
                           💬 Abrir WhatsApp
                         </a>
@@ -1063,7 +1063,7 @@ export default function Leads() {
                       {lead.phone && (
                         <a
                           href={`tel:+${waDigits(lead.phone)}`}
-                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#bfe3ec] transition hover:bg-cyan-500/[0.12] active:scale-[.97]"
+                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#a5f3fc] transition hover:bg-cyan-500/[0.12] active:scale-[.97]"
                         >
                           Ligar
                         </a>
@@ -1153,13 +1153,13 @@ export default function Leads() {
                     href={`https://wa.me/${leadWa(selected)}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl bg-[#128c4a] px-2.5 py-2 text-center text-sm font-bold leading-tight text-white transition hover:brightness-110 active:scale-[.97]"
+                    className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 px-2.5 py-2 text-center text-sm font-bold leading-tight text-white shadow-[0_8px_22px_-8px_rgba(16,185,129,.8)] transition hover:brightness-110 active:scale-[.97]"
                   >
                     💬 Abrir WhatsApp
                   </a>
                 )}
                 {selected.phone && (
-                  <a href={`tel:+${waDigits(selected.phone)}`} className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#bfe3ec] transition hover:bg-cyan-500/[0.12] active:scale-[.97]">
+                  <a href={`tel:+${waDigits(selected.phone)}`} className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#a5f3fc] transition hover:bg-cyan-500/[0.12] active:scale-[.97]">
                     Ligar
                   </a>
                 )}
@@ -1219,7 +1219,7 @@ export default function Leads() {
             <details className="rounded-2xl border border-white/[0.08] bg-black/25 px-4 py-2">
               <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                 <span className="section-title">Por que esse score?</span>
-                <span className="text-sm font-bold text-[#bfe3ec]">Abrir</span>
+                <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
               </summary>
               <ul className="space-y-1 pb-3">
                 {detail.hasStoredReasons && (
@@ -1230,7 +1230,7 @@ export default function Leads() {
                 )}
                 {detail.reasons.map((reason, index) => (
                   <li key={index} className="list-row items-start gap-2.5 px-2.5 py-2 text-sm leading-relaxed text-zinc-300">
-                    <span className={`shrink-0 ${detail.hasStoredReasons ? "text-[#4fb3c9]" : "text-zinc-500"}`}>
+                    <span className={`shrink-0 ${detail.hasStoredReasons ? "text-[#22d3ee]" : "text-zinc-500"}`}>
                       {detail.hasStoredReasons ? "✓" : "•"}
                     </span>
                     <span>{reason}</span>
@@ -1246,7 +1246,7 @@ export default function Leads() {
             <details className="rounded-2xl border border-white/[0.08] bg-black/25 px-4 py-2">
               <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-3 [&::-webkit-details-marker]:hidden">
                 <span className="section-title">Dados e verificação</span>
-                <span className="text-sm font-bold text-[#bfe3ec]">Abrir</span>
+                <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
               </summary>
               <div className="grid gap-2.5 pb-4 text-sm sm:grid-cols-2">
                 {sameNumber ? (
@@ -1269,7 +1269,7 @@ export default function Leads() {
                 <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-3.5 transition-colors hover:border-cyan-400/30">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">Instagram</div>
                   {instagramUrl(selected.instagram) ? (
-                    <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="mt-1 block break-words font-bold leading-snug text-[#bfe3ec] hover:opacity-80">
+                    <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="mt-1 block break-words font-bold leading-snug text-[#a5f3fc] hover:opacity-80">
                       {selected.instagram} ↗
                     </a>
                   ) : (
@@ -1287,7 +1287,7 @@ export default function Leads() {
                 <div className="min-w-0 rounded-2xl border border-white/10 bg-black/30 p-3.5 transition-colors hover:border-cyan-400/30 sm:col-span-2">
                   <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-zinc-500">Site atual da empresa</div>
                   {selected.website ? (
-                    <a href={externalUrl(selected.website)} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all font-bold leading-snug text-[#bfe3ec] hover:opacity-80">
+                    <a href={externalUrl(selected.website)} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all font-bold leading-snug text-[#a5f3fc] hover:opacity-80">
                       {selected.website} ↗
                     </a>
                   ) : (
@@ -1312,7 +1312,7 @@ export default function Leads() {
                 </p>
                 {verify.status === "done" && (
                   <div className="mt-2.5 space-y-1 rounded-xl border border-cyan-400/30 bg-cyan-500/10 p-3.5 text-sm">
-                    <p className="font-bold text-[#bfe3ec]">
+                    <p className="font-bold text-[#a5f3fc]">
                       ✓ Verificado{verify.verifiedAt ? ` · ${new Date(verify.verifiedAt).toLocaleDateString("pt-BR")}` : ""}
                     </p>
                     <p className="text-zinc-300">
@@ -1387,7 +1387,7 @@ export default function Leads() {
                       href={externalUrl(site.url)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex min-h-[52px] items-center justify-between gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-3 text-sm font-bold text-[#bfe3ec] transition hover:bg-cyan-500/20"
+                      className="flex min-h-[52px] items-center justify-between gap-2 rounded-xl border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-3 text-sm font-bold text-[#a5f3fc] transition hover:bg-cyan-500/20"
                     >
                       <span className="shrink-0">Ver site online ↗</span>
                       <span className="min-w-0 truncate text-xs font-normal text-zinc-400">{site.url}</span>

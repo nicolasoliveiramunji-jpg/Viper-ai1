@@ -23,7 +23,7 @@ export default function Avatar({
         alt={name ? `Foto de ${name}` : "Foto de perfil"}
         referrerPolicy="no-referrer"
         onError={() => setBroken(true)}
-        className={`shrink-0 rounded-full border border-cyan-400/40 object-cover shadow-[0_0_18px_-6px_rgba(79,179,201,0.65)] ${className}`}
+        className={`shrink-0 rounded-full border border-cyan-400/40 object-cover shadow-[0_0_18px_-6px_rgba(34,211,238,0.65)] ${className}`}
         style={{ width: size, height: size }}
       />
     );

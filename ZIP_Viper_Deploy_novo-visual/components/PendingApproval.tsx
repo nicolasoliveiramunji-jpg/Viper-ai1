@@ -32,7 +32,7 @@ interface PendingApprovalProps {
 
 function ClockIcon() {
   return (
-    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#4fb3c9" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#22d3ee" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3.5 2" />
     </svg>
@@ -128,7 +128,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
   const planName = plan ? PLANS.find((p) => p.id === plan)?.name ?? plan : null;
   const isBlocked = view === "blocked";
   const isCreating = view === "creating";
-  const accent = isBlocked ? "#ff5a5a" : "#4fb3c9";
+  const accent = isBlocked ? "#ff5a5a" : "#22d3ee";
   const title = isBlocked ? "ACESSO BLOQUEADO" : isCreating ? "CRIANDO SUA CONTA" : "CONTA EM ANÁLISE";
   const badge = isBlocked ? "BLOQUEADO" : isCreating ? "CRIANDO" : "EM ANÁLISE";
   const badgeStyle: React.CSSProperties = isBlocked
@@ -138,7 +138,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
   return (
     <div
       className="auth-dark fixed inset-0 z-[200] overflow-y-auto"
-      style={{ background: "#080e1a" }}
+      style={{ background: "#020617", backgroundImage: "radial-gradient(820px 460px at 88% -10%, rgba(34,211,238,.16), transparent 62%), radial-gradient(720px 520px at -12% 108%, rgba(168,85,247,.18), transparent 62%), radial-gradient(560px 380px at 55% 115%, rgba(37,99,235,.12), transparent 65%)" }}
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -236,7 +236,7 @@ export default function PendingApproval({ email, plan, status, onApproved, onSig
           )}
 
           {notice && (
-            <p className="text-sm card p-3 leading-relaxed" role="status" style={{ color: isBlocked ? "#ffb4b4" : "#bfe3ec" }}>{notice}</p>
+            <p className="text-sm card p-3 leading-relaxed" role="status" style={{ color: isBlocked ? "#ffb4b4" : "#a5f3fc" }}>{notice}</p>
           )}
 
           <div className="space-y-3 fade-up-3">

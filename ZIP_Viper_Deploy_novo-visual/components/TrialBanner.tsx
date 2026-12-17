@@ -27,7 +27,7 @@ export default function TrialBanner() {
       aria-label="Teste grátis"
     >
       <div className="flex flex-wrap items-center gap-3">
-        <span className="grid place-items-center w-10 h-10 shrink-0 rounded-xl bg-cyan-400 text-black font-bold text-lg shadow-[0_0_20px_-4px_rgba(79,179,201,.7)]" aria-hidden="true">🎁</span>
+        <span className="grid place-items-center w-10 h-10 shrink-0 rounded-xl bg-cyan-400 text-black font-bold text-lg shadow-[0_0_20px_-4px_rgba(34,211,238,.7)]" aria-hidden="true">🎁</span>
         <div className="min-w-0 flex-1">
           <p className="font-bold text-white leading-snug">
             {exhausted ? "Seu teste grátis acabou" : "Você está no teste grátis"}

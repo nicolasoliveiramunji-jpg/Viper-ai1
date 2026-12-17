@@ -32,7 +32,7 @@ function normalizeUf(raw: string): string {
 }
 const CAPITALS = ["Rio Branco", "Maceió", "Macapá", "Manaus", "Salvador", "Fortaleza", "Brasília", "Vitória", "Goiânia", "São Luís", "Cuiabá", "Campo Grande", "Belo Horizonte", "Belém", "João Pessoa", "Curitiba", "Recife", "Teresina", "Rio de Janeiro", "Natal", "Porto Alegre", "Porto Velho", "Boa Vista", "Florianópolis", "São Paulo", "Aracaju", "Palmas"];
 const THEMES: Record<string, { bg: string; fg: string; ac: string; card: string }> = {
-  "Escuro verde": { bg: "#060907", fg: "#e6eefc", ac: "#4fb3c9", card: "rgba(255,255,255,.05)" },
+  "Escuro verde": { bg: "#060907", fg: "#e6eefc", ac: "#22d3ee", card: "rgba(255,255,255,.05)" },
   "Claro limpo": { bg: "#f6f7f5", fg: "#14201a", ac: "#0891b2", card: "rgba(0,0,0,.05)" },
   "Escuro dourado": { bg: "#0b0906", fg: "#f3ead9", ac: "#d8a94b", card: "rgba(255,255,255,.05)" },
 };
@@ -727,7 +727,7 @@ export default function Studio() {
       {trialPaywall && <TrialPaywallModal kind="site" onClose={() => setTrialPaywall(false)} />}
       {lead && (
         <div className="card-premium p-2.5 flex flex-wrap items-center gap-2.5 fade-up">
-          <span className="grid place-items-center w-8 h-8 shrink-0 rounded-lg bg-cyan-400 text-black font-bold shadow-[0_0_20px_-4px_rgba(79,179,201,.7)]" aria-hidden="true">✦</span>
+          <span className="grid place-items-center w-8 h-8 shrink-0 rounded-lg bg-cyan-400 text-black font-bold shadow-[0_0_20px_-4px_rgba(34,211,238,.7)]" aria-hidden="true">✦</span>
           <p className="min-w-0 flex-1 text-sm leading-snug flex flex-wrap items-center gap-2">
             <span>Criando site para <b className="text-white">{lead.name}</b></span>
             {typeof lead.score === "number" && <ScoreBadge score={lead.score} label="" showScore />}
@@ -784,7 +784,7 @@ export default function Studio() {
               <p>{aiError}</p>
               <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => fallbackToTemplate("Tudo bem — sem IA por agora.")}>Usar o modelo pronto do nicho</button>
             </div>}
-            {aiHtml && !aiError && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#bfe3ec] leading-snug">✓ Site criado com IA — confira na prévia ao vivo.</p>}
+            {aiHtml && !aiError && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">✓ Site criado com IA — confira na prévia ao vivo.</p>}
             {aiStale && aiHtml && <p className="hint text-amber-300">Os dados mudaram — gere de novo com a IA para atualizar o site.</p>}
         </div>
       </section>}
@@ -809,7 +809,7 @@ export default function Studio() {
                   return (
                   <button key={tpl.id} type="button" aria-pressed={templateId === tpl.id}
                     onClick={() => { setTemplateId(tpl.id); setAiHtml(null); setAiStale(false); setAiNotice(null); }}
-                    className={`text-left rounded-2xl border p-2.5 transition hover-lift ${active ? "border-cyan-400 bg-cyan-500/10 shadow-[0_0_28px_-8px_rgba(79,179,201,.55)] ring-1 ring-cyan-400/60" : "border-white/10 hover:border-white/30"}`}>
+                    className={`text-left rounded-2xl border p-2.5 transition hover-lift ${active ? "border-cyan-400 bg-cyan-500/10 shadow-[0_0_28px_-8px_rgba(34,211,238,.55)] ring-1 ring-cyan-400/60" : "border-white/10 hover:border-white/30"}`}>
                     {/* Mini-prévia do site: topo, hero, botão e cards nas cores do modelo */}
                     <span className="relative block h-24 rounded-xl overflow-hidden border border-white/15 mb-2.5 p-2" style={{ background: tpl.swatch[0] }} aria-hidden="true">
                       <span className="flex items-center gap-1">
@@ -919,7 +919,7 @@ export default function Studio() {
               <p className="hint text-amber-300">⚠ A capa está vazia — o site abre sem foto grande. Adicione uma na capa.</p>
             )}
             {photoError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{photoError}</p>}
-            {photoNotice && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#bfe3ec] leading-snug">{photoNotice}</p>}
+            {photoNotice && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">{photoNotice}</p>}
 
             {/* Adicionar: envio é o caminho principal, o resto recolhido */}
             <label
@@ -1189,14 +1189,14 @@ export default function Studio() {
             <button type="button" className="btn btn-shine anim-glow w-full text-[15px]" onClick={publish} disabled={!ready || publishing}>{publishing ? "Publicando…" : "↗ Publicar online"}</button>
             <button type="button" className="btn btn-shine anim-glow w-full text-[15px]" onClick={download} disabled={!ready}>↓ Baixar site (HTML)</button>
             {!ready && <p className="hint text-center">Preencha o nome da empresa no topo da tela para liberar a publicação e o download.</p>}
-            {publishedUrl && <div className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#bfe3ec] leading-snug space-y-1.5">
+            {publishedUrl && <div className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug space-y-1.5">
               <p>{publishedStale ? "Versão publicada (pode estar desatualizada — publique de novo após editar)" : "✓ Site publicado online!"}</p>
               <a href={publishedUrl} target="_blank" rel="noreferrer" className="block font-bold text-white underline underline-offset-2 break-all">Ver site online ↗</a>
-              <p className="text-xs text-[#bfe3ec]/70 break-all">{publishedUrl}</p>
+              <p className="text-xs text-[#a5f3fc]/70 break-all">{publishedUrl}</p>
             </div>}
             {publishError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{publishError}</p>}
             {markWarning && <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200 leading-snug">⚠ {markWarning}</p>}
-            {siteDone && lead && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#bfe3ec] leading-snug">✓ Site gerado para <b>{lead.name}</b>{publishedUrl ? " e publicado online" : " e baixado"}. O lead agora mostra “Site criado” na lista de Leads.</p>}
+            {siteDone && lead && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">✓ Site gerado para <b>{lead.name}</b>{publishedUrl ? " e publicado online" : " e baixado"}. O lead agora mostra “Site criado” na lista de Leads.</p>}
             <p className="hint">Publicar gera um endereço público. Baixar salva o HTML — nada sai sem você confirmar.</p>
           </section>
           </>}
@@ -1277,7 +1277,7 @@ export default function Studio() {
             : <a href="/studio/editar" className="btn-ghost !py-4 text-base text-center">✏️ Editar site</a>}
         </div>
         {!editMode && <p className="hint text-center">Em <b>Editar site</b> você troca fotos, textos, cores, horários e liga agendamento/loja.</p>}
-        {publishedUrl && <div className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#bfe3ec] leading-snug space-y-1">
+        {publishedUrl && <div className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug space-y-1">
           <p>{publishedStale ? "Versão publicada (pode estar desatualizada — publique de novo após editar)" : "✓ Site publicado online!"}</p>
           <a href={publishedUrl} target="_blank" rel="noreferrer" className="block font-bold text-white underline underline-offset-2 break-all">Ver site online ↗</a>
         </div>}
@@ -1293,7 +1293,7 @@ export default function Studio() {
           </div>
           <span className="badge badge-green ml-auto shrink-0 hidden sm:inline-flex">Pronta para enviar</span>
         </div>
-        <p className="text-sm rounded-xl bg-black/40 border border-white/5 border-l-2 p-3.5 leading-relaxed" style={{ borderLeftColor: "#4fb3c9" }}>{proposal}</p>
+        <p className="text-sm rounded-xl bg-black/40 border border-white/5 border-l-2 p-3.5 leading-relaxed" style={{ borderLeftColor: "#22d3ee" }}>{proposal}</p>
         {copyError && <p role="alert" className="text-sm text-red-300 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2">{copyError}</p>}
         <div className="flex flex-wrap gap-2 no-print">
           <button type="button" className="btn hover-lift w-full sm:w-auto" onClick={async () => { try { await navigator.clipboard.writeText(proposal); setCopied(true); setCopyError(""); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); setCopyError("Não consegui copiar automaticamente — selecione o texto da proposta e copie manualmente."); } }}>{copied ? "✓ Copiado" : "Copiar texto"}</button>

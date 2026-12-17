@@ -100,7 +100,7 @@ export default function RedefinirSenha() {
           <AuroraMark size={34} glow />
         </div>
         <div className="mt-3 font-bold text-white text-[1.6rem] leading-none tracking-tight" style={{ fontFamily: "var(--font-display), sans-serif" }}>
-          AURORA<span className="text-[#4fb3c9]">.ai</span>
+          AURORA<span className="text-[#22d3ee]">.ai</span>
         </div>
         <p className="mt-1.5 text-xs font-bold tracking-[.22em] text-zinc-500">ENCONTRE. PONTUE. VENDA. PUBLIQUE.</p>
       </div>
@@ -108,7 +108,7 @@ export default function RedefinirSenha() {
       <div className="card card-premium glow relative z-10 mt-6 p-5 sm:p-7">
         <div className="fade-up">
           <div className="flex justify-center"><span className="eyebrow">Recuperação de conta</span></div>
-          <h1 className="mt-2 text-center text-[1.35rem] font-bold text-white">Criar nova senha</h1>
+          <h1 className="mt-2 text-center text-[1.35rem] font-black text-white">Criar nova senha</h1>
           <p className="mt-1.5 text-center text-sm text-zinc-400 leading-relaxed">
             {stage === "ready"
               ? <>Defina a nova senha{email ? <> para <b className="text-zinc-200 break-all">{email}</b></> : ""}.</>
@@ -136,7 +136,7 @@ export default function RedefinirSenha() {
 
         {stage === "done" && (
           <div className="mt-6 text-center space-y-3 fade-up" role="status">
-            <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl font-bold text-white anim-pop" style={{ background: "#147d9c" }} aria-hidden="true">✓</div>
+            <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl font-black text-white anim-pop" style={{ background: "linear-gradient(135deg,#22d3ee,#2563eb 55%,#9333ea)", boxShadow: "0 0 40px -6px rgba(34,211,238,.7)" }} aria-hidden="true">✓</div>
             <p className="text-sm text-zinc-300">Senha alterada! Abrindo a plataforma…</p>
             <Link href="/" className="btn-ghost inline-block">Ir para a plataforma</Link>
           </div>

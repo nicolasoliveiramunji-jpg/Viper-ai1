@@ -449,8 +449,8 @@ img{width:${kind === "a4" ? "340px" : "205px"};height:${kind === "a4" ? "340px" 
     endDrag();
   }
   function dropIndicator(key: string): string {
-    if (dropKey === `${key}:before`) return " shadow-[0_-3px_0_0_#4fb3c9]";
-    if (dropKey === `${key}:after`) return " shadow-[0_3px_0_0_#4fb3c9]";
+    if (dropKey === `${key}:before`) return " shadow-[0_-3px_0_0_#22d3ee]";
+    if (dropKey === `${key}:after`) return " shadow-[0_3px_0_0_#22d3ee]";
     return "";
   }
 
@@ -866,7 +866,7 @@ img{width:${kind === "a4" ? "340px" : "205px"};height:${kind === "a4" ? "340px" 
             <div
               aria-hidden="true"
               className="absolute -inset-3 rounded-[3rem] opacity-60 blur-2xl animate-pulse pointer-events-none"
-              style={{ background: `linear-gradient(150deg, ${menu.theme}66, transparent 55%, #4fb3c944)` }}
+              style={{ background: `linear-gradient(150deg, ${menu.theme}66, transparent 55%, #22d3ee44)` }}
             />
             <span aria-hidden="true" className="absolute -right-[3px] top-28 w-[3px] h-16 rounded bg-zinc-600" />
             <span aria-hidden="true" className="absolute -left-[3px] top-24 w-[3px] h-10 rounded bg-zinc-600" />

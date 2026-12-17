@@ -11,7 +11,7 @@ export default function ProgressRing({ title, period, target, done, onSetGoal, o
       <div className="relative mt-3 anim-pop" style={{ width: size, height: size }} role="img" aria-label={has ? `${title}: ${pct}% da meta` : `${title}: sem meta definida`}>
         <svg width={size} height={size} viewBox="0 0 116 116" className="-rotate-90">
           <circle cx="58" cy="58" r={r} fill="none" stroke="rgba(255,255,255,.08)" strokeWidth="9" />
-          <circle cx="58" cy="58" r={r} fill="none" stroke={pct >= 100 ? "#4fb3c9" : "#2b93ad"} strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} className="ring-anim ring-draw" style={{ "--ring-c": c, "--ring-off": c * (1 - pct / 100), filter: "drop-shadow(0 0 8px rgba(79,179,201,.45))" } as React.CSSProperties} />
+          <circle cx="58" cy="58" r={r} fill="none" stroke={pct >= 100 ? "#22d3ee" : "#06b6d4"} strokeWidth="9" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - pct / 100)} className="ring-anim ring-draw" style={{ "--ring-c": c, "--ring-off": c * (1 - pct / 100), filter: "drop-shadow(0 0 8px rgba(34,211,238,.45))" } as React.CSSProperties} />
         </svg>
         <div className="absolute inset-0 grid place-items-center"><b className="mono text-2xl text-cyan-400">{has ? <AnimatedNumber value={pct} format={n => `${Math.round(n)}%`} duration={900} /> : "—"}</b></div>
       </div>
@@ -19,7 +19,7 @@ export default function ProgressRing({ title, period, target, done, onSetGoal, o
       {has ? (
         <>
           <div className="text-sm text-zinc-400 mt-1">Faturado <b className="text-zinc-100 mono">{brl(done)}</b> de <span className="mono">{brl(target!)}</span></div>
-          <div className="h-1.5 w-full rounded-full bg-white/10 mt-3 overflow-hidden"><div className="h-full rounded-full bg-[#147d9c] transition-all duration-700" style={{ width: `${pct}%` }} /></div>
+          <div className="h-1.5 w-full rounded-full bg-white/10 mt-3 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-purple-500 transition-all duration-700" style={{ width: `${pct}%` }} /></div>
           {pct >= 100 && <span className="text-xs text-cyan-200 mt-2">Meta batida!</span>}
           {onRemove && <button type="button" onClick={onRemove} className="text-xs text-zinc-500 hover:text-red-300 mt-3">Remover meta</button>}
         </>

@@ -17,9 +17,9 @@ export const scoreTier = (s: number): ScoreTier =>
   s >= 80 ? "excellent" : s >= 60 ? "good" : s >= 40 ? "moderate" : s >= 20 ? "cold" : "low";
 
 const PALETTE: Record<ScoreTier, { from: string; to: string; main: string; text: string; glow: string }> = {
-  excellent: { from: "#4fb3c9", to: "#a78bfa", main: "#4fb3c9", text: "#bfe3ec", glow: "rgba(79,179,201,.55)" },
+  excellent: { from: "#22d3ee", to: "#a78bfa", main: "#22d3ee", text: "#a5f3fc", glow: "rgba(34,211,238,.55)" },
   good: { from: "#fbbf24", to: "#fb923c", main: "#f5b93f", text: "#fde68a", glow: "rgba(251,191,36,.5)" },
-  moderate: { from: "#60a5fa", to: "#93a5d8", main: "#6ea8fe", text: "#bfdbfe", glow: "rgba(96,165,250,.45)" },
+  moderate: { from: "#60a5fa", to: "#818cf8", main: "#6ea8fe", text: "#bfdbfe", glow: "rgba(96,165,250,.45)" },
   cold: { from: "#94a3b8", to: "#cbd5e1", main: "#9db2cc", text: "#e2e8f0", glow: "rgba(148,163,184,.35)" },
   low: { from: "#fb7185", to: "#f43f5e", main: "#fb7185", text: "#fecdd3", glow: "rgba(251,113,133,.4)" },
 };

@@ -6,8 +6,8 @@ import Splash from "../components/Splash";
 import OnboardingGate from "../components/OnboardingGate";
 import { THEME_INIT_SCRIPT } from "../lib/theme";
 import type { Metadata, Viewport } from "next";
-import { Inter, Manrope, JetBrains_Mono } from "next/font/google";
-const display = Inter({ subsets: ["latin"], variable: "--font-display" });
+import { Unbounded, Manrope, JetBrains_Mono } from "next/font/google";
+const display = Unbounded({ subsets: ["latin"], variable: "--font-display" });
 const body = Manrope({ subsets: ["latin"], variable: "--font-body" });
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono" });
 export const metadata: Metadata = {

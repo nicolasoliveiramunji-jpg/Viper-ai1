@@ -92,7 +92,7 @@ function LeadIcon({ name, className = "h-4 w-4" }: { name: string; className?: s
  *  então o foco do teclado acende o anel aqui. */
 function CheckSquare({ checked }: { checked: boolean }) {
   return (
-    <span aria-hidden="true" className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[6px] border transition-all duration-200 ease-out peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-300/70 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-black ${checked ? "scale-105 border-cyan-300 bg-[#147d9c]" : "border-zinc-500/70 bg-black/40 group-hover:border-cyan-300/60"}`}>
+    <span aria-hidden="true" className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[6px] border transition-all duration-200 ease-out peer-focus-visible:ring-2 peer-focus-visible:ring-cyan-300/70 peer-focus-visible:ring-offset-2 peer-focus-visible:ring-offset-black ${checked ? "scale-105 border-cyan-300 bg-gradient-to-br from-cyan-400 to-purple-500 shadow-[0_4px_14px_-4px_rgba(34,211,238,.9)]" : "border-zinc-500/70 bg-black/40 group-hover:border-cyan-300/60"}`}>
       <svg viewBox="0 0 12 12" className="h-[11px] w-[11px] text-white" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
         <path d="M2 6.5 4.8 9 10 3" pathLength={1} className="transition-[stroke-dashoffset] duration-300 ease-out" style={{ strokeDasharray: 1, strokeDashoffset: checked ? 0 : 1 }} />
       </svg>
@@ -509,14 +509,14 @@ export default function Hunter() {
       <div className="relative">
         <div className="grid grid-cols-2 gap-2">
           {wa
-            ? <a className={`${primary} bg-[#128c4a] text-white`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer"><LeadIcon name="chat" />WhatsApp</a>
+            ? <a className={`${primary} bg-gradient-to-br from-[#2ee06f] to-[#0e9f6e] text-white shadow-[0_8px_22px_-10px_rgba(37,211,102,.85)]`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer"><LeadIcon name="chat" />WhatsApp</a>
             : phone
-              ? <a className={`${primary} border border-cyan-400/40 bg-cyan-500/[0.07] text-[#bfe3ec]`} href={`tel:+${waDigits(phone)}`}><LeadIcon name="phone" />Ligar</a>
+              ? <a className={`${primary} border border-cyan-400/40 bg-cyan-500/[0.07] text-[#a5f3fc]`} href={`tel:+${waDigits(phone)}`}><LeadIcon name="phone" />Ligar</a>
               : ig
                 ? <a className={`${primary} border border-pink-400/40 bg-pink-500/[0.08] text-pink-200`} href={ig} target="_blank" rel="noopener noreferrer"><LeadIcon name="camera" />Instagram</a>
                 : <button type="button" className={`${primary} border border-white/12 bg-white/[0.04] text-zinc-200`} onClick={() => setDetail({ r, s })}><LeadIcon name="eye" />Detalhes</button>}
           <button type="button" className={`btn ${primary}`} onClick={() => setApproachLead(r)}><LeadIcon name="spark" />Abordar com IA</button>
-          <button type="button" className={`${primary} ${isSaved ? "border border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : "bg-[#147d9c] text-white"}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>
+          <button type="button" className={`${primary} ${isSaved ? "border border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : "bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-[0_8px_22px_-10px_rgba(37,99,235,.9)]"}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>
             <LeadIcon name={isSaved ? "check" : "save"} />{isSaved ? "Lead salvo" : saving === r.id ? "Salvando…" : "Salvar lead"}
           </button>
           <button type="button" className={`${primary} border border-purple-400/40 bg-purple-500/[0.09] text-purple-200 hover:bg-purple-500/[0.16]`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>
@@ -731,7 +731,7 @@ export default function Hunter() {
                 </div>
               ))}
             </div>
-            <p className="hint mt-2">Por padrão só aparecem empresas <b className="text-[#bfe3ec]">com telefone</b>. Desmarque para ver todas.</p>
+            <p className="hint mt-2">Por padrão só aparecem empresas <b className="text-[#a5f3fc]">com telefone</b>. Desmarque para ver todas.</p>
           </fieldset>
           <div className="mt-5">
             <button className="btn btn-shine anim-glow w-full whitespace-nowrap px-7 max-sm:min-h-[52px] max-sm:text-base sm:w-auto" onClick={() => search()} disabled={searching}>{searching ? "Buscando…" : "Buscar empresas"}</button>
@@ -823,7 +823,7 @@ export default function Hunter() {
           {visibleRows.map(({ r, s }, i) => (
             <article
               key={r.id}
-              className={`card group relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(79,179,201,.65)]" : ""}`}
+              className={`card group relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
               style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
             >
               <span className="absolute inset-y-0 left-0 w-[3px] opacity-90" style={{ background: `linear-gradient(180deg, ${scoreColor(s.score)}, transparent 130%)` }} aria-hidden="true" />

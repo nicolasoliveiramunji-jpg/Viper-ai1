@@ -197,9 +197,9 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
         <div className="text-center py-6 fade-up">
           <div className="relative mx-auto w-14 h-14 grid place-items-center" aria-hidden="true">
             <span className="splash-ring" style={{ width: "3.5rem", height: "3.5rem" }} />
-            <div className="w-14 h-14 rounded-full grid place-items-center text-2xl font-bold text-white anim-pop" style={{ background: "#147d9c" }}>✓</div>
+            <div className="w-14 h-14 rounded-full grid place-items-center text-2xl font-black text-white anim-pop" style={{ background: "linear-gradient(135deg,#22d3ee,#2563eb 55%,#9333ea)", boxShadow: "0 0 40px -6px rgba(34,211,238,.7)" }}>✓</div>
           </div>
-          <h2 className="mt-4 text-xl font-bold text-white">Bem-vindo à AURORA AI</h2>
+          <h2 className="mt-4 text-xl font-black text-white">Bem-vindo à AURORA AI</h2>
           <p className="mt-2 text-sm text-zinc-400 leading-relaxed">Login feito! Abrindo a sua Central de comando…</p>
           <div className="mx-auto mt-5 h-1.5 w-40 rounded-full bg-white/10 overflow-hidden"><div className="h-full w-full rounded-full splash-bar-fill" style={{ animation: "splash-pulse 1.2s ease-in-out infinite" }} /></div>
           <p className="mt-5 mx-auto max-w-xs rounded-xl border border-white/10 bg-white/[.02] px-3.5 py-2.5 text-xs text-zinc-500 leading-relaxed">Conta nova entra como “aguardando aprovação” e libera o uso completo depois que o dono aprova no Painel do Dono.</p>
@@ -213,7 +213,7 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
     <AuthShell>
       <div className="fade-up">
         <div className="flex justify-center"><span className="eyebrow">{mode === "login" ? "Bem-vindo de volta" : "Comece agora"}</span></div>
-        <h1 className="mt-2 text-center text-[1.35rem] font-bold text-white">
+        <h1 className="mt-2 text-center text-[1.35rem] font-black text-white">
           {mode === "login" ? "Entrar na AURORA AI" : "Criar sua conta Aurora"}
         </h1>
         <p className="mt-1.5 text-center text-sm text-zinc-400 leading-relaxed">
@@ -230,7 +230,7 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
         </div>
         <button
           type="button"
-          className="w-full min-h-[52px] flex items-center justify-center gap-2.5 rounded-[13px] border border-zinc-200 bg-white px-4 py-3.5 text-[.95rem] font-bold text-zinc-900 transition hover:bg-zinc-100 hover-lift active:scale-[.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 "
+          className="w-full min-h-[52px] flex items-center justify-center gap-2.5 rounded-[13px] border border-zinc-200 bg-white px-4 py-3.5 text-[.95rem] font-black text-zinc-900 transition hover:bg-zinc-100 hover-lift active:scale-[.98] disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 shadow-[0_14px_34px_-12px_rgba(34,211,238,.5)]"
           onClick={loginWithGoogle}
           disabled={googleBusy || busy}
         >
@@ -249,14 +249,14 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
         <button
           type="button" role="tab" aria-selected={mode === "login"}
           onClick={() => switchMode("login")}
-          className={`min-h-[44px] rounded-[10px] text-sm font-bold transition active:scale-[.98] ${mode === "login" ? "bg-white/[0.08] text-white" : "text-zinc-400 hover:text-white"}`}
+          className={`min-h-[44px] rounded-[10px] text-sm font-bold transition active:scale-[.98] ${mode === "login" ? "bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500 text-white shadow-[0_8px_24px_-8px_rgba(37,99,235,.8)]" : "text-zinc-400 hover:text-white"}`}
         >
           Entrar
         </button>
         <button
           type="button" role="tab" aria-selected={mode === "signup"}
           onClick={() => switchMode("signup")}
-          className={`min-h-[44px] rounded-[10px] text-sm font-bold transition active:scale-[.98] ${mode === "signup" ? "bg-white/[0.08] text-white" : "text-zinc-400 hover:text-white"}`}
+          className={`min-h-[44px] rounded-[10px] text-sm font-bold transition active:scale-[.98] ${mode === "signup" ? "bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500 text-white shadow-[0_8px_24px_-8px_rgba(37,99,235,.8)]" : "text-zinc-400 hover:text-white"}`}
         >
           Criar conta
         </button>
@@ -320,7 +320,7 @@ export default function AuthPanel({ initialMode = "login" }: { initialMode?: Mod
       </form>
 
       <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-white/10 bg-white/[.02] px-3.5 py-2.5 fade-up-3">
-        <span className="mt-0.5 shrink-0 text-[#bfe3ec]" aria-hidden="true">◷</span>
+        <span className="mt-0.5 shrink-0 text-[#a5f3fc]" aria-hidden="true">◷</span>
         <p className="text-xs text-zinc-500 leading-relaxed">
           Conta nova entra como “aguardando aprovação” e só usa a plataforma depois que o dono aprova no Painel do Dono.
         </p>
@@ -343,10 +343,10 @@ function AuthShell({ children }: { children: React.ReactNode }) {
           </div>
         </div>
         <div className="mt-3 font-bold text-white text-[1.6rem] leading-none tracking-tight" style={{ fontFamily: "var(--font-display), sans-serif" }}>
-          AURORA<span className="text-[#4fb3c9]">.ai</span>
+          AURORA<span className="text-[#22d3ee]">.ai</span>
         </div>
         <p className="mt-1.5 text-xs font-bold tracking-[.22em] text-zinc-500">ENCONTRE. PONTUE. VENDA. PUBLIQUE.</p>
-        <span className="mt-3 block h-px w-16 bg-white/10" aria-hidden="true" />
+        <span className="mt-3 block h-px w-16 bg-gradient-to-r from-transparent via-[#22d3ee]/60 to-transparent" aria-hidden="true" />
       </div>
 
       <div className="auth-card relative z-10 mt-6 p-5 sm:p-7">
@@ -360,8 +360,8 @@ function AuthShell({ children }: { children: React.ReactNode }) {
           { label: "CRM completo", glyph: "▦" },
         ].map(({ label, glyph }) => (
           <div key={label} className="min-w-0 rounded-2xl border border-cyan-400/15 bg-white/[.02] px-2 py-3 hover-lift">
-            <span className="mx-auto grid h-8 w-8 place-items-center rounded-[10px] border border-cyan-400/25 bg-cyan-400/10 text-base leading-none text-[#4fb3c9]" aria-hidden="true">{glyph}</span>
-            <span className="mt-1.5 block text-[.72rem] font-bold text-zinc-400 leading-tight">{label}</span>
+            <span className="mx-auto grid h-8 w-8 place-items-center rounded-[10px] border border-cyan-400/25 bg-cyan-400/10 text-base leading-none text-[#22d3ee]" aria-hidden="true">{glyph}</span>
+            <span className="mt-1.5 block text-[.72rem] font-black text-zinc-400 leading-tight">{label}</span>
           </div>
         ))}
       </div>
@@ -379,8 +379,8 @@ function AuthShell({ children }: { children: React.ReactNode }) {
 /** Caixa de mensagem de erro/informação do auth — mesmo texto, só o visual muda. */
 function AuthMsg({ msg, kind }: { msg: string; kind: "error" | "info" }) {
   return (
-    <p className={`flex items-start gap-2.5 text-sm rounded-xl px-3 py-2.5 leading-relaxed ${kind === "error" ? "text-[#ffb4b4] bg-red-500/10 border border-red-500/30" : "text-[#bfe3ec] bg-[#4fb3c9]/10 border border-[#4fb3c9]/30"}`} role="alert">
-      <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold ${kind === "error" ? "bg-red-500/20 text-[#ffb4b4]" : "bg-[#4fb3c9]/20 text-[#bfe3ec]"}`} aria-hidden="true">{kind === "error" ? "!" : "✓"}</span>
+    <p className={`flex items-start gap-2.5 text-sm rounded-xl px-3 py-2.5 leading-relaxed ${kind === "error" ? "text-[#ffb4b4] bg-red-500/10 border border-red-500/30" : "text-[#a5f3fc] bg-[#22d3ee]/10 border border-[#22d3ee]/30"}`} role="alert">
+      <span className={`mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold ${kind === "error" ? "bg-red-500/20 text-[#ffb4b4]" : "bg-[#22d3ee]/20 text-[#a5f3fc]"}`} aria-hidden="true">{kind === "error" ? "!" : "✓"}</span>
       <span className="min-w-0 break-words">{msg}</span>
     </p>
   );

@@ -127,7 +127,7 @@ export function PerfilPanel(p: { name: string; setName: (v: string) => void; sav
   return (
     <Section title="Perfil" description="Seus dados básicos na AURORA AI.">
       <div className="list-row flex-wrap border border-white/10 bg-white/[0.02] px-4 py-4">
-        <Avatar name={p.name || s.email || initial} src={avatar} size={64} className="shadow-[0_0_24px_-6px_rgba(79,179,201,0.5)]" />
+        <Avatar name={p.name || s.email || initial} src={avatar} size={64} className="shadow-[0_0_24px_-6px_rgba(34,211,238,0.5)]" />
         <div className="min-w-0 flex-1">
           <div className="font-bold break-words">{p.name || "Sem nome"}</div>
           <div className="text-sm text-zinc-400 break-all">{s.email ?? "E-mail indisponível"}</div>
