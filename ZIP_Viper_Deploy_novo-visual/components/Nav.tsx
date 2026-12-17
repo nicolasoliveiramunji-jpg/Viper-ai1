@@ -7,6 +7,7 @@ import { useOwnProfile } from "../lib/profile";
 import { getSupabase, hardSignOut} from "../lib/supabase";
 import AuroraMark from "./AuroraMark";
 import Avatar from "./Avatar";
+import ModeSwitch from "./ModeSwitch";
 
 export const MENU_OPEN_EVENT = "viper-open-menu";
 export function openMobileMenu() {
@@ -31,13 +32,14 @@ const ICONS: Record<string, React.ReactNode> = {
   "/digital": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM21 14v.01M14 21v.01M18 18h3v3h-3z"/></svg>,
   "/orion": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.9 4.6L18.5 9l-4.6 1.4L12 15l-1.9-4.6L5.5 9l4.6-1.4z"/><path d="M19 15l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></svg>,
   "/shop": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><path d="M3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>,
+  "/infoproduto": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>,
   "/ranking": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M8 21h8M12 17v4M7 4h10v6a5 5 0 0 1-10 0z"/><path d="M7 6H4a2 2 0 0 0 2 4h1M17 6h3a2 2 0 0 1-2 4h-1"/></svg>,
   "/analytics": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 3v18h18"/><path d="M8 17v-6M13 17V7M18 17v-9"/></svg>,
 };
 
 const groups: { title: string; items: [string, string][] }[] = [
   { title: "Prospecção", items: [["Central de comando", "/"], ["AURORA Hunter", "/hunter"], ["AURORA Leads", "/leads"], ["AURORA CRM", "/crm"], ["Grupos", "/grupos"]] },
-  { title: "Criação", items: [["AURORA Studio", "/studio"], ["AURORA Shop", "/shop"], ["AURORA Digital", "/digital"], ["ORION AI", "/orion"]] },
+  { title: "Criação", items: [["AURORA Studio", "/studio"], ["AURORA Shop", "/shop"], ["AURORA Digital", "/digital"], ["AURORA Infoproduto", "/infoproduto"], ["ORION AI", "/orion"]] },
   { title: "Receita", items: [["AURORA Sales", "/sales"], ["AURORA Ranking", "/ranking"], ["AURORA Analytics", "/analytics"], ["Central de Vendas", "/central"], ["Metas", "/metas"], ["Como vender", "/como-vender"]] },
   { title: "Conta", items: [["AURORA Members", "/members"], ["Configurações", "/config"], ["Painel do Dono", "/admin"]] },
 ];
@@ -192,6 +194,7 @@ export function MobileDrawer() {
           </div>
         </div>
 
+        <div className="px-4 pt-4"><ModeSwitch /></div>
         <nav className="flex-1 px-3 py-4 space-y-5 stagger">
           {menuGroups.map(g => (
             <div key={g.title}>
@@ -217,6 +220,7 @@ export default function Nav() {
     <>
       <aside className="aurora-sidebar aurora-solid stagger w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-cyan-400/10 min-h-screen sticky top-0 self-start h-screen overflow-y-auto">
         <Link href="/" className="px-1"><Logo /></Link>
+        <ModeSwitch />
         {menuGroups.map(g => (
           <div key={g.title}>
             <div className="text-[11px] font-black uppercase tracking-[.14em] text-zinc-500 mb-1.5 px-3">{g.title}</div>

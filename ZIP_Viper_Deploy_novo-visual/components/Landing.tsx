@@ -17,6 +17,7 @@ import { PLANS } from "../lib/plans";
 const MODULES: [string, string, string][] = [
   ["🔎", "AURORA Hunter", "Encontra empresas reais sem site na sua cidade — e no mundo todo — com telefone e Lead Score."],
   ["🎨", "AURORA Studio", "A IA cria o site profissional da empresa em minutos: abas, fotos, agendamento e loja pelo WhatsApp."],
+  ["📚", "AURORA Infoproduto", "Crie ebook, curso ou checklist com IA e baixe o pack pronto pra subir na Kiwify, Cakto ou Sunize."],
   ["🍕", "AURORA Digital", "Cardápio digital com QR Code pra mesa: o cliente aponta a câmera e pede direto no WhatsApp."],
   ["🎬", "AURORA Shop", "Vídeo de produto pronto pra postar, com pessoa usando, narração e legenda — você só publica."],
   ["💬", "ORION AI", "A IA da plataforma que responde suas dúvidas de venda, abordagem e estratégia na hora."],
