@@ -1911,3 +1911,38 @@ html[data-theme="light"] .score-badge-good { color: #92400e; }
 html[data-theme="light"] .score-badge-moderate { color: #1d4ed8; }
 html[data-theme="light"] .score-badge-cold { color: #475569; }
 html[data-theme="light"] .score-badge-low { color: #be123c; }
+
+/* AURORA LAB: área sempre escura (navy), texto claro forçado nos 2 temas.
+   Sem isto, o remapeamento do tema claro (text-white/zinc -> escuro)
+   deixava títulos/parágrafos ilegíveis sobre o fundo escuro do LAB. */
+.aurora-lab { color: #ffffff; color-scheme: dark; }
+.aurora-lab h1, .aurora-lab h2, .aurora-lab h3, .aurora-lab h4 { color: #ffffff; }
+.aurora-lab .text-white, .aurora-lab .text-zinc-100, .aurora-lab .text-zinc-200 { color: #ffffff; }
+.aurora-lab .text-zinc-300 { color: #e2e8f0; }
+.aurora-lab .text-zinc-400 { color: #c3cede; }
+.aurora-lab .text-zinc-500 { color: #9fb0c9; }
+.aurora-lab .text-cyan-100 { color: #cffafe; }
+.aurora-lab .text-cyan-300 { color: #67e8f9; }
+.aurora-lab .text-amber-200 { color: #fde68a; }
+.aurora-lab .text-emerald-300 { color: #6ee7b7; }
+.aurora-lab .hover\:text-white:hover { color: #ffffff; }
+.aurora-lab label { color: #c3cede; }
+.aurora-lab input, .aurora-lab textarea, .aurora-lab select {
+  background: rgba(3,7,20,.85); color: #ffffff; border-color: rgba(255,255,255,.16);
+}
+.aurora-lab input::placeholder, .aurora-lab textarea::placeholder { color: #8fa3bf; }
+.aurora-lab .chip { background: rgba(255,255,255,.05); color: #dbeafe; border-color: rgba(255,255,255,.16); }
+.aurora-lab .badge-green { color: #a5f3fc; background: rgba(34,211,238,.12); border-color: rgba(34,211,238,.35); }
+.aurora-lab .bg-white\/5 { background-color: rgba(255,255,255,.05); }
+.aurora-lab .bg-white\/10 { background-color: rgba(255,255,255,.10); }
+.aurora-lab .bg-white\/20 { background-color: rgba(255,255,255,.20); }
+.aurora-lab .bg-white\/\[\.02\] { background-color: rgba(255,255,255,.02); }
+.aurora-lab .bg-white\/\[\.03\] { background-color: rgba(255,255,255,.03); }
+.aurora-lab .bg-white\/\[\.06\] { background-color: rgba(255,255,255,.06); }
+.aurora-lab .bg-white\/\[\.07\] { background-color: rgba(255,255,255,.07); }
+.aurora-lab .hover\:bg-white\/5:hover { background-color: rgba(255,255,255,.05); }
+.aurora-lab .border-white\/10 { border-color: rgba(255,255,255,.10); }
+.aurora-lab .bg-black\/30 { background-color: rgba(0,0,0,.30); }
+.aurora-lab .bg-black\/35 { background-color: rgba(0,0,0,.35); }
+.aurora-lab .card { background: linear-gradient(180deg, rgba(255,255,255,.05), rgba(255,255,255,.02)); color: #ffffff; }
+.aurora-lab .btn-ghost { color: #a5f3fc; border-color: rgba(34,211,238,.4); background: transparent; }

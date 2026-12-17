@@ -163,7 +163,7 @@ export default function AuroraLab() {
   };
 
   return (
-    <div className="min-h-screen flex bg-[#050f20] text-white">
+    <div className="aurora-lab min-h-screen flex bg-[#050f20] text-white">
       {/* Sidebar própria do LAB (desktop) */}
       <aside className="hidden md:flex w-72 shrink-0 flex-col gap-5 p-5 border-r border-cyan-400/10 sticky top-0 h-screen overflow-y-auto bg-[#071426]">
         <div className="flex items-center gap-2.5 px-1">
