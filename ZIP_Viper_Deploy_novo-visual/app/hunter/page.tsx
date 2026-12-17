@@ -16,6 +16,7 @@ import { authedFetch } from "../../lib/authed-fetch";
 import TrialBanner, { TrialPaywallModal } from "../../components/TrialBanner";
 import ApproachPanel from "../../components/ApproachPanel";
 import { notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../../lib/trial-shared";
+import { copyText } from "../../lib/clipboard";
 
 /** Resultado da busca real: Lead + score e motivos calculados no servidor. */
 type HunterResult = Lead & { score: number; reasons: string[] };
@@ -405,13 +406,9 @@ export default function Hunter() {
   async function copyPhone(r: Lead) {
     const number = r.whatsapp || r.phone;
     if (!number) return;
-    try { await navigator.clipboard.writeText(number); }
-    catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = number; textarea.style.position = "fixed"; textarea.style.opacity = "0";
-      document.body.appendChild(textarea); textarea.select(); document.execCommand("copy"); textarea.remove();
-    }
-    t.show(`Telefone de ${r.name} copiado.`);
+    const label = validWhatsapp(r) ? "WhatsApp" : "Telefone";
+    const ok = await copyText(number);
+    t.show(ok ? `${label} de ${r.name} copiado: ${number}` : `Não consegui copiar — o número é ${number}`, ok ? "success" : "error");
   }
 
   function toggleSelected(id: string) {
@@ -523,6 +520,12 @@ export default function Hunter() {
             <LeadIcon name="site" />{creatingSite === r.id ? "Abrindo Studio…" : "Criar site"}
           </button>
         </div>
+        {phone && (
+          <button type="button" onClick={() => void copyPhone(r)} aria-label={`Copiar ${wa ? "WhatsApp" : "telefone"} de ${r.name}`}
+            className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-[14px] font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">
+            <LeadIcon name="copy" />{wa ? "📋 Copiar WhatsApp" : "📋 Copiar telefone"}<span className="tabular-nums font-bold opacity-90">{phone}</span>
+          </button>
+        )}
         {menuOpen && (
           <>
             <button type="button" aria-label="Fechar menu de ações" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpenMenu(null)} />
@@ -532,7 +535,6 @@ export default function Hunter() {
               {ig && <a className={menuItem} href={ig} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="camera" />Abrir Instagram</a>}
               {r.website && <a className={menuItem} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="globe" />Ver site atual</a>}
               {r.address && <a className={menuItem} href={mapsUrl(r)} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="pin" />Abrir localização</a>}
-              {phone && <button type="button" className={menuItem} onClick={() => { setOpenMenu(null); void copyPhone(r); }}><LeadIcon name="copy" />Copiar telefone</button>}
             </div>
           </>
         )}

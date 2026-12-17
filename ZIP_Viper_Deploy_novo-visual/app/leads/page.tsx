@@ -28,6 +28,7 @@ import { leadScore, waDigits } from "../../lib/score";
 import { isBrazilianMobile } from "../../lib/osm-search";
 import { timeAgo } from "../../lib/stats";
 import { getSupabase } from "../../lib/supabase";
+import { copyText } from "../../lib/clipboard";
 
 type SortKey = "score" | "recent" | "name" | "followup" | "rating";
 type Density = "cards" | "compact";
@@ -368,19 +369,9 @@ export default function Leads() {
   async function copyPhone(lead: LeadRec) {
     const number = lead.whatsapp || lead.phone;
     if (!number) return;
-    try {
-      await navigator.clipboard.writeText(number);
-    } catch {
-      const textarea = document.createElement("textarea");
-      textarea.value = number;
-      textarea.style.position = "fixed";
-      textarea.style.opacity = "0";
-      document.body.appendChild(textarea);
-      textarea.select();
-      document.execCommand("copy");
-      textarea.remove();
-    }
-    toast.show(`Telefone de ${lead.name} copiado.`);
+    const label = leadWa(lead) ? "WhatsApp" : "Telefone";
+    const ok = await copyText(number);
+    toast.show(ok ? `${label} de ${lead.name} copiado: ${number}` : `Não consegui copiar — o número é ${number}`, ok ? "success" : "error");
   }
 
   async function changeStage(lead: LeadRec, stage: string) {
@@ -493,8 +484,8 @@ export default function Leads() {
   async function copySelectedPhones() {
     const nums = leads.filter((l) => checked.has(l.id)).map((l) => l.whatsapp || l.phone).filter(Boolean);
     if (!nums.length) { toast.show("Nenhum telefone nos selecionados.", "error"); return; }
-    try { await navigator.clipboard.writeText(nums.join("\n")); toast.show(`${nums.length} telefone(s) copiado(s).`); }
-    catch { toast.show("Não consegui copiar agora.", "error"); }
+    const ok = await copyText(nums.join("\n"));
+    toast.show(ok ? `${nums.length} telefone(s) copiado(s).` : "Não consegui copiar agora.", ok ? "success" : "error");
   }
 
   async function saveNotes() {
@@ -1084,7 +1075,7 @@ export default function Leads() {
                           onClick={() => void copyPhone(lead)}
                           className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-2.5 py-2 text-center text-sm font-bold leading-tight text-zinc-200 transition hover:bg-white/[0.08] active:scale-[.97]"
                         >
-                          📋 Copiar telefone
+                          📋 {wa ? "Copiar WhatsApp" : "Copiar telefone"}
                         </button>
                       )}
                       <Link
@@ -1164,8 +1155,8 @@ export default function Leads() {
                   </a>
                 )}
                 {(selected.whatsapp || selected.phone) && (
-                  <button type="button" onClick={() => void copyPhone(selected)} className="btn-ghost min-h-[48px] text-sm">
-                    Copiar telefone
+                  <button type="button" onClick={() => void copyPhone(selected)} className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-emerald-400/50 bg-emerald-500/[0.12] px-2.5 py-2 text-center text-sm font-extrabold leading-tight text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.97]">
+                    📋 {leadWa(selected) ? "Copiar WhatsApp" : "Copiar telefone"}
                   </button>
                 )}
                 <Link href={`/studio?lead=${selected.id}`} className="btn btn-shine inline-flex min-h-[48px] items-center justify-center text-center text-sm">

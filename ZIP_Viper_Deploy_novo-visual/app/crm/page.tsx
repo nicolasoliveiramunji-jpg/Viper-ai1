@@ -10,6 +10,7 @@ import { useLoad } from "../../lib/use-load";
 import { STAGES, listLeads, setLeadStage, type LeadRec } from "../../lib/data";
 import { waDigits } from "../../lib/score";
 import { isBrazilianMobile } from "../../lib/osm-search";
+import { copyText } from "../../lib/clipboard";
 
 /**
  * wa.me SÓ para celular brasileiro (l.whatsapp verificado como móvel):
@@ -24,6 +25,8 @@ type Drag = { id: string; x: number; y: number; w: number; dx: number; dy: numbe
 
 function LeadCard({ l, onGrip, onMove, dragging }: { l: LeadRec; onGrip?: (e: React.PointerEvent) => void; onMove?: (stage: string) => void; dragging?: boolean }) {
   const wa = mobileWa(l.whatsapp);
+  const [copied, setCopied] = useState(false);
+  const number = l.whatsapp || l.phone;
   return (
     <div data-card data-dragging={dragging ? "true" : "false"} className="kanban-card hover-lift rounded-2xl bg-black/40 border border-white/10 p-3 text-sm transition-all hover:border-cyan-400/35 hover:shadow-[0_10px_28px_-12px_rgba(34,211,238,0.35)]">
       <div className="flex items-start gap-2">
@@ -34,6 +37,7 @@ function LeadCard({ l, onGrip, onMove, dragging }: { l: LeadRec; onGrip?: (e: Re
       {(wa || l.phone) && <div className="flex gap-1.5 mt-2.5 pt-2.5 border-t border-white/5 flex-wrap">
         {wa && <a className="contact-btn contact-wpp min-h-[40px] px-3 text-xs" href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer">WhatsApp</a>}
         {l.phone && <a className="contact-btn contact-tel min-h-[40px] px-3 text-xs" href={`tel:+${waDigits(l.phone)}`}>Ligar</a>}
+        {number && <button type="button" className="contact-btn min-h-[44px] px-3 text-xs border border-emerald-400/50 bg-emerald-500/[0.12] font-extrabold text-emerald-100" onClick={async () => { const ok = await copyText(number); setCopied(ok); if (ok) setTimeout(() => setCopied(false), 1800); }}>{copied ? "✓ Copiado" : wa ? "📋 Copiar WhatsApp" : "📋 Copiar telefone"}</button>}
       </div>}
       {onMove && <select aria-label={`Mover ${l.name} para outra etapa`} className="mt-2.5 min-h-[44px] text-sm w-full cursor-pointer" value={l.stage} onChange={e => onMove(e.target.value)}>{STAGES.map(([s]) => <option key={s}>{s}</option>)}</select>}
     </div>

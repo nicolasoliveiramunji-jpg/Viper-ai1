@@ -12,6 +12,7 @@ import { publishSite } from "../../lib/sites";
 import { waDigits } from "../../lib/score";
 import { SITE_LANGUAGES, SITE_STRINGS, htmlLangFor, languageForCountry, type SiteLang } from "../../lib/site-i18n";
 import { SITE_TEMPLATES, renderTemplateSite, MAX_SHOP_PRODUCTS, type TemplateId, type BookingConfig, type ShopConfig } from "../../lib/site-templates";
+import { copyText } from "../../lib/clipboard";
 import { PHOTO_PLACES, autoDistribute, photoPlaceInfo, photoPlaceLabel, suggestPlace, type PhotoPlace } from "../../lib/photo-placement";
 
 const UFS = ["AC", "AL", "AP", "AM", "BA", "CE", "DF", "ES", "GO", "MA", "MT", "MS", "MG", "PA", "PB", "PR", "PE", "PI", "RJ", "RN", "RS", "RO", "RR", "SC", "SP", "SE", "TO"];
@@ -122,6 +123,8 @@ export default function Studio() {
   const [headline, setHeadline] = useState(""); const [about, setAbout] = useState(""); const [services, setServices] = useState("");
   const [device, setDevice] = useState<"desktop" | "mobile">("desktop");
   const [copied, setCopied] = useState(false);
+  const [whatsCopied, setWhatsCopied] = useState(false);
+  const copyWhats = async () => { if (!whats.trim()) return; const ok = await copyText(whats.trim()); setWhatsCopied(ok); if (ok) setTimeout(() => setWhatsCopied(false), 1800); };
   const [copyError, setCopyError] = useState("");
   const [lead, setLead] = useState<LeadRec | null>(null);
   const [siteDone, setSiteDone] = useState(false);
@@ -769,7 +772,7 @@ export default function Studio() {
             <label>Cidade<select value={city} onChange={e => setCity(e.target.value)}><option value="">Não sei</option>{cityOptions.map(c => <option key={c} value={c}>{c}</option>)}</select></label>
             <label>Estado<select value={uf} onChange={e => { setUf(e.target.value); setUfWarning(null); }}><option value="">Não sei</option>{UFS.map(u => <option key={u} value={u}>{u}</option>)}</select></label>
             {ufWarning && <p className="hint text-amber-300">Estado do lead (“{ufWarning}”) não reconhecido — escolha na lista.</p>}
-            <label>WhatsApp<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} placeholder="(85) 99999-9999" /></label>
+            <div><label>WhatsApp<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} placeholder="(85) 99999-9999" /></label>{whats.trim() && <button type="button" onClick={() => void copyWhats()} className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-sm font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">{whatsCopied ? "✓ WhatsApp copiado" : "📋 Copiar WhatsApp"}</button>}</div>
           </div>
             <button type="button" className="btn btn-shine anim-glow w-full !py-4 text-base" onClick={() => generateWithAi()} disabled={aiGenerating || !ready}>
               {aiGenerating ? `✨ Gerando o site com IA… ${aiElapsed}s` : "✨ Gerar site com IA"}
@@ -1041,7 +1044,7 @@ export default function Studio() {
               <p className="hint mt-2 text-center">Texto modelo pronto (não é gerado por IA); edite como quiser.</p>
             </div>
             <label>Idioma do site<select value={language} onChange={e => setLanguage(e.target.value as SiteLang)}>{SITE_LANGUAGES.map(l => <option key={l.code} value={l.code}>{l.label}</option>)}</select></label>
-            <label>WhatsApp da empresa<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} placeholder="(85) 99999-9999" /></label>
+            <div><label>WhatsApp da empresa<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} placeholder="(85) 99999-9999" /></label>{whats.trim() && <button type="button" onClick={() => void copyWhats()} className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-sm font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">{whatsCopied ? "✓ WhatsApp copiado" : "📋 Copiar WhatsApp"}</button>}</div>
             <a className="btn-ghost w-full text-center block" href="#studio-fotos">📸 Fotos do site ({photos.length}/{MAX_PHOTOS}) — capa, sobre e galeria ↑</a>
               <div className="grid grid-cols-2 gap-3">
                 <label>Cor principal<input type="color" value={customAc || th.ac} onChange={e => setCustomAc(e.target.value)} className="!p-1 h-11 cursor-pointer" /></label>
