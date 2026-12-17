@@ -737,7 +737,6 @@ export default function Studio() {
       )}
       {generated && !editMode && <nav aria-label="Seções do Studio" className="flex flex-wrap gap-1.5 fade-up">
         <a className="chip" href="#studio-empresa">🏢 Empresa</a>
-        <a className="chip" href="#studio-modelos">🎨 Modelos do nicho</a>
         <a className="chip" href="#studio-previa">👁 Prévia ao vivo</a>
         <a className="chip" href="/studio/editar">✏️ Editar site</a>
       </nav>}
@@ -790,10 +789,10 @@ export default function Studio() {
         </div>
       </section>}
 
-      {(!editMode || generated) && <div className={generated ? "grid gap-4 items-start lg:grid-cols-[minmax(0,26rem)_1fr]" : ""}>
+      {(!editMode || generated) && <div className={generated && editMode ? "grid gap-4 items-start lg:grid-cols-[minmax(0,26rem)_1fr]" : ""}>
         {/* Coluna de ajustes (no celular fica depois da prévia) */}
         <div className="space-y-4 min-w-0 order-last lg:order-first">
-          {!editMode && <section id="studio-modelos" className="card p-5 space-y-4 fade-up scroll-mt-4" aria-label="Modelos prontos e cores">
+          {!editMode && !generated && <section id="studio-modelos" className="card p-5 space-y-4 fade-up scroll-mt-4" aria-label="Modelos prontos e cores">
             <div>
               <h2 className="section-title">Modelos prontos para {niche || "o seu nicho"}</h2>
               <p className="hint mt-1">Os recomendados para o nicho vêm primeiro, com selo. Toque num modelo: a prévia muda na hora.</p>
@@ -1285,14 +1284,6 @@ export default function Studio() {
         {publishError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{publishError}</p>}
         {markWarning && <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200 leading-snug">⚠ {markWarning}</p>}
       </section>}
-      {generated && <div className="sticky bottom-[calc(6.5rem+env(safe-area-inset-bottom))] md:bottom-4 z-40 flex gap-2 rounded-2xl border border-cyan-300/30 bg-[#081426]/95 backdrop-blur px-2.5 py-2.5 shadow-2xl" aria-label="Ações rápidas do site">
-        <button type="button" className="btn flex-1 !py-3" onClick={publish} disabled={!ready || publishing}>{publishing ? "Publicando…" : "↗ Publicar"}</button>
-        <button type="button" className="btn-ghost flex-1 !py-3" onClick={download} disabled={!ready}>↓ Baixar HTML</button>
-        {editMode
-          ? <a href="/studio" className="btn-ghost flex-1 !py-3 text-center">← Studio</a>
-          : <a href="/studio/editar" className="btn-ghost flex-1 !py-3 text-center">✏️ Editar</a>}
-      </div>}
-
       {editMode && generated && <section className="card p-5 space-y-3 fade-up-2 proposal-print-area w-full">
         <div className="flex items-start gap-3">
           <span className="icon-chip" aria-hidden="true">✉</span>
