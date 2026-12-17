@@ -41,6 +41,58 @@ export function isBrazilianMobile(phone: string | undefined | null): boolean {
   return /^[1-9]{2}9\d{8}$/.test(d);
 }
 
+/**
+ * Telefone REAL e discável — não basta o campo vir preenchido.
+ * Fonte pública devolve lixo no campo de telefone ("unknown", "-",
+ * "sem telefone", número sem DDD, data/CEP capturado de um resumo):
+ * contar isso como "com telefone" fazia o filtro padrão mostrar
+ * empresa sem número utilizável (sem Copiar WhatsApp de verdade).
+ * Regras: só dígitos e pontuação telefônica (letra reprova), sem
+ * dígito repetido placeholder; Brasil exige DDD + assinante
+ * (10/11 dígitos, com 55 na frente 12/13, tronco 0+DDD, ou 0800);
+ * fora do Brasil aceita nacional de 8-11 ou internacional com +
+ * de 10-15. Nunca "conserta" inventando DDD/DDI que a fonte não deu.
+ */
+export function isValidPhone(raw: string | undefined | null, country?: string): boolean {
+  if (typeof raw !== "string") return false;
+  const v = raw.trim();
+  if (!v || /[^\d+().\-\s]/.test(v)) return false;
+  if (v.indexOf("+") > 0) return false;
+  const d = v.replace(/\D/g, "");
+  if (d.length < 8 || d.length > 15) return false;
+  if (/^(\d)\1+$/.test(d)) return false;
+  const brazil = !country || country === "Brasil";
+  if (brazil) {
+    if (/^0800\d{7}$/.test(d)) return true; // 0800 discável (não é WhatsApp)
+    let n = d;
+    if (n.startsWith("55") && (n.length === 12 || n.length === 13)) n = n.slice(2);
+    else if (n.startsWith("0") && (n.length === 11 || n.length === 12)) n = n.slice(1); // tronco 0+DDD
+    if (n.length === 11) return /^[1-9][1-9]9\d{8}$/.test(n); // DDD + celular
+    if (n.length === 10) return /^[1-9][1-9][2-9]\d{7}$/.test(n); // DDD + fixo
+    return false; // sem DDD (8/9 dígitos) não dá para ligar/copiar
+  }
+  if (v.startsWith("+")) return d.length >= 10 && !d.startsWith("0");
+  return d.length >= 8 && d.length <= 11 && !d.startsWith("0");
+}
+
+/** Primeiro número válido do lead (WhatsApp primeiro: é o botão que
+ * o usuário copia). Campo inválido é tratado como sem telefone. */
+export function validPhoneOf(
+  lead: { phone?: string; whatsapp?: string },
+  country?: string,
+): string | undefined {
+  if (isValidPhone(lead.whatsapp, country)) return lead.whatsapp!.trim();
+  if (isValidPhone(lead.phone, country)) return lead.phone!.trim();
+  return undefined;
+}
+
+export function hasValidPhone(
+  lead: { phone?: string; whatsapp?: string },
+  country?: string,
+): boolean {
+  return validPhoneOf(lead, country) !== undefined;
+}
+
 /** "@loja" ou URL do Instagram → "@loja". */
 export function normalizeInstagram(raw: string | undefined | null): string | undefined {
   if (!raw) return undefined;
@@ -64,22 +116,27 @@ function firstTag(tags: Record<string, string>, ...keys: string[]): string | und
  * avaliação, nº de avaliações e botão de WhatsApp são undefined — nunca
  * inventados. O telefone só vira WhatsApp se for celular brasileiro.
  */
-export function elementToLead(el: OsmElement, niche: string, city: string, state: string): Lead | null {
+export function elementToLead(el: OsmElement, niche: string, city: string, state: string, country?: string): Lead | null {
   const tags = el.tags ?? {};
   const name = (tags.name ?? "").trim();
   if (!name) return null;
   // O telefone no OSM pode trazer vários números separados por ";"
   // — fica só o primeiro, senão o link de WhatsApp/ligação sai quebrado.
-  const phoneRaw = firstTag(tags, "phone", "contact:phone");
-  const phone = phoneRaw?.split(";")[0]?.trim() || undefined;
+  // Tag preenchida com lixo/sem DDD não é telefone: vira undefined
+  // para o filtro "Com telefone" e o enriquecimento tratarem certo.
+  const phoneRaw = firstTag(tags, "phone", "contact:phone", "contact:mobile", "mobile");
+  const phoneCandidate = phoneRaw?.split(";")[0]?.trim() || undefined;
+  const phone = isValidPhone(phoneCandidate, country) ? phoneCandidate : undefined;
+  const whatsappRaw = firstTag(tags, "contact:whatsapp", "whatsapp")?.split(";")[0]?.trim() || undefined;
+  const whatsappTag = isValidPhone(whatsappRaw, country) ? whatsappRaw : undefined;
   const website = firstTag(tags, "website", "contact:website");
   const address = [firstTag(tags, "addr:street"), firstTag(tags, "addr:housenumber"), firstTag(tags, "addr:suburb", "addr:neighbourhood"), firstTag(tags, "addr:city")]
     .filter(Boolean).join(", ") || undefined;
   return {
     id: `osm-${el.type}-${el.id}`,
     name, niche, city, state,
-    phone: phone ?? undefined,
-    whatsapp: isBrazilianMobile(phone) ? phone : undefined,
+    phone: phone ?? whatsappTag,
+    whatsapp: whatsappTag ?? (isBrazilianMobile(phone) ? phone : undefined),
     instagram: normalizeInstagram(tags["contact:instagram"]),
     website: website ?? undefined,
     address,

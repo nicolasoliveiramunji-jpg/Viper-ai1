@@ -11,7 +11,7 @@ import { NICHE_GROUPS } from "../../lib/niches";
 import { CITIES_BY_UF } from "../../lib/groups";
 import { leadScore, scoreLabel, waDigits, type Lead } from "../../lib/score";
 import { listLeads, listSearches, recordSearch, saveLead, type SearchRec } from "../../lib/data";
-import { isBrazilianMobile } from "../../lib/osm-search";
+import { hasValidPhone, isBrazilianMobile, isValidPhone, validPhoneOf } from "../../lib/osm-search";
 import { authedFetch } from "../../lib/authed-fetch";
 import TrialBanner, { TrialPaywallModal } from "../../components/TrialBanner";
 import ApproachPanel from "../../components/ApproachPanel";
@@ -39,7 +39,6 @@ type SortKey = "score" | "name" | "phone";
 type SearchContext = { niche: string; city: string; state: string; country: string; radius: string };
 const SORTS = [["score", "Maior score"], ["phone", "Telefone primeiro"], ["name", "Nome (A–Z)"]] as const;
 
-const hasPhone = (r: Lead) => Boolean(r.phone?.trim() || r.whatsapp?.trim());
 const hasInstagram = (r: Lead) => Boolean(r.instagram?.trim());
 const instagramUrl = (raw?: string) => {
   const v = raw?.trim();
@@ -49,13 +48,16 @@ const instagramUrl = (raw?: string) => {
   return handle ? `https://instagram.com/${handle}` : "";
 };
 const hasRating = (r: Lead) => typeof r.rating === "number" || (typeof r.reviews === "number" && r.reviews > 0);
-const validWhatsapp = (r: Lead) => {
-  if (isBrazilianMobile(r.whatsapp)) return waDigits(r.whatsapp);
-  if (isBrazilianMobile(r.phone)) return waDigits(r.phone);
-  const raw = (r.whatsapp || r.phone || "").trim();
-  const digits = raw.replace(/\D/g, "");
-  if (r.whatsapp && digits.length >= 10) return waDigits(r.whatsapp);
-  if (raw.startsWith("+") && digits.length >= 11 && digits.length <= 15 && !digits.startsWith("55")) return digits;
+/** Dígitos do WhatsApp só se o número for válido/discável — campo
+ * preenchido com lixo ou sem DDD não vira botão nem conta no filtro. */
+const whatsappDigitsOf = (r: Lead, country?: string) => {
+  if (isValidPhone(r.whatsapp, country) && isBrazilianMobile(r.whatsapp)) return waDigits(r.whatsapp);
+  if (isValidPhone(r.phone, country) && isBrazilianMobile(r.phone)) return waDigits(r.phone);
+  if (isValidPhone(r.whatsapp, country)) {
+    const raw = r.whatsapp!.trim();
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length >= 10) return raw.startsWith("+") && !digits.startsWith("55") ? digits : waDigits(r.whatsapp);
+  }
   return "";
 };
 const externalUrl = (raw?: string) => raw ? (/^https?:\/\//i.test(raw) ? raw : `https://${raw}`) : "";
@@ -149,6 +151,25 @@ export default function Hunter() {
   const router = useRouter();
   const t = useToastState();
   const place = [city.trim() || state, !isBrazil && country ? country : ""].filter(Boolean).join(", ");
+  // Telefone só conta se for válido/discável no país da busca
+  // (validPhoneOf): campo preenchido com lixo/sem DDD é "sem
+  // telefone" para filtro, badge, ordenação e botão de copiar.
+  const phoneCountry = searchContext?.country ?? country;
+  const hasPhone = (r: Lead) => hasValidPhone(r, phoneCountry);
+  const phoneOf = (r: Lead) => validPhoneOf(r, phoneCountry);
+  const validWhatsapp = (r: Lead) => whatsappDigitsOf(r, phoneCountry);
+  /** Abordável primeiro: WhatsApp+Instagram > WhatsApp > telefone+
+   * Instagram > telefone > Instagram > sem contato. */
+  const contactRank = (r: Lead) => {
+    const wa = Boolean(validWhatsapp(r));
+    const phone = hasPhone(r);
+    if (wa && hasInstagram(r)) return 5;
+    if (wa) return 4;
+    if (phone && hasInstagram(r)) return 3;
+    if (phone) return 2;
+    if (hasInstagram(r)) return 1;
+    return 0;
+  };
   // No Brasil, cidade em lista fechada (mesma lista da página Grupos,
   // lib/groups.ts): capitais + principais cidades do estado escolhido.
   // Cidade vazia = "Não sei" — a busca usa o estado inteiro (contrato
@@ -307,13 +328,19 @@ export default function Hunter() {
       if (Array.isArray(d.sourceStatuses)) setSourceStatuses(d.sourceStatuses);
       if (Array.isArray(d.saved)) setSaved(d.saved);
       if (d.filters) {
-        setSiteFilter(d.filters.siteFilter ?? "all");
-        setPhoneFilter(d.filters.phoneFilter ?? "yes");
-        setRatingFilter(d.filters.ratingFilter ?? "all");
+        // Valor guardado fora da lista (build antiga) NÃO pode entrar:
+        // phoneFilter desconhecido caía no ramo "sem telefone" do
+        // filtro e mostrava só empresa sem contato, sem nenhum
+        // checkbox marcado. E "Com telefone" volta SEMPRE marcado ao
+        // reabrir a tela — desmarcar vale só na visita atual, nunca
+        // ressuscita da sessão para a gravação seguinte.
+        if (["all","yes","no"].includes(d.filters.siteFilter)) setSiteFilter(d.filters.siteFilter);
+        setPhoneFilter("yes");
+        if (["all","yes","no"].includes(d.filters.ratingFilter)) setRatingFilter(d.filters.ratingFilter);
         setWhatsappOnly(!!d.filters.whatsappOnly);
         if (["all","phone","instagram","none"].includes(d.filters.contactFilter)) setContactFilter(d.filters.contactFilter);
         setMinScore(Number(d.filters.minScore) || 0);
-        if (d.filters.sort) setSort(d.filters.sort);
+        if (["score","name","phone"].includes(d.filters.sort)) setSort(d.filters.sort);
       }
     } catch { /* sem resultados guardados: abre limpo */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -377,7 +404,7 @@ export default function Hunter() {
   async function save(r: Lead, s: { score: number; reasons: string[] }, quiet = false): Promise<"created" | "exists" | "error"> {
     setSaving(r.id);
     try {
-      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: r.phone, whatsapp: r.whatsapp, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons, notes: [r.address ? `Endereço: ${r.address}` : "", r.source ? `Fonte: ${r.source}` : "", r.sourceUrl ? `Conferir: ${r.sourceUrl}` : ""].filter(Boolean).join("\n") || undefined });
+      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: phoneOf(r), whatsapp: validWhatsapp(r) ? phoneOf(r) : undefined, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons, notes: [r.address ? `Endereço: ${r.address}` : "", r.source ? `Fonte: ${r.source}` : "", r.sourceUrl ? `Conferir: ${r.sourceUrl}` : ""].filter(Boolean).join("\n") || undefined });
       setSaved(current => current.includes(r.id) ? current : [...current, r.id]);
       if (!quiet) t.show(res === "exists" ? `${r.name} já estava nos seus leads.` : `Lead salvo: ${r.name}`, res === "exists" ? "info" : "success");
       return res;
@@ -404,7 +431,7 @@ export default function Hunter() {
   }
 
   async function copyPhone(r: Lead) {
-    const number = r.whatsapp || r.phone;
+    const number = phoneOf(r);
     if (!number) return;
     const label = validWhatsapp(r) ? "WhatsApp" : "Telefone";
     const ok = await copyText(number);
@@ -466,7 +493,8 @@ export default function Hunter() {
     noContact: scored.filter(({ r }) => !hasPhone(r) && !hasInstagram(r)).length,
     excellent: scored.filter(({ s }) => s.score >= 80).length,
     average: scored.length ? Math.round(scored.reduce((sum, x) => sum + x.s.score, 0) / scored.length) : 0,
-  }), [scored]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }), [scored, phoneCountry]);
   const rows = useMemo(() => scored.filter(({ r, s }) => {
     const q = normalizeText(query.trim());
     const qDigits = query.replace(/\D/g, "");
@@ -481,10 +509,12 @@ export default function Hunter() {
     s.score >= minScore);
   }).sort((a, b) => sort === "name"
     ? a.r.name.localeCompare(b.r.name, "pt-BR")
-    : sort === "phone"
-      ? Number(hasPhone(b.r)) - Number(hasPhone(a.r)) || b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
-      : b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
-  ), [scored, query, siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort]);
+    // Abordável primeiro SEMPRE (score e telefone): a ordenação
+    // antiga só por score desfazia a ordem do servidor e punha
+    // empresa sem contato de score alto no topo da lista.
+    : contactRank(b.r) - contactRank(a.r) || b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  ), [scored, query, siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort, phoneCountry]);
   const visibleRows = rows.slice(0, visibleCount);
   const activeFilterCount = [siteFilter !== "all", phoneFilter !== "yes", ratingFilter !== "all", whatsappOnly, contactFilter !== "all", minScore > 0, Boolean(query.trim())].filter(Boolean).length;
   const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(({ r }) => selected.has(r.id));
@@ -498,7 +528,7 @@ export default function Hunter() {
     const wa = validWhatsapp(r);
     const ig = instagramUrl(r.instagram);
     const isSaved = saved.includes(r.id);
-    const phone = r.phone || r.whatsapp;
+    const phone = phoneOf(r);
     const primary = "inline-flex min-h-[46px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-[13px] font-bold leading-tight transition duration-150 hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0";
     const menuItem = "flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.06] active:scale-[.99]";
     const menuOpen = openMenu === r.id;
@@ -544,7 +574,7 @@ export default function Hunter() {
 
   /** Etiquetas + linhas de informação do card (só o que a fonte informou). */
   function resultFacts(r: Lead) {
-    const phone = r.whatsapp || r.phone;
+    const phone = phoneOf(r);
     const ig = instagramUrl(r.instagram);
     const row = "flex min-w-0 items-center gap-2.5 text-[13.5px] leading-snug";
     const iconBox = "grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-cyan-300";
@@ -602,7 +632,7 @@ export default function Hunter() {
   function detailPanel() {
     if (!detail) return null;
     const { r, s } = detail;
-    const phone = r.whatsapp || r.phone;
+    const phone = phoneOf(r);
     const ig = instagramUrl(r.instagram);
     const fact = (label: string, value: React.ReactNode) => (
       <div className="rounded-xl border border-white/[0.07] bg-white/[0.03] px-3.5 py-2.5">
@@ -770,7 +800,9 @@ export default function Hunter() {
         </div>
       ) : (<>
         {rows.length === 0 && results.length === 0 && <EmptyState title="Nenhuma empresa encontrada" description={`Nenhuma empresa de ${searchContext?.niche ?? niche} foi encontrada num raio de ${searchContext?.radius ?? radius} de ${place}. Tente um raio maior, outra cidade ou outro nicho.`} action={<button type="button" className="btn-ghost min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />}
-        {rows.length === 0 && results.length > 0 && <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros para ver a busca inteira." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />}
+        {rows.length === 0 && results.length > 0 && (phoneFilter === "yes" && counts.withPhone === 0
+          ? <EmptyState title="Nenhuma com telefone nessa busca" description={`Foram ${counts.total} ${counts.total === 1 ? "empresa encontrada" : "empresas encontradas"}, mas nenhuma com telefone válido nas fontes. Tente um raio maior ou outra cidade — ou desmarque "Com telefone" para ver todas mesmo assim.`} action={<button type="button" className="btn min-h-[44px]" onClick={() => setPhoneFilter("all")}>Ver todas mesmo assim</button>} />
+          : <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros para ver a busca inteira." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />)}
 
         {results.length > 0 && (
           <div className="card fade-up p-3 sm:p-4" aria-label="Pesquisar e ordenar resultados">
@@ -808,9 +840,10 @@ export default function Hunter() {
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5">
               <p className="text-[13px] text-zinc-400">
-                <b className="text-white">{rows.length}</b> de {results.length} {results.length === 1 ? "empresa" : "empresas"}
+                <b className="text-emerald-300">{counts.withPhone} com telefone</b> de {counts.total} {counts.total === 1 ? "encontrada" : "encontradas"}
+                <> · mostrando <b className="text-white">{rows.length}</b></>
                 {searchContext ? <> · {searchContext.niche} em {searchContext.city}{searchContext.state && searchContext.city !== searchContext.state ? `/${searchContext.state}` : ""}</> : null}
-                {phoneFilter === "yes" ? <> · só com telefone</> : null}
+                {phoneFilter === "yes" ? <> · só com telefone</> : phoneFilter === "no" ? <> · só sem telefone</> : null}
               </p>
               {activeFilterCount > 0 && (
                 <button type="button" onClick={clearResultFilters} className="min-h-[36px] text-[13px] font-bold text-cyan-300 underline-offset-2 transition hover:underline active:scale-95">

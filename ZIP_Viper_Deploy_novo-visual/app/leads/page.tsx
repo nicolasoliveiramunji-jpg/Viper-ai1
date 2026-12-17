@@ -7,6 +7,7 @@ import ScoreRing, { ScoreBadge, scoreColor } from "../../components/ui/ScoreRing
 import AnimatedNumber from "../../components/ui/AnimatedNumber";
 import Modal from "../../components/ui/Modal";
 import Toast from "../../components/Toast";
+import ApproachPanel from "../../components/ApproachPanel";
 import { useToastState } from "../../components/ui/useToastState";
 import EmptyState, { ErrorBox, SkeletonList } from "../../components/ui/EmptyState";
 import { useLoad } from "../../lib/use-load";
@@ -148,14 +149,41 @@ function csvCell(value: unknown): string {
 
 function nextAction(lead: LeadRec, publishedUrl?: string): string {
   const fu = followUpInfo(lead);
-  if (fu?.due) return "⏰ Follow-up vencido/hoje: chama agora no WhatsApp ou ligação.";
-  if (lead.stage === "Cliente conquistado") return "🏆 Cliente conquistado: mantém contato e pede indicação.";
-  if (lead.stage === "Perdido") return "💤 Lead perdido: só volta se ele te procurar.";
-  if (!hasAnySite(lead, publishedUrl)) return "🎯 Sem site: gera a prévia no Studio e manda pra ele ver.";
-  if (lead.stage === "Novo lead") return "👋 Primeiro contato: apresenta a prévia e pergunta o que achou.";
-  if (lead.stage === "Proposta enviada" || lead.stage === "Aguardando resposta") return "📩 Proposta na mesa: cobra a resposta com educação.";
-  if (lead.stage === "Negociação") return "🤝 Negociando: fecha preço e prazo hoje.";
-  return "➡️ Avança a etapa conforme a conversa andar.";
+  if (fu?.due) return "Follow-up vencido/hoje: chama agora no WhatsApp ou ligação.";
+  if (lead.stage === "Cliente conquistado") return "Cliente conquistado: mantém contato e pede indicação.";
+  if (lead.stage === "Perdido") return "Lead perdido: só volta se ele te procurar.";
+  if (!hasAnySite(lead, publishedUrl)) return "Sem site: gera a prévia no Studio e manda pra ele ver.";
+  if (lead.stage === "Novo lead") return "Primeiro contato: apresenta a prévia e pergunta o que achou.";
+  if (lead.stage === "Proposta enviada" || lead.stage === "Aguardando resposta") return "Proposta na mesa: cobra a resposta com educação.";
+  if (lead.stage === "Negociação") return "Negociando: fecha preço e prazo hoje.";
+  return "Avança a etapa conforme a conversa andar.";
+}
+
+
+/** Ícones minimalistas (traço fino, currentColor) — mesmo padrão do Hunter. */
+function LeadIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
+  const paths: Record<string, React.ReactNode> = {
+    chat: <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5Z" />,
+    phone: <path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" />,
+    camera: <><rect x="3" y="7" width="18" height="13" rx="3" /><circle cx="12" cy="13.5" r="3.5" /><path d="M8.5 7 10 4h4l1.5 3" /></>,
+    globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" /></>,
+    star: <path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6L12 16.7 6.6 19.6l1.1-6L3.2 9.4l6.1-.8L12 3Z" />,
+    spark: <path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8" />,
+    site: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01" /></>,
+    copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>,
+    eye: <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" /><circle cx="12" cy="12" r="3" /></>,
+    clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
+    target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>,
+    note: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>,
+    trash: <><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14M10 11v6M14 11v6" /></>,
+    search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></>,
+    layers: <><path d="m12 3 9 5-9 5-9-5 9-5Z" /><path d="m3 13 9 5 9-5" /></>,
+  };
+  return (
+    <svg viewBox="0 0 24 24" className={`${className} shrink-0`} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
 }
 
 export default function Leads() {
@@ -193,6 +221,8 @@ export default function Leads() {
   const [bulkStage, setBulkStage] = useState(STAGES[0][0]);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<{ ids: string[]; label: string } | null>(null);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [approachLead, setApproachLead] = useState<LeadRec | null>(null);
 
   const selected = useMemo(
     () => leads.find((lead) => lead.id === selectedId) ?? null,
@@ -595,23 +625,28 @@ export default function Leads() {
 
   const stats = [
     { label: "Leads salvos", value: counts.total, sub: "na sua base", accent: "#22d3ee", action: clearFilters },
-    { label: "Sem site", value: counts.semSite, sub: "oportunidade pra vender site", accent: "#a855f7", action: () => { clearFilters(); setSiteFilter("sem"); } },
+    { label: "Sem site", value: counts.semSite, sub: "pra vender site", accent: "#a855f7", action: () => { clearFilters(); setSiteFilter("sem"); } },
     { label: "Excelentes", value: counts.excelente, sub: "score 80 ou mais", accent: "#22d3ee", action: () => { clearFilters(); setScoreFilter("excelente"); } },
     { label: "Follow-ups", value: counts.followUps, sub: "hoje ou atrasados", accent: "#fb923c", action: () => { clearFilters(); setFollowUpOnly(true); } },
-    { label: "Com WhatsApp", value: counts.comWhatsapp, sub: "chama direto no zap", accent: "#34d399", action: () => { clearFilters(); setWhatsappFilter("com"); } },
-    { label: "Clientes", value: counts.clientes, sub: "conquistados 🎉", accent: "#4cc9f0", action: () => { clearFilters(); setStageFilter("Cliente conquistado"); } },
+    { label: "Com WhatsApp", value: counts.comWhatsapp, sub: "chama no zap", accent: "#34d399", action: () => { clearFilters(); setWhatsappFilter("com"); } },
+    { label: "Clientes", value: counts.clientes, sub: "conquistados", accent: "#4cc9f0", action: () => { clearFilters(); setStageFilter("Cliente conquistado"); } },
   ];
 
   const stageCounts = STAGES.map(([stage, color]) => ({
     stage, color, count: leads.filter((l) => l.stage === stage).length,
   }));
 
+  // Uma fileira só de filtros rápidos (inclui contato) — nada de duas
+  // fileiras de chips empilhadas ocupando a tela.
   const quickFilters = [
     { label: "Todos", active: !filtersActive, action: clearFilters },
     { label: `Excelentes (${counts.excelente})`, active: scoreFilter === "excelente" && activeFilterCount === 1, action: () => { clearFilters(); setScoreFilter("excelente"); } },
     { label: `Sem site (${counts.semSite})`, active: siteFilter === "sem" && activeFilterCount === 1, action: () => { clearFilters(); setSiteFilter("sem"); } },
     { label: `Com WhatsApp (${counts.comWhatsapp})`, active: whatsappFilter === "com" && activeFilterCount === 1, action: () => { clearFilters(); setWhatsappFilter("com"); } },
     { label: `Follow-up hoje (${counts.followUps})`, active: followUpOnly && activeFilterCount === 1, action: () => { clearFilters(); setFollowUpOnly(true); } },
+    { label: `Com telefone (${counts.comTelefone})`, active: contactFilter === "phone" && activeFilterCount === 1, action: () => { clearFilters(); setContactFilter("phone"); } },
+    { label: `Com Instagram (${counts.comInstagram})`, active: contactFilter === "instagram" && activeFilterCount === 1, action: () => { clearFilters(); setContactFilter("instagram"); } },
+    { label: `Sem contato (${counts.semContato})`, active: contactFilter === "none" && activeFilterCount === 1, action: () => { clearFilters(); setContactFilter("none"); } },
   ];
 
   function toggleChecked(id: string) {
@@ -636,11 +671,11 @@ export default function Leads() {
   const selectedPublishedUrl = selectedSites[0]?.url ?? "";
 
   return (
-    <div className="space-y-4 sm:space-y-6 page-enter">
+    <div className="space-y-4 sm:space-y-5 page-enter">
       <PageHeader
         eyebrow="AURORA Leads · Base de contatos"
         title="AURORA Leads"
-        description="1) Veja o resumo · 2) Filtre quem atacar · 3) Chame no WhatsApp e avance a etapa. Toque num card pra abrir todas as opções."
+        description="Filtre quem atacar, chame no WhatsApp e avance a etapa. Toque num lead pra abrir todas as opções."
         actions={leads.length > 0 ? (
           <>
             <button type="button" onClick={exportCsv} disabled={!rows.length} className="btn-ghost min-h-[44px] px-3.5 text-sm">
@@ -677,66 +712,63 @@ export default function Leads() {
         />
       ) : (
         <>
-          <div>
-            <h2 className="section-title">1 · Resumo da base</h2>
-            <p className="hint mt-0.5">Toca num número pra filtrar a lista na hora. Contato: {counts.comTelefone} com telefone · {counts.comInstagram} com Instagram · {counts.semContato} sem contato.</p>
-          </div>
-          <section aria-label="Resumo dos leads" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-2.5 sm:gap-3">
-            {stats.map((stat, index) => (
-              <button
-                key={stat.label}
-                type="button"
-                onClick={stat.action}
-                className="card stat-card min-w-0 p-3.5 sm:p-4 text-left animate-rise hover-lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60"
-                style={{ animationDelay: `${index * 55}ms` }}
-                aria-label={`Filtrar: ${stat.label}`}
-              >
-                <span className="flex items-center gap-1.5 min-w-0">
-                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: stat.accent, boxShadow: `0 0 9px ${stat.accent}` }} aria-hidden="true" />
-                  <span className="truncate text-[11px] font-bold uppercase tracking-[0.08em] text-zinc-400">{stat.label}</span>
-                </span>
-                <span className="mono mt-2 block text-[28px] font-bold leading-none tracking-tight text-white sm:text-3xl">
-                  <AnimatedNumber value={stat.value} />
-                </span>
-                <span className="mt-1.5 block text-[11px] leading-snug text-zinc-500">{stat.sub}</span>
-              </button>
-            ))}
-          </section>
-
-          <details className="card p-3.5 sm:p-4 fade-up" aria-label="Funil por etapa">
-            <summary className="flex min-h-[44px] cursor-pointer list-none select-none items-center justify-between gap-2 [&::-webkit-details-marker]:hidden">
-              <span className="section-title">🪜 Funil por etapa{stageFilter ? ` · ${stageFilter}` : ""}</span>
-              <span className="text-sm font-bold text-[#a5f3fc]">Abrir</span>
-            </summary>
-            {stageFilter && <button type="button" onClick={() => setStageFilter("")} className="mt-1 text-xs font-bold text-cyan-300 min-h-[36px] px-2">Ver todas as etapas ✕</button>}
-            <div className="mt-2.5 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {stageCounts.map(({ stage, color, count }) => (
-                <button key={stage} type="button" aria-pressed={stageFilter === stage}
-                  onClick={() => setStageFilter(stageFilter === stage ? "" : stage)}
-                  className="chip min-h-[48px] shrink-0 flex-col !items-start gap-0 px-3.5 py-1.5 text-left">
-                  <span className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide">
-                    <span className="h-2 w-2 rounded-full" style={{ background: color }} aria-hidden="true" />{stage}
+          {/* Resumo + funil num painel só: número toca e filtra. */}
+          <section className="card card-premium overflow-hidden fade-up" aria-label="Resumo e funil dos leads">
+            <div className="grid grid-cols-3 xl:grid-cols-6">
+              {stats.map((stat) => (
+                <button
+                  key={stat.label}
+                  type="button"
+                  onClick={stat.action}
+                  className="min-w-0 border-b border-r border-white/[0.05] px-3 py-3.5 text-left transition hover:bg-cyan-500/[0.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400/60 active:scale-[.98] sm:px-4 xl:border-b-0 [&:nth-child(3n)]:border-r-0 xl:[&:nth-child(3n)]:border-r xl:[&:nth-child(6)]:border-r-0"
+                  aria-label={`Filtrar: ${stat.label}`}
+                >
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: stat.accent, boxShadow: `0 0 8px ${stat.accent}` }} aria-hidden="true" />
+                    <span className="truncate text-[10.5px] font-bold uppercase tracking-[0.08em] text-zinc-400">{stat.label}</span>
                   </span>
-                  <span className="mono text-lg font-bold leading-tight text-white">{count}</span>
+                  <span className="mono mt-1.5 block text-[26px] font-bold leading-none tracking-tight text-white">
+                    <AnimatedNumber value={stat.value} />
+                  </span>
+                  <span className="mt-1 hidden text-[11px] leading-snug text-zinc-500 md:block">{stat.sub}</span>
                 </button>
               ))}
             </div>
-          </details>
+            <div className="flex items-center gap-2 border-t border-white/[0.06] px-3 py-2.5 sm:px-4">
+              <span className="hidden shrink-0 items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[0.08em] text-zinc-500 sm:flex">
+                <LeadIcon name="layers" className="h-3.5 w-3.5 text-cyan-300" />Funil
+              </span>
+              <div className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Funil por etapa">
+                {stageCounts.map(({ stage, color, count }) => (
+                  <button key={stage} type="button" aria-pressed={stageFilter === stage}
+                    onClick={() => setStageFilter(stageFilter === stage ? "" : stage)}
+                    className="chip min-h-[44px] shrink-0 whitespace-nowrap px-3 text-[12.5px] font-bold">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: color }} aria-hidden="true" />
+                    {stage}
+                    <span className="mono text-white">{count}</span>
+                  </button>
+                ))}
+                {stageFilter && (
+                  <button type="button" onClick={() => setStageFilter("")} className="chip min-h-[44px] shrink-0 whitespace-nowrap px-3 font-bold text-red-200">
+                    Todas ✕
+                  </button>
+                )}
+              </div>
+            </div>
+          </section>
 
-          <div>
-            <h2 className="section-title">2 · Buscar e filtrar</h2>
-            <p className="hint mt-0.5">Busca pelo nome ou toca num filtro de contato. O resto fica em Filtros avançados.</p>
-          </div>
-          <section className="card card-premium p-3.5 sm:p-5 fade-up" aria-label="Busca e filtros">
+          {/* Busca + ordenação + uma fileira de filtros rápidos. */}
+          <section className="card p-3.5 sm:p-4 fade-up" aria-label="Busca e filtros">
             <div className="flex flex-col gap-2.5 sm:flex-row">
               <label className="relative min-w-0 flex-1">
                 <span className="sr-only">Buscar lead</span>
+                <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-zinc-500"><LeadIcon name="search" className="h-4 w-4" /></span>
                 <input
                   type="text"
                   value={q}
                   onChange={(e) => setQ(e.target.value)}
                   placeholder="Buscar por nome, nicho, cidade ou telefone…"
-                  className="mt-0 min-h-[48px] rounded-xl px-4 pr-11 text-[15px]"
+                  className="mt-0 min-h-[48px] rounded-xl !pl-10 pr-11 text-[15px]"
                 />
                 {q && (
                   <button type="button" onClick={() => setQ("")} aria-label="Limpar busca"
@@ -765,41 +797,28 @@ export default function Leads() {
                   aria-expanded={filtersOpen}
                   className="btn-ghost min-h-[48px] shrink-0 rounded-xl px-3.5 text-sm"
                 >
-                  ⚙️ Filtros avançados{activeFilterCount ? ` (${activeFilterCount})` : ""} {filtersOpen ? "▴" : "▾"}
+                  Filtros{activeFilterCount ? ` (${activeFilterCount})` : ""} {filtersOpen ? "▴" : "▾"}
                 </button>
               </div>
             </div>
 
-            <div className="mt-3 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Filtros rápidos">
+            <div className="mt-3 flex gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" aria-label="Filtros rápidos">
               {quickFilters.map((filter) => (
                 <button
                   key={filter.label}
                   type="button"
                   onClick={filter.action}
                   aria-pressed={filter.active}
-                  className="chip min-h-[44px] shrink-0 px-3.5 font-bold"
+                  className="chip min-h-[44px] shrink-0 whitespace-nowrap px-3.5 font-bold"
                 >
                   {filter.label}
                 </button>
               ))}
               {filtersActive && (
-                <button type="button" onClick={clearFilters} className="chip min-h-[44px] shrink-0 px-3.5 font-bold text-red-200">
+                <button type="button" onClick={clearFilters} className="chip min-h-[44px] shrink-0 whitespace-nowrap px-3.5 font-bold text-red-200">
                   Limpar tudo ✕
                 </button>
               )}
-            </div>
-
-            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Filtrar por contato">
-              {([
-                ["", `Todos (${counts.total})`],
-                ["phone", `☎ Com telefone (${counts.comTelefone})`],
-                ["instagram", `📷 Com Instagram (${counts.comInstagram})`],
-                ["none", `Sem contato (${counts.semContato})`],
-              ] as [ContactFilter, string][]).map(([value, label]) => (
-                <button key={value || "all"} type="button" className="chip min-h-[48px] flex-1 justify-center whitespace-nowrap px-3.5 font-bold sm:flex-none" aria-pressed={contactFilter === value} onClick={() => setContactFilter(value)}>
-                  {label}
-                </button>
-              ))}
             </div>
 
             <div className={`${filtersOpen ? "grid" : "hidden"} mt-3 grid-cols-2 gap-2.5 border-t border-white/[0.07] pt-3.5 md:grid-cols-3 xl:grid-cols-6`}>
@@ -851,15 +870,15 @@ export default function Leads() {
           </section>
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-1">
-            <p className="text-sm text-zinc-400 tabular-nums"><span className="font-bold text-white">3 · Leads</span> · 
+            <p className="text-sm text-zinc-400 tabular-nums">
               <b className="text-white">{rows.length}</b> de {leads.length} leads
               {filtersActive ? " · filtros ativos" : ""}
             </p>
-            <div className="flex items-center gap-1.5" role="group" aria-label="Modo de visualização">
-              {([["cards", "🃏 Cards"], ["compact", "☰ Compacto"]] as const).map(([key, label]) => (
+            <div className="flex items-center gap-1 rounded-xl border border-white/[0.08] bg-white/[0.03] p-1" role="group" aria-label="Modo de visualização">
+              {([["cards", "Cards"], ["compact", "Compacto"]] as const).map(([key, label]) => (
                 <button key={key} type="button" aria-pressed={density === key}
                   onClick={() => { setDensity(key); try { localStorage.setItem("aurora_leads_density", key); } catch {} }}
-                  className="chip min-h-[40px] px-3 text-xs font-bold">{label}</button>
+                  className={`min-h-[40px] rounded-lg px-3.5 text-xs font-bold transition active:scale-95 ${density === key ? "bg-cyan-500/[0.16] text-[#a5f3fc]" : "text-zinc-400 hover:text-white"}`}>{label}</button>
               ))}
             </div>
           </div>
@@ -905,7 +924,7 @@ export default function Leads() {
 
           {rows.length === 0 ? (
             <EmptyState
-              title="Nenhum lead com esses filtros 😕"
+              title="Nenhum lead com esses filtros"
               description="Tenta limpar a busca, tirar um filtro ou buscar empresas novas no Hunter."
               action={(
                 <span className="flex flex-wrap justify-center gap-2">
@@ -915,24 +934,30 @@ export default function Leads() {
               )}
             />
           ) : (
-            <section className={`grid gap-5 sm:gap-6 ${density === "compact" ? "lg:grid-cols-3" : "lg:grid-cols-2"}`} aria-label="Lista de leads">
+            <section className={`grid items-start gap-4 sm:gap-5 ${density === "compact" ? "lg:grid-cols-3" : "xl:grid-cols-2"}`} aria-label="Lista de leads">
               {rows.map((lead, index) => {
                 const wa = leadWa(lead);
+                const ig = instagramUrl(lead.instagram);
                 const publishedUrl = publishedByLead.get(lead.id)?.[0]?.url ?? "";
                 const followUp = followUpInfo(lead);
                 const contact = lead.whatsapp || lead.phone;
                 const color = typeof lead.score === "number" ? scoreColor(lead.score) : "#7186a3";
                 const location = [lead.niche, [lead.city, lead.state].filter(Boolean).join("/"), lead.country && normalize(lead.country) !== "brasil" ? lead.country : ""]
                   .filter(Boolean).join(" · ");
+                const primary = "inline-flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-center text-[12px] font-bold leading-tight transition duration-150 hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.97] sm:text-[13px]";
+                const menuItem = "flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.06] active:scale-[.99]";
+                const row = "flex min-w-0 items-center gap-2.5 text-[13.5px] leading-snug";
+                const iconBox = "grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-cyan-300";
+                const menuOpen = openMenu === lead.id;
 
                 return (
                   <article
                     key={lead.id}
-                    className={`card relative overflow-hidden animate-rise hover-lift ${density === "compact" ? "p-4" : "p-5 sm:p-6"} ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
+                    className={`card group relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
                     style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
                   >
-                    <span className="absolute inset-y-0 left-0 w-[3px]" style={{ background: color }} aria-hidden="true" />
-                    <div className="flex items-start gap-3 sm:gap-4">
+                    <span className="absolute inset-y-0 left-0 w-[3px] opacity-90" style={{ background: `linear-gradient(180deg, ${color}, transparent 130%)` }} aria-hidden="true" />
+                    <div className="flex items-start gap-3.5 sm:gap-4">
                       {selectMode && (
                         <label className="grid min-h-[44px] min-w-[36px] cursor-pointer place-items-center" aria-label={`Selecionar ${lead.name}`}>
                           <input
@@ -944,154 +969,170 @@ export default function Leads() {
                         </label>
                       )}
 
-                      {typeof lead.score === "number" ? (
-                        <ScoreRing score={lead.score} size={density === "compact" ? 56 : 72} />
-                      ) : (
-                        <div className="grid h-[66px] w-[66px] shrink-0 place-items-center rounded-full border border-white/10 text-zinc-500" aria-label="Score não registrado">—</div>
-                      )}
+                      <button type="button" onClick={() => setSelectedId(lead.id)} aria-label={`Ver detalhe de ${lead.name}`}
+                        className="shrink-0 rounded-full transition hover:scale-[1.04] active:scale-95">
+                        {typeof lead.score === "number" ? (
+                          <ScoreRing score={lead.score} size={density === "compact" || selectMode ? 58 : 66} />
+                        ) : (
+                          <span className="grid h-[66px] w-[66px] place-items-center rounded-full border border-white/10 text-zinc-500" aria-label="Score não registrado">—</span>
+                        )}
+                      </button>
 
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedId(lead.id)}
-                            className="min-w-0 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/60 rounded-lg"
-                            aria-label={`Ver detalhe de ${lead.name}`}
-                          >
-                            <span className="block break-words text-[16px] font-bold leading-snug tracking-tight text-white">{lead.name}</span>
-                            <span className="mt-0.5 block break-words text-[13px] leading-snug text-zinc-400">{location || "Local não informado"}</span>
+                      <div className="min-w-0 flex-1 pt-0.5">
+                        <div className="flex items-start gap-2">
+                          <button type="button" onClick={() => setSelectedId(lead.id)} className="min-w-0 flex-1 text-left">
+                            <h3 className="break-words text-[16.5px] font-extrabold leading-snug tracking-tight text-white transition group-hover:text-cyan-50">{lead.name}</h3>
                           </button>
                           <button
                             type="button"
-                            onClick={() => setSelectedId(lead.id)}
-                            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 text-xl text-zinc-300 transition hover:bg-white/5 hover:text-white active:scale-95"
-                            aria-label={`Abrir opções de ${lead.name}`}
+                            aria-label={`Mais ações de ${lead.name}`}
+                            aria-haspopup="menu"
+                            aria-expanded={menuOpen}
+                            onClick={() => setOpenMenu(menuOpen ? null : lead.id)}
+                            className="grid h-11 w-11 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-lg leading-none text-zinc-300 transition hover:bg-white/[0.09] hover:text-white active:scale-95"
                           >
-                            ›
+                            <span aria-hidden="true" className="-mt-2 tracking-[2px]">…</span>
                           </button>
                         </div>
-
-                        <div className="mt-3.5 flex flex-wrap items-center gap-2">
+                        <p className="mt-0.5 break-words text-[13px] font-medium text-zinc-400">{location || "Local não informado"}</p>
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                          {typeof lead.score === "number"
+                            ? <ScoreBadge score={lead.score} label={scoreLabel(lead.score)} />
+                            : <span className="badge badge-gray">{scoreLabel(lead.score)}</span>}
                           <span className="badge badge-gray">
                             <span className="h-1.5 w-1.5 rounded-full" style={{ background: stageColor(lead.stage) }} aria-hidden="true" />
                             {lead.stage}
                           </span>
-                          {typeof lead.score === "number"
-                            ? <ScoreBadge score={lead.score} label={scoreLabel(lead.score)} />
-                            : <span className="badge badge-gray">{scoreLabel(lead.score)}</span>}
-                          {publishedUrl ? (
-                            <a href={externalUrl(publishedUrl)} target="_blank" rel="noopener noreferrer" className="badge badge-green min-h-[32px] px-2.5">✓ Site online ↗</a>
-                          ) : lead.has_published_site ? (
+                          {publishedUrl || lead.has_published_site ? (
                             <span className="badge badge-green">✓ Site online</span>
                           ) : lead.hasSite ? (
                             <span className="badge badge-green">✓ Site criado</span>
                           ) : lead.website ? (
-                            <a href={externalUrl(lead.website)} target="_blank" rel="noopener noreferrer" className="badge badge-gray min-h-[32px] px-2.5">Site atual ↗</a>
+                            <span className="badge badge-gray">Site identificado</span>
                           ) : (
-                            <span className="badge badge-amber">Sem site</span>
+                            <span className="badge badge-green">Sem site</span>
                           )}
                           {followUp && (
-                            <span className={`badge ${followUp.tone === "red" ? "border-red-400/40 bg-red-500/10 text-red-200" : followUp.tone === "amber" ? "badge-amber" : "badge-gray"}`}>
-                              ◷ {followUp.label}
+                            <span className={`badge ${followUp.tone === "red" ? "badge-red" : followUp.tone === "amber" ? "badge-amber" : "badge-gray"}`}>
+                              {followUp.label}
                             </span>
                           )}
-                          {lead.notes?.trim() && <span className="badge badge-gray">✎ Com anotação</span>}
                         </div>
 
-                        <div className="mt-4 rounded-2xl border border-emerald-400/25 bg-emerald-500/[0.08] px-4 py-3">
-                          <span className="block text-[11px] font-bold uppercase tracking-wider text-emerald-300/80">Telefone / WhatsApp</span>
-                          <span className="mt-1 block break-all text-[17px] font-extrabold tracking-wide text-white">{contact ? `☎ ${contact}` : "Sem telefone cadastrado"}</span>
-                        </div>
-                        {lead.instagram && (
-                          <div className="mt-2.5 rounded-2xl border border-pink-400/25 bg-pink-500/[0.07] px-4 py-3">
-                            <span className="block text-[11px] font-bold uppercase tracking-wider text-pink-300/80">Instagram</span>
-                            {instagramUrl(lead.instagram)
-                              ? <a className="mt-1 block break-all text-[15px] font-extrabold text-pink-100 underline-offset-2 hover:underline" href={instagramUrl(lead.instagram)} target="_blank" rel="noopener noreferrer">📷 {lead.instagram} ↗</a>
-                              : <span className="mt-1 block break-all text-[15px] font-extrabold text-pink-100">📷 {lead.instagram}</span>}
-                          </div>
-                        )}
-                        {!contact && !lead.instagram && (
-                          <p className="mt-2.5 rounded-xl border border-amber-400/25 bg-amber-500/[0.07] px-3 py-2 text-[13px] font-semibold text-amber-200">Sem contato cadastrado — sem telefone nem Instagram.</p>
-                        )}
-                        <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1.5 text-[13px] text-zinc-400">
-                          {typeof lead.rating === "number" && (
-                            <span className="text-amber-300">★ {lead.rating.toFixed(1)}{lead.reviews ? ` (${lead.reviews})` : ""}</span>
+                        {/* Info em linhas com ícone — só dado real do lead. */}
+                        <div className="mt-3.5 space-y-2 border-t border-white/[0.06] pt-3.5">
+                          {contact && (
+                            <p className={row}>
+                              <span className={iconBox}><LeadIcon name="phone" className="h-3.5 w-3.5" /></span>
+                              <a href={`tel:+${waDigits(contact)}`} className="min-w-0 truncate font-extrabold tabular-nums tracking-tight text-white hover:text-cyan-200">{contact}</a>
+                              {wa && <span className="badge badge-green shrink-0">WhatsApp</span>}
+                            </p>
                           )}
-                          {lead.createdAt && <span>salvo {timeAgo(lead.createdAt)}</span>}
+                          {lead.instagram && (
+                            <p className={row}>
+                              <span className={`${iconBox} text-pink-300`}><LeadIcon name="camera" className="h-3.5 w-3.5" /></span>
+                              {ig
+                                ? <a className="min-w-0 truncate font-semibold text-pink-100 underline-offset-2 hover:underline" href={ig} target="_blank" rel="noopener noreferrer">{lead.instagram}</a>
+                                : <span className="min-w-0 truncate font-semibold text-pink-100">{lead.instagram}</span>}
+                            </p>
+                          )}
+                          {publishedUrl ? (
+                            <p className={row}>
+                              <span className={iconBox}><LeadIcon name="globe" className="h-3.5 w-3.5" /></span>
+                              <a className="min-w-0 truncate font-medium text-zinc-300 underline-offset-2 hover:text-cyan-200 hover:underline" href={externalUrl(publishedUrl)} target="_blank" rel="noopener noreferrer">{publishedUrl.replace(/^https?:\/\//i, "").replace(/\/$/, "")}</a>
+                            </p>
+                          ) : lead.website ? (
+                            <p className={row}>
+                              <span className={iconBox}><LeadIcon name="globe" className="h-3.5 w-3.5" /></span>
+                              <a className="min-w-0 truncate font-medium text-zinc-300 underline-offset-2 hover:text-cyan-200 hover:underline" href={externalUrl(lead.website)} target="_blank" rel="noopener noreferrer">{lead.website.replace(/^https?:\/\//i, "").replace(/\/$/, "")}</a>
+                            </p>
+                          ) : null}
+                          {typeof lead.rating === "number" && (
+                            <p className={row}>
+                              <span className={`${iconBox} text-amber-300`}><LeadIcon name="star" className="h-3.5 w-3.5" /></span>
+                              <span className="font-semibold text-zinc-200">{lead.rating.toFixed(1)}{lead.reviews ? <span className="font-normal text-zinc-400"> · {lead.reviews} avaliações</span> : null}</span>
+                            </p>
+                          )}
+                          {lead.createdAt && (
+                            <p className={row}>
+                              <span className={iconBox}><LeadIcon name="clock" className="h-3.5 w-3.5" /></span>
+                              <span className="font-medium text-zinc-400">Salvo {timeAgo(lead.createdAt)}</span>
+                            </p>
+                          )}
+                          {!contact && !lead.instagram && (
+                            <p className="text-[13px] font-semibold text-amber-200">Sem contato cadastrado — sem telefone nem Instagram.</p>
+                          )}
                         </div>
 
                         {density === "cards" && lead.notes?.trim() && (
-                          <p className="mt-2 line-clamp-2 rounded-xl border border-white/[0.07] bg-black/25 px-3 py-2 text-[13px] leading-relaxed text-zinc-400">
-                            {lead.notes}
+                          <p className="mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-zinc-400">
+                            <span className={`${iconBox} mt-0.5`}><LeadIcon name="note" className="h-3.5 w-3.5" /></span>
+                            <span className="line-clamp-2 min-w-0">{lead.notes}</span>
                           </p>
                         )}
-                        <p className="mt-4 rounded-xl border border-cyan-400/20 bg-cyan-500/[0.07] px-3 py-2 text-[13px] font-semibold leading-snug text-cyan-100">
-                          {nextAction(lead, publishedUrl)}
-                        </p>
-                        <label className="mt-4 flex items-center gap-2 text-xs font-bold text-zinc-400">
-                          Etapa
+
+                        {/* Próxima ação + etapa: sempre visíveis, sem caixa gigante. */}
+                        <div className="mt-3.5 rounded-xl border border-cyan-400/[0.16] bg-cyan-500/[0.05] px-3 py-2.5">
+                          <span className="flex items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-wider text-cyan-300/80">
+                            <LeadIcon name="target" className="h-3.5 w-3.5" />Próxima ação
+                          </span>
+                          <p className="mt-1 text-[13px] font-semibold leading-snug text-cyan-50">{nextAction(lead, publishedUrl)}</p>
+                        </div>
+                        <label className="mt-2.5 flex items-center gap-2.5">
+                          <span className="flex shrink-0 items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-500">
+                            <span className="h-2 w-2 rounded-full" style={{ background: stageColor(lead.stage) }} aria-hidden="true" />Etapa
+                          </span>
                           <select value={lead.stage} disabled={busyAction !== null}
                             onChange={(e) => void changeStage(lead, e.target.value)}
                             aria-label={`Mudar etapa de ${lead.name}`}
-                            className="mt-0 min-h-[44px] flex-1 cursor-pointer rounded-xl text-sm">
+                            className="mt-0 min-h-[44px] min-w-0 flex-1 cursor-pointer rounded-xl text-sm font-semibold">
                             {STAGES.map(([stage]) => <option key={stage} value={stage}>{stage}</option>)}
                           </select>
                         </label>
                       </div>
                     </div>
 
-                    <div className="mt-5 grid grid-cols-2 gap-2.5 border-t border-white/[0.07] pt-5 sm:flex sm:flex-wrap">
-                      {wa && (
-                        <a
-                          href={`https://wa.me/${wa}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 px-2.5 py-2 text-center text-sm font-bold leading-tight text-white shadow-[0_8px_22px_-8px_rgba(16,185,129,.8)] transition hover:brightness-110 active:scale-[.97]"
-                        >
-                          💬 Abrir WhatsApp
-                        </a>
-                      )}
-                      {lead.phone && (
-                        <a
-                          href={`tel:+${waDigits(lead.phone)}`}
-                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#a5f3fc] transition hover:bg-cyan-500/[0.12] active:scale-[.97]"
-                        >
-                          Ligar
-                        </a>
-                      )}
-                      {instagramUrl(lead.instagram) && (
-                        <a
-                          href={instagramUrl(lead.instagram)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-pink-400/50 bg-pink-500/10 px-2.5 py-2 text-center text-sm font-bold leading-tight text-pink-200 transition hover:bg-pink-500/20 active:scale-[.97]"
-                        >
-                          📷 Instagram
-                        </a>
-                      )}
+                    {/* Primárias: WhatsApp · Abordar com IA · Criar site.
+                        Copiar WhatsApp SEMPRE grande e visível (nunca no menu). */}
+                    <div className="relative mt-4 border-t border-white/[0.07] pt-3.5">
+                      <div className="grid grid-cols-3 gap-2">
+                        {wa
+                          ? <a className={`${primary} bg-gradient-to-br from-[#2ee06f] to-[#0e9f6e] text-white shadow-[0_8px_22px_-10px_rgba(37,211,102,.85)]`} href={`https://wa.me/${wa}`} target="_blank" rel="noopener noreferrer"><LeadIcon name="chat" className="h-3.5 w-3.5" />WhatsApp</a>
+                          : lead.phone
+                            ? <a className={`${primary} border border-cyan-400/40 bg-cyan-500/[0.07] text-[#a5f3fc]`} href={`tel:+${waDigits(lead.phone)}`}><LeadIcon name="phone" />Ligar</a>
+                            : ig
+                              ? <a className={`${primary} border border-pink-400/40 bg-pink-500/[0.08] text-pink-200`} href={ig} target="_blank" rel="noopener noreferrer"><LeadIcon name="camera" />Instagram</a>
+                              : <button type="button" className={`${primary} border border-white/12 bg-white/[0.04] text-zinc-200`} onClick={() => setSelectedId(lead.id)}><LeadIcon name="eye" />Detalhes</button>}
+                        <button type="button" className={`btn ${primary}`} onClick={() => setApproachLead(lead)}>
+                          <LeadIcon name="spark" className="h-3.5 w-3.5" />Abordar IA
+                        </button>
+                        <Link href={`/studio?lead=${lead.id}`} className={`${primary} border border-purple-400/40 bg-purple-500/[0.09] text-purple-200 hover:bg-purple-500/[0.16]`}>
+                          <LeadIcon name="site" className="h-3.5 w-3.5" />Criar site
+                        </Link>
+                      </div>
                       {contact && (
-                        <button
-                          type="button"
-                          onClick={() => void copyPhone(lead)}
-                          className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-2.5 py-2 text-center text-sm font-bold leading-tight text-zinc-200 transition hover:bg-white/[0.08] active:scale-[.97]"
-                        >
-                          📋 {wa ? "Copiar WhatsApp" : "Copiar telefone"}
+                        <button type="button" onClick={() => void copyPhone(lead)} aria-label={`Copiar ${wa ? "WhatsApp" : "telefone"} de ${lead.name}`}
+                          className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-[14px] font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">
+                          <LeadIcon name="copy" />{wa ? "📋 Copiar WhatsApp" : "📋 Copiar telefone"}<span className="min-w-0 truncate tabular-nums font-bold opacity-90">{contact}</span>
                         </button>
                       )}
-                      <Link
-                        href={`/studio?lead=${lead.id}`}
-                        className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-purple-400/50 bg-purple-500/10 px-2.5 py-2 text-center text-sm font-bold leading-tight text-purple-200 transition hover:bg-purple-500/20 active:scale-[.97]"
-                      >
-                        ✦ Criar site
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedId(lead.id)}
-                        className="inline-flex min-h-[50px] min-w-0 flex-1 items-center justify-center gap-1.5 rounded-2xl border border-white/15 bg-white/[0.04] px-2.5 py-2 text-center text-sm font-bold leading-tight text-zinc-200 transition hover:bg-white/[0.08] active:scale-[.97]"
-                      >
-                        Opções
-                      </button>
                     </div>
+
+                    {/* Secundárias no menu de 3 pontos. */}
+                    {menuOpen && (
+                      <>
+                        <button type="button" aria-label="Fechar menu de ações" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpenMenu(null)} />
+                        <div className="absolute right-3 top-14 z-40 w-60 max-w-[calc(100vw-3rem)] rounded-2xl border border-white/12 bg-[#07142e] p-1.5 shadow-[0_24px_50px_-16px_rgba(0,0,0,.9)] animate-rise" role="menu" aria-label={`Mais ações de ${lead.name}`}>
+                          <button type="button" className={menuItem} onClick={() => { setOpenMenu(null); setSelectedId(lead.id); }}><LeadIcon name="eye" />Ver detalhes</button>
+                          {lead.phone && <a className={menuItem} href={`tel:+${waDigits(lead.phone)}`} onClick={() => setOpenMenu(null)}><LeadIcon name="phone" />Ligar</a>}
+                          {ig && <a className={menuItem} href={ig} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="camera" />Abrir Instagram</a>}
+                          {publishedUrl && <a className={menuItem} href={externalUrl(publishedUrl)} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="globe" />Ver site online</a>}
+                          {lead.website && <a className={menuItem} href={externalUrl(lead.website)} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="globe" />Ver site atual</a>}
+                          <Link className={menuItem} href="/crm" onClick={() => setOpenMenu(null)}><LeadIcon name="layers" />Abrir no CRM</Link>
+                          <button type="button" className={`${menuItem} text-red-200`} onClick={() => { setOpenMenu(null); setDeleteTarget({ ids: [lead.id], label: lead.name }); }}><LeadIcon name="trash" />Excluir lead</button>
+                        </div>
+                      </>
+                    )}
                   </article>
                 );
               })}
@@ -1138,46 +1179,41 @@ export default function Leads() {
 
             <section>
               <h3 className="section-title mb-3">Ações do lead</h3>
-              <div className="grid grid-cols-2 gap-2.5">
-                {leadWa(selected) && (
-                  <a
-                    href={`https://wa.me/${leadWa(selected)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 px-2.5 py-2 text-center text-sm font-bold leading-tight text-white shadow-[0_8px_22px_-8px_rgba(16,185,129,.8)] transition hover:brightness-110 active:scale-[.97]"
-                  >
-                    💬 Abrir WhatsApp
-                  </a>
-                )}
-                {selected.phone && (
-                  <a href={`tel:+${waDigits(selected.phone)}`} className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-cyan-400/40 bg-cyan-500/[0.06] px-2.5 py-2 text-center text-sm font-bold leading-tight text-[#a5f3fc] transition hover:bg-cyan-500/[0.12] active:scale-[.97]">
-                    Ligar
-                  </a>
-                )}
-                {(selected.whatsapp || selected.phone) && (
-                  <button type="button" onClick={() => void copyPhone(selected)} className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-emerald-400/50 bg-emerald-500/[0.12] px-2.5 py-2 text-center text-sm font-extrabold leading-tight text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.97]">
-                    📋 {leadWa(selected) ? "Copiar WhatsApp" : "Copiar telefone"}
-                  </button>
-                )}
-                <Link href={`/studio?lead=${selected.id}`} className="btn btn-shine inline-flex min-h-[48px] items-center justify-center text-center text-sm">
-                  ✦ Criar site
+              <div className="grid grid-cols-3 gap-2">
+                {leadWa(selected)
+                  ? <a href={`https://wa.me/${leadWa(selected)}`} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-br from-[#2ee06f] to-[#0e9f6e] px-1.5 py-2 text-center text-[12.5px] font-bold leading-tight text-white shadow-[0_8px_22px_-10px_rgba(37,211,102,.85)] transition hover:brightness-110 active:scale-[.97] sm:text-[13px]"><LeadIcon name="chat" className="h-3.5 w-3.5" />WhatsApp</a>
+                  : selected.phone
+                    ? <a href={`tel:+${waDigits(selected.phone)}`} className="inline-flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-cyan-400/40 bg-cyan-500/[0.07] px-1.5 py-2 text-center text-[12.5px] font-bold leading-tight text-[#a5f3fc] transition hover:bg-cyan-500/[0.12] active:scale-[.97] sm:text-[13px]"><LeadIcon name="phone" />Ligar</a>
+                    : instagramUrl(selected.instagram)
+                      ? <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-pink-400/40 bg-pink-500/[0.08] px-1.5 py-2 text-center text-[12.5px] font-bold leading-tight text-pink-200 transition hover:bg-pink-500/[0.16] active:scale-[.97] sm:text-[13px]"><LeadIcon name="camera" />Instagram</a>
+                      : <span className="inline-flex min-h-[48px] min-w-0 items-center justify-center rounded-xl border border-white/12 bg-white/[0.04] px-1.5 py-2 text-center text-[12.5px] font-bold leading-tight text-zinc-400 sm:text-[13px]">Sem contato</span>}
+                <button type="button" className="btn inline-flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-1.5 py-2 text-center text-[12.5px] font-bold leading-tight active:scale-[.97] sm:text-[13px]" onClick={() => setApproachLead(selected)}>
+                  <LeadIcon name="spark" className="h-3.5 w-3.5" />Abordar IA
+                </button>
+                <Link href={`/studio?lead=${selected.id}`} className="inline-flex min-h-[48px] min-w-0 items-center justify-center gap-1.5 rounded-xl border border-purple-400/40 bg-purple-500/[0.09] px-1.5 py-2 text-center text-[12.5px] font-bold leading-tight text-purple-200 transition hover:bg-purple-500/[0.16] active:scale-[.97] sm:text-[13px]">
+                  <LeadIcon name="site" className="h-3.5 w-3.5" />Criar site
                 </Link>
+              </div>
+              {(selected.whatsapp || selected.phone) && (
+                <button type="button" onClick={() => void copyPhone(selected)} aria-label={`Copiar ${leadWa(selected) ? "WhatsApp" : "telefone"} de ${selected.name}`}
+                  className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-[14px] font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">
+                  <LeadIcon name="copy" />{leadWa(selected) ? "📋 Copiar WhatsApp" : "📋 Copiar telefone"}<span className="min-w-0 truncate tabular-nums font-bold opacity-90">{selected.whatsapp || selected.phone}</span>
+                </button>
+              )}
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {selected.phone && leadWa(selected) && (
+                  <a href={`tel:+${waDigits(selected.phone)}`} className="btn-ghost inline-flex min-h-[44px] items-center justify-center gap-1.5 text-center text-sm"><LeadIcon name="phone" />Ligar</a>
+                )}
+                {instagramUrl(selected.instagram) && leadWa(selected) && (
+                  <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="btn-ghost inline-flex min-h-[44px] items-center justify-center gap-1.5 text-center text-sm"><LeadIcon name="camera" />Instagram ↗</a>
+                )}
                 {selectedPublishedUrl && (
-                  <a href={externalUrl(selectedPublishedUrl)} target="_blank" rel="noopener noreferrer" className="btn-ghost inline-flex min-h-[48px] items-center justify-center text-center text-sm">
-                    Abrir site criado ↗
-                  </a>
+                  <a href={externalUrl(selectedPublishedUrl)} target="_blank" rel="noopener noreferrer" className="btn-ghost inline-flex min-h-[44px] items-center justify-center text-center text-sm">Abrir site criado ↗</a>
                 )}
                 {selected.website && (
-                  <a href={externalUrl(selected.website)} target="_blank" rel="noopener noreferrer" className="btn-ghost inline-flex min-h-[48px] items-center justify-center text-center text-sm">
-                    Abrir site atual ↗
-                  </a>
+                  <a href={externalUrl(selected.website)} target="_blank" rel="noopener noreferrer" className="btn-ghost inline-flex min-h-[44px] items-center justify-center text-center text-sm">Abrir site atual ↗</a>
                 )}
-                {instagramUrl(selected.instagram) && (
-                  <a href={instagramUrl(selected.instagram)} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[50px] min-w-0 items-center justify-center gap-1.5 rounded-2xl border border-pink-400/50 bg-pink-500/10 px-2.5 py-2 text-center text-sm font-bold leading-tight text-pink-200 transition hover:bg-pink-500/20 active:scale-[.97]">
-                    📷 Abrir Instagram ↗
-                  </a>
-                )}
-                <Link href="/crm" className="btn-ghost inline-flex min-h-[48px] items-center justify-center text-center text-sm">
+                <Link href="/crm" className="btn-ghost inline-flex min-h-[44px] items-center justify-center text-center text-sm">
                   Abrir no CRM →
                 </Link>
               </div>
@@ -1443,6 +1479,22 @@ export default function Leads() {
             </div>
           </div>
         </Modal>
+      )}
+
+      {approachLead && (
+        <ApproachPanel
+          lead={{
+            id: approachLead.id, name: approachLead.name, niche: approachLead.niche,
+            city: approachLead.city, state: approachLead.state,
+            phone: approachLead.phone, whatsapp: approachLead.whatsapp,
+            instagram: approachLead.instagram, website: approachLead.website,
+            rating: approachLead.rating ?? null, reviews: approachLead.reviews ?? null,
+            hasSite: hasAnySite(approachLead, publishedByLead.get(approachLead.id)?.[0]?.url),
+            hasWhatsappButton: approachLead.whatsappButton ?? null,
+          }}
+          onClose={() => setApproachLead(null)}
+          notify={(msg, kind) => toast.show(msg, kind)}
+        />
       )}
 
       <Toast toast={toast.toast} onClose={toast.close} />

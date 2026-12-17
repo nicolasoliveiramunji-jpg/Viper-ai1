@@ -16,7 +16,7 @@
 // traz evidência da cidade/nicho no título, resumo ou link. Telefone,
 // avaliação, Instagram, endereço e site só entram quando aparecem no
 // resultado público; o link da fonte vai junto para conferência.
-import { isBrazilianMobile, normalizeInstagram } from "./osm-search";
+import { hasValidPhone, isBrazilianMobile, isValidPhone, normalizeInstagram, validPhoneOf } from "./osm-search";
 import type { OsmTagQuery } from "./osm-tags";
 import { normalizePlaceName } from "./foursquare";
 import type { Lead } from "./score";
@@ -216,7 +216,8 @@ export function parseNominatimPlaces(data: unknown, opts: PlaceSearchOpts): Hunt
     // Amenity search pode devolver rua/bairro/cidade: só POI concreto.
     const cls = String(raw?.class ?? "");
     if (["highway", "place", "boundary", "natural", "waterway", "railway"].includes(cls)) continue;
-    const phone = (tags.phone || tags["contact:phone"] || "").split(";")[0]?.trim() || undefined;
+    const phoneCandidate = (tags.phone || tags["contact:phone"] || tags["contact:mobile"] || "").split(";")[0]?.trim() || undefined;
+    const phone = isValidPhone(phoneCandidate, opts.country) ? phoneCandidate : undefined;
     const website = (tags.website || tags["contact:website"] || "").trim() || undefined;
     const address = display.split(",").slice(1, 4).join(",").trim() || undefined;
     out.push(baseLead(opts, {
@@ -357,12 +358,14 @@ function isDomain(host: string, list: string[]): boolean {
  * link wa.me/api.whatsapp, rótulo (WhatsApp/telefone/contato) ou
  * formato telefônico claro. Número solto de 8-9 dígitos sem rótulo
  * não entra (pode ser CEP, data, código) — nada é inventado. */
-export function extractContact(text: string): { phone?: string; whatsapp?: string } {
+export function extractContact(text: string, country?: string): { phone?: string; whatsapp?: string } {
   const wa = /(?:wa\.me\/|api\.whatsapp\.com\/send\?phone=|whatsapp\.com\/send\?phone=)(\+?\d{10,15})/i.exec(text);
   if (wa) {
     const digits = wa[1].replace(/\D/g, "");
     const phone = `+${digits}`;
-    return { phone, whatsapp: phone };
+    // wa.me com placeholder/repetido não é número de ninguém.
+    if (isValidPhone(phone, country) || isValidPhone(phone)) return { phone, whatsapp: phone };
+    return {};
   }
   const labeled = /(?:whatsapp|whats|telefone|fone|celular|contato|ligue|phone|tel\.?)\s*[:\-]?\s*(\+?\d[\d\s().-]{7,17}\d)/i.exec(text);
   const patterns = [
@@ -373,17 +376,14 @@ export function extractContact(text: string): { phone?: string; whatsapp?: strin
     /\b0\d{2,4}[\s.-]\d{3,4}[\s.-]\d{3,4}\b/,
   ];
   let phone: string | undefined;
-  if (labeled) {
-    const digits = labeled[1].replace(/\D/g, "");
-    if (digits.length >= 8 && digits.length <= 15) phone = labeled[1].trim();
-  }
+  // Só número discável entra (isValidPhone): rótulo "contato:" seguido
+  // de 8 dígitos sem DDD, CEP ou data NÃO é telefone — antes isso
+  // contava como "com telefone" e bloqueava o enriquecimento real.
+  if (labeled && isValidPhone(labeled[1].trim(), country)) phone = labeled[1].trim();
   if (!phone) {
     for (const re of patterns) {
       const m = re.exec(text);
-      if (m) {
-        const digits = m[0].replace(/\D/g, "");
-        if (digits.length >= 8 && digits.length <= 15) { phone = m[0].trim(); break; }
-      }
+      if (m && isValidPhone(m[0].trim(), country)) { phone = m[0].trim(); break; }
     }
   }
   if (!phone) return {};
@@ -466,7 +466,7 @@ export function webItemToLead(item: WebItem, opts: PlaceSearchOpts): HunterPlace
   const hayWords = new Set(haystack.split(" "));
   const hasNiche = terms.some((t) => t && haystack.includes(t))
     || terms.flatMap((t) => t.split(" ")).some((w) => w.length >= 4 && !GENERIC_TOKENS.has(w) && hayWords.has(w));
-  const { phone, whatsapp } = extractContact(`${title} ${desc} ${item.link}`);
+  const { phone, whatsapp } = extractContact(`${title} ${desc} ${item.link}`, opts.country);
   const isSocial = isDomain(host, SOCIAL_DOMAINS);
   const isDirectory = isDomain(host, DIRECTORY_DOMAINS);
 
@@ -579,7 +579,11 @@ export async function searchWebListings(opts: PlaceSearchOpts): Promise<{ leads:
     `"${opts.city}" "${last}" ${pt ? "telefone" : "phone"}`,
     t1 ? `${t1} ${opts.city} whatsapp ${pt ? "telefone" : "phone"}` : "",
     `${t0} ${opts.city} ${pt ? "contato instagram" : "contact instagram"}`,
-  ].filter(Boolean))).slice(0, 11);
+    // Telefone primeiro: consulta com o rótulo entre aspas força o
+    // buscador a devolver listagem com número no resumo, não só nome.
+    `"${t0}" "${opts.city}" "${pt ? "whatsapp" : "whatsapp"}" ${pt ? "contato" : "contact"}`,
+    t1 ? `"${t1}" "${opts.city}" ${pt ? "telefone contato" : "phone contact"}` : "",
+  ].filter(Boolean))).slice(0, 13);
 
   const statuses: HunterSourceStatus[] = [];
   const leads: HunterPlace[] = [];
@@ -705,8 +709,10 @@ export function sameNameTokens(aName: string, bName: string, niche: string): boo
   }
   return false;
 }
-function sameBusiness(a: HunterPlace, b: HunterPlace): boolean {
-  const pa = phoneKey(a.phone || a.whatsapp), pb = phoneKey(b.phone || b.whatsapp);
+function sameBusiness(a: HunterPlace, b: HunterPlace, country?: string): boolean {
+  // Só telefone válido identifica empresa: lixo igual em duas fontes
+  // ("00000000") não pode fundir empresas diferentes.
+  const pa = phoneKey(validPhoneOf(a, country)), pb = phoneKey(validPhoneOf(b, country));
   if (pa && pa === pb) return true;
   const ia = instagramKey(a.instagram), ib = instagramKey(b.instagram);
   if (ia && ia === ib) return true;
@@ -727,13 +733,28 @@ function sourceRank(source: string): number {
   return i === -1 ? 99 : i;
 }
 
+/** Remove telefone/WhatsApp inválido (lixo de fonte, sem DDD,
+ * placeholder) de todos os leads. Sem isto o campo preenchido
+ * contava como "com telefone", bloqueava o número válido de outra
+ * fonte no merge e tirava a empresa da fila de enriquecimento. */
+export function sanitizeHunterPhones<T extends { phone?: string; whatsapp?: string }>(leads: T[], country?: string): T[] {
+  for (const lead of leads) {
+    if (!isValidPhone(lead.phone, country)) lead.phone = undefined;
+    if (!isValidPhone(lead.whatsapp, country)) lead.whatsapp = undefined;
+    lead.phone = lead.phone ?? lead.whatsapp;
+    lead.whatsapp = lead.whatsapp ?? (isBrazilianMobile(lead.phone) ? lead.phone : undefined);
+  }
+  return leads;
+}
+
 /** Junta a mesma empresa vinda de várias fontes, preenchendo só o
  * que falta (telefone/WhatsApp/Instagram/endereço/avaliação). */
-export function mergeHunterPlaces(groups: HunterPlace[][]): HunterPlace[] {
-  const flat = groups.flat().sort((a, b) => sourceRank(a.source) - sourceRank(b.source));
+export function mergeHunterPlaces(groups: HunterPlace[][], country?: string): HunterPlace[] {
+  const flat = sanitizeHunterPhones(groups.flat(), country)
+    .sort((a, b) => sourceRank(a.source) - sourceRank(b.source));
   const out: HunterPlace[] = [];
   for (const lead of flat) {
-    const existing = out.find((x) => sameBusiness(x, lead));
+    const existing = out.find((x) => sameBusiness(x, lead, country));
     if (!existing) {
       out.push({ ...lead, sources: Array.from(new Set(lead.sources?.length ? lead.sources : [lead.source])) });
       continue;
@@ -756,9 +777,8 @@ export function mergeHunterPlaces(groups: HunterPlace[][]): HunterPlace[] {
     existing.source = existing.sources.join(" + ");
   }
   // WhatsApp derivado só de celular BR já presente (sem inventar).
+  sanitizeHunterPhones(out, country);
   for (const lead of out) {
-    lead.phone = lead.phone ?? lead.whatsapp;
-    lead.whatsapp = lead.whatsapp ?? (isBrazilianMobile(lead.phone) ? lead.phone : undefined);
     // Link social/diretório gravado como "site" não é site próprio.
     lead.hasSite = !!domainKey(lead.website);
     if (!lead.instagram && lead.website && hostOf(lead.website.startsWith("http") ? lead.website : `https://${lead.website}`).includes("instagram.com")) {
@@ -768,13 +788,19 @@ export function mergeHunterPlaces(groups: HunterPlace[][]): HunterPlace[] {
   return out;
 }
 
-/** Prioridade de contato: telefone/WhatsApp + Instagram > só
- * telefone/WhatsApp > só Instagram > sem contato. A rota ordena
- * por isto antes do score: lead abordável primeiro. */
-export function contactabilityRank(lead: { phone?: string; whatsapp?: string; instagram?: string }): number {
-  const direct = !!(lead.phone || lead.whatsapp);
-  if (direct && lead.instagram) return 3;
-  if (direct) return 2;
+/** Prioridade de contato (só número VÁLIDO conta): WhatsApp+Instagram
+ * > WhatsApp > telefone+Instagram > telefone > só Instagram > sem
+ * contato. Rota e página ordenam por isto antes do score. */
+export function contactabilityRank(
+  lead: { phone?: string; whatsapp?: string; instagram?: string },
+  country?: string,
+): number {
+  const wa = isValidPhone(lead.whatsapp, country) || isBrazilianMobile(lead.phone);
+  const phone = hasValidPhone(lead, country);
+  if (wa && lead.instagram) return 5;
+  if (wa) return 4;
+  if (phone && lead.instagram) return 3;
+  if (phone) return 2;
   if (lead.instagram) return 1;
   return 0;
 }
@@ -786,10 +812,12 @@ export function contactabilityRank(lead: { phone?: string; whatsapp?: string; in
 export function enrichmentFromWebItem(
   item: WebItem,
   lead: { name: string; niche: string; phone?: string; whatsapp?: string; instagram?: string },
+  opts?: { city?: string; country?: string },
 ): { phone?: string; whatsapp?: string; instagram?: string } | null {
   const tokens = nameTokens(lead.name, lead.niche);
   if (!tokens.size) return null;
-  const hayWords = new Set(normalizePlaceName(`${item.title} ${item.description}`).split(" "));
+  const hayText = normalizePlaceName(`${item.title} ${item.description}`);
+  const hayWords = new Set(hayText.split(" "));
   const hits = tokenHits(tokens, hayWords);
   const instagram = extractInstagram(item);
   // Handle "@barbearianavalha" contém os tokens colados: evidência forte.
@@ -797,12 +825,24 @@ export function enrichmentFromWebItem(
   const handleHits = handle
     ? Array.from(tokens).filter((w) => w.length >= 4 && handle.includes(w)).length
     : 0;
-  const strong = hits >= 2 || (hits === 1 && tokens.size === 1 && Array.from(tokens)[0].length >= 5)
-    || handleHits >= 2 || (handleHits === 1 && tokens.size === 1);
+  // Cidade no mesmo resultado + 1 token distintivo longo também casa
+  // ("Navalha ... Potirendaba" para "Barbearia Navalha de Ouro"):
+  // antes exigia os 2 tokens e o telefone real era descartado.
+  // Sem cidade, 1 token só casa se for o nome distintivo inteiro.
+  const cityNorm = opts?.city ? normalizePlaceName(opts.city) : "";
+  const hasCity = !!cityNorm && hayText.includes(cityNorm);
+  const longestHit = Array.from(tokens)
+    .filter((w) => Array.from(hayWords).some((x) => tokenMatch(w, x)))
+    .reduce((m, w) => Math.max(m, w.length), 0);
+  const strong = hits >= 2
+    || (hits === 1 && tokens.size === 1 && Array.from(tokens)[0].length >= 5)
+    || (hasCity && hits >= 1 && longestHit >= 6)
+    || handleHits >= 2 || (handleHits === 1 && tokens.size === 1)
+    || (hasCity && handleHits >= 1 && Array.from(tokens).some((w) => w.length >= 6 && handle.includes(w)));
   if (!strong) return null;
-  const { phone, whatsapp } = extractContact(`${item.title} ${item.description} ${item.link}`);
+  const { phone, whatsapp } = extractContact(`${item.title} ${item.description} ${item.link}`, opts?.country);
   const out: { phone?: string; whatsapp?: string; instagram?: string } = {};
-  if (!lead.phone && !lead.whatsapp && (phone || whatsapp)) {
+  if (!hasValidPhone(lead, opts?.country) && (phone || whatsapp)) {
     out.phone = phone ?? whatsapp;
     out.whatsapp = whatsapp;
   }
@@ -810,68 +850,93 @@ export function enrichmentFromWebItem(
   return Object.keys(out).length ? out : null;
 }
 
-/** Passada de enriquecimento: para até `maxLeads` empresas sem
- * telefone e/ou Instagram, 1 consulta Bing por empresa
- * ("nome" cidade whatsapp instagram telefone). Só preenche o que
- * um resultado casado pelo nome realmente mostra. */
+/** Passada de enriquecimento telefone-primeiro: até `maxLeads`
+ * empresas (sem telefone válido primeiro; quem já tem telefone só
+ * entra se sobrar vaga, atrás de TODAS as sem telefone), várias
+ * consultas por empresa em paralelo, parando de INICIAR empresas
+ * novas ao bater `deadlineAt` (epoch ms) para caber no prazo da
+ * rota sem estourar. Só preenche o que um resultado casado pelo
+ * nome (+cidade) realmente mostra — nunca inventa número. */
 export async function enrichHunterPlaces(
   leads: HunterPlace[],
   opts: PlaceSearchOpts,
-  maxLeads = 24,
+  maxLeads = 40,
+  deadlineAt?: number,
 ): Promise<{ leads: HunterPlace[]; status: HunterSourceStatus }> {
-  // Sem telefone primeiro: é quem o usuário não consegue abordar.
+  sanitizeHunterPhones(leads, opts.country);
   const candidates = leads
-    .filter((l) => !(l.phone || l.whatsapp) || !l.instagram)
-    .sort((a, b) => Number(!!(a.phone || a.whatsapp)) - Number(!!(b.phone || b.whatsapp))
-      || contactabilityRank(a) - contactabilityRank(b))
+    .filter((l) => !hasValidPhone(l, opts.country) || !l.instagram)
+    .sort((a, b) =>
+      Number(hasValidPhone(a, opts.country)) - Number(hasValidPhone(b, opts.country))
+      || Number(!!b.instagram) - Number(!!a.instagram)
+      || Number(a.hasSite) - Number(b.hasSite)
+      || (b.reviews ?? 0) - (a.reviews ?? 0)
+      || (b.rating ?? 0) - (a.rating ?? 0)
+      || a.name.localeCompare(b.name, "pt-BR"))
     .slice(0, maxLeads);
   if (!candidates.length) {
     return { leads, status: { name: "Web (enriquecimento)", status: "todos já tinham contato", found: 0 } };
   }
   const pt = PT_COUNTRIES.has(opts.country);
-  const settled = await mapPool(candidates, 6, async (lead) => {
-    const timeout = Math.min(opts.timeoutMs ?? 9000, 7000);
-    const noPhone = !(lead.phone || lead.whatsapp);
+  let skippedForDeadline = 0;
+  const settled = await mapPool(candidates, 8, async (lead) => {
+    if (deadlineAt && Date.now() > deadlineAt) {
+      skippedForDeadline++;
+      return { lead, items: [] as WebItem[], skipped: true };
+    }
+    const timeout = Math.min(opts.timeoutMs ?? 9000, 6500);
+    const noPhone = !hasValidPhone(lead, opts.country);
     const queries = [
       `"${lead.name}" ${opts.city} ${pt ? "whatsapp telefone contato" : "whatsapp phone contact"}`,
       `${lead.name} ${opts.city} instagram ${pt ? "telefone" : "phone"}`,
+      `"${lead.name}" "${opts.city}" ${pt ? "contato" : "contact"}`,
+      `site:instagram.com "${lead.name}" ${opts.city}`,
     ];
-    // Sem telefone: 2 consultas Bing (pág. 1+2 da 1ª) + DuckDuckGo.
+    // Sem telefone: Bing pág.1+2 da consulta de contato + Instagram
+    // + perfil social + DuckDuckGo, tudo em paralelo (latência é a
+    // do job mais lento, não a soma). Com telefone: só Instagram.
     const jobs: Promise<WebItem[]>[] = noPhone
       ? [fetchBingItems(queries[0], 1, timeout), fetchBingItems(queries[0], 11, timeout),
-         fetchBingItems(queries[1], 1, timeout), fetchDuckDuckGoItems(queries[0], timeout)]
+         fetchBingItems(queries[1], 1, timeout), fetchBingItems(queries[3], 1, timeout),
+         fetchBingItems(queries[2], 11, timeout), fetchDuckDuckGoItems(queries[0], timeout)]
       : [fetchBingItems(queries[1], 1, timeout)];
     const got = await Promise.allSettled(jobs);
     const items = got.flatMap((g) => g.status === "fulfilled" ? g.value : []);
     if (!items.length && got.every((g) => g.status === "rejected")) throw new Error("enrichment sources failed");
-    return { lead, items };
+    return { lead, items, skipped: false };
   });
   let answered = 0;
   let enriched = 0;
+  let gainedPhone = 0;
   for (const s of settled) {
-    if (s.status !== "fulfilled") continue;
+    if (s.status !== "fulfilled" || s.value.skipped) continue;
     answered++;
     const { lead, items } = s.value;
+    const hadPhone = hasValidPhone(lead, opts.country);
     let gained = false;
     for (const item of items) {
-      const extra = enrichmentFromWebItem(item, lead);
+      const extra = enrichmentFromWebItem(item, lead, { city: opts.city, country: opts.country });
       if (!extra) continue;
-      if (extra.phone && !lead.phone) { lead.phone = extra.phone; gained = true; }
+      if (extra.phone && !hasValidPhone(lead, opts.country)) { lead.phone = extra.phone; gained = true; }
       if (extra.whatsapp && !lead.whatsapp) { lead.whatsapp = extra.whatsapp; gained = true; }
       if (extra.instagram && !lead.instagram) { lead.instagram = extra.instagram; gained = true; }
-      if ((lead.phone || lead.whatsapp) && lead.instagram) break;
+      if (hasValidPhone(lead, opts.country) && lead.instagram) break;
     }
+    if (!hadPhone && hasValidPhone(lead, opts.country)) gainedPhone++;
     if (gained) {
       enriched++;
       lead.sources = Array.from(new Set([...(lead.sources ?? [lead.source]), "Web (Bing)"]));
       lead.source = lead.sources.join(" + ");
     }
   }
+  sanitizeHunterPhones(leads, opts.country);
   return {
     leads,
     status: {
       name: "Web (enriquecimento)",
-      status: answered === 0 ? "não respondeu" : `${answered}/${candidates.length} empresas consultadas`,
+      status: answered === 0
+        ? (skippedForDeadline ? "sem tempo no prazo da busca" : "não respondeu")
+        : `${answered}/${candidates.length} empresas consultadas · ${gainedPhone} ganharam telefone${skippedForDeadline ? ` · ${skippedForDeadline} fora do prazo` : ""}`,
       found: enriched,
     },
   };

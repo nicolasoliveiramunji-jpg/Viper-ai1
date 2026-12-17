@@ -9,21 +9,23 @@
 // Overpass + Nominatim/Photon (OSM), Foursquare quando FSQ_API_KEY
 // existe e listagens públicas da web (Bing RSS/DuckDuckGo, incl.
 // consultas Instagram/WhatsApp/telefone), enriquece contato pelo
-// nome, amplia o mapa se vier <=5 e ordena abordável primeiro —
-// dedupe e fonte rotulada por lead, nunca inventa empresa/contato.
+// nome e amplia mapa/fontes se vierem <6 empresas COM telefone
+// válido (não pelo total: 30 sem telefone não é resultado útil) e
+// ordena abordável primeiro — dedupe, fonte rotulada por lead e
+// telefone inválido descartado, nunca inventa empresa/contato.
 import { NextResponse } from "next/server";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { NICHE_OSM } from "../../../../lib/osm-tags";
 import {
   OSM_USER_AGENT, OVERPASS_INSTANCES, UF_NAMES,
-  buildOverpassQL, elementToLead, parseNominatim, type OsmElement,
+  buildOverpassQL, elementToLead, hasValidPhone, parseNominatim, type OsmElement,
 } from "../../../../lib/osm-search";
 import {
   foursquareApiKey, foursquarePlaceToLead, searchFoursquarePlaces,
 } from "../../../../lib/foursquare";
 import {
   contactabilityRank, enrichHunterPlaces, mergeHunterPlaces, nicheTerms,
-  searchNominatimPlaces, searchPhotonPlaces, searchWebListings,
+  sanitizeHunterPhones, searchNominatimPlaces, searchPhotonPlaces, searchWebListings,
   type HunterPlace, type HunterSourceStatus, type PlaceSearchOpts,
 } from "../../../../lib/hunter-sources";
 import { leadScore, type Lead } from "../../../../lib/score";
@@ -263,7 +265,7 @@ export async function GET(req: Request) {
     const leads: HunterPlace[] = [];
     const seenIds = new Set<string>();
     for (const el of elements) {
-      const lead = elementToLead(el, niche, fallbackCity, state);
+      const lead = elementToLead(el, niche, fallbackCity, state, country);
       if (!lead || seenIds.has(lead.id)) continue;
       seenIds.add(lead.id);
       leads.push({ ...lead, source: "OpenStreetMap", sources: ["OpenStreetMap"] });
@@ -284,11 +286,13 @@ export async function GET(req: Request) {
       .filter(Boolean)
       .map((lead) => ({ ...(lead as Lead), source: "Foursquare", sources: ["Foursquare"] }) as HunterPlace);
   };
-  // limit 50 é o teto da API; segundo termo só se o primeiro trouxe
-  // pouco (<=5), para não queimar quota à toa em cidade grande.
+  // limit 50 é o teto da API; segundo termo se o primeiro trouxe
+  // poucas empresas COM telefone válido (<6) — total alto sem
+  // telefone não serve para abordar e não pode bloquear a expansão.
   const fsqPromise = (async (): Promise<HunterPlace[]> => {
     const first = await fsqSearch(fsqTerms[0]);
-    if (first.length > 5 || !fsqTerms[1] || fsqTerms[1] === fsqTerms[0]) return first;
+    const withPhone = first.filter((l) => hasValidPhone(l, country)).length;
+    if (withPhone >= 6 || !fsqTerms[1] || fsqTerms[1] === fsqTerms[0]) return first;
     try {
       return [...first, ...(await fsqSearch(fsqTerms[1]))];
     } catch {
@@ -325,40 +329,65 @@ export async function GET(req: Request) {
   });
   statuses.push(...web.statuses);
 
-  let merged = mergeHunterPlaces([fsqLeads, osm.leads, nominatimLeads, photonLeads, web.leads]);
+  let merged = mergeHunterPlaces([fsqLeads, osm.leads, nominatimLeads, photonLeads, web.leads], country);
   let usedRadius = radius;
+  // O que importa é empresa ABORDÁVEL: telefone válido. O gatilho
+  // antigo era o total (<=5) — cidade com 30 empresas sem telefone
+  // e 1 com telefone não ampliava nada e o filtro padrão mostrava
+  // quase nada (ou, desmarcado, uma lista de empresas sem contato).
+  const withPhoneCount = () => merged.filter((l) => hasValidPhone(l, country)).length;
 
-  // Cidade pequena rende <=5 em quase todo nicho. Nesse caso amplia
-  // o MAPA (30, depois 50 km) MESCLANDO com o que já veio — nunca
+  // Poucas com telefone (<6): amplia o MAPA (30 → 50 → 100 km) e o
+  // Photon no raio maior, MESCLANDO com o que já veio — nunca
   // substituindo — e o aviso abaixo diz que entrou cidade vizinha.
-  // Com >5 na região escolhida, não amplia: o raio do usuário manda.
-  if (merged.length <= 5 && mapping) {
-    for (const r of [30, 50].filter((x) => x > radius)) {
-      if (merged.length > 5) break;
+  // Para assim que juntar 6 com telefone: raio do usuário manda
+  // quando já há contato suficiente na região escolhida.
+  if (withPhoneCount() < 6 && mapping) {
+    for (const r of [30, 50, 100].filter((x) => x > radius)) {
+      if (withPhoneCount() >= 6) break;
       if (Date.now() - startedAt > ROUTE_DEADLINE_MS - OVERPASS_TIMEOUT_MS - 5000) break;
       const expanded = await osmAtRadius(r);
       if (expanded.failed) break;
       usedRadius = r;
       if (expanded.leads.length) {
         const before = merged.length;
-        merged = mergeHunterPlaces([merged, expanded.leads]);
+        merged = mergeHunterPlaces([merged, expanded.leads], country);
         statuses[0].found += merged.length - before;
+      }
+      if (withPhoneCount() < 6 && Date.now() - startedAt < ROUTE_DEADLINE_MS - 22000) {
+        try {
+          const photonWide = await searchPhotonPlaces({ ...placeOpts, radiusKm: r });
+          if (photonWide.length) {
+            const before = merged.length;
+            merged = mergeHunterPlaces([merged, photonWide], country);
+            statuses[0].found += merged.length - before;
+          }
+        } catch { /* Photon largo falhar não apaga o que já veio */ }
       }
     }
   }
 
-  // Enriquecimento: empresa do mapa sem telefone/Instagram ganha
-  // consultas web pelo nome (até 24 sem telefone primeiro).
-  // Só preenche contato que aparece em resultado casado pelo nome.
-  if (merged.length > 0 && Date.now() - startedAt < ROUTE_DEADLINE_MS - 20000) {
-    try {
-      const enriched = await enrichHunterPlaces(merged, placeOpts, 24);
-      merged = enriched.leads;
-      statuses.push(enriched.status);
-    } catch {
-      statuses.push({ name: "Web (enriquecimento)", status: "não respondeu", found: 0 });
+  // Enriquecimento telefone-primeiro: até 40 empresas (sem telefone
+  // válido primeiro), várias consultas por empresa, parando de
+  // iniciar empresas novas perto do prazo da rota. Antes eram 24
+  // e a passada inteira era PULADA em silêncio se as fontes
+  // passassem de 35 s — justamente a busca lenta de cidade pequena.
+  // Só preenche contato de resultado casado pelo nome (+cidade).
+  if (merged.length > 0) {
+    const enrichDeadline = startedAt + ROUTE_DEADLINE_MS - 8000;
+    if (Date.now() < enrichDeadline - 5000) {
+      try {
+        const enriched = await enrichHunterPlaces(merged, placeOpts, 40, enrichDeadline);
+        merged = enriched.leads;
+        statuses.push(enriched.status);
+      } catch {
+        statuses.push({ name: "Web (enriquecimento)", status: "não respondeu", found: 0 });
+      }
+    } else {
+      statuses.push({ name: "Web (enriquecimento)", status: "sem tempo no prazo da busca", found: 0 });
     }
   }
+  sanitizeHunterPhones(merged, country);
 
   const anySourceAnswered = statuses.some((x) => x.status === "respondeu" || x.status.includes("consultas respondidas"));
   if (merged.length === 0 && !anySourceAnswered) {
@@ -371,9 +400,11 @@ export async function GET(req: Request) {
       const sc = leadScore(lead);
       return { ...lead, score: sc.score, reasons: sc.reasons };
     })
-    // Abordável primeiro: telefone/WhatsApp+Instagram > telefone >
-    // Instagram > sem contato; dentro do grupo, maior score.
-    .sort((a, b) => contactabilityRank(b) - contactabilityRank(a) || b.score - a.score || a.name.localeCompare(b.name, "pt-BR"))
+    // Abordável primeiro (só telefone válido): WhatsApp+Instagram >
+    // WhatsApp > telefone+Instagram > telefone > Instagram > sem
+    // contato; dentro do grupo, maior score. O corte MAX_RESULTS
+    // vem depois: empresa sem contato nunca expulsa uma com telefone.
+    .sort((a, b) => contactabilityRank(b, country) - contactabilityRank(a, country) || b.score - a.score || a.name.localeCompare(b.name, "pt-BR"))
     .slice(0, MAX_RESULTS);
 
   if (results.length === 0) await refundOnce();
@@ -382,7 +413,7 @@ export async function GET(req: Request) {
   const note = results.length === 0
     ? `Nenhuma empresa de ${niche} foi encontrada nas fontes públicas num raio de ${usedRadius} km de ${fallbackCity}. Isso não prova que não existe empresa na cidade — confira o nicho/cidade ou tente um raio maior.`
     : usedRadius > radius
-      ? `Achei poucas empresas na região escolhida e ampliei o mapa para ${usedRadius} km — pode incluir cidades vizinhas. Confira a cidade de cada resultado antes de abordar.`
+      ? `Achei poucas empresas com telefone na região escolhida e ampliei o mapa para ${usedRadius} km — pode incluir cidades vizinhas. Confira a cidade de cada resultado antes de abordar.`
       : sourceNames.some((x) => x.startsWith("Web"))
         ? "Resultados mesclados de mapa e listagens públicas da web. Confira telefone/site no link da fonte antes de abordar."
         : undefined;
@@ -392,6 +423,9 @@ export async function GET(req: Request) {
     sources: statuses,
     searchRadiusKm: usedRadius,
     expanded: usedRadius > radius,
+    // Contagem honesta para a tela: quantas têm telefone válido.
+    phoneCount: results.filter((r) => hasValidPhone(r, country)).length,
+    totalFound: results.length,
     ...(note ? { note } : {}),
     ...(trialInfo() ? { trial: trialInfo() } : {}),
   });
