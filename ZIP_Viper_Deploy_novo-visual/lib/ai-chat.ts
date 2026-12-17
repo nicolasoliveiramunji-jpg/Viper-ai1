@@ -22,10 +22,9 @@ Regras:
 - Se não souber, diga que não sabe em vez de inventar.
 - Respostas enxutas: parágrafos curtos e listas quando ajudar. Só alongue se pedirem detalhe.`;
 
-const CHAT_MODELS: { model: string; thinkingLevel?: "MINIMAL" | "LOW"; thinkingBudget?: number; timeoutMs: number }[] = [
+const CHAT_MODELS: { model: string; thinkingLevel?: "MINIMAL" | "LOW"; timeoutMs: number }[] = [
   { model: "gemini-3.5-flash-lite", thinkingLevel: "MINIMAL", timeoutMs: 30_000 },
   { model: "gemini-3.1-flash-lite", thinkingLevel: "MINIMAL", timeoutMs: 30_000 },
-  { model: "gemini-2.5-flash-lite", thinkingBudget: 0, timeoutMs: 30_000 },
   { model: "gemini-3.8-flash", thinkingLevel: "LOW", timeoutMs: 35_000 },
 ];
 // Garante que só modelos conhecidos da cadeia do Studio são usados.
@@ -34,7 +33,7 @@ const KNOWN = new Set<string>(AI_MODEL_CHAIN);
 async function callGeminiChat(
   apiKey: string,
   model: string,
-  thinking: { thinkingLevel?: "MINIMAL" | "LOW"; thinkingBudget?: number },
+  thinking: { thinkingLevel?: "MINIMAL" | "LOW" },
   timeoutMs: number,
   messages: ChatMessage[],
 ): Promise<string> {
@@ -57,7 +56,7 @@ async function callGeminiChat(
             temperature: 0.7,
             topP: 0.9,
             maxOutputTokens: 2048,
-            thinkingConfig: thinking.thinkingBudget !== undefined ? { thinkingBudget: thinking.thinkingBudget } : { thinkingLevel: thinking.thinkingLevel ?? "LOW" },
+            thinkingConfig: { thinkingLevel: thinking.thinkingLevel ?? "LOW" },
           },
         }),
         signal: controller.signal,
