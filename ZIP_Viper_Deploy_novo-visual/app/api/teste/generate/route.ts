@@ -6,7 +6,7 @@
 // 1 modelo rápido, orçamento curto, sem reserva OpenRouter. Se a IA
 // falhar/estourar, modelo pronto honesto. Nada é salvo/publicado.
 import { NextResponse } from "next/server";
-import { AI_MODEL, generateSiteHtml } from "../../../../lib/ai-generate";
+import { AI_MODEL_CHAIN, generateSiteHtml } from "../../../../lib/ai-generate";
 import { renderTemplateSite } from "../../../../lib/site-templates";
 import { rateLimited, clientIp } from "../../../../lib/rate-limit";
 
@@ -69,7 +69,7 @@ export async function POST(req: Request) {
         apiKey,
         { name, niche, city, country: "Brasil", whatsapp },
         undefined,
-        { budgetMs: 35_000, models: [AI_MODEL] },
+        { budgetMs: 40_000, models: AI_MODEL_CHAIN.slice(0, 2) },
       );
       if (r?.html) return NextResponse.json({ html: r.html, source: "ia" });
       throw new Error("empty");

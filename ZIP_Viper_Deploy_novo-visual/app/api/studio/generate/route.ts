@@ -329,14 +329,22 @@ export async function POST(req: Request) {
       console.error("[studio/generate] falha na geração", {
         kind: err.kind,
         ...(err.status ? { status: err.status } : {}),
+        ...(err.category ? { category: err.category } : {}),
+        ...(err.diagnostic ? { diagnostic: err.diagnostic } : {}),
       });
     } else {
       console.error("[studio/generate] falha inesperada na geração");
     }
     await refundIfTrial();
     if (err instanceof GeminiError && err.kind !== "validation") {
+      const byCategory: Record<string, { error: string; code: string }> = {
+        quota: { error: "A cota grátis da IA acabou por agora (limite diário do provedor). Já montamos o modelo pronto — tenta gerar com IA de novo mais tarde.", code: "provider-quota" },
+        auth: { error: "A chave da IA foi recusada pelo provedor. Já montamos o modelo pronto — avisa o dono pra conferir a chave.", code: "provider-auth" },
+        "model-not-found": { error: "O modelo de IA configurado não existe mais no provedor. Já montamos o modelo pronto.", code: "provider-model" },
+      };
+      const mapped = (err.category && byCategory[err.category]) || { error: PROVIDER_BUSY_MSG, code: "provider-busy" };
       return NextResponse.json(
-        { error: PROVIDER_BUSY_MSG, code: "provider-busy", fallback: "template" },
+        { ...mapped, fallback: "template", ...(err.diagnostic ? { diagnostic: err.diagnostic } : {}) },
         { status: 503 }
       );
     }

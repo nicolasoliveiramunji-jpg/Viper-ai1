@@ -49,12 +49,16 @@ import {
 // O antigo "gemini-2.5-flash" continua fora: deprecated, roteia para
 // o Flash-Lite.
 export const AI_MODEL_CHAIN: readonly string[] = [
-  // Fastest reliable first (2026-12-14): Flash-Lite is the proven
-  // quick path; Hydrogen is powerful but timed out at 60 s and is now
-  // the last Gemini resort instead of burning the first minute.
+  // 2026-12-16 "IA ocupada sempre": free-tier quota is PER MODEL.
+  // Observed free limits (Dec 2026): Flash-Lite ~500 req/day each,
+  // 3.8 Flash only ~20/day, and Hydrogen almost never answers on
+  // free. Old chain burned the 20/day Flash + dead Hydrogen after
+  // the first Lite. New chain = three Flash-Lite with SEPARATE
+  // quota pools first, Flash last. All verified free Dec 2026.
   "gemini-3.5-flash-lite",
+  "gemini-3.1-flash-lite",
+  "gemini-2.5-flash-lite",
   "gemini-3.8-flash",
-  "gemini-4-hydrogen",
 ];
 export const AI_MODEL = AI_MODEL_CHAIN[0];
 /** Último Gemini: reserva forte, só depois dos modelos rápidos. */
@@ -119,11 +123,19 @@ const AI_BACKUP_RESERVE_MS = 15_000;
  */
 const AI_MODEL_SETTINGS: Record<
   string,
-  { timeoutMs: number; maxOutputTokens: number; thinkingLevel: "MINIMAL" | "LOW" }
+  {
+    timeoutMs: number;
+    maxOutputTokens: number;
+    thinkingLevel?: "MINIMAL" | "LOW";
+    thinkingBudget?: number;
+  }
 > = {
   "gemini-3.5-flash-lite": { timeoutMs: 18_000, maxOutputTokens: 6_144, thinkingLevel: "MINIMAL" },
+  "gemini-3.1-flash-lite": { timeoutMs: 18_000, maxOutputTokens: 6_144, thinkingLevel: "MINIMAL" },
+  // Gemini 2.5 does NOT support thinkingLevel (400); it uses
+  // thinkingBudget, and 0 = thinking off on 2.5 Flash-Lite.
+  "gemini-2.5-flash-lite": { timeoutMs: 18_000, maxOutputTokens: 6_144, thinkingBudget: 0 },
   "gemini-3.8-flash": { timeoutMs: 20_000, maxOutputTokens: 8_192, thinkingLevel: "LOW" },
-  "gemini-4-hydrogen": { timeoutMs: 22_000, maxOutputTokens: 10_240, thinkingLevel: "LOW" },
 };
 const AI_TEMPERATURE = 0.8;
 const AI_TOP_P = 0.9;
@@ -132,7 +144,7 @@ export const AI_GENERATE_TIMEOUT_MS = AI_MODEL_SETTINGS[AI_MODEL].timeoutMs;
  * Orçamento TOTAL da geração: 180 s (rota maxDuration=300/Fluid).
  * É teto de resiliência, não tempo esperado.
  */
-export const AI_GENERATE_TOTAL_BUDGET_MS = 70_000;
+export const AI_GENERATE_TOTAL_BUDGET_MS = 85_000;
 /**
  * Fatia de cada modelo Gemini conforme AI_MODEL_SETTINGS.
  */
@@ -213,14 +225,32 @@ export interface AiGenerateInput {
 }
 
 /** Erro tipado do provedor — nunca carrega o corpo da resposta nem a chave. */
+export type ProviderErrorCategory =
+  | "quota" | "auth" | "model-not-found" | "bad-request"
+  | "provider-overload" | "timeout" | "network" | "provider";
+
+export function providerErrorCategory(status?: number, providerStatus?: string): ProviderErrorCategory {
+  if (status === 429 || providerStatus === "RESOURCE_EXHAUSTED") return "quota";
+  if (status === 401 || status === 403 || providerStatus === "PERMISSION_DENIED" || providerStatus === "UNAUTHENTICATED") return "auth";
+  if (status === 404 || providerStatus === "NOT_FOUND") return "model-not-found";
+  if (status === 400 || providerStatus === "INVALID_ARGUMENT") return "bad-request";
+  if (status !== undefined && status >= 500) return "provider-overload";
+  return "provider";
+}
+
 export class GeminiError extends Error {
   readonly kind: "provider" | "timeout" | "validation";
   readonly status?: number;
-  constructor(kind: "provider" | "timeout" | "validation", message: string, status?: number) {
+  /** Safe category only (quota/auth/...) — never provider body/key. */
+  readonly category?: ProviderErrorCategory;
+  /** Safe per-model summary, e.g. "gemini-3.5-flash-lite:429/quota". */
+  diagnostic?: string;
+  constructor(kind: "provider" | "timeout" | "validation", message: string, status?: number, category?: ProviderErrorCategory) {
     super(message);
     this.name = "GeminiError";
     this.kind = kind;
     this.status = status;
+    this.category = category ?? (kind === "timeout" ? "timeout" : undefined);
   }
 }
 
@@ -1795,7 +1825,10 @@ export async function callGemini(
             // fortes, MINIMAL no Lite) — design não precisa de
             // raciocínio profundo e o thinking padrão era parte do
             // timeout. Valores minúsculos são da Interactions API.
-            thinkingConfig: { thinkingLevel: settings.thinkingLevel },
+            thinkingConfig:
+              settings.thinkingBudget !== undefined
+                ? { thinkingBudget: settings.thinkingBudget }
+                : { thinkingLevel: settings.thinkingLevel ?? "LOW" },
           },
         }),
         signal: controller.signal,
@@ -1806,17 +1839,29 @@ export async function callGemini(
     if (err?.name === "AbortError") {
       throw new GeminiError("timeout", "A IA demorou demais para responder.");
     }
-    throw new GeminiError("provider", "Não foi possível falar com a IA agora.");
+    throw new GeminiError("provider", "Não foi possível falar com a IA agora.", undefined, "network");
   }
   // O timer continua armado durante a leitura do corpo: fetch resolve
   // nos headers, e um provedor que trava no meio do corpo prendia a
   // geração sem teto (relato 2026-12-16: 1min30+ sem gerar).
 
   if (!res.ok) {
+    // Extract ONLY the safe error enum (e.g. RESOURCE_EXHAUSTED) to
+    // classify quota/auth/model errors. Body/message/key never logged
+    // or returned — this was invisible before ("ocupada" for all).
+    let providerStatus: string | undefined;
+    try {
+      const errBody: any = await res.json();
+      const raw = errBody?.error?.status;
+      if (typeof raw === "string" && /^[A-Z_]{3,40}$/.test(raw)) providerStatus = raw;
+    } catch { /* corpo ilegível: categoria cai pelo status HTTP */ }
     clearTimeout(timer);
-    // Só o status é registrado — o corpo da resposta do provedor pode
-    // conter detalhes internos e nunca é repassado nem logado.
-    throw new GeminiError("provider", "A IA devolveu um erro ao gerar o site.", res.status);
+    throw new GeminiError(
+      "provider",
+      "A IA devolveu um erro ao gerar o site.",
+      res.status,
+      providerErrorCategory(res.status, providerStatus)
+    );
   }
 
   let data: any = null;
@@ -1969,7 +2014,7 @@ function logAttempt(
   attempt: number,
   outcome: string,
   startedAt: number,
-  extra?: { status?: number; finishReason?: string; reasonCodes?: string[]; sweep?: number }
+  extra?: { status?: number; category?: string; finishReason?: string; reasonCodes?: string[]; sweep?: number }
 ): void {
   console.info("[studio/generate] tentativa", {
     model,
@@ -1977,6 +2022,7 @@ function logAttempt(
     outcome,
     elapsedMs: Date.now() - startedAt,
     ...(extra?.status ? { status: extra.status } : {}),
+    ...(extra?.category ? { category: extra.category } : {}),
     ...(extra?.finishReason ? { finishReason: extra.finishReason } : {}),
     ...(extra?.reasonCodes?.length ? { reasonCodes: extra.reasonCodes } : {}),
     ...(extra?.sweep ? { sweep: extra.sweep + 1 } : {}),
@@ -2114,7 +2160,7 @@ export function provider503RetryDelayMs(retryIndex: number): number {
  *  pedido (400/401/403/404) não melhora repetindo. Sem status =
  *  falha de rede (kind "provider"); timeout NUNCA repete no mesmo
  *  modelo — o próximo da cadeia é a repetição. */
-const TRANSIENT_PROVIDER_STATUSES = new Set([408, 429, 500, 502, 503, 504]);
+const TRANSIENT_PROVIDER_STATUSES = new Set([408, 500, 502, 503, 504]); // 429 fora: cota não reseta em ms, próximo modelo tem outra cota
 
 export function shouldRetryProvider503(args: {
   status?: number;
@@ -2171,6 +2217,7 @@ export async function generateSiteHtml(
   const backupReserveMs = backupEnabled ? AI_BACKUP_RESERVE_MS : 0;
   let lastError: GeminiError | null = null;
   let sawProviderFailure = false;
+  const diagnostics: string[] = [];
   let pendingInstruction: string | null = null;
   let pendingMode: AiPromptMode = "standard";
   const promptCache = new Map<string, string>();
@@ -2221,7 +2268,8 @@ export async function generateSiteHtml(
             : new GeminiError("provider", "Não foi possível falar com a IA agora.");
         sawProviderFailure = true;
         sweepProviderFailure = true;
-        logAttempt(model, attempt, lastError.kind, startedAt, { status: lastError.status, sweep });
+        logAttempt(model, attempt, lastError.kind, startedAt, { status: lastError.status, category: lastError.category, sweep });
+        diagnostics.push(`${model}:${lastError.status ?? lastError.kind}/${lastError.category ?? lastError.kind}`);
         attempt++;
         if (
           shouldRetryProvider503({
@@ -2322,7 +2370,7 @@ export async function generateSiteHtml(
                 ? err
                 : new GeminiError("provider", "Não foi possível falar com a IA agora.");
             sawProviderFailure = true;
-            logAttempt(model, attempt, lastError.kind, startedAt, { status: lastError.status });
+            logAttempt(model, attempt, lastError.kind, startedAt, { status: lastError.status, category: lastError.category });
             attempt++;
             if (
               shouldRetryProvider503({
@@ -2369,11 +2417,15 @@ export async function generateSiteHtml(
   }
 
   if (sawProviderFailure && lastError?.kind !== "validation") {
-    throw new GeminiError(
+    const err = new GeminiError(
       "provider",
       "A IA está ocupada agora — tentamos vários modelos algumas vezes e nenhum respondeu.",
-      lastError?.status ?? 503
+      lastError?.status ?? 503,
+      lastError?.category
     );
+    err.diagnostic = diagnostics.slice(0, 8).join("; ");
+    console.error("[studio/generate] diagnóstico provedor", { diagnostic: err.diagnostic, category: err.category });
+    throw err;
   }
   throw lastError ?? new GeminiError("validation", "A IA não conseguiu gerar um site válido.");
 }
