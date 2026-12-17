@@ -87,12 +87,12 @@ export const OPENROUTER_BACKUP_MODELS: readonly string[] = [
 ];
 const OPENROUTER_MAX_TOKENS = 8_192;
 /** Fatia mínima para a reserva valer a chamada (abaixo disso, nem tenta). */
-const AI_BACKUP_MIN_BUDGET_MS = 25_000;
+const AI_BACKUP_MIN_BUDGET_MS = 12_000;
 /**
  * Reserva do OpenRouter quando ligado: Gemini não consome os
  * últimos 35 s do orçamento de 180 s.
  */
-const AI_BACKUP_RESERVE_MS = 30_000;
+const AI_BACKUP_RESERVE_MS = 15_000;
 
 /**
  * Parâmetros por modelo.
@@ -121,9 +121,9 @@ const AI_MODEL_SETTINGS: Record<
   string,
   { timeoutMs: number; maxOutputTokens: number; thinkingLevel: "MINIMAL" | "LOW" }
 > = {
-  "gemini-3.5-flash-lite": { timeoutMs: 30_000, maxOutputTokens: 6_144, thinkingLevel: "MINIMAL" },
-  "gemini-3.8-flash": { timeoutMs: 32_000, maxOutputTokens: 8_192, thinkingLevel: "LOW" },
-  "gemini-4-hydrogen": { timeoutMs: 42_000, maxOutputTokens: 10_240, thinkingLevel: "LOW" },
+  "gemini-3.5-flash-lite": { timeoutMs: 18_000, maxOutputTokens: 6_144, thinkingLevel: "MINIMAL" },
+  "gemini-3.8-flash": { timeoutMs: 20_000, maxOutputTokens: 8_192, thinkingLevel: "LOW" },
+  "gemini-4-hydrogen": { timeoutMs: 22_000, maxOutputTokens: 10_240, thinkingLevel: "LOW" },
 };
 const AI_TEMPERATURE = 0.8;
 const AI_TOP_P = 0.9;
@@ -132,7 +132,7 @@ export const AI_GENERATE_TIMEOUT_MS = AI_MODEL_SETTINGS[AI_MODEL].timeoutMs;
  * Orçamento TOTAL da geração: 180 s (rota maxDuration=300/Fluid).
  * É teto de resiliência, não tempo esperado.
  */
-export const AI_GENERATE_TOTAL_BUDGET_MS = 135_000;
+export const AI_GENERATE_TOTAL_BUDGET_MS = 70_000;
 /**
  * Fatia de cada modelo Gemini conforme AI_MODEL_SETTINGS.
  */
@@ -144,18 +144,18 @@ function sliceMsFor(model: string, _backupEnabled: boolean): number {
  *  reservas; a fatia dele é dimensionada pelo orçamento que
  *  realmente resta (sem teto fixo — o teto faminto foi o que matou
  *  o retry do Lite no deploy 14). */
-const AI_RETRY_MIN_BUDGET_MS = 18_000;
+const AI_RETRY_MIN_BUDGET_MS = 14_000;
 /** Fatia mínima útil para começar um modelo intermediário; abaixo
  *  disso pula direto para o fallback reservado. */
-const AI_MIN_ATTEMPT_MS = 12_000;
+const AI_MIN_ATTEMPT_MS = 10_000;
 /**
  * Falha transitória do provedor (429/5xx/rede, nunca timeout) ganha
  * até 2 repetições por modelo com backoff 0,9 s → 1,8 s, somente
  * quando ainda cabe uma tentativa útil além das reservas.
  */
-const AI_503_RETRY_MIN_BUDGET_MS = 12_000;
+const AI_503_RETRY_MIN_BUDGET_MS = 10_000;
 const AI_503_RETRY_PAUSE_MS = 500;
-const AI_PROVIDER_MAX_RETRIES = 2;
+const AI_PROVIDER_MAX_RETRIES = 1;
 /**
  * Varreduras da cadeia: se todos os modelos falham RÁPIDO (503 em
  * segundos), sobra quase todo o orçamento — em vez de desistir, a
@@ -163,7 +163,7 @@ const AI_PROVIDER_MAX_RETRIES = 2;
  * ultracompacto (prompt menor = resposta mais rápida). Cadeia cheia:
  * até 3 varreduras; caminho barato (1 modelo): até 2.
  */
-const AI_CHAIN_MAX_SWEEPS = 2;
+const AI_CHAIN_MAX_SWEEPS = 1;
 const AI_CHAIN_SWEEP_PAUSE_MS = 2_000;
 export const MAX_GENERATED_HTML_BYTES = 1_000_000;
 
@@ -1802,15 +1802,18 @@ export async function callGemini(
       }
     );
   } catch (err: any) {
+    clearTimeout(timer);
     if (err?.name === "AbortError") {
       throw new GeminiError("timeout", "A IA demorou demais para responder.");
     }
     throw new GeminiError("provider", "Não foi possível falar com a IA agora.");
-  } finally {
-    clearTimeout(timer);
   }
+  // O timer continua armado durante a leitura do corpo: fetch resolve
+  // nos headers, e um provedor que trava no meio do corpo prendia a
+  // geração sem teto (relato 2026-12-16: 1min30+ sem gerar).
 
   if (!res.ok) {
+    clearTimeout(timer);
     // Só o status é registrado — o corpo da resposta do provedor pode
     // conter detalhes internos e nunca é repassado nem logado.
     throw new GeminiError("provider", "A IA devolveu um erro ao gerar o site.", res.status);
@@ -1819,9 +1822,14 @@ export async function callGemini(
   let data: any = null;
   try {
     data = await res.json();
-  } catch {
+  } catch (err: any) {
+    clearTimeout(timer);
+    if (err?.name === "AbortError") {
+      throw new GeminiError("timeout", "A IA demorou demais para responder.");
+    }
     throw new GeminiError("provider", "A IA devolveu uma resposta inválida.");
   }
+  clearTimeout(timer);
   const candidate = data?.candidates?.[0];
   const parts = candidate?.content?.parts;
   const text = Array.isArray(parts)
@@ -1877,15 +1885,18 @@ export async function callOpenRouter(
       signal: controller.signal,
     });
   } catch (err: any) {
+    clearTimeout(timer);
     if (err?.name === "AbortError") {
       throw new GeminiError("timeout", "A IA demorou demais para responder.");
     }
     throw new GeminiError("provider", "Não foi possível falar com a IA agora.");
-  } finally {
-    clearTimeout(timer);
   }
+  // O timer continua armado durante a leitura do corpo: fetch resolve
+  // nos headers, e um provedor que trava no meio do corpo prendia a
+  // geração sem teto (relato 2026-12-16: 1min30+ sem gerar).
 
   if (!res.ok) {
+    clearTimeout(timer);
     // Só o status é registrado — nunca o corpo nem a chave.
     throw new GeminiError("provider", "A IA devolveu um erro ao gerar o site.", res.status);
   }
@@ -1893,9 +1904,14 @@ export async function callOpenRouter(
   let data: any = null;
   try {
     data = await res.json();
-  } catch {
+  } catch (err: any) {
+    clearTimeout(timer);
+    if (err?.name === "AbortError") {
+      throw new GeminiError("timeout", "A IA demorou demais para responder.");
+    }
     throw new GeminiError("provider", "A IA devolveu uma resposta inválida.");
   }
+  clearTimeout(timer);
   // O OpenRouter também pode devolver 200 com { error: {...} } quando
   // o provedor por trás falha: trata como erro do provedor, resumido
   // ao status quando ele vem numérico — sem repassar a mensagem.
@@ -2170,7 +2186,7 @@ export async function generateSiteHtml(
   };
   const remainingMs = () => deadline - Date.now();
 
-  const maxSweeps = chain.length > 1 ? AI_CHAIN_MAX_SWEEPS : 2;
+  const maxSweeps = AI_CHAIN_MAX_SWEEPS;
   for (let sweep = 0; sweep < maxSweeps; sweep++) {
    let sweepProviderFailure = false;
    for (let modelIndex = 0; modelIndex < chain.length; modelIndex++) {
@@ -2179,7 +2195,7 @@ export async function generateSiteHtml(
     const laterReserveMs =
       backupReserveMs +
       chain.slice(modelIndex + 1).reduce(
-        (sum, later) => sum + Math.min(25_000, sliceMsFor(later, backupEnabled)),
+        (sum, later) => sum + Math.min(15_000, sliceMsFor(later, backupEnabled)),
         0
       );
     let provider503Retries = 0;
@@ -2257,7 +2273,7 @@ export async function generateSiteHtml(
    if (
      sweep >= maxSweeps - 1 ||
      !sweepProviderFailure ||
-     remainingMs() <= backupReserveMs + 25_000
+     remainingMs() <= backupReserveMs + 15_000
    ) {
      break;
    }
@@ -2275,7 +2291,7 @@ export async function generateSiteHtml(
     } else {
       const plan = OPENROUTER_BACKUP_MODELS.map((model, i) => ({
         model,
-        capMs: i === 0 ? 32_000 : 36_000,
+        capMs: 15_000,
       }));
       for (let planIndex = 0; planIndex < plan.length; planIndex++) {
         const { model, capMs } = plan[planIndex];

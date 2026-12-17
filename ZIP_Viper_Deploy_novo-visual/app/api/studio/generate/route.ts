@@ -38,7 +38,7 @@ export const runtime = "nodejs";
  * seria cortado em 60 s pela Vercel — se o Fluid for desligado um
  * dia, o orçamento de 200 s precisa voltar para ~52 s.
  */
-export const maxDuration = 300;
+export const maxDuration = 120;
 
 const MAX_NAME_CHARS = 120;
 const MAX_TEXT_CHARS = 500;

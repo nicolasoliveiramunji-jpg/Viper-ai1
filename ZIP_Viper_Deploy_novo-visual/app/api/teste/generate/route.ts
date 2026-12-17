@@ -69,7 +69,7 @@ export async function POST(req: Request) {
         apiKey,
         { name, niche, city, country: "Brasil", whatsapp },
         undefined,
-        { budgetMs: 45_000, models: [AI_MODEL] },
+        { budgetMs: 35_000, models: [AI_MODEL] },
       );
       if (r?.html) return NextResponse.json({ html: r.html, source: "ia" });
       throw new Error("empty");

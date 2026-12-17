@@ -416,17 +416,19 @@ export default function Studio() {
   async function generateWithAi(adjust?: string) {
     if (!ready || aiGenerating) return;
     setAiGenerating(true); setAiError(null); setAiNotice(null); setAiRetrying(false);
-    const startedAt = Date.now();
     try {
       const token = await authToken();
-      // Até 2 tentativas no cliente, mas a 2ª só quando a 1ª falhou
-      // RÁPIDO por IA ocupada/rede (<45 s): se o servidor já tentou
-      // por minutos, cai direto no modelo pronto em vez de prender.
-      for (let attempt = 0; attempt < 2; attempt++) {
+      // UMA tentativa só: o servidor já varre a cadeia inteira com
+      // teto total de ~70 s. Repetir no cliente dobrava a espera
+      // (relato 2026-12-16: 1min30+ gerando). Falhou = modelo pronto
+      // honesto na hora. Teto no navegador de 80 s como rede de
+      // segurança se a conexão travar.
+      for (let attempt = 0; attempt < 1; attempt++) {
         let res: Response;
         try {
           res = await fetch("/api/studio/generate", {
             method: "POST",
+            signal: AbortSignal.timeout(80_000),
             headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
             body: JSON.stringify({
               name: name.trim(), niche, city: city.trim(), uf,
@@ -443,11 +445,6 @@ export default function Studio() {
             }),
           });
         } catch {
-          if (attempt === 0 && Date.now() - startedAt < 45_000) {
-            setAiRetrying(true);
-            await new Promise(r => setTimeout(r, 1_500));
-            continue;
-          }
           fallbackToTemplate("Não consegui falar com o servidor agora.");
           return;
         }
@@ -455,11 +452,6 @@ export default function Studio() {
         try { data = await res.json(); } catch { /* corpo vazio */ }
         if (!res.ok) {
           if (data?.code === TRIAL_EXHAUSTED_CODE) { setTrialPaywall(true); notifyTrialChanged(); }
-          if (data?.code === "provider-busy" && attempt === 0 && Date.now() - startedAt < 45_000) {
-            setAiRetrying(true);
-            await new Promise(r => setTimeout(r, 1_500));
-            continue;
-          }
           const msg = typeof data?.error === "string" && data.error ? data.error : "Não foi possível gerar o site com IA agora.";
           fallbackToTemplate(msg);
           return;
@@ -784,7 +776,7 @@ export default function Studio() {
               {aiGenerating ? `✨ Gerando o site com IA… ${aiElapsed}s` : "✨ Gerar site com IA"}
             </button>
             {!ready && <p className="hint text-center">Preencha o nome da empresa acima para gerar o site com IA.</p>}
-            {aiGenerating && <p className="hint text-center">{aiRetrying ? "A IA está ocupada — tentando de novo automaticamente…" : aiElapsed < 20 ? "A IA está criando o site com abas… geralmente leva menos de 1 minuto. Não feche esta tela." : aiElapsed < 60 ? "Quase lá — a IA está montando as abas e o visual…" : "Demorando mais que o normal — a IA pode estar ocupada; se falhar, monto um modelo pronto na hora."}</p>}
+            {aiGenerating && <p className="hint text-center">{aiRetrying ? "A IA está ocupada — tentando de novo automaticamente…" : aiElapsed < 15 ? "A IA está criando o site com abas… geralmente leva menos de 30 segundos. Não feche esta tela." : aiElapsed < 40 ? "Quase lá — a IA está montando as abas e o visual…" : "A IA está ocupada — se não responder em instantes, monto um modelo pronto na hora (sem IA)."}</p>}
             {aiNotice && !aiGenerating && <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-100 leading-snug space-y-2" role="status">
               <p>⚠️ {aiNotice}</p>
               <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => generateWithAi()} disabled={!ready}>✨ Tentar gerar com IA de novo</button>
