@@ -132,9 +132,9 @@ export default function AnalyticsPage() {
                       <div key={s.date} className="flex-1 min-w-0 flex flex-col items-center justify-end h-full gap-1.5"
                         title={`${s.label} — ${fmt(s.views)} visitas · ${fmt(s.whatsappClicks)} cliques no WhatsApp`}>
                         <div className="w-full flex items-end justify-center gap-[2px] flex-1">
-                          <div className="w-[42%] max-w-3 rounded-t bg-gradient-to-t from-cyan-500/60 to-cyan-300"
+                          <div className="w-[42%] max-w-3 rounded-t bg-[#2b93ad]"
                             style={{ height: `${Math.max(s.views ? 4 : 0, (s.views / maxBar) * 100)}%` }} />
-                          <div className="w-[42%] max-w-3 rounded-t bg-gradient-to-t from-purple-500/60 to-purple-300"
+                          <div className="w-[42%] max-w-3 rounded-t bg-[#7c6bb3]"
                             style={{ height: `${Math.max(s.whatsappClicks ? 4 : 0, (s.whatsappClicks / maxBar) * 100)}%` }} />
                         </div>
                         {(days === 7 || s.date.endsWith("01") || s === data.series[data.series.length - 1]) && (

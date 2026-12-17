@@ -122,7 +122,7 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
   if (installed) {
     if (variant === "section") {
       return (
-        <div className="rounded-2xl border border-cyan-500/40 bg-gradient-to-r from-cyan-500/10 via-blue-600/10 to-purple-500/10 px-4 py-3 fade-up">
+        <div className="rounded-2xl border border-cyan-500/40 bg-white/[0.04] px-4 py-3 fade-up">
           <p className="font-bold text-cyan-300 flex items-center gap-2"><span className="icon-chip w-6 h-6 rounded-md text-xs" aria-hidden="true">✓</span>App já instalado neste aparelho</p>
           <p className="text-sm text-zinc-400 mt-1">A AURORA AI abre em tela cheia, sem a barra do navegador, como um app normal. Atualizações entram sozinhas neste mesmo app — não precisa instalar de novo.</p>
           <button type="button" className="text-xs text-zinc-500 underline mt-2" onClick={() => { try { localStorage.removeItem(INSTALLED_KEY); } catch { /* ok */ } setInstalled(false); }}>Desinstalei e quero instalar de novo</button>

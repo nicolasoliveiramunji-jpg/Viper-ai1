@@ -89,7 +89,7 @@ function visibleGroups(isOwner: boolean) {
 const Logo = () => (
   <div className="flex items-center gap-2.5">
     <AuroraMark size={30} glow />
-    <span className="font-display text-lg font-bold tracking-tight">AURORA<span className="bg-gradient-to-r from-cyan-300 to-purple-400 bg-clip-text text-transparent">.ai</span></span>
+    <span className="font-display text-lg font-bold tracking-tight">AURORA<span className="text-cyan-300">.ai</span></span>
   </div>
 );
 
@@ -167,7 +167,7 @@ export function MobileDrawer() {
   return (
     <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Menu">
       <button aria-label="Fechar menu" className="drawer-backdrop absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={() => setOpen(false)} />
-      <div className="aurora-drawer drawer-panel absolute left-0 top-0 bottom-0 w-[85vw] max-w-xs bg-[#071426] border-r border-white/10 rounded-r-3xl shadow-[0_0_60px_-12px_rgba(34,211,238,.3)] flex flex-col overflow-y-auto">
+      <div className="aurora-drawer drawer-panel absolute left-0 top-0 bottom-0 w-[85vw] max-w-xs bg-[#071426] border-r border-white/10 rounded-r-3xl shadow-[0_16px_40px_-16px_rgba(0,0,0,.65)] flex flex-col overflow-y-auto">
         <div className="flex items-center justify-between px-4 py-4 border-b border-white/5">
           <Link href="/" onClick={() => setOpen(false)}><Logo /></Link>
           <button type="button" aria-label="Fechar menu" onClick={() => setOpen(false)} className="w-10 h-10 grid place-items-center rounded-xl border border-white/10 text-zinc-300 hover:text-white hover:bg-white/5 text-lg leading-none transition active:scale-95">✕</button>
@@ -198,7 +198,7 @@ export function MobileDrawer() {
               <div className="text-xs text-zinc-500 mb-1.5 px-3">{g.title}</div>
               {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
                 <Link key={href} href={href} onClick={() => setOpen(false)} aria-current={on ? "page" : undefined}
-                  className={`nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] transition active:scale-[.98] ${on ? "bg-gradient-to-r from-cyan-400/15 to-purple-500/15 text-cyan-200 font-semibold shadow-[inset_0_0_0_1px_rgba(34,211,238,.25)]" : "text-zinc-300 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip !w-7 !h-7 shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
+                  className={`nav-item flex items-center gap-3 px-3 py-3 rounded-xl text-[15px] transition active:scale-[.98] ${on ? "bg-white/[0.06] text-white font-semibold" : "text-zinc-300 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip !w-7 !h-7 shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
             </div>
           ))}
         </nav>
@@ -222,7 +222,7 @@ export default function Nav() {
             <div className="text-[11px] font-bold uppercase tracking-[.14em] text-zinc-500 mb-1.5 px-3">{g.title}</div>
             {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition active:scale-[.98] ${on ? "bg-gradient-to-r from-cyan-400/15 to-purple-500/15 text-cyan-200 font-semibold shadow-[inset_0_0_0_1px_rgba(34,211,238,.25)]" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
+                className={`nav-item flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm transition active:scale-[.98] ${on ? "bg-white/[0.06] text-white font-semibold" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
           </div>
         ))}
         <div className="mt-auto space-y-2">
@@ -231,7 +231,7 @@ export default function Nav() {
             <div className="text-[11px] font-bold uppercase tracking-[.14em] text-cyan-200/80">Seu plano</div>
             <div className="text-sm font-bold text-white mt-1 leading-snug">{planLabel}</div>
             {planExpiry && <div className="text-xs text-zinc-400 mt-0.5">{planExpiry}</div>}
-            <Link href="/config?aba=assinatura" className="text-xs font-bold text-cyan-200 hover:text-[#a5f3fc] mt-2 inline-block">Ver assinatura →</Link>
+            <Link href="/config?aba=assinatura" className="text-xs font-bold text-cyan-200 hover:text-[#bfe3ec] mt-2 inline-block">Ver assinatura →</Link>
           </div>
           <div className="text-xs text-zinc-500 leading-relaxed px-1">Login: Supabase Auth</div>
         </div>
@@ -250,8 +250,8 @@ export function MobileNav() {
   const path = usePathname();
   const tabs: [string, string][] = [["Início", "/"], ["Hunter", "/hunter"], ["CRM", "/crm"], ["Studio", "/studio"], ["Vendas", "/central"]];
   return (
-    <nav className="aurora-mobile-nav aurora-solid anim-slide-up md:hidden fixed bottom-3 left-3 right-3 z-20 rounded-3xl border border-[rgba(34,211,238,.28)] flex justify-between py-1.5 px-1.5 pb-[max(.5rem,env(safe-area-inset-bottom))] text-[11px] shadow-[0_18px_40px_-12px_rgba(0,0,0,.9),0_0_28px_-12px_rgba(34,211,238,.25)]">
-      {tabs.map(([l, h]) => { const on = h === "/" ? path === "/" : path.startsWith(h); return <Link key={h} href={h} aria-current={on ? "page" : undefined} className={`flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-2xl transition active:scale-95 ${on ? "bg-gradient-to-br from-cyan-400/25 to-purple-500/25 text-cyan-100 font-bold shadow-[inset_0_0_0_1px_rgba(34,211,238,.35)]" : "text-zinc-400"}`}><span aria-hidden="true" className="leading-none">{ICONS[h]}</span><span className="truncate max-w-full">{l}</span></Link>; })}
+    <nav className="aurora-mobile-nav aurora-solid anim-slide-up md:hidden fixed bottom-3 left-3 right-3 z-20 rounded-2xl border border-white/10 flex justify-between py-1.5 px-1.5 pb-[max(.5rem,env(safe-area-inset-bottom))] text-[11px] shadow-[0_10px_28px_-12px_rgba(0,0,0,.7)]">
+      {tabs.map(([l, h]) => { const on = h === "/" ? path === "/" : path.startsWith(h); return <Link key={h} href={h} aria-current={on ? "page" : undefined} className={`flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-2xl transition active:scale-95 ${on ? "bg-white/[0.07] text-white font-semibold" : "text-zinc-400"}`}><span aria-hidden="true" className="leading-none">{ICONS[h]}</span><span className="truncate max-w-full">{l}</span></Link>; })}
       <button type="button" onClick={openMobileMenu} aria-label="Abrir menu completo" className="flex-1 flex flex-col items-center gap-0.5 px-1 py-1.5 rounded-2xl text-zinc-300 font-bold transition active:scale-95"><span aria-hidden="true" className="leading-none text-base">☰</span><span>Menu</span></button>
     </nav>
   );

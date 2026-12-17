@@ -302,12 +302,12 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
 
   if (gate === "error") {
     return (
-      <div className="auth-dark fixed inset-0 z-[200] overflow-y-auto" style={{ background: "#020617", backgroundImage: "radial-gradient(820px 460px at 88% -10%, rgba(34,211,238,.16), transparent 62%), radial-gradient(720px 520px at -12% 108%, rgba(168,85,247,.18), transparent 62%), radial-gradient(560px 380px at 55% 115%, rgba(37,99,235,.12), transparent 65%)" }} role="dialog" aria-modal="true" aria-label="Erro ao carregar cadastro">
+      <div className="auth-dark fixed inset-0 z-[200] overflow-y-auto" style={{ background: "#080e1a" }} role="dialog" aria-modal="true" aria-label="Erro ao carregar cadastro">
         <div className="min-h-full flex flex-col items-center justify-center px-4 py-10 page-enter">
           <div className="w-full max-w-lg space-y-5">
             <div className="fade-up">
               <div style={{ fontWeight: 900, letterSpacing: ".18em", fontSize: "1.15rem", color: "#fff" }}>
-                AURORA <span style={{ color: "#22d3ee" }}>AI</span>
+                AURORA <span style={{ color: "#4fb3c9" }}>AI</span>
               </div>
               <div className="text-[11px] tracking-[.25em] text-zinc-500">ENTERPRISE</div>
             </div>
@@ -334,7 +334,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
   // monta só a página (AppShell esconde a casca nessas rotas).
   if (gate === "checking" || gate === "redirecting") {
     return (
-      <div className="fixed inset-0 grid place-items-center" style={{ background: "#020617", backgroundImage: "radial-gradient(820px 460px at 88% -10%, rgba(34,211,238,.16), transparent 62%), radial-gradient(720px 520px at -12% 108%, rgba(168,85,247,.18), transparent 62%), radial-gradient(560px 380px at 55% 115%, rgba(37,99,235,.12), transparent 65%)" }} role="status" aria-label="Carregando">
+      <div className="fixed inset-0 grid place-items-center" style={{ background: "#080e1a" }} role="status" aria-label="Carregando">
         <div className="flex flex-col items-center gap-4 px-4">
           <span className="splash-mark" aria-hidden="true"><AuroraMark size={36} glow /></span>
           <span className="skeleton h-1.5 w-40 max-w-full" aria-hidden="true" />

@@ -99,8 +99,8 @@ export default function RedefinirSenha() {
         <div className="splash-mark" style={{ width: "3.75rem", height: "3.75rem" }} aria-hidden="true">
           <AuroraMark size={34} glow />
         </div>
-        <div className="mt-3 font-black text-white text-[1.6rem] leading-none tracking-tight" style={{ fontFamily: "var(--font-display), sans-serif" }}>
-          AURORA<span className="text-[#22d3ee]">.ai</span>
+        <div className="mt-3 font-bold text-white text-[1.6rem] leading-none tracking-tight" style={{ fontFamily: "var(--font-display), sans-serif" }}>
+          AURORA<span className="text-[#4fb3c9]">.ai</span>
         </div>
         <p className="mt-1.5 text-xs font-bold tracking-[.22em] text-zinc-500">ENCONTRE. PONTUE. VENDA. PUBLIQUE.</p>
       </div>
@@ -108,7 +108,7 @@ export default function RedefinirSenha() {
       <div className="card card-premium glow relative z-10 mt-6 p-5 sm:p-7">
         <div className="fade-up">
           <div className="flex justify-center"><span className="eyebrow">Recuperação de conta</span></div>
-          <h1 className="mt-2 text-center text-[1.35rem] font-black text-white">Criar nova senha</h1>
+          <h1 className="mt-2 text-center text-[1.35rem] font-bold text-white">Criar nova senha</h1>
           <p className="mt-1.5 text-center text-sm text-zinc-400 leading-relaxed">
             {stage === "ready"
               ? <>Defina a nova senha{email ? <> para <b className="text-zinc-200 break-all">{email}</b></> : ""}.</>
@@ -127,7 +127,7 @@ export default function RedefinirSenha() {
         {stage === "invalid" && (
           <div className="mt-6 space-y-4 fade-up">
             <p className="flex items-start gap-2.5 text-sm rounded-xl px-3 py-2.5 leading-relaxed text-[#ffb4b4] bg-red-500/10 border border-red-500/30" role="alert">
-              <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-black bg-red-500/20 text-[#ffb4b4]" aria-hidden="true">!</span>
+              <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold bg-red-500/20 text-[#ffb4b4]" aria-hidden="true">!</span>
               <span>Este link de recuperação não é mais válido (pode ter vencido ou já ter sido usado). Peça um novo no login, em “Esqueci minha senha”.</span>
             </p>
             <Link href="/login" className="btn btn-shine w-full min-h-[52px] py-3 text-center">Voltar para o login</Link>
@@ -136,7 +136,7 @@ export default function RedefinirSenha() {
 
         {stage === "done" && (
           <div className="mt-6 text-center space-y-3 fade-up" role="status">
-            <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl font-black text-white anim-pop" style={{ background: "linear-gradient(135deg,#22d3ee,#2563eb 55%,#9333ea)", boxShadow: "0 0 40px -6px rgba(34,211,238,.7)" }} aria-hidden="true">✓</div>
+            <div className="mx-auto w-14 h-14 rounded-full grid place-items-center text-2xl font-bold text-white anim-pop" style={{ background: "#147d9c" }} aria-hidden="true">✓</div>
             <p className="text-sm text-zinc-300">Senha alterada! Abrindo a plataforma…</p>
             <Link href="/" className="btn-ghost inline-block">Ir para a plataforma</Link>
           </div>
@@ -182,7 +182,7 @@ export default function RedefinirSenha() {
             </div>
             {msg && (
               <p className="flex items-start gap-2.5 text-sm rounded-xl px-3 py-2.5 leading-relaxed text-[#ffb4b4] bg-red-500/10 border border-red-500/30" role="alert">
-                <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-black bg-red-500/20 text-[#ffb4b4]" aria-hidden="true">!</span>
+                <span className="mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full text-xs font-bold bg-red-500/20 text-[#ffb4b4]" aria-hidden="true">!</span>
                 <span className="min-w-0 break-words">{msg}</span>
               </p>
             )}

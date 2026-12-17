@@ -70,12 +70,12 @@ export default function SalesChart({ data, periodKey, unitLabel }: {
           aria-label={`Gráfico de faturamento ${unitLabel}: total ${brl(total)}${peakIdx >= 0 ? `, pico de ${brl(data[peakIdx].value)} em ${data[peakIdx].fullLabel}` : ", nenhuma venda no período"}`}>
           <defs>
             <linearGradient id="sales-line-g" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0" stopColor="#22d3ee" /><stop offset=".55" stopColor="#3b82f6" /><stop offset="1" stopColor="#a855f7" />
+              <stop offset="0" stopColor="#4fb3c9" /><stop offset=".55" stopColor="#3b82f6" /><stop offset="1" stopColor="#9385c9" />
             </linearGradient>
             <linearGradient id="sales-area-g" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stopColor="#22d3ee" stopOpacity=".38" />
+              <stop offset="0" stopColor="#4fb3c9" stopOpacity=".38" />
               <stop offset=".55" stopColor="#3b82f6" stopOpacity=".16" />
-              <stop offset="1" stopColor="#a855f7" stopOpacity="0" />
+              <stop offset="1" stopColor="#9385c9" stopOpacity="0" />
             </linearGradient>
           </defs>
           {/* Grade + valores do eixo */}

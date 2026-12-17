@@ -123,7 +123,7 @@ export default function ComoVender() {
         {STEPS.map((s, i) => (
           <article key={s.n} className="card card-premium p-5 sm:p-6 fade-up" style={{ animationDelay: `${i * 40}ms` }}>
             <div className="flex items-start gap-3">
-              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-br from-cyan-400/20 via-blue-600/15 to-purple-500/20 border border-cyan-400/40 text-cyan-300 font-black" aria-hidden="true">{s.n}</span>
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-white/[0.04] border border-cyan-400/40 text-cyan-300 font-black" aria-hidden="true">{s.n}</span>
               <div className="min-w-0">
                 <h2 className="section-title">{s.title}</h2>
                 <p className="text-sm text-zinc-300 leading-relaxed mt-2">{s.body}</p>

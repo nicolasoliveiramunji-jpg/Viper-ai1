@@ -75,7 +75,7 @@ export default function MissionsCard({ embedded = false }: { embedded?: boolean 
         <>
           <div className="h-3 rounded-full bg-white/5 overflow-hidden mt-4" role="progressbar"
             aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Progresso das missões do dia">
-            <div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-purple-500 transition-all duration-700" style={{ width: `${pct}%` }} />
+            <div className="h-full rounded-full bg-[#147d9c] transition-all duration-700" style={{ width: `${pct}%` }} />
           </div>
           {data.tierLabel && (
             <p className="text-xs text-zinc-500 mt-2">Suas metas de hoje: <strong className="text-zinc-300">{data.tierLabel}</strong> — sobem conforme tu faz missão. Reseta à meia-noite (Brasília).</p>
@@ -97,7 +97,7 @@ export default function MissionsCard({ embedded = false }: { embedded?: boolean 
                     <span className="text-sm font-black shrink-0">{m.count}/{m.target}</span>
                   </div>
                   <div className="h-2 rounded-full bg-white/5 overflow-hidden mt-3">
-                    <div className={`h-full rounded-full transition-all duration-500 ${m.done ? "bg-emerald-400" : "bg-gradient-to-r from-cyan-400 to-purple-500"}`} style={{ width: `${mpct}%` }} />
+                    <div className={`h-full rounded-full transition-all duration-500 ${m.done ? "bg-emerald-400" : "bg-[#147d9c]"}`} style={{ width: `${mpct}%` }} />
                   </div>
                   <div className="flex gap-2 mt-3">
                     {m.done ? (

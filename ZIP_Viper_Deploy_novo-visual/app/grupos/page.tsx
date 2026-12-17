@@ -309,7 +309,7 @@ export default function Grupos() {
             <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Link de convite</span>
               <input className="input" value={addInviteUrl} onChange={(e) => setAddInviteUrl(e.target.value)} placeholder="chat.whatsapp.com/… · t.me/… · facebook.com/groups/…" inputMode="url" />
               {addInviteUrl.trim() !== "" && (
-                <span className={`block text-xs mt-1.5 leading-snug ${addPlatform ? "text-[#a5f3fc]" : "text-amber-300"}`}>
+                <span className={`block text-xs mt-1.5 leading-snug ${addPlatform ? "text-[#bfe3ec]" : "text-amber-300"}`}>
                   {addPlatform ? `Link válido — plataforma: ${addPlatform}.` : "Esse link não é um convite direto de grupo. Cole o link de convite (chat.whatsapp.com/…, t.me/… ou facebook.com/groups/…)."}
                 </span>
               )}
@@ -372,7 +372,7 @@ export default function Grupos() {
       {webSearched && !webSearching && !webError && (
         <section className="space-y-3 fade-up-1" aria-label="Grupos encontrados na web">
           <div className="flex flex-wrap items-center gap-2 px-1">
-            <span className="text-sm text-zinc-300"><b className="mono text-[#22d3ee]">{webResults.length}</b> {webResults.length === 1 ? "grupo encontrado" : "grupos encontrados"} na web</span>
+            <span className="text-sm text-zinc-300"><b className="mono text-[#4fb3c9]">{webResults.length}</b> {webResults.length === 1 ? "grupo encontrado" : "grupos encontrados"} na web</span>
             <span className="badge badge-gray">Fonte: busca na web (Bing)</span>
           </div>
           {webNote && <p className="hint px-1 leading-relaxed">{webNote}</p>}
@@ -429,7 +429,7 @@ export default function Grupos() {
       <section className="space-y-3" aria-label="Meus grupos salvos">
         <div className="flex flex-wrap items-center gap-2 px-1">
           <h2 className="section-title">Meus grupos salvos</h2>
-          <span className="text-sm text-zinc-300"><b className="mono text-[#22d3ee]">{filteredSaved.length}</b> de {saved.length}</span>
+          <span className="text-sm text-zinc-300"><b className="mono text-[#4fb3c9]">{filteredSaved.length}</b> de {saved.length}</span>
           <span className={`badge ${savedSource === "supabase" ? "badge-green" : "badge-gray"}`}>{savedSource === "supabase" ? "Salvo no Supabase" : "Só neste navegador"}</span>
         </div>
         <input className="input mt-0 min-h-[48px] rounded-xl px-4 text-[15px]" value={savedQuery} onChange={(e) => setSavedQuery(e.target.value)} placeholder="Buscar nos meus grupos (nome, nicho, cidade…)" aria-label="Buscar nos grupos salvos" />

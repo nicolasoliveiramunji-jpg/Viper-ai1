@@ -7,7 +7,7 @@ export default function AuroraMark({ size = 30, className = "", glow = false }: 
       style={{
         objectFit: "contain",
         flexShrink: 0,
-        ...(glow ? { filter: "drop-shadow(0 0 10px rgba(34,211,238,.55)) drop-shadow(0 0 22px rgba(168,85,247,.35))" } : undefined),
+        ...(glow ? { filter: "drop-shadow(0 0 10px rgba(79,179,201,.55)) drop-shadow(0 0 22px rgba(147,133,201,.35))" } : undefined),
       }} />
   );
 }

@@ -564,7 +564,7 @@ export const SALE_PHRASES = [
   "Última venda do dia e eu já tô sonhando com a primeira de amanhã 🌙",
 ] as const;
 
-const CONFETTI_COLORS = ["#22d3ee", "#38bdf8", "#818cf8", "#a855f7", "#e879f9", "#facc15", "#ffffff"];
+const CONFETTI_COLORS = ["#4fb3c9", "#38bdf8", "#93a5d8", "#9385c9", "#e879f9", "#facc15", "#ffffff"];
 
 type ConfettiPiece = {
   left: number;

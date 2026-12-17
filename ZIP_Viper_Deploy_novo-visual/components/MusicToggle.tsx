@@ -530,7 +530,7 @@ export default function MusicToggle() {
         <div
           role="dialog"
           aria-label="Trilhas sonoras"
-          className="card-premium music-panel dropdown-pop z-50 max-h-[70vh] overflow-y-auto overscroll-contain p-3 shadow-[0_0_40px_-8px_rgba(34,211,238,0.45)]"
+          className="card-premium music-panel dropdown-pop z-50 max-h-[70vh] overflow-y-auto overscroll-contain p-3 shadow-[0_0_40px_-8px_rgba(79,179,201,0.45)]"
           style={
             !open
               ? { visibility: "hidden", opacity: 0, pointerEvents: "none" }
@@ -539,7 +539,7 @@ export default function MusicToggle() {
                 : undefined
           }
         >
-          <div className="h-[2px] bg-gradient-to-r from-cyan-400 via-blue-600 to-purple-500 rounded-full mb-2" aria-hidden="true" />
+          <div className="h-[2px] bg-[#147d9c] rounded-full mb-2" aria-hidden="true" />
           <div className="mb-2 flex items-center justify-between px-1">
             <span className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.14em] text-zinc-500"><span className="icon-chip w-6 h-6 rounded-md text-xs" aria-hidden="true">♪</span>Trilhas sonoras</span>
             <button type="button" aria-label="Fechar" onClick={() => setOpen(false)} className="grid min-h-[44px] min-w-[44px] -mr-2 place-items-center rounded-lg text-zinc-400 transition hover:bg-white/10 hover:text-white">✕</button>
@@ -572,7 +572,7 @@ export default function MusicToggle() {
             <div
               ref={hostRef}
               aria-label="Player do YouTube"
-              className="aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black shadow-[0_0_24px_-8px_rgba(34,211,238,0.4)]"
+              className="aspect-video w-full overflow-hidden rounded-xl border border-white/10 bg-black shadow-[0_0_24px_-8px_rgba(79,179,201,0.4)]"
               style={mode === "youtube" ? undefined : { display: "none" }}
             />
           )}
@@ -587,7 +587,7 @@ export default function MusicToggle() {
                     type="button"
                     onClick={() => pickTrack(t.id)}
                     aria-current={active}
-                    className={`animate-rise flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${active ? "bg-[rgba(34,211,238,0.12)] ring-1 ring-[rgba(34,211,238,0.4)]" : "hover:bg-white/5"}`}
+                    className={`animate-rise flex min-h-[52px] w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${active ? "bg-[rgba(79,179,201,0.12)] ring-1 ring-[rgba(79,179,201,0.4)]" : "hover:bg-white/5"}`}
                     style={{ animationDelay: `${i * 50}ms` }}
                   >
                     <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-white/5 text-sm text-cyan-300" aria-hidden="true">
@@ -636,7 +636,7 @@ export default function MusicToggle() {
                     } catch { /* ignora */ }
                   }}
                   aria-label={ytPlaying ? "Pausar YouTube" : "Tocar YouTube"}
-                  className="grid h-11 min-w-0 flex-1 place-items-center rounded-full bg-gradient-to-r from-cyan-400 via-blue-600 to-purple-600 px-3 text-sm font-bold text-white shadow-[0_8px_22px_-8px_rgba(37,99,235,0.7)] transition hover:brightness-110 active:scale-[.98]"
+                  className="grid h-11 min-w-0 flex-1 place-items-center rounded-full bg-[#147d9c] px-3 text-sm font-bold text-white transition hover:brightness-110 active:scale-[.98]"
                 >
                   {ytPlaying ? "⏸ Pausar" : "▶ Tocar"}
                 </button>
@@ -667,7 +667,7 @@ export default function MusicToggle() {
                 </button>
               </div>
               {ytPending && !ytReady && (
-                <p className="rounded-lg bg-[rgba(34,211,238,0.10)] px-2 py-1.5 text-xs leading-snug text-cyan-300">{YT_LOAD_MSG}</p>
+                <p className="rounded-lg bg-[rgba(79,179,201,0.10)] px-2 py-1.5 text-xs leading-snug text-cyan-300">{YT_LOAD_MSG}</p>
               )}
               {ytError && (
                 <div className="flex items-start gap-2 rounded-lg bg-red-500/10 px-2 py-1.5">
@@ -739,7 +739,7 @@ export default function MusicToggle() {
                       const key = playlistKey(it);
                       const active = playlistKey(ytSource) === key;
                       return (
-                        <li key={key} className={`flex items-center gap-1 rounded-xl px-2 ${active ? "bg-[rgba(34,211,238,0.10)]" : "hover:bg-white/5"}`}>
+                        <li key={key} className={`flex items-center gap-1 rounded-xl px-2 ${active ? "bg-[rgba(79,179,201,0.10)]" : "hover:bg-white/5"}`}>
                           <button
                             type="button"
                             onClick={() => loadYtUrl(it.raw)}

@@ -89,9 +89,9 @@ export default function TopBar() {
   // sem blur, o título/cards apareciam nítidos ATRAVÉS da barra ao rolar
   // (parecia sobreposição). Desktop mantém o vidro fosco.
   return (
-    <header className="flex items-center gap-1.5 sm:gap-3 px-2.5 sm:px-4 py-2.5 sm:py-3 border-b border-white/5 aurora-solid sticky top-0 z-30 min-w-0 shadow-[0_10px_36px_-18px_rgba(0,0,0,.9)]">
+    <header className="flex items-center gap-1.5 sm:gap-3 px-2.5 sm:px-4 py-2.5 sm:py-3 border-b border-white/5 aurora-solid sticky top-0 z-30 min-w-0 ">
       <button type="button" onClick={openMobileMenu} aria-label="Abrir menu" className="md:hidden shrink-0 w-10 h-10 grid place-items-center rounded-xl border border-white/10 text-zinc-200 text-lg leading-none transition hover:bg-white/5 active:scale-95">☰</button>
-      <Link href="/" className="aurora-topbar-logo font-display font-bold tracking-tight md:hidden shrink-0">AURORA<span className="bg-gradient-to-r from-cyan-300 to-purple-400 bg-clip-text text-transparent">.ai</span></Link>
+      <Link href="/" className="aurora-topbar-logo font-display font-bold tracking-tight md:hidden shrink-0">AURORA<span className="text-cyan-300">.ai</span></Link>
       <div ref={boxRef} className="relative max-w-md w-full hidden sm:block">
         <span className="absolute left-3 top-1/2 -translate-y-1/2 text-zinc-500 pointer-events-none" aria-hidden="true">
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
