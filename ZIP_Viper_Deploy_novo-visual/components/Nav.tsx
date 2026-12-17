@@ -39,7 +39,7 @@ const ICONS: Record<string, React.ReactNode> = {
 
 const groups: { title: string; items: [string, string][] }[] = [
   { title: "Prospecção", items: [["Central de comando", "/"], ["AURORA Hunter", "/hunter"], ["AURORA Leads", "/leads"], ["AURORA CRM", "/crm"], ["Grupos", "/grupos"]] },
-  { title: "Criação", items: [["AURORA Studio", "/studio"], ["AURORA Shop", "/shop"], ["AURORA Digital", "/digital"], ["AURORA Infoproduto", "/infoproduto"], ["ORION AI", "/orion"]] },
+  { title: "Criação", items: [["AURORA Studio", "/studio"], ["AURORA Shop", "/shop"], ["AURORA Digital", "/digital"], ["AURORA LAB", "/infoproduto"], ["ORION AI", "/orion"]] },
   { title: "Receita", items: [["AURORA Sales", "/sales"], ["AURORA Ranking", "/ranking"], ["AURORA Analytics", "/analytics"], ["Central de Vendas", "/central"], ["Metas", "/metas"], ["Como vender", "/como-vender"]] },
   { title: "Conta", items: [["AURORA Members", "/members"], ["Configurações", "/config"], ["Painel do Dono", "/admin"]] },
 ];

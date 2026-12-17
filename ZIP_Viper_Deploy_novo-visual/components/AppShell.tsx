@@ -47,6 +47,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       </main>
     );
   }
+  if (pathname.startsWith("/infoproduto")) {
+    // Área de membros do Infoproduto: casca PRÓPRIA (sidebar/home dela),
+    // sem menu de Sites — outra IA dentro da mesma plataforma.
+    return <main className="min-h-screen">{children}</main>;
+  }
   if (pathname === "/" && hasSession !== true) {
     // Landing pública (ou ainda verificando): largura total, sem casca.
     return <main className="min-h-screen">{children}</main>;

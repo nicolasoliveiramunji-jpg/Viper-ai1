@@ -5,7 +5,20 @@ import { hasActivePaidPlan } from "../../../../lib/trial-shared";
 export const dynamic = "force-dynamic"; export const runtime = "nodejs"; export const maxDuration = 120;
 const hits = new Map<string, number>();
 function limited(uid: string) { const d = new Date().toISOString().slice(0,10); const k = uid+":"+d; const n = hits.get(k) ?? 0; if (n >= 20) return true; hits.set(k, n+1); return false; }
-const TYPES: Record<string,string> = { ebook:"Ebook", curso:"Curso", checklist:"Checklist", planner:"Planner", planilha:"Planilha / kit prático" };
+const TYPES: Record<string,string> = { ebook:"Ebook", curso:"Curso", checklist:"Checklist", planner:"Planner", planilha:"Planilha / kit prático", "pagina-vendas":"Página de vendas", capa:"Capa do produto", roteiro:"Roteiro de aulas", descricao:"Descrição Kiwify/Cakto", bonus:"Bônus", upsell:"Upsell / oferta complementar" };
+const GUIDE: Record<string,string> = {
+  ebook:"5 capítulos com conteúdo prático de verdade.",
+  curso:"5 módulos, cada um com 3 aulas e o que ensinar em cada aula.",
+  checklist:"5 seções de checklist, itens marcáveis em lessons e explicação curta.",
+  planner:"5 seções do planner (dia/semana/metas/revisão) com campos para preencher.",
+  planilha:"5 abas/seções do kit prático com colunas e como usar.",
+  "pagina-vendas":"5 seções da página: headline, dor, o que recebe, como funciona, FAQ/objeções. salesCopy é a página completa.",
+  capa:"5 conceitos de capa diferentes: título chamativo, subtítulo, emoji e cor de cada conceito em content.",
+  roteiro:"5 aulas roteirizadas: gancho, passo a passo da tela/fala e fechamento de cada aula.",
+  descricao:"Descrição pronta pra colar na Kiwify/Cakto/Sunize: 5 blocos (o que é, pra quem, o que recebe, como acessa, garantia/avisos honestos).",
+  bonus:"5 ideias de bônus que aumentam o valor percebido sem prometer milagre, com como entregar cada um.",
+  upsell:"5 ofertas complementares (order bump/upsell/downsell) com nome, preço sugerido e copy curta de cada uma.",
+};
 function template(b:any){
   const t = TYPES[b.type] || "Ebook"; const niche=b.niche, aud=b.audience, prom=b.promise;
   return { title:`${t} de ${niche}: o caminho prático`, subtitle:`Para ${aud} — ${prom}, passo a passo, sem enrolação.`,
@@ -28,7 +41,7 @@ export async function POST(req: Request){
     const {reply} = await orionChat([{role:"user",content:`Crie um infoproduto em PT-BR e responda SOMENTE JSON válido, sem markdown, neste formato exato:
 {"title":"...","subtitle":"...","chapters":[{"title":"...","lessons":["...","...","..."],"content":"texto prático de 80-140 palavras"}],"salesCopy":"copy da página de vendas com quebras \\n","cover":{"emoji":"um emoji","gradient":"cyan-purple|gold|green|pink"},"priceSuggestion":27}
 Tipo: ${TYPES[b.type]}. Nicho: ${b.niche}. Público: ${b.audience}. Promessa: ${b.promise}. Tom: ${b.tone||"direto"}.
-5 capítulos. Conteúdo original e prático. NUNCA prometa ganho/resultado garantido, nunca invente depoimento, número de alunos ou autoridade falsa. priceSuggestion é só sugestão em reais (número).`}]);
+Estrutura: ${GUIDE[b.type]||"5 capítulos."} Conteúdo original e prático. NUNCA prometa ganho/resultado garantido, nunca invente depoimento, número de alunos ou autoridade falsa. priceSuggestion é só sugestão em reais (número).`}]);
     const json = reply.slice(reply.indexOf("{"), reply.lastIndexOf("}")+1);
     const p = JSON.parse(json);
     if(!p.title||!Array.isArray(p.chapters)||!p.chapters.length) throw new Error("shape");
