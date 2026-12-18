@@ -21,12 +21,12 @@ export default function PlanCheckout() {
     setError("");
     const mail = email.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(mail)) {
-      setError("Informe seu e-mail antes de escolher o plano — é ele que identifica a sua cobrança na Sunize.");
+      setError("Informe seu e-mail antes de escolher o plano — é ele que identifica a sua cobrança.");
       return;
     }
     setBusy(id);
     try {
-      const res = await fetch("/api/sunize/checkout", {
+      const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ planId: id, email: mail }),
@@ -38,7 +38,7 @@ export default function PlanCheckout() {
         return;
       }
       if (!data.init_point) {
-        setError("A Sunize não devolveu o link do checkout. Tente de novo.");
+        setError("Não foi possível abrir o checkout. Tente de novo.");
         setBusy(null);
         return;
       }
@@ -49,7 +49,7 @@ export default function PlanCheckout() {
         externalReference: data.external_reference ?? "",
         email: mail,
         createdAt: new Date().toISOString(),
-        gateway: "sunize",
+        gateway: (["sunize","kiwify","cakto"].includes(data.gateway) ? data.gateway : "sunize"),
       });
       window.location.href = data.init_point as string;
     } catch {
@@ -60,9 +60,9 @@ export default function PlanCheckout() {
 
   return (
     <div className="fade-up">
-      <p className="eyebrow mb-3">Planos · Sunize</p>
+      <p className="eyebrow mb-3">Planos</p>
       <label className="plans-email-label w-full max-w-md" style={{ marginTop: 0 }}>
-        Seu e-mail (o mesmo da cobrança na Sunize)
+        Seu e-mail (o mesmo da cobrança)
         <input
           type="email"
           className="plans-email"
@@ -91,7 +91,7 @@ export default function PlanCheckout() {
               <li>Central de Vendas e Metas</li>
             </ul>
             <button className="btn btn-shine plans-cta" onClick={() => select(p.id)} disabled={busy !== null}>
-              {busy === p.id ? "Abrindo a Sunize…" : `Escolher ${p.name}`}
+              {busy === p.id ? "Abrindo o checkout…" : `Escolher ${p.name}`}
             </button>
           </article>
         ))}
@@ -100,10 +100,10 @@ export default function PlanCheckout() {
       {error && <p className="plans-error" role="alert">{error}</p>}
 
       <p className="plans-note" style={{ textAlign: "left", marginLeft: 0 }}>
-        Pagamento seguro pela Sunize — Pix, cartão e outros meios do checkout.
-        O plano só é ativado depois que a Sunize confirma o pagamento.
-        Nas assinaturas, a renovação segue o meio escolhido no checkout da
-        Sunize (cartão é cobrado automaticamente; no Pix Automático, a
+        Pagamento seguro — Pix, cartão e outros meios no checkout.
+        O plano só é ativado depois da confirmação do pagamento.
+        Nas assinaturas, a renovação segue o meio escolhido no checkout
+        (cartão é cobrado automaticamente; no Pix Automático, a
         renovação é automática depois da autorização única no app do banco).
       </p>
     </div>

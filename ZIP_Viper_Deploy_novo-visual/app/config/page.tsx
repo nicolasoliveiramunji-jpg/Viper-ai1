@@ -11,19 +11,6 @@ import { ensureOwnProfile, loadOwnProfile, type OwnProfile } from "../../lib/pro
 import { planStatus } from "../../lib/plan-expiry";
 import { getSupabase } from "../../lib/supabase";
 import { authedFetch } from "../../lib/authed-fetch";
-// Links diretos de checkout da Kiwify (produtos criados em 2026-12-08,
-// afiliados a 30%). A confirmação de pagamento da Kiwify ATIVA o plano
-// automaticamente na Aurora: o webhook existe neste build
-// (POST /api/kiwify/webhook, HMAC-SHA1 verificado, dedup por
-// order_id+evento) e ativa pelo e-mail do pagador. Falta só o passo
-// do dono: cadastrar a URL no painel da Kiwify (Apps > Webhooks) e
-// definir KIWIFY_WEBHOOK_SECRET no Vercel.
-const KIWIFY_CHECKOUTS: { id: PlanId; url: string }[] = [
-  { id: "mensal", url: "https://pay.kiwify.com.br/6ZoeAca" },
-  { id: "trimestral", url: "https://pay.kiwify.com.br/DgZjY9q" },
-  { id: "anual", url: "https://pay.kiwify.com.br/C7YveZT" },
-  { id: "vitalicio", url: "https://pay.kiwify.com.br/eotIo0T" },
-];
 const TABS = ["Perfil", "Aparência", "Notificações", "Missões", "Segurança", "Ajuda e Suporte", "Assinatura e Planos", "Preferências"];
 // Deep-link ?aba=assinatura|perfil|... (F-07): "Ver assinatura" e
 // "Gerenciar planos" caem direto na aba certa, sem caçar no menu.
@@ -106,11 +93,10 @@ export default function Config() {
     if (!p) { setPayMsg("Nenhum pagamento pendente."); return; }
     setBusy(true); setPayMsg("");
     try {
-      const gw = getPendingGateway();
-      const url = gw === "sunize" ? "/api/sunize/checkout" : gw === "cakto" ? "/api/cakto/checkout" : "/api/mercadopago/checkout";
-      const res = await authedFetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId: p.planId, email: p.email }) });
+      const res = await authedFetch("/api/checkout", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ planId: p.planId, email: p.email }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.init_point) { setPayMsg(data?.error ?? "Não foi possível abrir o checkout."); setBusy(false); return; }
+      try { const { savePendingPayment } = await import("../../lib/plans"); savePendingPayment({ ...p, gateway: data.gateway, externalReference: data.external_reference ?? p.externalReference, mpId: data.external_reference ?? p.mpId }); } catch {}
       window.location.href = data.init_point as string;
     } catch { setPayMsg("Falha de rede."); setBusy(false); }
   }
@@ -142,9 +128,9 @@ export default function Config() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.verified) { setPayMsg(data?.error ?? "Não foi possível conferir agora."); }
         else if (data.approved || data.active) {
-          activatePlan(p.planId, orderId || p.externalReference); setPayMsg("Pagamento confirmado na Sunize! Plano ativo."); refreshPaymentState();
+          activatePlan(p.planId, orderId || p.externalReference); setPayMsg("Pagamento confirmado! Plano ativo."); refreshPaymentState();
           void syncAndRefreshProfile(p.planId, "sunize", { orderId: orderId || undefined, callback: p.externalReference || undefined });
-        } else setPayMsg(`Ainda não confirmado na Sunize (status: ${data.status}).`);
+        } else setPayMsg(`Ainda não confirmado (status: ${data.status}).`);
         setBusy(false);
         return;
       }
@@ -157,13 +143,20 @@ export default function Config() {
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.verified) { setPayMsg(data?.error ?? "Não foi possível conferir agora."); }
         else if (data.approved || data.active) {
-          activatePlan(p.planId, orderId || p.externalReference); setPayMsg("Pagamento confirmado na Cakto! Plano ativo."); refreshPaymentState();
+          activatePlan(p.planId, orderId || p.externalReference); setPayMsg("Pagamento confirmado! Plano ativo."); refreshPaymentState();
           void syncAndRefreshProfile(p.planId, "cakto", { orderId: orderId || undefined, callback: p.externalReference || undefined });
-        } else setPayMsg(`Ainda não confirmado na Cakto (status: ${data.status}).`);
+        } else setPayMsg(`Ainda não confirmado (status: ${data.status}).`);
         setBusy(false);
         return;
       }
-      setPayMsg("Conferindo no Mercado Pago…");
+      if (gw === "kiwify") {
+        const ok = await syncPlanToServer({ plan: p.planId, gateway: "kiwify", callback: p.externalReference || undefined }).catch(() => false);
+        if (ok) { activatePlan(p.planId, p.externalReference); setPayMsg("Pagamento confirmado! Plano ativo."); refreshPaymentState(); const prof = await loadOwnProfile().catch(() => null); if (prof) setChosen(prof); }
+        else setPayMsg("Ainda não confirmado. Se já pagou, aguarda um pouco e confere de novo.");
+        setBusy(false);
+        return;
+      }
+      setPayMsg("Conferindo o pagamento…");
       const params = new URLSearchParams({ plan: p.planId });
       if (p.kind === "subscription") params.set("preapproval_id", id); else params.set("payment_id", id);
       const res = await fetch(`/api/mercadopago/status?${params.toString()}`);
@@ -172,7 +165,7 @@ export default function Config() {
       else if ((data.kind === "subscription" && data.active) || (data.kind === "one_time" && data.approved)) {
         activatePlan(p.planId, id); setPayMsg("Pagamento confirmado! Plano ativo."); refreshPaymentState();
         void syncAndRefreshProfile(p.planId, "mercadopago", { preapprovalId: p.kind === "subscription" ? id : undefined, paymentId: p.kind === "subscription" ? undefined : id });
-      } else setPayMsg(`Ainda não confirmado no Mercado Pago (status: ${data.status}).`);
+      } else setPayMsg(`Ainda não confirmado (status: ${data.status}).`);
     } catch { setPayMsg("Falha de rede ao conferir."); }
     setBusy(false);
   }
@@ -186,7 +179,7 @@ export default function Config() {
         // O id da assinatura Sunize (sub_...) só existe depois da
         // confirmação; sem ele, o cancelamento é no painel da Sunize.
         if (!id.startsWith("sub_")) {
-          setPayMsg("Para cancelar uma assinatura Sunize, a titular cancela no painel da Sunize (Vendas > Gestão de assinaturas); o webhook atualiza o status aqui automaticamente.");
+          setPayMsg("Para cancelar, fala com o suporte da AURORA — o status aqui atualiza automaticamente.");
           setBusy(false);
           return;
         }
@@ -201,7 +194,7 @@ export default function Config() {
         const res = await fetch("/api/sunize/cancel", { method: "POST", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ subscription_id: id }) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok) setPayMsg(data?.error ?? "Não foi possível cancelar.");
-        else { setPlanPaymentStatus("cancelled"); setPayMsg("Assinatura cancelada na Sunize."); refreshPaymentState(); }
+        else { setPlanPaymentStatus("cancelled"); setPayMsg("Assinatura cancelada."); refreshPaymentState(); }
         setBusy(false);
         return;
       }
@@ -216,7 +209,7 @@ export default function Config() {
       const res = await fetch("/api/mercadopago/cancel", { method: "POST", headers: { "Content-Type": "application/json", ...(mpToken ? { Authorization: `Bearer ${mpToken}` } : {}) }, body: JSON.stringify({ preapproval_id: id }) });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) setPayMsg(data?.error ?? "Não foi possível cancelar.");
-      else { setPlanPaymentStatus("cancelled"); setPayMsg("Assinatura cancelada no Mercado Pago."); refreshPaymentState(); }
+      else { setPlanPaymentStatus("cancelled"); setPayMsg("Assinatura cancelada."); refreshPaymentState(); }
     } catch { setPayMsg("Falha de rede."); }
     setBusy(false);
   }
@@ -273,35 +266,24 @@ export default function Config() {
             <p className="text-xs text-zinc-400 mt-1">Lido do seu perfil no Supabase — o plano só muda quando o pagamento é confirmado pelo gateway.</p>
           </div>
           <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-1">
-            <div className="pref-row flex-wrap"><div className="min-w-0"><b>Gateway de pagamento</b><p className="hint">Sunize (conta de um adulto titular)</p></div><span className="badge badge-green shrink-0">Sunize</span></div>
+            <div className="pref-row flex-wrap"><div className="min-w-0"><b>Pagamento</b><p className="hint">Checkout seguro (Pix, cartão e outros meios)</p></div><span className="badge badge-green shrink-0">Ativo</span></div>
             <div className="pref-row flex-wrap"><div className="min-w-0"><b>Status do pagamento neste navegador</b><p className="hint">{payStatus === "active" ? "confirmado aqui (aguarde a sincronização com o perfil)" : payStatus === "pending_payment" ? "pagamento pendente de confirmação" : payStatus === "cancelled" ? "assinatura cancelada" : "sem pagamento registrado neste navegador"}</p></div></div>
-            {pending && <div className="pref-row flex-wrap"><div className="min-w-0"><b>Pagamento em andamento</b><p className="hint break-all">{pending.planId} — {pending.kind === "one_time" ? "pagamento único" : "assinatura"} ({pending.email}) — gateway: {pending.gateway ?? gateway}.</p></div></div>}
+            {pending && <div className="pref-row flex-wrap"><div className="min-w-0"><b>Pagamento em andamento</b><p className="hint break-all">{pending.planId} — {pending.kind === "one_time" ? "pagamento único" : "assinatura"} ({pending.email}).</p></div></div>}
           </div>
           <div className="flex gap-2 flex-wrap">
-            {pending && <button className="btn btn-shine" onClick={completePayment} disabled={busy}>{busy ? "Abrindo…" : `Concluir pagamento na ${gateway === "cakto" ? "Cakto" : gateway === "mercadopago" ? "Mercado Pago" : "Sunize"}`}</button>}
+            {pending && <button className="btn btn-shine" onClick={completePayment} disabled={busy}>{busy ? "Abrindo…" : "Concluir pagamento"}</button>}
             {mpId && payStatus !== "cancelled" && <button className="btn-ghost" onClick={verifyPayment} disabled={busy}>Verificar pagamento</button>}
             {gateway === "mercadopago" && pending?.kind === "subscription" && mpId && payStatus === "active" && <button className="btn-danger" onClick={cancelSubscription} disabled={busy}>Cancelar assinatura</button>}
             {gateway === "sunize" && pending?.kind === "subscription" && mpId && payStatus === "active" && <button className="btn-danger" onClick={cancelSubscription} disabled={busy}>Cancelar assinatura</button>}
-            {gateway === "cakto" && payStatus === "active" && <p className="text-sm text-zinc-400">Para cancelar uma assinatura Cakto, a titular cancela no painel da Cakto (app.cakto.com.br &gt; Assinaturas); o webhook atualiza o status aqui automaticamente.</p>}
-          </div>
+                      </div>
           {payMsg && <p className="text-sm rounded-lg bg-cyan-500/10 border border-cyan-500/30 px-3 py-2 text-cyan-200" role="status">{payMsg}</p>}
           <ul className="grid sm:grid-cols-2 gap-2 text-sm">{PLANS.map((p) => <li key={p.id} className="plan-card hover-lift min-w-0"><div className="flex items-baseline justify-between gap-2"><b>{p.name}</b><span className="mono text-cyan-300 text-right shrink-0">{formatPlanPrice(p)}</span></div>{chosen?.plan === p.id && <div className="mt-2"><span className="badge badge-green">Plano atual</span></div>}{p.bestValue && <div className="text-xs text-cyan-300 mt-1">Melhor valor (paga uma vez, usa para sempre)</div>}</li>)}</ul>
-          <p className="text-sm text-zinc-400">Valores definidos pelo dono. Pagamento pela Sunize (Pix, cartão e outros meios do checkout). O plano só fica ativo quando a Sunize confirma o pagamento (webhook verificado). Nas assinaturas, a renovação segue o meio escolhido no checkout da Sunize (Pix Automático ou cartão recorrente).</p>
+          <p className="text-sm text-zinc-400">Valores definidos pelo dono. Pagamento seguro (Pix, cartão e outros meios do checkout). O plano só fica ativo quando o pagamento é confirmado. Nas assinaturas, a renovação segue o meio escolhido no checkout.</p>
           <div className="divider" aria-hidden="true" />
           <div className="space-y-3">
-            <h3 className="font-bold">Assinar ou trocar de plano — Sunize</h3>
+            <h3 className="font-bold">Assinar ou trocar de plano</h3>
             <p className="text-sm text-zinc-400">A tela de planos na entrada do site foi removida: a venda agora é pelos links de checkout (para não roubar a comissão do afiliado). Assine por aqui ou pelo link do seu afiliado.</p>
             <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4"><PlanCheckout /></div>
-          </div>
-          <div className="divider" aria-hidden="true" />
-          <div className="space-y-2">
-            <h3 className="font-bold">Pagar pela Kiwify (link direto)</h3>
-            <p className="text-sm text-zinc-400">Os mesmos 4 planos também existem na Kiwify (Pix Automático, cartão e boleto; afiliados a 30%). A confirmação da Kiwify ativa o plano automaticamente na Aurora (webhook integrado neste build) — depois de pagar, o plano aparece aqui quando o pagamento é confirmado.</p>
-            <ul className="text-sm space-y-2">
-              {KIWIFY_CHECKOUTS.map(({ id, url }) => { const p = PLANS.find((x) => x.id === id)!; return (
-                <li key={id} className="list-row border border-white/10 bg-white/[0.03] px-4 py-3"><span className="min-w-0 break-words"><b>{p.name}</b> — {formatPlanPrice(p)}: <a className="text-cyan-300 underline underline-offset-4 break-all transition-colors hover:text-cyan-200 inline-flex min-h-[44px] items-center" href={url} target="_blank" rel="noreferrer">{url}</a></span></li>
-              ); })}
-            </ul>
           </div>
         </div></Section>}
         {tab === "Preferências" && <PreferenciasPanel />}

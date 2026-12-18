@@ -39,7 +39,7 @@ export const PLAN_MP_ID_KEY = "viper_plan_mp_id";
 export const PLAN_GATEWAY_KEY = "viper_plan_gateway"; // "sunize" | "cakto" | "mercadopago"
 export const PLAN_ORDER_ID_KEY = "viper_plan_order_id"; // id do pedido no gateway
 export type PlanPaymentStatus = "pending_payment" | "active" | "cancelled" | "none";
-export type PaymentGateway = "sunize" | "cakto" | "mercadopago";
+export type PaymentGateway = "sunize" | "kiwify" | "cakto" | "mercadopago";
 export interface PendingPayment {
   planId: PlanId;
   kind: "subscription" | "one_time";
@@ -84,7 +84,7 @@ export function getPendingGateway(): PaymentGateway {
   if (typeof window === "undefined") return "sunize";
   try {
     const g = window.localStorage.getItem(PLAN_GATEWAY_KEY);
-    if (g === "mercadopago" || g === "cakto" || g === "sunize") return g;
+    if (g === "mercadopago" || g === "cakto" || g === "kiwify" || g === "sunize") return g;
     return getPendingPayment()?.gateway ?? "sunize";
   } catch { return "sunize"; }
 }

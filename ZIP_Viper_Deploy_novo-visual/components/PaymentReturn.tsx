@@ -22,7 +22,7 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
   const [detail, setDetail] = useState("");
   const [planId, setPlanId] = useState<PlanId>("mensal");
   const [mpId, setMpId] = useState("");
-  const [gateway, setGateway] = useState<"sunize" | "cakto" | "mercadopago">("sunize");
+  const [gateway, setGateway] = useState<"sunize" | "kiwify" | "cakto" | "mercadopago">("sunize");
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -32,7 +32,7 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
     const orderId = q.get("order_id") ?? q.get("orderId") ?? q.get("id") ?? "";
     const callback = q.get("callback") ?? q.get("ref") ?? "";
     const pending = getPendingPayment();
-    const gw = (q.get("gateway") as "sunize" | "cakto" | "mercadopago" | null) ?? getPendingGateway();
+    const gw = (q.get("gateway") as "sunize" | "kiwify" | "cakto" | "mercadopago" | null) ?? getPendingGateway();
     setGateway(gw);
     // Sunize: o identificador da compra é a transação (tr_...) ou a
     // assinatura (sub_...), ou o ?callback= (referência externa).
@@ -40,7 +40,7 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
     // payment/preapproval.
     const transactionId = q.get("transaction_id") ?? q.get("transactionId") ?? "";
     const subscriptionId = q.get("subscription_id") ?? q.get("subscriptionId") ?? "";
-    const id = gw === "sunize"
+    const id = gw === "kiwify" ? (orderId || callback || pending?.externalReference || "") : gw === "sunize"
       ? (transactionId || subscriptionId || orderId || callback || pending?.externalReference || getPendingOrderId() || "")
       : gw === "cakto"
       ? (orderId || callback || pending?.externalReference || getPendingOrderId() || "")
@@ -57,9 +57,16 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
     // eslint-disable-next-line react-hooks/exhaustives-deps
   }, []);
 
-  async function check(plan: PlanId, preapprovalId: string, paymentId: string, orderId = "", callback = "", gw: "sunize" | "cakto" | "mercadopago" = "sunize", transactionId = "", subscriptionId = "") {
+  async function check(plan: PlanId, preapprovalId: string, paymentId: string, orderId = "", callback = "", gw: "sunize" | "kiwify" | "cakto" | "mercadopago" = "sunize", transactionId = "", subscriptionId = "") {
     setState("checking");
     try {
+      if (gw === "kiwify") {
+        const pending = getPendingPayment();
+        const ok = await syncPlanToServer({ plan, gateway: "kiwify", orderId: orderId || undefined, callback: callback || pending?.externalReference || undefined }).catch(() => false);
+        if (ok) { activatePlan(plan, orderId || callback || undefined); setDetail("Pagamento confirmado."); setState("confirmed"); }
+        else { setDetail("O pagamento ainda não foi confirmado. Se pagou agora, aguarda alguns minutos e verifica de novo."); setState("not_confirmed"); }
+        return;
+      }
       if (gw === "sunize") {
         const params = new URLSearchParams({ plan });
         if (transactionId) params.set("transaction_id", transactionId);
@@ -71,7 +78,7 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
         const res = await fetch(`/api/sunize/status?${params.toString()}`);
         const data = await res.json();
         if (!res.ok || !data?.verified) {
-          setDetail(data?.error ?? "Não foi possível conferir na Sunize agora.");
+          setDetail(data?.error ?? "Não foi possível conferir agora.");
           setState("error");
           return;
         }
@@ -81,10 +88,10 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
           // estiver logado): o servidor re-confere o pagamento. O
           // webhook faz o mesmo pelo e-mail do pagador.
           void syncPlanToServer({ plan, gateway: "sunize", transactionId: transactionId || undefined, subscriptionId: subscriptionId || undefined, orderId: orderId || undefined, callback: callback || undefined });
-          setDetail(`Pagamento confirmado na Sunize (status: ${data.status}).`);
+          setDetail(`Pagamento confirmado (status: ${data.status}).`);
           setState("confirmed");
         } else {
-          setDetail(`Status na Sunize: ${data.status}. O pagamento ainda não foi confirmado.`);
+          setDetail(`Status: ${data.status}. O pagamento ainda não foi confirmado.`);
           setState("not_confirmed");
         }
         return;
@@ -98,17 +105,17 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
         const res = await fetch(`/api/cakto/status?${params.toString()}`);
         const data = await res.json();
         if (!res.ok || !data?.verified) {
-          setDetail(data?.error ?? "Não foi possível conferir na Cakto agora.");
+          setDetail(data?.error ?? "Não foi possível conferir agora.");
           setState("error");
           return;
         }
         if (data.approved === true || data.active === true) {
           activatePlan(plan, orderId || callback || undefined);
           void syncPlanToServer({ plan, gateway: "cakto", orderId: orderId || undefined, callback: callback || undefined });
-          setDetail(`Pagamento confirmado na Cakto (status: ${data.status}).`);
+          setDetail(`Pagamento confirmado (status: ${data.status}).`);
           setState("confirmed");
         } else {
-          setDetail(`Status na Cakto: ${data.status}. O pagamento ainda não foi confirmado.`);
+          setDetail(`Status: ${data.status}. O pagamento ainda não foi confirmado.`);
           setState("not_confirmed");
         }
         return;
@@ -119,7 +126,7 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
       const res = await fetch(`/api/mercadopago/status?${params.toString()}`);
       const data = await res.json();
       if (!res.ok || !data?.verified) {
-        setDetail(data?.error ?? "Não foi possível conferir no Mercado Pago agora.");
+        setDetail(data?.error ?? "Não foi possível conferir agora.");
         setState("error");
         return;
       }
@@ -130,7 +137,7 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
         setDetail(data.kind === "subscription" ? `Assinatura ativa (status: ${data.status}).` : `Pagamento aprovado (status: ${data.status}).`);
         setState("confirmed");
       } else {
-        setDetail(`Status no Mercado Pago: ${data.status}. O pagamento ainda não foi confirmado.`);
+        setDetail(`Status: ${data.status}. O pagamento ainda não foi confirmado.`);
         setState("not_confirmed");
       }
     } catch {
@@ -144,7 +151,7 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
     void check(planId, q.get("preapproval_id") ?? "", q.get("payment_id") ?? q.get("collection_id") ?? "", q.get("order_id") ?? q.get("orderId") ?? q.get("id") ?? "", q.get("callback") ?? q.get("ref") ?? "", gateway, q.get("transaction_id") ?? q.get("transactionId") ?? "", q.get("subscription_id") ?? q.get("subscriptionId") ?? "");
   }
 
-  const gatewayLabel = gateway === "sunize" ? "Sunize" : gateway === "cakto" ? "Cakto" : "Mercado Pago";
+  const gatewayLabel = "checkout";
 
   function tryAgain() {
     clearPendingPayment();
@@ -170,9 +177,9 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
     <div className="card card-premium hero-band p-5 sm:p-6 max-w-md mx-auto space-y-3 page-enter fade-up">
       <div className="flex items-center gap-3">
         <div className={iconError ? "state-error" : undefined}><div className={icon.cls} aria-hidden="true">{icon.glyph}</div></div>
-        <div className="min-w-0"><p className="eyebrow">Pagamento · {gatewayLabel}</p><h1 className="text-2xl font-black leading-tight mt-1 break-words">{titles[outcome]}</h1></div>
+        <div className="min-w-0"><p className="eyebrow">Pagamento</p><h1 className="text-2xl font-black leading-tight mt-1 break-words">{titles[outcome]}</h1></div>
       </div>
-      {state === "checking" && (<div role="status" aria-label="Conferindo pagamento" className="space-y-3"><p className="text-sm text-zinc-300 flex items-center gap-2"><span className="pulse-dot" aria-hidden="true" />Conferindo seu pagamento direto na {gatewayLabel}… aguarde.</p><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-2/3" aria-hidden="true" /><div className="skeleton h-11 w-full" aria-hidden="true" /></div>)}
+      {state === "checking" && (<div role="status" aria-label="Conferindo pagamento" className="space-y-3"><p className="text-sm text-zinc-300 flex items-center gap-2"><span className="pulse-dot" aria-hidden="true" />Conferindo seu pagamento… aguarde.</p><div className="skeleton h-3 w-full" aria-hidden="true" /><div className="skeleton h-3 w-2/3" aria-hidden="true" /><div className="skeleton h-11 w-full" aria-hidden="true" /></div>)}
       {state === "confirmed" && (
         <>
           <p className="text-sm text-zinc-300">Pagamento confirmado! {detail}</p>
@@ -183,30 +190,30 @@ export default function PaymentReturn({ outcome }: { outcome: Outcome }) {
       {state === "not_confirmed" && (
         <>
           <p className="text-sm text-zinc-300">{detail}</p>
-          <p className="text-sm text-zinc-400">Se pagou com Pix ou boleto, a confirmação pode demorar alguns minutos. O plano só é ativado quando a {gatewayLabel} confirma — nada foi cobrado à toa aqui.</p>
+          <p className="text-sm text-zinc-400">Se pagou com Pix ou boleto, a confirmação pode demorar alguns minutos. O plano só é ativado quando o pagamento é confirmado — nada foi cobrado à toa aqui.</p>
           <div className="flex gap-2 flex-wrap"><button className="btn btn-shine" onClick={retryCheck}>Verificar novamente</button><Link className="btn-ghost" href="/login">Ir para o login</Link></div>
         </>
       )}
       {state === "error" && (
         <>
           <p className="text-sm text-zinc-300">{detail}</p>
-          <p className="text-sm text-zinc-400">Seu plano NÃO foi ativado. Tente verificar de novo — se o pagamento foi feito, ele aparece assim que a {gatewayLabel} responder.</p>
+          <p className="text-sm text-zinc-400">Seu plano NÃO foi ativado. Tente verificar de novo — se o pagamento foi feito, ele aparece assim que houver resposta.</p>
           <div className="flex gap-2 flex-wrap"><button className="btn btn-shine" onClick={retryCheck}>Verificar novamente</button></div>
         </>
       )}
       {state === "no_id" && outcome === "failure" && (
         <>
-          <p className="text-sm text-zinc-300">O pagamento foi cancelado ou recusado na {gatewayLabel}. Nenhum plano foi ativado e nada foi cobrado por aqui.</p>
+          <p className="text-sm text-zinc-300">O pagamento foi cancelado ou recusado no checkout. Nenhum plano foi ativado e nada foi cobrado por aqui.</p>
           <div className="flex gap-2 flex-wrap"><button className="btn btn-shine" onClick={tryAgain}>Escolher outro plano</button><Link className="btn-ghost" href="/">Voltar ao início</Link></div>
         </>
       )}
       {state === "no_id" && outcome !== "failure" && (
         <>
-          <p className="text-sm text-zinc-300">Não encontramos o código do pagamento no retorno da {gatewayLabel}. Seu plano NÃO foi ativado.</p>
+          <p className="text-sm text-zinc-300">Não encontramos o código do pagamento no retorno do checkout. Seu plano NÃO foi ativado.</p>
           <div className="flex gap-2 flex-wrap"><button className="btn btn-shine" onClick={tryAgain}>Voltar e escolher o plano</button></div>
         </>
       )}
-      {mpId && <p className="text-xs text-zinc-500 rounded-lg bg-white/[0.03] border border-white/10 px-3 py-2 break-all">Referência {gatewayLabel}: <span className="mono">{mpId}</span></p>}
+      {mpId && <p className="text-xs text-zinc-500 rounded-lg bg-white/[0.03] border border-white/10 px-3 py-2 break-all">Referência: <span className="mono">{mpId}</span></p>}
       <p className="text-xs text-zinc-500">Dúvidas sobre a cobrança? Fale com o dono da AURORA AI informando o e-mail usado no pagamento.</p>
     </div>
   );
