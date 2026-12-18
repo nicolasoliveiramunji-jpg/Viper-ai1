@@ -4,7 +4,7 @@ import Link from "next/link";
 import { authedFetch } from "../../lib/authed-fetch";
 import { copyText } from "../../lib/clipboard";
 import AuroraMark from "../../components/AuroraMark";
-import { buildEbookPdf, buildZip, paginateEbook, promoTexts, uploadSteps } from "../../lib/ebook-pdf";
+import { buildProductPdf, buildZip, paginateEbook, productPageCount, promoTexts, salesPageHtml, uploadSteps } from "../../lib/ebook-pdf";
 
 /**
  * AURORA LAB — a outra IA dentro da AURORA.
@@ -19,7 +19,7 @@ import { buildEbookPdf, buildZip, paginateEbook, promoTexts, uploadSteps } from 
 type Chapter = { title: string; lessons: string[]; content: string };
 type Product = {
   id?: string; title: string; subtitle: string; chapters: Chapter[];
-  salesCopy: string; cover: { emoji: string; gradient: string };
+  salesCopy: string; cover: { emoji: string; gradient: string; style?: number };
   priceSuggestion?: number; source?: string; price?: string; type?: string;
 };
 type Tool = { id: string; emoji: string; name: string; desc: string; grad: string; hint: string };
@@ -64,29 +64,46 @@ async function coverPng(p: Product): Promise<Uint8Array> {
   const cv = document.createElement("canvas"); cv.width = 900; cv.height = 1273;
   const ctx = cv.getContext("2d")!;
   const [a, b] = COVER_COLORS[p.cover?.gradient || "cyan-purple"] || COVER_COLORS["cyan-purple"];
-  ctx.fillStyle = "#050f20"; ctx.fillRect(0, 0, 900, 1273);
-  const g = ctx.createLinearGradient(0, 0, 900, 420); g.addColorStop(0, a); g.addColorStop(1, b);
-  ctx.fillStyle = g; ctx.beginPath();
-  ctx.moveTo(0, 240); ctx.lineTo(900, 0); ctx.lineTo(900, 150); ctx.lineTo(0, 420); ctx.closePath(); ctx.fill();
-  ctx.globalAlpha = .5; ctx.fillStyle = b;
-  ctx.beginPath(); ctx.arc(800, 470, 190, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1; ctx.fillStyle = a; ctx.fillRect(84, 520, 170, 54);
-  ctx.fillStyle = "#050f20"; ctx.font = "900 30px Arial"; ctx.textAlign = "center";
-  ctx.fillText("EBOOK", 169, 557); ctx.textAlign = "left";
-  ctx.font = "110px Arial"; ctx.fillText(p.cover?.emoji || "📚", 84, 470);
-  ctx.fillStyle = "#fff"; ctx.font = "900 72px Arial";
-  const words = (p.title || "Meu ebook").split(" "); const lines: string[] = []; let cur = "";
+  const style = ((p.cover?.style ?? 0) % 4 + 4) % 4;
+  const light = style === 2;
+  ctx.fillStyle = light ? "#eef6ff" : "#050f20"; ctx.fillRect(0, 0, 900, 1273);
+  const g = ctx.createLinearGradient(0, 0, 900, 700); g.addColorStop(0, a); g.addColorStop(1, b);
+  // arte ilustrativa: paisagem/foguete/gráfico desenhados
+  const art = (x: number, y: number, w: number, h: number) => {
+    ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, h, 36); ctx.clip();
+    const gg = ctx.createLinearGradient(x, y, x, y + h); gg.addColorStop(0, b); gg.addColorStop(1, a);
+    ctx.fillStyle = gg; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(x + w * .72, y + h * .3, h * .16, 0, 7); ctx.fill();
+    ctx.fillStyle = "rgba(5,15,32,.55)";
+    ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w * .36, y + h * .42); ctx.lineTo(x + w * .64, y + h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "rgba(5,15,32,.75)";
+    ctx.beginPath(); ctx.moveTo(x + w * .4, y + h); ctx.lineTo(x + w * .74, y + h * .5); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = "#fff"; ctx.font = "italic 20px Arial"; ctx.textAlign = "right";
+    ctx.fillText("arte ilustrativa", x + w - 18, y + h - 16); ctx.restore();
+  };
+  if (style === 1) { ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(900,0); ctx.lineTo(900,430); ctx.lineTo(0,740); ctx.closePath(); ctx.fill(); art(84, 110, 732, 330); }
+  else if (style === 3) { ctx.fillStyle = g; ctx.fillRect(0, 0, 900, 590); art(84, 660, 732, 300); }
+  else art(84, light ? 150 : 190, 732, 330);
+  const badgeY = style === 3 ? 120 : style === 1 ? 500 : 580;
+  ctx.fillStyle = style === 3 ? "#fff" : a; ctx.beginPath(); ctx.roundRect(84, badgeY, 210, 56, 28); ctx.fill();
+  ctx.fillStyle = style === 3 ? b : "#050f20"; ctx.font = "900 28px Arial"; ctx.textAlign = "center";
+  ctx.fillText((p.type || "ebook").toUpperCase().replace("-", " "), 189, badgeY + 38); ctx.textAlign = "left";
+  ctx.font = "84px Arial"; ctx.fillText(p.cover?.emoji || "📚", 720, badgeY + 52);
+  ctx.fillStyle = light ? "#14213d" : "#fff"; ctx.font = "900 74px Arial";
+  const words = (p.title || "Meu produto").split(" "); const lines: string[] = []; let cur = "";
   for (const w of words) { if (cur && (cur + " " + w).length > 17) { lines.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }
   if (cur) lines.push(cur);
-  lines.slice(0, 5).forEach((ln, i) => ctx.fillText(ln, 84, 700 + i * 86));
-  ctx.fillStyle = a; ctx.fillRect(84, 700 + Math.min(lines.length, 5) * 86 - 56, 120, 8);
-  ctx.fillStyle = "#cbd5e1"; ctx.font = "400 34px Arial";
+  const ty = badgeY + 150;
+  lines.slice(0, 4).forEach((ln, i) => ctx.fillText(ln, 84, ty + i * 88));
+  ctx.fillStyle = a; ctx.beginPath(); ctx.roundRect(84, ty + Math.min(lines.length,4) * 88 - 58, 130, 10, 5); ctx.fill();
+  ctx.fillStyle = light ? "#52627a" : "#cbd5e1"; ctx.font = "400 36px Arial";
   const sub = (p.subtitle || "").split(" "); const sl: string[] = []; cur = "";
   for (const w of sub) { if (cur && (cur + " " + w).length > 34) { sl.push(cur); cur = w; } else cur = cur ? cur + " " + w : w; }
   if (cur) sl.push(cur);
-  sl.slice(0, 3).forEach((ln, i) => ctx.fillText(ln, 84, 760 + Math.min(lines.length, 5) * 86 + i * 46));
-  ctx.fillStyle = "#94a3b8"; ctx.font = "700 28px Arial";
-  ctx.fillText(`${p.chapters.length} capítulos  •  passo a passo prático`, 84, 1180);
+  if (style !== 3) sl.slice(0, 3).forEach((ln, i) => ctx.fillText(ln, 84, ty + Math.min(lines.length,4) * 88 + 16 + i * 48));
+  ctx.fillStyle = light ? "#14213d" : "#e2e8f0"; ctx.font = "700 29px Arial";
+  ctx.fillText(`${p.chapters.length} partes  •  passo a passo prático`, 84, 1186);
+  ctx.fillStyle = "#94a3b8"; ctx.font = "400 25px Arial"; ctx.fillText("Criado com AURORA LAB", 84, 1228);
   const blob = await new Promise<Blob | null>(res => cv.toBlob(res, "image/png"));
   return new Uint8Array(await blob!.arrayBuffer());
 }
@@ -174,21 +191,23 @@ export default function AuroraLab() {
 
   const pack = () => p ? `# ${p.title}\n${p.subtitle}\nPreço definido por você: R$ ${price || p.priceSuggestion || ""}\n\n${p.chapters.map(c => `## ${c.title}\n${(c.lessons || []).map(l => `- ${l}`).join("\n")}\n\n${c.content}`).join("\n\n")}\n\n---\n## Página de vendas (copy)\n${p.salesCopy}\n\n---\n## Como subir na ${platform}\n1. Conta de produtor (adulto responsável, documento e banco no mesmo CPF/CNPJ).\n2. Novo produto → nome, descrição (cole a copy), preço que VOCÊ definiu.\n3. Entrega: suba o arquivo do conteúdo / cadastre módulos e aulas.\n4. Capa: use a capa criada aqui.\n5. Afiliados: ative se quiser (comissão você escolhe).\n6. Teste a compra como aluno antes de divulgar.\n` : "";
   const contentHtml = () => p ? `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.title)}</title><style>body{font-family:Georgia,serif;max-width:720px;margin:auto;padding:32px 20px;line-height:1.7;color:#14213d}h1{font-size:2.2rem;line-height:1.15}h2{margin-top:2.2rem;color:#0e7490}.cover{background:linear-gradient(135deg,#06b6d4,#7c3aed);color:#fff;border-radius:24px;padding:56px 32px;text-align:center}</style></head><body><div class="cover"><div style="font-size:64px">${esc(p.cover?.emoji || "📚")}</div><h1>${esc(p.title)}</h1><p>${esc(p.subtitle)}</p></div>${p.chapters.map(c => `<h2>${esc(c.title)}</h2><ul>${(c.lessons || []).map(l => `<li>${esc(l)}</li>`).join("")}</ul><p>${esc(c.content)}</p>`).join("")}</body></html>` : "";
-  const salesHtml = () => p ? `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(p.title)}</title><style>body{font-family:Arial,sans-serif;background:#071426;color:#fff;margin:0}.w{max-width:760px;margin:auto;padding:48px 20px;text-align:center}h1{font-size:2.4rem}.card{background:#0d1b34;border:1px solid #22d3ee55;border-radius:24px;padding:28px;text-align:left;white-space:pre-wrap;line-height:1.65}.price{font-size:2rem;font-weight:900;color:#22d3ee}</style></head><body><div class="w"><div style="font-size:64px">${esc(p.cover?.emoji || "📚")}</div><h1>${esc(p.title)}</h1><p>${esc(p.subtitle)}</p><div class="card">${esc(p.salesCopy)}</div><p class="price">R$ ${esc(price || String(p.priceSuggestion || ""))}</p><p>Troque este botão pelo checkout da ${platform}.</p></div></body></html>` : "";
+  const salesHtml = () => p ? salesPageHtml({ ...p, type: tool.id }, price || String(p.priceSuggestion || ""), platform) : "";
 
   const isEbook = tool.id === "ebook";
-  const ebookPages = useMemo(() => (p && isEbook ? paginateEbook(p) : []), [p, isEbook]);
+  const pdfPages = p ? productPageCount(p, tool.id) : 0;
+  const ebookPages = useMemo(() => (p ? paginateEbook(p) : []), [p]);
   const promo = useMemo(() => (p ? promoTexts(p, price, platform) : null), [p, price, platform]);
   function baixarPdf() {
     if (!p) return;
-    downloadBytes(slug(p.title) + ".pdf", buildEbookPdf(p), "application/pdf");
-    setMsg(`PDF baixado ✅ ${ebookPages.length} páginas — é esse arquivo que tu sobe na ${platform}.`);
+    downloadBytes(slug(p.title) + ".pdf", buildProductPdf(p, tool.id), "application/pdf");
+    setMsg(`PDF baixado ✅ ${pdfPages} páginas — é esse arquivo que tu sobe na ${platform}.`);
   }
   async function baixarPack() {
     if (!p || !promo) return;
     const enc = new TextEncoder();
     const zip = buildZip([
-      { name: slug(p.title) + ".pdf", data: buildEbookPdf(p) },
+      { name: slug(p.title) + ".pdf", data: buildProductPdf(p, tool.id) },
+      { name: "pagina-de-vendas.html", data: enc.encode(salesHtml()) },
       { name: "capa.png", data: await coverPng(p) },
       { name: "pagina-de-vendas.txt", data: enc.encode(`${p.title}\n${p.subtitle}\nPreço: R$ ${price || p.priceSuggestion || ""}\n\n${p.salesCopy}`) },
       { name: "divulgacao.txt", data: enc.encode(`ROTEIRO TIKTOK\n${promo.tiktokRoteiro}\n\nLEGENDA TIKTOK\n${promo.tiktokLegenda}\n\nWHATSAPP\n${promo.whatsapp}\n\nSTATUS\n${promo.status}`) },
@@ -404,15 +423,15 @@ export default function AuroraLab() {
                   {p.priceSuggestion ? <span className="badge badge-gray">Sugestão da IA: R$ {p.priceSuggestion} — preço final é teu</span> : null}
                 </div>
 
-                {isEbook && <div className="rounded-3xl border border-cyan-400/30 bg-gradient-to-br from-cyan-400/[.08] to-purple-500/[.08] p-5">
+                {<div className="rounded-3xl border border-cyan-400/30 bg-gradient-to-br from-cyan-400/[.08] to-purple-500/[.08] p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <div className="font-display text-xl font-black">📕 Teu ebook em PDF</div>
-                      <p className="text-sm text-zinc-300 mt-1">{ebookPages.length} páginas · capa, sumário e {p.chapters.length} capítulos completos. É esse PDF que tu sobe na {platform} e o comprador recebe.</p>
+                      <div className="font-display text-xl font-black">📕 Teu {tool.name.replace("Criar ", "").toLowerCase()} em PDF</div>
+                      <p className="text-sm text-zinc-300 mt-1">{pdfPages} páginas · capa com arte, sumário e {p.chapters.length} partes completas. É esse PDF que tu sobe na {platform} e o comprador recebe.</p>
                     </div>
                   </div>
                   <div className="flex flex-wrap gap-2 mt-4">
-                    <button className="btn btn-shine !py-4 !px-6 text-base" onClick={baixarPdf}>⬇️ Baixar PDF do ebook</button>
+                    <button className="btn btn-shine !py-4 !px-6 text-base" onClick={baixarPdf}>⬇️ Baixar PDF bonito</button>
                     <button className="btn-ghost !py-4 !px-5 font-black" onClick={baixarPack}>📦 Pack pra subir na {platform} (.zip)</button>
                   </div>
                   <div className="flex gap-3 overflow-x-auto mt-5 pb-2 -mx-1 px-1" aria-label="Prévia das páginas do PDF">
@@ -430,6 +449,12 @@ export default function AuroraLab() {
                             <div className="font-display font-black text-[11px] mt-0.5">O que tu vai aprender</div>
                             {p.chapters.map((c, j) => <div key={j} className="flex justify-between gap-1 text-[8px] font-semibold mt-2"><span className="truncate">{j + 1}. {c.title}</span><span className="text-purple-600">{pg.starts[j]}</span></div>)}
                           </div>}
+                          {pg.kind === "abertura" && <div className="p-3 bg-[#050f20] text-white h-full">
+                            <div className="font-display font-black text-[26px] text-purple-300">{String(pg.chapter + 1).padStart(2, "0")}</div>
+                            <div className="font-display font-black text-[12px] leading-tight mt-1 line-clamp-3">{p.chapters[pg.chapter].title}</div>
+                            <div className={`mt-2 h-[52px] rounded-lg bg-gradient-to-br ${GRAD[p.cover?.gradient] || GRAD["cyan-purple"]} grid place-items-center text-xl`}>{p.cover?.emoji || "📚"}</div>
+                            <div className="text-[7px] text-zinc-400 mt-2">{(p.chapters[pg.chapter].lessons || []).join(" • ")}</div>
+                          </div>}
                           {pg.kind === "capitulo" && <div className="p-3">
                             {pg.first && <><div className="text-[8px] font-black text-purple-600">CAPÍTULO {pg.chapter + 1}</div>
                             <div className="font-display font-black text-[11px] leading-tight mt-0.5 line-clamp-2">{p.chapters[pg.chapter].title}</div></>}
@@ -440,9 +465,9 @@ export default function AuroraLab() {
                             <div className="font-display font-black text-[11px] mt-0.5">Agora é contigo</div>
                             <p className="text-[7.5px] leading-[1.55] text-zinc-600 mt-2">Um passo por dia, medindo o que funcionou e ajustando o que travou.</p>
                           </div>}
-                          <span className="absolute bottom-1.5 inset-x-0 text-center text-[8px] font-bold text-zinc-400">{i + 1} de {ebookPages.length}</span>
+                          <span className="absolute bottom-1.5 inset-x-0 text-center text-[8px] font-bold text-zinc-400">{i + 1} de {pdfPages}</span>
                         </div>
-                        <div className="text-[11px] font-bold text-zinc-400 text-center mt-1.5">{pg.kind === "capa" ? "Capa" : pg.kind === "sumario" ? "Sumário" : pg.kind === "final" ? "Final" : `Cap. ${pg.chapter + 1}`}</div>
+                        <div className="text-[11px] font-bold text-zinc-400 text-center mt-1.5">{pg.kind === "capa" ? "Capa" : pg.kind === "sumario" ? "Sumário" : pg.kind === "final" ? "Final" : pg.kind === "abertura" ? `Abertura ${pg.chapter + 1}` : `Cap. ${pg.chapter + 1}`}</div>
                       </div>
                     ))}
                   </div>
@@ -453,6 +478,8 @@ export default function AuroraLab() {
                   <span className="text-sm font-bold mr-1">Capa:</span>
                   {Object.keys(GRAD).map(g => <button key={g} aria-pressed={p.cover?.gradient === g} onClick={() => setP({ ...p, cover: { ...p.cover, gradient: g } })} className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${GRAD[g]} ${p.cover?.gradient === g ? "ring-2 ring-white ring-offset-2 ring-offset-[#0d1b34]" : ""}`} aria-label={`Cor da capa ${g}`} />)}
                   <input aria-label="Emoji da capa" value={p.cover?.emoji || "📚"} onChange={e => setP({ ...p, cover: { ...p.cover, emoji: e.target.value.slice(0, 4) } })} className="!w-20 text-center !py-2.5" />
+                  <span className="text-sm font-bold ml-2">Estilo da capa:</span>
+                  {[0,1,2,3].map(st => <button key={st} aria-pressed={(p.cover?.style ?? 0) === st} onClick={() => setP({ ...p, cover: { ...p.cover, style: st } })} className={`w-11 h-11 rounded-2xl font-black text-sm bg-gradient-to-br ${GRAD[p.cover?.gradient] || GRAD["cyan-purple"]} ${(p.cover?.style ?? 0) === st ? "ring-2 ring-white ring-offset-2 ring-offset-[#0d1b34]" : "opacity-70"}`}>{st + 1}</button>)}
                   <label className="text-sm font-bold flex items-center gap-2">R$<input value={price} onChange={e => setPrice(e.target.value.replace(/[\u0300-\u036f]/g, ""))} inputMode="decimal" className="!w-24 !py-2.5" aria-label="Preço" /></label>
                 </div>
                 {p.chapters.map((c, i) => (
@@ -481,7 +508,7 @@ export default function AuroraLab() {
                 </div>
 
 
-                {isEbook && promo && <div className="rounded-3xl border border-purple-400/25 bg-purple-500/[.05] p-5">
+                {promo && <div className="rounded-3xl border border-purple-400/25 bg-purple-500/[.05] p-5">
                   <div className="font-black">📣 Divulgação pronta</div>
                   <p className="text-sm text-zinc-400 mt-1">Copia, posta e vende. Tudo isso também vai dentro do pack.</p>
                   <div className="grid sm:grid-cols-2 gap-2 mt-4">
@@ -492,11 +519,10 @@ export default function AuroraLab() {
                 </div>}
                 <div className="flex flex-wrap gap-2">
                   <button className="btn !py-3.5 !px-5" onClick={save}>💾 Salvar na prateleira</button>
-                  {isEbook
-                    ? <><button className="btn !py-3.5 !px-5" onClick={baixarPdf}>⬇️ Baixar PDF</button>
-                      <button className="btn-ghost !py-3.5 font-black" onClick={baixarPack}>📦 Pack {platform} (.zip)</button></>
-                    : <><button className="btn-ghost !py-3.5" onClick={() => download(slug(p.title) + "-pack.md", pack())}>⬇️ Pack completo</button>
-                      <button className="btn-ghost !py-3.5" onClick={() => download(slug(p.title) + ".html", contentHtml(), "text/html;charset=utf-8")}>⬇️ Conteúdo</button></>}
+                  <button className="btn !py-3.5 !px-5" onClick={baixarPdf}>⬇️ Baixar PDF</button>
+                  <button className="btn-ghost !py-3.5 font-black" onClick={baixarPack}>📦 Pack {platform} (.zip)</button>
+                  <button className="btn-ghost !py-3.5" onClick={async () => { downloadBytes("capa.png", await coverPng(p), "image/png"); setMsg("Capa PNG baixada ✅"); }}>🎨 Baixar capa PNG</button>
+                  {!isEbook && <button className="btn-ghost !py-3.5" onClick={() => download(slug(p.title) + "-pack.md", pack())}>⬇️ Pack texto</button>}
                   <button className="btn-ghost !py-3.5" onClick={() => download(slug(p.title) + "-vendas.html", salesHtml(), "text/html;charset=utf-8")}>⬇️ Página de vendas</button>
                   <button className="btn-ghost !py-3.5" onClick={async () => setMsg(await copyText(p.salesCopy) ? "Copy copiada ✅" : "Não consegui copiar — seleciona o texto na mão.")}>📋 Copiar copy</button>
                   <button className="btn-ghost !py-3.5" onClick={() => generate()} disabled={busy}>🔁 Gerar outra versão</button>
