@@ -1,27 +1,150 @@
 "use client";
-// /live-jubileu v2 — layout limpo de celular: header curto, tela REAL da
-// AURORA grande mexendo, JUBILEU do lado, legenda e CTA. Dúvida no
-// comentário troca a cena pra tela certa e o JUBILEU ensina falando.
+// /live-jubileu v3 — palco profissional: fundo aurora animado, celular com
+// tela REAL da AURORA, JUBILEU personagem em destaque (pedestal, equalizador,
+// balão de fala), vinhetas entre blocos e loop embaralhado: nunca repete
+// cena, frase, CTA ou vinheta seguidos. Auto-inicia (padrão @dvmacedo3661),
+// lê comentários públicos e responde mostrando a tela da dúvida.
 import { useEffect, useRef, useState } from "react";
 
 type Scene = { title: string; step: string; img: string; text: string };
 const LESSON: Scene[] = [
-  { title: "EMPRESA SEM SITE PERDE CLIENTE", step: "Por que vender site", img: "landing", text: "Na tua cidade tem empresa boa perdendo cliente todo dia. Não por falta de qualidade. Por falta de presença. Por isso eu recomendo a AURORA AI. Comenta EU QUERO ou vem no PV." },
-  { title: "HUNTER ACHA A EMPRESA", step: "Passo 1 · prospectar", img: "hunter", text: "Olha a tela real do Hunter. Tu escolhe o nicho, escolhe a cidade, e ele procura empresas pra ti. Sem site e com telefone é a combinação perfeita. Posso ir pra próxima etapa, gente?" },
-  { title: "SCORE MOSTRA QUEM ABORDAR", step: "Passo 2 · escolher a melhor", img: "hunter", text: "Cada empresa ganha um score de oportunidade. Tu salva o lead, copia o WhatsApp com um toque e já parte pra conversa. Quem entendeu manda EU QUERO no chat." },
-  { title: "ABORDAGEM NO WHATSAPP", step: "Passo 3 · chamar no WhatsApp", img: "lead", text: "O Abordar com IA monta a mensagem pra ti, curta e com curiosidade. A empresa responde, e aí tu mostra a prévia pronta. Sem textão e sem parecer robô." },
-  { title: "STUDIO CRIA A PRÉVIA", step: "Passo 4 · IA cria o site", img: "studio", text: "Isso aqui é o Studio. Nome, nicho, cidade e WhatsApp, e a IA monta a prévia do site. Em vez de convencer com conversa, tu mostra o site dela pronto." },
-  { title: "CLIENTE VÊ E RESPONDE", step: "Passo 5 · fechar e registrar", img: "central", text: "Exemplo, sem promessa: a empresa vê a prévia, gosta, pergunta o preço. Tu combina a entrega e registra a venda na Central. Resultado depende do teu trabalho." },
-  { title: "CARDÁPIO DIGITAL TAMBÉM", step: "Extra · cardápio com QR Code", img: "studio", text: "Pra restaurante tem cardápio digital: QR Code na mesa, pedido direto no WhatsApp da empresa. Mudou o preço, edita e o link continua o mesmo." },
-  { title: "LAB CRIA EBOOK PRA VENDER", step: "Extra · AURORA LAB", img: "lab", text: "O AURORA LAB cria ebook em PDF bonito, com capa e textos de divulgação, pronto pra subir e vender sem aparecer." },
-  { title: "TESTE GRÁTIS SEM CADASTRO", step: "Testa antes de decidir", img: "landing", text: "Faz o teste grátis: uma prévia de site sem cadastro e sem cartão. Não precisa saber programar, a IA monta e tu só ajusta." },
-  { title: "AFILIADO GANHA 30%", step: "Divulga e ganha comissão", img: "landing", text: "Afiliado ganha trinta por cento por venda pelo próprio link, e quem entra recebe o curso completo de bônus: sete módulos e vinte aulas." },
-  { title: "ROTINA, MISSÕES E RANKING", step: "Todo dia sabendo o que fazer", img: "central", text: "Missões diárias, ranking de quem mais vendeu no mês e a Central pra registrar cada venda. Constância ganha de talento parado." },
-  { title: "ÚLTIMA CHAMADA · EU QUERO", step: "Repetindo pra quem chegou agora", img: "landing", text: "Não precisa aparecer, não precisa programar e funciona no celular. Comenta EU QUERO ou vem no PV que eu te mando o teste grátis. Bora trabalhar, pessoal!" },
+ {
+  "title": "EMPRESA SEM SITE PERDE CLIENTE",
+  "step": "Por que vender site",
+  "img": "landing",
+  "text": "Boa noite, pessoal. Se tu chegou agora, fica aqui comigo. Na tua cidade tem empresa boa perdendo cliente todo dia. Não por falta de qualidade. Por falta de presença. O cliente pesquisa no celular, não encontra site, não acha o WhatsApp, e compra do concorrente. Por isso eu recomendo a AURORA AI. Ela encontra a empresa, pontua a oportunidade e cria a prévia do site com inteligência artificial. Tu só manda no WhatsApp e conversa. Sem aparecer, sem live mostrando o rosto e sem saber programar. Comenta EU QUERO ou vem no PV que eu te mando o teste grátis."
+ },
+ {
+  "title": "HUNTER ACHA A EMPRESA",
+  "step": "Passo 1 · prospectar",
+  "img": "hunter",
+  "text": "Olha a tela real da AURORA. Isso aqui é o Hunter. Tu escolhe o nicho, escolhe a cidade, e ele procura empresas pra ti. Barbearia, restaurante, academia, salão, pet shop, o que tu quiser vender. Ele já mostra quem tem telefone, quem tem Instagram e quem ainda não tem site. Repara: sem site e com telefone é a combinação perfeita, porque tu consegue chamar a empresa direto no WhatsApp. Nada de ficar horas pesquisando no mapa. A AURORA organiza a lista e tu só escolhe quem abordar primeiro. Quer ver na tua cidade? Comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "SCORE MOSTRA QUEM ABORDAR",
+  "step": "Passo 2 · escolher a melhor",
+  "img": "hunter",
+  "text": "Cada empresa ganha um score, uma pontuação de oportunidade. Quanto maior, melhor pra abordar. Empresa sem site, com telefone e com avaliação boa sobe no ranking. Aí tu não perde tempo chutando quem chamar. Tu salva o lead, copia o WhatsApp com um toque e já parte pra conversa. Olha o botão de copiar aqui na tela real. É isso que os alunos fazem todo dia: abrir o Hunter, pegar as melhores empresas e abordar. Simples, direto e sem enrolação. Se tu quer fazer igual, comenta EU QUERO ou vem no PV que eu te mostro o caminho."
+ },
+ {
+  "title": "ABORDAGEM NO WHATSAPP",
+  "step": "Passo 3 · chamar no WhatsApp",
+  "img": "lead",
+  "text": "Agora a parte que muita gente trava: o que falar no WhatsApp. A AURORA tem o Abordar com IA, que monta a mensagem pra ti. Curta, com curiosidade, sem textão e sem parecer robô. Olha esse exemplo de conversa na tela. A gente chama, a empresa responde perguntando o que seria, e aí tu mostra a prévia pronta. Repara que ninguém promete milagre. É só mostrar o trabalho pronto e deixar o cliente decidir. Quem responde, tu continua a conversa. Quem não responde, tu parte pra próxima empresa da lista. Comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "STUDIO CRIA A PRÉVIA",
+  "step": "Passo 4 · IA cria o site",
+  "img": "studio",
+  "text": "Isso aqui é o Studio, onde a inteligência artificial cria o site. Tu coloca o nome da empresa, o nicho, a cidade e o WhatsApp, e a AURORA monta a prévia. Olha a prévia ao vivo rolando na tela real. Tem capa, serviços, sobre, avaliações e botão de WhatsApp. Tu pode trocar foto, texto e cor antes de mandar. A ideia é simples: em vez de tentar convencer a empresa com conversa, tu mostra o site dela pronto. A pessoa vê, gosta e pergunta o preço. Quer criar uma prévia assim? Comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "CLIENTE VÊ E RESPONDE",
+  "step": "Passo 5 · fechar e registrar",
+  "img": "central",
+  "text": "Olha esse exemplo de fechamento, e presta atenção: é um exemplo, não é promessa de ganho. A empresa recebe a prévia, responde que ficou top e pergunta quanto fica. Tu passa o valor, combina a entrega e registra a venda na Central, só com cliente, valor e data. O resultado depende do teu trabalho, de quantas empresas tu aborda e de como tu conversa. A AURORA acelera a parte chata, que é achar a empresa e criar o site. O resto é contigo. Se tu quer começar do jeito certo, comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "CARDÁPIO DIGITAL TAMBÉM",
+  "step": "Extra · cardápio com QR Code",
+  "img": "studio",
+  "text": "E não é só site, não. A AURORA também faz cardápio digital pra restaurante, lanchonete, pizzaria, açaí e muito mais. O cliente abre pelo QR Code na mesa, vê os itens com foto e preço, monta o pedido e manda pro WhatsApp da empresa. Pra quem vende comida, isso vale muito, porque cardápio em papel ninguém atualiza. Mudou o preço, tu edita e o link continua o mesmo. É mais um serviço pra tu oferecer na mesma conversa. Empresa sem site tu oferece site. Restaurante tu oferece cardápio. Comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "LAB CRIA EBOOK PRA VENDER",
+  "step": "Extra · AURORA LAB",
+  "img": "lab",
+  "text": "Isso aqui é o AURORA LAB, a parte de infoproduto. Com ele tu cria ebook de verdade, em PDF bonito, com capa, capítulos e imagens, pronto pra subir e divulgar. Olha a tela real do LAB aqui. Tu escolhe o tema, o público e a promessa honesta, e a inteligência artificial monta a estrutura. Depois tu baixa o PDF, a capa e os textos de divulgação. É outro caminho pra vender sem aparecer. Um dia tu vende site pra empresa, no outro tu divulga teu ebook. Quer conhecer o LAB? Comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "TESTE GRÁTIS SEM CADASTRO",
+  "step": "Testa antes de decidir",
+  "img": "landing",
+  "text": "Se tu ainda tá só assistindo, faz o teste grátis. Olha a página real aqui na tela. Tu entra, coloca o nome de uma empresa, o nicho e a cidade, e vê uma prévia de site sendo criada, sem precisar se cadastrar e sem cartão. É pra tu sentir como funciona antes de qualquer decisão. Muita gente trava porque acha que precisa saber programar. Não precisa. A inteligência artificial monta e tu só ajusta. Testa aí e depois me conta no chat o que tu achou. Pra receber o link, comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "AFILIADO GANHA 30%",
+  "step": "Divulga e ganha comissão",
+  "img": "landing",
+  "text": "Agora presta atenção quem quer divulgar. A AURORA tem programa de afiliados com trinta por cento de comissão por venda feita pelo teu link. Tu entra por um link só, pega os teus links de afiliado lá dentro e divulga do teu jeito: vídeo curto, status, grupo, onde tu quiser. E quem entra ainda recebe o curso completo de bônus, com sete módulos e vinte aulas, ensinando a vender, fazer funil e postar no TikTok. Sem promessa de dinheiro fácil. Quem trabalha, divulga e ajuda gente de verdade, colhe resultado. Comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "ROTINA, MISSÕES E RANKING",
+  "step": "Todo dia sabendo o que fazer",
+  "img": "central",
+  "text": "A AURORA não é só ferramenta, ela te empurra pra trabalhar. Tem missões diárias pra tu prospectar, abordar empresas e postar divulgação. Tem ranking mostrando quem mais vendeu no mês. E tem a Central pra registrar cada venda e ver quanto tu faturou. Olha a tela real aqui. A ideia é tu abrir a plataforma todo dia sabendo exatamente o que fazer: achar empresa, mandar prévia, conversar e registrar. Sem ficar perdido, sem depender de motivação. Constância ganha de talento parado. Quer entrar nessa rotina? Comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "ÚLTIMA CHAMADA · EU QUERO",
+  "step": "Pra quem chegou agora",
+  "img": "landing",
+  "text": "Pra fechar esse ciclo da live, responde as dúvidas mais comuns. Precisa aparecer? Não. Precisa saber programar? Não. Precisa de computador forte? Não, funciona no celular. E se a empresa já tiver Instagram? Instagram não é site, e é exatamente aí que tu mostra a diferença com a prévia pronta. Eu vou repetir a demonstração do começo pra quem acabou de chegar. Enquanto isso, comenta EU QUERO aqui no chat ou vem no PV que eu te mando o teste grátis e o caminho pra começar hoje. Bora trabalhar, pessoal."
+ }
+];
+
+// Vinhetas faladas entre blocos (rodízio embaralhado, sem repetir seguida).
+const HOOKS = [
+  "Fica aí que a próxima parte é a que vende.",
+  "Quem chegou agora, presta atenção nisso aqui.",
+  "Isso aqui ninguém te mostra de graça, então aproveita.",
+  "Anota aí, porque essa parte faz diferença.",
+  "Bora pra próxima etapa, gente?",
+  "Se tu vende pra empresa local, olha isso.",
+  "Sem aparecer e sem programar, lembra disso.",
+  "Manda tua dúvida no chat que eu mostro na tela.",
+  "Essa é a parte que o pessoal mais pergunta.",
+  "Respira, que agora vem o passo prático.",
+  "Quem tá gostando manda EU QUERO no chat.",
+  "Olha a tela comigo, é rapidinho.",
+  "Isso funciona no celular, tá? Presta atenção.",
+  "Próxima cena, direto ao ponto.",
+];
+
+// CTAs em rodízio (um por cena, nunca o mesmo seguido).
+const CTAS = [
+  "Comenta EU QUERO ou vem no PV 🚀",
+  "Quer o teste grátis? Comenta EU QUERO ✨",
+  "Vem no PV que eu te mando o link 📩",
+  "Comenta EU QUERO pra ver na tua cidade 🔎",
+  "Teste grátis sem cadastro · comenta EU QUERO 🎁",
+  "Afiliado ganha 30% · vem no PV 💸",
+];
+
+// Letreiro inferior com frases variadas.
+const TICKER = [
+  "AURORA AI · Hunter acha a empresa",
+  "Studio cria a prévia do site com IA",
+  "Copiar WhatsApp com um toque",
+  "Cardápio digital com QR Code",
+  "AURORA LAB · ebook em PDF pra vender",
+  "Curso completo de bônus · 7 módulos, 20 aulas",
+  "Teste grátis sem cadastro e sem cartão",
+  "Afiliado ganha 30% por venda",
+  "Sem aparecer · sem saber programar",
+  "Missões diárias e ranking do mês",
 ];
 
 function norm(s: string) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+// Embaralha evitando repetir o item anterior e imagens iguais seguidas.
+function shuffledBag(n: number, avoidFirst: number, imgOf?: (i: number) => string): number[] {
+  const idx = Array.from({ length: n }, (_, i) => i);
+  for (let i = idx.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  if (idx[0] === avoidFirst && n > 1) [idx[0], idx[1]] = [idx[1], idx[0]];
+  if (imgOf) {
+    for (let i = 1; i < idx.length; i++) {
+      if (imgOf(idx[i]) === imgOf(idx[i - 1])) {
+        const k = idx.findIndex((v, p) => p > i && imgOf(v) !== imgOf(idx[i - 1]));
+        if (k > i) [idx[i], idx[k]] = [idx[k], idx[i]];
+      }
+    }
+  }
+  return idx;
 }
 
 type Answer = { text: string; scene: Scene };
@@ -29,6 +152,18 @@ function scene(img: string, title: string, step: string, text: string): Answer {
   return { text, scene: { img, title, step, text } };
 }
 let lastGreet = 0;
+let greetTurn = 0;
+let wantTurn = 0;
+const GREETS = [
+  "Fala aí! Fica na live que eu tô mostrando como achar empresa sem site e vender a prévia. Comenta EU QUERO ou manda tua dúvida que eu mostro na tela.",
+  "Opa, bem-vindo! Tô ensinando a AURORA na tela, passo a passo. Manda tua dúvida no chat que eu respondo mostrando.",
+  "Salve! Chegou na hora boa: aula ao vivo de como prospectar e vender site sem aparecer. Fica aí comigo.",
+];
+const WANTS = [
+  "Boa! Olha a tela: teste grátis liberado, sem cadastro pra ver a prévia. Vem no PV que eu te mando o link. Tu faz uma busca e cria uma prévia de site, sem cartão.",
+  "Fechado! Vem no PV que eu te passo o teste grátis. Sem cadastro pra prévia e sem cartão, tu vê funcionando antes de decidir.",
+  "Isso aí! No PV eu te mando o link do teste. Uma busca no Hunter e uma prévia de site pra tu sentir como é.",
+];
 function answerFor(raw: string): Answer | null {
   const t = norm(raw);
   if (/prospect|hunter|achar empresa|encontrar empresa|buscar empresa|leads|cliente.*achar|onde.*empresa/.test(t))
@@ -42,7 +177,7 @@ function answerFor(raw: string): Answer | null {
       "Olha o Studio. Tu coloca nome da empresa, nicho, cidade e WhatsApp, e aperta Gerar site com IA. Ela monta a prévia pronta. Aí tu manda o link pra empresa ver o site dela funcionando, em vez de só falar que faz site.");
   if (/vender|fechar|registrar|central|quanto cobrar|preco do site|cobrar/.test(t))
     return scene("central", "COMO FECHAR E REGISTRAR", "Dúvida · Central na tela",
-      "Olha a Central. A empresa viu a prévia, gostou, tu combina o valor e a entrega, recebe e registra a venda aqui: cliente, valor e data. Site básico o pessoal costuma cobrar de quarenta a cem reais, completo vale mais. Sem promessa, depende do teu trabalho.");
+      "Olha a Central. A empresa viu a prévia, gostou, tu combina o valor e a entrega, recebe e registra a venda aqui: cliente, valor e data. Site básico o pessoal costuma cobrar de cinquenta a cem reais, completo vale mais. Sem promessa, depende do teu trabalho.");
   if (/cardapio|restaurante|pizzaria|lanchonete|qr code/.test(t))
     return scene("studio", "CARDÁPIO DIGITAL", "Dúvida · cardápio na tela",
       "Pra restaurante é o cardápio digital: monta categorias, itens e preços, publica e gera o QR Code pra mesa. O pedido cai direto no WhatsApp da empresa. Mudou preço, edita e o link continua o mesmo.");
@@ -53,8 +188,7 @@ function answerFor(raw: string): Answer | null {
     return scene("landing", "AFILIADO GANHA 30%", "Dúvida · afiliado",
       "Afiliado ganha trinta por cento por venda pelo próprio link. Tu divulga com vídeo igual esse, a pessoa entra pelo teu link e a comissão é tua. Vem no PV que eu te passo o link pra entrar.");
   if (/eu quero|manda.*link|quero testar|teste gratis/.test(t))
-    return scene("landing", "TESTE GRÁTIS", "Dúvida · como testar",
-      "Boa! Olha a tela: teste grátis liberado, sem cadastro pra ver a prévia. Vem no PV que eu te mando o link. Tu faz uma busca e cria uma prévia de site, sem cartão.");
+    return scene("landing", "TESTE GRÁTIS", "Dúvida · como testar", WANTS[wantTurn++ % WANTS.length]);
   if (/quanto|preco|custa|valor|plano|assinatura/.test(t))
     return scene("landing", "PLANOS DA AURORA", "Dúvida · preço",
       "Mensal noventa e sete, trimestral cento e quarenta e sete, anual novecentos e noventa e sete e vitalício duzentos e noventa e sete. Mas testa grátis primeiro, vem no PV.");
@@ -76,52 +210,96 @@ function answerFor(raw: string): Answer | null {
   if (/^(oi|ola|boa noite|boa tarde|bom dia|eai|salve)\b/.test(t)) {
     if (Date.now() - lastGreet < 90000) return null;
     lastGreet = Date.now();
-    return scene("hunter", "BEM-VINDO À LIVE", "Aula ao vivo",
-      "Fala aí! Fica na live que eu tô mostrando como achar empresa sem site e vender a prévia. Comenta EU QUERO ou manda tua dúvida que eu mostro na tela.");
+    return scene("hunter", "BEM-VINDO À LIVE", "Aula ao vivo", GREETS[greetTurn++ % GREETS.length]);
   }
   return null;
 }
 
 const CSS = `
 *{box-sizing:border-box}
-.lj-root{position:fixed;inset:0;background:#02040a;color:#fff;font-family:system-ui,Segoe UI,Arial,sans-serif;overflow:hidden;z-index:1}
-.lj-stage{height:100dvh;transition:padding .4s;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% 0%,#123a6e 0%,#07142e 48%,#03081a 100%)}
-.lj-head{text-align:center;flex:none}
-.lj-live{display:inline-block;background:#e11d48;font-weight:800;font-size:13px;padding:4px 14px;border-radius:99px;letter-spacing:.06em;animation:lj-pulse 1.6s infinite}
-@keyframes lj-pulse{50%{opacity:.55}}
-.lj-title{font-size:clamp(21px,6vw,30px);font-weight:900;line-height:1.12;margin:8px 0 2px;text-shadow:0 2px 18px rgba(34,211,238,.5)}
-.lj-step{color:#7dd3fc;font-weight:700;font-size:15px;margin-bottom:8px}
-.lj-main{flex:1;min-height:0;display:flex;gap:8px;align-items:stretch}
-.lj-phone{flex:1;min-width:0;position:relative;border-radius:22px;overflow:hidden;border:3px solid #38bdf8;box-shadow:0 0 28px rgba(14,165,233,.45);background:#0b1530}
-.lj-screen{position:absolute;left:0;top:0;width:100%;will-change:transform;animation:lj-pan 26s ease-in-out infinite alternate}
-@keyframes lj-pan{from{transform:translateY(0) scale(1.04)}to{transform:translateY(-30%) scale(1.12)}}
-.lj-real{position:absolute;top:8px;left:8px;background:rgba(0,0,0,.7);color:#67e8f9;font-weight:800;font-size:11px;padding:4px 10px;border-radius:99px;z-index:3}
-.lj-cursor{position:absolute;width:32px;height:32px;border:3px solid #fff;border-radius:50%;background:rgba(34,211,238,.35);z-index:4;pointer-events:none;transition:left 1.1s ease,top 1.1s ease;box-shadow:0 0 16px #22d3ee}
+.lj-root{position:fixed;inset:0;background:#02040c;color:#fff;font-family:system-ui,Segoe UI,Arial,sans-serif;overflow:hidden;z-index:1}
+.lj-bg{position:absolute;inset:0;background:radial-gradient(130% 55% at 50% -5%,#17457f 0%,#0a1f45 42%,#03081c 78%)}
+.lj-ribbon{position:absolute;left:-30%;width:160%;height:34vh;border-radius:50%;filter:blur(46px);opacity:.55;pointer-events:none}
+.lj-r1{top:-8vh;background:linear-gradient(90deg,transparent,#06b6d4,#3b82f6,transparent);animation:lj-wave 11s ease-in-out infinite alternate}
+.lj-r2{top:6vh;background:linear-gradient(90deg,transparent,#7c3aed,#06b6d4,transparent);animation:lj-wave 14s ease-in-out infinite alternate-reverse}
+.lj-r3{bottom:-14vh;background:linear-gradient(90deg,transparent,#0ea5e9,#8b5cf6,transparent);animation:lj-wave 17s ease-in-out infinite alternate}
+@keyframes lj-wave{from{transform:translateX(-4%) rotate(-4deg)}to{transform:translateX(4%) rotate(3deg)}}
+.lj-stars{position:absolute;inset:0;background-image:radial-gradient(1.6px 1.6px at 12% 18%,#fff9,transparent),radial-gradient(1.2px 1.2px at 82% 12%,#fff8,transparent),radial-gradient(1.8px 1.8px at 64% 30%,#a5f3fc99,transparent),radial-gradient(1.2px 1.2px at 28% 42%,#fff7,transparent),radial-gradient(1.5px 1.5px at 92% 48%,#c4b5fd99,transparent),radial-gradient(1.2px 1.2px at 6% 62%,#fff6,transparent),radial-gradient(1.6px 1.6px at 74% 72%,#67e8f988,transparent),radial-gradient(1.2px 1.2px at 40% 84%,#fff6,transparent);animation:lj-twinkle 3.4s ease-in-out infinite alternate}
+@keyframes lj-twinkle{from{opacity:.45}to{opacity:1}}
+.lj-stage{position:relative;height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:12px 14px calc(10px + env(safe-area-inset-bottom))}
+.lj-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.lj-live{display:inline-flex;align-items:center;gap:7px;background:linear-gradient(90deg,#e11d48,#f43f5e);font-weight:900;font-size:13px;padding:6px 14px;border-radius:99px;letter-spacing:.07em;box-shadow:0 4px 18px rgba(225,29,72,.55)}
+.lj-live i{width:8px;height:8px;border-radius:50%;background:#fff;animation:lj-pulse 1.2s infinite}
+@keyframes lj-pulse{50%{opacity:.25}}
+.lj-brand{font-weight:900;letter-spacing:.14em;font-size:15px;background:linear-gradient(90deg,#67e8f9,#60a5fa,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lj-class{font-size:11px;font-weight:800;letter-spacing:.12em;color:#bae6fd;border:1px solid rgba(125,211,252,.45);padding:5px 10px;border-radius:99px;background:rgba(8,47,73,.5)}
+.lj-head{flex:none;text-align:center;margin-top:10px;animation:lj-in .55s ease both}
+@keyframes lj-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.lj-title{font-size:clamp(22px,6.2vw,32px);font-weight:900;line-height:1.1;letter-spacing:.01em;text-shadow:0 2px 22px rgba(34,211,238,.55)}
+.lj-step{display:inline-block;margin-top:6px;color:#a5f3fc;font-weight:800;font-size:13.5px;letter-spacing:.05em;background:rgba(8,145,178,.22);border:1px solid rgba(103,232,249,.4);padding:4px 14px;border-radius:99px}
+.lj-segs{flex:none;display:flex;gap:4px;margin:10px 2px 0}
+.lj-seg{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+.lj-seg.done{background:linear-gradient(90deg,#22d3ee,#818cf8)}
+.lj-seg.now{background:rgba(255,255,255,.22)}
+.lj-seg.now i{display:block;height:100%;width:0;background:linear-gradient(90deg,#facc15,#fb923c);border-radius:99px}
+.lj-main{flex:1;min-height:0;display:flex;gap:10px;align-items:stretch;margin-top:10px}
+.lj-phone{flex:1.55;min-width:0;position:relative;border-radius:30px;overflow:hidden;border:3px solid rgba(125,211,252,.85);box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 34px rgba(14,165,233,.4),inset 0 0 0 2px #020617;background:#0b1530;animation:lj-in .55s ease both}
+.lj-notch{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:34%;height:17px;background:#020617;border-radius:99px;z-index:5}
+.lj-screenbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(22px) brightness(.55);transform:scale(1.15)}
+.lj-screen{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;will-change:transform,object-position}
+.lj-pan0{animation:lj-pan0 24s ease-in-out infinite alternate}
+.lj-pan1{animation:lj-pan1 24s ease-in-out infinite alternate}
+.lj-pan2{animation:lj-pan2 24s ease-in-out infinite alternate}
+.lj-pan3{animation:lj-pan3 24s ease-in-out infinite alternate}
+@keyframes lj-pan0{from{object-position:50% 0%;transform:scale(1.03)}to{object-position:50% 88%;transform:scale(1.08)}}
+@keyframes lj-pan1{from{object-position:50% 85%;transform:scale(1.08)}to{object-position:50% 5%;transform:scale(1.03)}}
+@keyframes lj-pan2{from{object-position:42% 18%;transform:scale(1.1)}to{object-position:58% 62%;transform:scale(1.16)}}
+@keyframes lj-pan3{from{object-position:50% 42%;transform:scale(1.15)}to{object-position:50% 30%;transform:scale(1.04)}}
+.lj-real{position:absolute;top:30px;left:9px;background:rgba(2,6,23,.78);color:#67e8f9;font-weight:900;font-size:10.5px;letter-spacing:.08em;padding:5px 11px;border-radius:99px;z-index:4;border:1px solid rgba(103,232,249,.5)}
+.lj-cursor{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #fff;border-radius:50%;background:rgba(34,211,238,.35);z-index:6;pointer-events:none;transition:left 1.1s ease,top 1.1s ease;box-shadow:0 0 18px #22d3ee}
 .lj-cursor.tap{animation:lj-tap .55s ease}
 @keyframes lj-tap{40%{transform:scale(.55);background:#fff}}
-.lj-ripple{position:absolute;border:3px solid #67e8f9;border-radius:50%;z-index:4;pointer-events:none;animation:lj-rip .8s ease-out forwards}
-@keyframes lj-rip{from{width:10px;height:10px;opacity:1}to{width:100px;height:100px;opacity:0}}
-.lj-side{flex:none;width:31%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
-.lj-jubi{width:100%;filter:drop-shadow(0 10px 22px rgba(34,211,238,.4));animation:lj-idle 2.6s ease-in-out infinite}
-@keyframes lj-idle{50%{transform:translateY(-8px) rotate(-1.4deg)}}
-.lj-jubi.talking{animation:lj-talk .26s ease-in-out infinite alternate}
-@keyframes lj-talk{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-11px) rotate(2deg) scale(1.04)}}
-.lj-name{background:#0891b2;font-weight:900;padding:5px 16px;border-radius:99px;font-size:15px;box-shadow:0 0 18px #0891b2;white-space:nowrap}
-.lj-comment{flex:none;background:#fff;color:#0f172a;border-radius:14px;padding:9px 13px;font-size:16px;margin-top:8px;box-shadow:0 10px 26px rgba(0,0,0,.6)}
+.lj-ripple{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:3px solid #67e8f9;border-radius:50%;z-index:6;pointer-events:none;animation:lj-rip .8s ease-out forwards}
+@keyframes lj-rip{from{transform:scale(1);opacity:1}to{transform:scale(8);opacity:0}}
+.lj-side{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.lj-halo{position:absolute;bottom:16%;left:50%;transform:translateX(-50%);width:130%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(34,211,238,.4) 0%,rgba(124,58,237,.22) 45%,transparent 68%);filter:blur(6px);animation:lj-halo 3.2s ease-in-out infinite alternate}
+@keyframes lj-halo{from{opacity:.65;transform:translateX(-50%) scale(.94)}to{opacity:1;transform:translateX(-50%) scale(1.05)}}
+.lj-jubi{position:relative;width:112%;max-width:none;filter:drop-shadow(0 16px 26px rgba(34,211,238,.45));animation:lj-idle 2.8s ease-in-out infinite;transform-origin:50% 92%}
+@keyframes lj-idle{50%{transform:translateY(-9px) rotate(-1.6deg)}}
+.lj-jubi.talking{animation:lj-talk .24s ease-in-out infinite alternate}
+@keyframes lj-talk{from{transform:translateY(0) rotate(-2.4deg) scale(1)}to{transform:translateY(-12px) rotate(2.2deg) scale(1.045)}}
+.lj-pedestal{position:relative;width:88%;height:20px;margin-top:-8px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(103,232,249,.75),rgba(59,130,246,.25) 55%,transparent 72%);filter:blur(2px)}
+.lj-name{position:relative;margin-top:2px;background:linear-gradient(90deg,#0891b2,#2563eb,#7c3aed);font-weight:900;padding:6px 18px;border-radius:99px;font-size:16px;letter-spacing:.06em;box-shadow:0 6px 22px rgba(37,99,235,.6);white-space:nowrap}
+.lj-eq{position:relative;display:flex;gap:3.5px;align-items:flex-end;height:18px;margin-top:7px}
+.lj-eq i{width:4.5px;border-radius:99px;background:linear-gradient(180deg,#67e8f9,#818cf8);height:5px}
+.lj-eq.on i{animation:lj-eq .5s ease-in-out infinite alternate}
+.lj-eq i:nth-child(2){animation-delay:.09s}.lj-eq i:nth-child(3){animation-delay:.18s}.lj-eq i:nth-child(4){animation-delay:.05s}.lj-eq i:nth-child(5){animation-delay:.14s}.lj-eq i:nth-child(6){animation-delay:.22s}.lj-eq i:nth-child(7){animation-delay:.11s}
+@keyframes lj-eq{from{height:5px}to{height:18px}}
+.lj-comment{flex:none;background:#fff;color:#0f172a;border-radius:16px;padding:10px 14px;font-size:16px;margin-top:10px;box-shadow:0 12px 30px rgba(0,0,0,.6);animation:lj-in .4s ease both}
 .lj-comment b{color:#0891b2}
-.lj-cap{flex:none;text-align:center;font-size:clamp(16px,4.6vw,21px);font-weight:800;line-height:1.3;background:rgba(0,0,0,.72);border-radius:16px;padding:12px 14px;margin-top:8px;min-height:4.4em;display:flex;align-items:center;justify-content:center}
-.lj-cta{flex:none;text-align:center;font-weight:900;font-size:clamp(16px,4.8vw,22px);padding:12px 8px;margin-top:8px;border-radius:16px;background:linear-gradient(90deg,#0891b2,#7c3aed)}
-.lj-barwrap{flex:none;height:5px;background:rgba(255,255,255,.15);border-radius:99px;margin-top:8px;overflow:hidden}
-.lj-bar{height:100%;background:#facc15;width:0}
+.lj-cap{flex:none;position:relative;text-align:center;font-size:clamp(16.5px,4.7vw,21px);font-weight:800;line-height:1.32;background:rgba(2,6,23,.8);border:1px solid rgba(125,211,252,.35);border-radius:18px;padding:13px 15px;margin-top:10px;min-height:4.5em;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(0,0,0,.5)}
+.lj-cap:after{content:"";position:absolute;top:-9px;right:17%;border:10px solid transparent;border-top:0;border-bottom-color:rgba(2,6,23,.8)}
+.lj-cta{flex:none;text-align:center;font-weight:900;font-size:clamp(16px,4.9vw,22px);padding:13px 8px;margin-top:10px;border-radius:16px;background:linear-gradient(90deg,#0891b2,#2563eb,#7c3aed);box-shadow:0 10px 28px rgba(37,99,235,.5);animation:lj-cta 1.8s ease-in-out infinite}
+@keyframes lj-cta{50%{transform:scale(1.018);filter:brightness(1.14)}}
+.lj-ticker{flex:none;margin-top:9px;overflow:hidden;border-radius:99px;background:rgba(2,6,23,.65);border:1px solid rgba(255,255,255,.12);padding:6px 0}
+.lj-tick{display:flex;gap:34px;width:max-content;white-space:nowrap;font-size:13px;font-weight:800;letter-spacing:.04em;color:#bae6fd;animation:lj-tick 42s linear infinite}
+@keyframes lj-tick{to{transform:translateX(-50%)}}
+.lj-vinheta{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(90% 60% at 50% 42%,rgba(23,69,127,.94),rgba(3,8,28,.97));animation:lj-in .45s ease both}
+.lj-vinheta img{width:min(58vw,250px);filter:drop-shadow(0 18px 34px rgba(34,211,238,.55));animation:lj-talk .26s ease-in-out infinite alternate}
+.lj-vinheta h2{font-size:clamp(24px,7vw,36px);font-weight:900;line-height:1.15;margin:14px 0 0;text-shadow:0 2px 24px rgba(34,211,238,.6)}
+.lj-vinheta p{color:#a5f3fc;font-weight:800;letter-spacing:.14em;font-size:13px;margin-top:10px}
 `;
 
 export default function LiveJubileuPage() {
-  const [, setStatus] = useState("");
   const [sceneNow, setSceneNow] = useState<Scene>(LESSON[1]);
-  const [panKey, setPanKey] = useState(0);
+  const [sceneKey, setSceneKey] = useState(0);
+  const [pan, setPan] = useState(0);
   const [cap, setCap] = useState("Eu sou o JUBILEU 🎙️ Ensino a AURORA na tela e respondo os comentários sozinho.");
   const [comment, setComment] = useState<{ user: string; text: string } | null>(null);
   const [talking, setTalking] = useState(false);
+  const [cta, setCta] = useState(CTAS[0]);
+  const [pos, setPos] = useState(0);
+  const [vinheta, setVinheta] = useState<string | null>(null);
   const [cursorPos, setCursorPos] = useState<[number, number]>([55, 45]);
   const [tapKey, setTapKey] = useState(0);
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
@@ -130,7 +308,12 @@ export default function LiveJubileuPage() {
   const replyingRef = useRef(false);
   const queueRef = useRef<[string, string, Answer][]>([]);
   const seenRef = useRef<Set<string>>(new Set());
-  const idxRef = useRef(0);
+  const bagRef = useRef<number[]>([]);
+  const bagPosRef = useRef(0);
+  const currentRef = useRef(-1);
+  const hookBagRef = useRef<number[]>([]);
+  const hookPosRef = useRef(0);
+  const ctaRef = useRef(0);
   const capsRef = useRef<string[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
@@ -141,21 +324,87 @@ export default function LiveJubileuPage() {
   function chunks(t: string) {
     const w = t.split(" ");
     const out: string[] = [];
-    for (let i = 0; i < w.length; i += 7) out.push(w.slice(i, i + 7).join(" "));
+    for (let i = 0; i < w.length; i += 8) out.push(w.slice(i, i + 8).join(" "));
     return out;
   }
 
-  function showLesson() {
-    const s = LESSON[idxRef.current];
+  function speak(text: string, done: () => void) {
+    let finished = false;
+    const finish = () => { if (!finished) { finished = true; done(); } };
+    const words = text.split(" ").length;
+    const estMs = Math.max(3500, (words / 2.6) * 1000);
+    const started = Date.now();
+    const capTimer = setInterval(() => {
+      const p = Math.min(1, (Date.now() - started) / estMs);
+      const c = capsRef.current[Math.min(capsRef.current.length - 1, Math.floor(p * capsRef.current.length))];
+      if (c) setCap(c);
+      if (barRef.current) barRef.current.style.width = `${p * 100}%`;
+    }, 400);
+    const safety = setTimeout(() => { clearInterval(capTimer); finish(); }, estMs + 4000);
+    try {
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "pt-BR";
+      utter.rate = 1.03;
+      const voices = window.speechSynthesis.getVoices();
+      const v =
+        voices.find((x) => /pt[-_]BR/i.test(x.lang) && /male|mascul|antonio|daniel|ricardo/i.test(x.name)) ||
+        voices.find((x) => /pt[-_]BR/i.test(x.lang));
+      if (v) utter.voice = v;
+      utter.onend = utter.onerror = () => { clearTimeout(safety); clearInterval(capTimer); finish(); };
+      window.speechSynthesis.speak(utter);
+    } catch {
+      clearTimeout(safety); clearInterval(capTimer);
+      setTimeout(finish, Math.min(estMs, 6000));
+    }
+  }
+
+  function playScene(idx: number) {
+    currentRef.current = idx;
+    const s = LESSON[idx];
     setSceneNow(s);
-    setPanKey((k) => k + 1);
+    setSceneKey((k) => k + 1);
+    setPan((p) => (p + 1 + Math.floor(Math.random() * 3)) % 4);
+    ctaRef.current = (ctaRef.current + 1 + Math.floor(Math.random() * (CTAS.length - 1))) % CTAS.length;
+    setCta(CTAS[ctaRef.current]);
     capsRef.current = chunks(s.text);
     setCap(capsRef.current[0]);
+    if (barRef.current) barRef.current.style.width = "0%";
     const audio = audioRef.current;
     if (!audio) return;
-    audio.src = `/live-jubileu/audio/bloco${String(idxRef.current + 1).padStart(2, "0")}.mp3`;
+    audio.src = `/live-jubileu/audio/bloco${String(idx + 1).padStart(2, "0")}.mp3`;
     setTalking(true);
-    audio.play().catch(() => setStatus("Toca na tela e aperta INICIAR de novo pra liberar o som 🔊"));
+    audio.play().catch(() => {});
+  }
+
+  function nextInBag(): number {
+    if (bagPosRef.current >= bagRef.current.length) {
+      bagRef.current = shuffledBag(LESSON.length, currentRef.current, (i) => LESSON[i].img);
+      bagPosRef.current = 0;
+    }
+    const idx = bagRef.current[bagPosRef.current];
+    setPos(bagPosRef.current);
+    bagPosRef.current += 1;
+    return idx;
+  }
+
+  // Vinheta curta com frase nova entre blocos, depois a próxima cena.
+  function advance(withVinheta: boolean) {
+    if (!startedRef.current || replyingRef.current) return;
+    const idx = nextInBag();
+    if (!withVinheta) { playScene(idx); return; }
+    if (hookPosRef.current >= hookBagRef.current.length) {
+      hookBagRef.current = shuffledBag(HOOKS.length, hookBagRef.current[hookBagRef.current.length - 1] ?? -1);
+      hookPosRef.current = 0;
+    }
+    const hook = HOOKS[hookBagRef.current[hookPosRef.current++]];
+    setVinheta(hook);
+    setTalking(true);
+    capsRef.current = [hook];
+    setCap(hook);
+    speak(hook, () => {
+      setVinheta(null);
+      if (startedRef.current && !replyingRef.current) playScene(idx);
+    });
   }
 
   function nextReply() {
@@ -163,46 +412,22 @@ export default function LiveJubileuPage() {
     if (!item) {
       replyingRef.current = false;
       setComment(null);
-      if (startedRef.current) showLessonResume();
+      // Volta pra aula na PRÓXIMA cena do loop (não repete a que parou).
+      if (startedRef.current) advance(false);
       return;
     }
     replyingRef.current = true;
     audioRef.current?.pause();
+    setVinheta(null);
     const [u, text, ans] = item;
-    // Troca pra tela da dúvida e ensina mostrando.
     setSceneNow(ans.scene);
-    setPanKey((k) => k + 1);
+    setSceneKey((k) => k + 1);
+    setPan((p) => (p + 1) % 4);
     setComment({ user: u, text });
     capsRef.current = chunks(ans.text);
     setCap(capsRef.current[0]);
     setTalking(true);
-    const words = ans.text.split(" ").length;
-    const started = Date.now();
-    const estMs = Math.max(4000, (words / 2.6) * 1000);
-    const capTimer = setInterval(() => {
-      const p = Math.min(1, (Date.now() - started) / estMs);
-      const c = capsRef.current[Math.min(capsRef.current.length - 1, Math.floor(p * capsRef.current.length))];
-      if (c) setCap(c);
-      if (barRef.current) barRef.current.style.width = `${p * 100}%`;
-    }, 400);
-    const utter = new SpeechSynthesisUtterance(u.split(/[._]/)[0] + ", " + ans.text);
-    utter.lang = "pt-BR";
-    utter.rate = 1.03;
-    const voices = window.speechSynthesis.getVoices();
-    const v =
-      voices.find((x) => /pt[-_]BR/i.test(x.lang) && /male|mascul|antonio|daniel|ricardo/i.test(x.name)) ||
-      voices.find((x) => /pt[-_]BR/i.test(x.lang));
-    if (v) utter.voice = v;
-    utter.onend = utter.onerror = () => {
-      clearInterval(capTimer);
-      setTimeout(nextReply, 600);
-    };
-    window.speechSynthesis.speak(utter);
-  }
-
-  function showLessonResume() {
-    // Volta pra aula de onde parou (mesmo bloco, do começo dele).
-    showLesson();
+    speak(u.split(/[._]/)[0] + ", " + ans.text, () => setTimeout(nextReply, 600));
   }
 
   function onComment(u: string, text: string) {
@@ -229,41 +454,41 @@ export default function LiveJubileuPage() {
         if (data.room !== undefined) c.room = data.room || "";
         if (data.cursor !== undefined) c.cursor = data.cursor || "";
         if (data.ext !== undefined) c.ext = data.ext || "";
-        if (data.msg) setStatus(data.msg);
-        else if (data.error) { setStatus(data.error); delay = 8000; }
-        else if (data.live) setStatus(`Lendo comentários de @${c.user} 💬 toca na tela pra mostrar os botões`);
+        if (data.error) delay = 8000;
         for (const cm of data.comments ?? []) onComment(cm.user, cm.text);
       }
     } catch {
-      setStatus("Sem internet agora. A aula continua; tento de novo já já.");
       delay = 8000;
     }
     pollRef.current = setTimeout(poll, delay);
   }
 
   async function start(userOverride: string) {
-    const u = userOverride.trim();
-    connRef.current = { room: "", cursor: "", ext: "", user: u };
+    connRef.current = { room: "", cursor: "", ext: "", user: userOverride.trim() };
     seenRef.current.clear();
     startedRef.current = true;
-    idxRef.current = 0;
+    bagRef.current = shuffledBag(LESSON.length, -1, (i) => LESSON[i].img);
+    bagPosRef.current = 0;
+    hookBagRef.current = shuffledBag(HOOKS.length, -1);
+    hookPosRef.current = 0;
     try {
       const nav = navigator as Navigator & { wakeLock?: { request: (t: string) => Promise<{ release: () => Promise<void> }> } };
       wakeRef.current = (await nav.wakeLock?.request("screen")) ?? null;
     } catch {}
     window.speechSynthesis.getVoices();
-    showLesson();
-    setStatus(`Conectando nos comentários de ${u}`);
+    advance(true);
     if (pollRef.current) clearTimeout(pollRef.current);
     pollRef.current = setTimeout(poll, 600);
   }
 
   useEffect(() => {
-    const spots: [number, number][] = [[58, 38], [35, 55], [66, 66], [45, 78], [60, 30], [30, 42]];
+    const spots: [number, number][] = [[58, 38], [35, 55], [66, 66], [45, 78], [60, 30], [30, 42], [72, 48], [40, 64]];
+    let order = shuffledBag(spots.length, -1);
     let sp = 0;
     const timer = setInterval(() => {
       if (!startedRef.current) return;
-      const [x, y] = spots[sp++ % spots.length];
+      if (sp >= order.length) { order = shuffledBag(spots.length, order[order.length - 1]); sp = 0; }
+      const [x, y] = spots[order[sp++]];
       setCursorPos([x, y]);
       setTimeout(() => {
         setTapKey((k) => k + 1);
@@ -279,12 +504,12 @@ export default function LiveJubileuPage() {
   useEffect(() => {
     const t = setInterval(() => {
       const a = audioRef.current;
-      if (startedRef.current && !replyingRef.current && a && a.paused && a.src && !a.ended) {
+      if (startedRef.current && !replyingRef.current && !vinheta && a && a.paused && a.src && !a.ended) {
         a.play().catch(() => {});
       }
     }, 3000);
     return () => clearInterval(t);
-  }, []);
+  }, [vinheta]);
 
   // Palco limpo, sem controles: inicia sozinho pelo ?user=@dono
   // (padrão @dvmacedo3661) — fonte de link do TikTok LIVE Studio.
@@ -303,38 +528,65 @@ export default function LiveJubileuPage() {
     window.speechSynthesis?.cancel();
   }, []);
 
+  const tick = [...TICKER, ...TICKER];
   return (
     <div className="lj-root">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
+      <div className="lj-bg" />
+      <div className="lj-ribbon lj-r1" /><div className="lj-ribbon lj-r2" /><div className="lj-ribbon lj-r3" />
+      <div className="lj-stars" />
       <div className="lj-stage">
-        <div className="lj-head">
-          <span className="lj-live">● AO VIVO · AURORA AI</span>
+        <div className="lj-top">
+          <span className="lj-live"><i />AO VIVO</span>
+          <span className="lj-brand">AURORA AI</span>
+          <span className="lj-class">AULA AO VIVO</span>
+        </div>
+        <div className="lj-head" key={`h${sceneKey}`}>
           <div className="lj-title">{sceneNow.title}</div>
-          <div className="lj-step">{sceneNow.step}</div>
+          <span className="lj-step">{sceneNow.step}</span>
+        </div>
+        <div className="lj-segs">
+          {LESSON.map((_, i) => (
+            <div key={i} className={`lj-seg${i < pos ? " done" : i === pos ? " now" : ""}`}>
+              {i === pos && <i ref={barRef} />}
+            </div>
+          ))}
         </div>
         <div className="lj-main">
-          <div className="lj-phone">
+          <div className="lj-phone" key={`p${sceneKey}`}>
+            <div className="lj-notch" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img key={panKey} className="lj-screen" src={`/live-jubileu/assets/${sceneNow.img}.jpg`} alt="Tela real da AURORA" />
+            <img className="lj-screenbg" src={`/live-jubileu/assets/${sceneNow.img}.jpg`} alt="" aria-hidden />
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img className={`lj-screen lj-pan${pan}`} src={`/live-jubileu/assets/${sceneNow.img}.jpg`} alt="Tela real da AURORA" />
             <span className="lj-real">TELA REAL DA AURORA</span>
             <div key={tapKey} className="lj-cursor tap" style={{ left: `${cursorPos[0]}%`, top: `${cursorPos[1]}%` }} />
             {ripples.map((r) => (
-              <div key={r.id} className="lj-ripple" style={{ left: `calc(${r.x}% - 5px)`, top: `calc(${r.y}% - 5px)` }} />
+              <div key={r.id} className="lj-ripple" style={{ left: `${r.x}%`, top: `${r.y}%` }} />
             ))}
           </div>
           <div className="lj-side">
+            <div className="lj-halo" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={`lj-jubi${talking ? " talking" : ""}`} src="/live-jubileu/jubileu.png" alt="JUBILEU" />
+            <img className={`lj-jubi${talking ? " talking" : ""}`} src="/live-jubileu/jubileu.png" alt="JUBILEU, apresentador da live" />
+            <div className="lj-pedestal" />
             <div className="lj-name">JUBILEU 🎙️</div>
+            <div className={`lj-eq${talking ? " on" : ""}`}><i /><i /><i /><i /><i /><i /><i /></div>
           </div>
         </div>
         {comment && <div className="lj-comment">💬 <b>{comment.user}</b> {comment.text}</div>}
         <div className="lj-cap">{cap}</div>
-        <div className="lj-cta">Comenta EU QUERO ou vem no PV 🚀</div>
-        <div className="lj-barwrap"><div className="lj-bar" ref={barRef} /></div>
+        <div className="lj-cta">{cta}</div>
+        <div className="lj-ticker"><div className="lj-tick">{tick.map((t, i) => <span key={i}>✦ {t}</span>)}</div></div>
       </div>
-
-
+      {vinheta && (
+        <div className="lj-vinheta">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/live-jubileu/jubileu.png" alt="JUBILEU" />
+          <h2>{vinheta}</h2>
+          <p>JUBILEU · AURORA AI</p>
+        </div>
+      )}
       <audio
         ref={audioRef}
         preload="auto"
@@ -348,8 +600,7 @@ export default function LiveJubileuPage() {
         }}
         onEnded={() => {
           if (replyingRef.current || !startedRef.current) return;
-          idxRef.current = (idxRef.current + 1) % LESSON.length;
-          setTimeout(() => { if (startedRef.current && !replyingRef.current) showLesson(); }, 900);
+          setTimeout(() => advance(true), 700);
         }}
       />
     </div>
