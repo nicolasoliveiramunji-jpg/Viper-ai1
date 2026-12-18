@@ -5,7 +5,6 @@ import { authedFetch } from "../../lib/authed-fetch";
 import { copyText } from "../../lib/clipboard";
 import AuroraMark from "../../components/AuroraMark";
 import PageHeader from "../../components/ui/PageHeader";
-import StatCard from "../../components/ui/StatCard";
 import { useOwnProfile } from "../../lib/profile";
 import { buildProductPdf, buildZip, paginateEbook, productPageCount, promoTexts, salesPageHtml, uploadSteps } from "../../lib/ebook-pdf";
 
@@ -228,18 +227,21 @@ export default function AuroraLab() {
     const d: Product = x.data; const t = TOOLS.find(z => z.id === x.type);
     const prog = progressOf({ ...d, price: d.price });
     return (
-      <button key={i} onClick={() => openProject(x)} className="card card-premium hover-lift overflow-hidden text-left group min-w-0 max-w-full">
-        <div className={`lab-on-grad relative h-36 p-4 flex flex-col justify-between overflow-hidden bg-gradient-to-br ${GRAD[d.cover?.gradient] || t?.grad || GRAD["cyan-purple"]}`}>
+      <button key={i} onClick={() => openProject(x)} className="lab-prod hover-lift group min-w-0 max-w-full">
+        <div className={`lab-on-grad lab-book !rounded-none relative h-44 p-4 pl-6 flex flex-col justify-between overflow-hidden bg-gradient-to-br ${GRAD[d.cover?.gradient] || t?.grad || GRAD["cyan-purple"]}`}>
           <div className="absolute -top-10 -right-10 w-32 h-32 rounded-full bg-white/20 blur-2xl" aria-hidden="true" />
-          <div className="relative flex items-start justify-between"><span className="text-4xl">{d.cover?.emoji || t?.emoji || "📚"}</span>
-            <span className="text-[10px] font-black uppercase tracking-wider bg-black/30 rounded-full px-2 py-1">{t?.name.replace("Criar ", "") || "Produto"}</span></div>
-          <div className="relative font-display font-black leading-tight line-clamp-2">{d.title}</div>
+          <div className="relative z-[3] flex items-start justify-between"><span className="text-4xl drop-shadow">{d.cover?.emoji || t?.emoji || "📚"}</span>
+            <span className="text-[10px] font-black uppercase tracking-wider bg-black/35 rounded-full px-2 py-1">{t?.name.replace("Criar ", "") || "Produto"}</span></div>
+          <div className="relative z-[3]">
+            <div className="font-display font-black leading-tight line-clamp-2">{d.title}</div>
+            {!!d.subtitle && <div className="text-[11px] text-white/80 leading-snug line-clamp-2 mt-1">{d.subtitle}</div>}
+          </div>
         </div>
         <div className="p-4">
-          <div className="h-1.5 rounded-full bg-cyan-400/15 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-purple-500 transition-all" style={{ width: `${prog}%` }} /></div>
-          <div className="flex items-center justify-between mt-2.5 text-xs">
-            <span className="font-bold text-zinc-400">{prog}% pronto{d.price ? ` · R$ ${d.price}` : ""}</span>
-            <span className="font-black text-cyan-300 group-hover:translate-x-0.5 transition-transform">Abrir →</span>
+          <div className="h-1.5 rounded-full bg-cyan-400/15 overflow-hidden"><div className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-blue-500 to-purple-500 transition-all" style={{ width: `${prog}%` }} /></div>
+          <div className="flex items-center justify-between gap-2 mt-3 text-xs">
+            <span className="font-bold text-zinc-400">{prog}% pronto{d.price ? <span className="ml-1.5 badge badge-green">R$ {d.price}</span> : null}</span>
+            <span className="lab-arrow !w-8 !h-8" aria-hidden="true">→</span>
           </div>
         </div>
       </button>
@@ -247,7 +249,7 @@ export default function AuroraLab() {
   };
 
   const tabs = (
-    <div className="seg lab-seg flex w-full max-w-full overflow-x-auto" role="group" aria-label="Áreas do AURORA LAB">
+    <div className="seg lab-seg lab-tabs flex w-full max-w-full overflow-x-auto" role="group" aria-label="Áreas do AURORA LAB">
       {([["inicio", "🏠 Início"], ["criar", "✨ Criar com IA"], ["produtos", `📚 Meus produtos${shelf.length ? ` (${shelf.length})` : ""}`]] as [View, string][]).map(([v, l]) => (
         <button key={v} aria-pressed={view === v || (v === "produtos" && view === "editor")} onClick={() => setView(v)} className="flex-1 min-w-0 !px-2 !whitespace-normal !text-[13px] leading-tight">{l}</button>
       ))}
@@ -259,18 +261,24 @@ export default function AuroraLab() {
       {tabs}
 
       {view === "inicio" && <>
-        <section className="card card-premium hero-band glow p-5 sm:p-6 md:p-8 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-6 md:gap-10 items-center overflow-hidden fade-up" aria-label="Central de criação">
-          <div className="min-w-0">
+        <section className="lab-hero p-5 sm:p-6 md:p-9 grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto] gap-6 md:gap-10 items-center overflow-hidden fade-up" aria-label="Central de criação">
+          <div className="lab-ribbon lab-ribbon-a" aria-hidden="true" /><div className="lab-ribbon lab-ribbon-b" aria-hidden="true" />
+          <div className="relative min-w-0">
             <p className="eyebrow">AURORA LAB · Criação de infoprodutos</p>
             {profile && <p className="text-base font-bold mt-3">Olá, {profile.name ?? "criador"}</p>}
             <p className="text-sm text-zinc-400 capitalize mt-1">{today}</p>
-            <h1 className="mt-2"><span className="grad-text">Central de criação</span></h1>
-            <p className="text-zinc-300 mt-3 max-w-md leading-relaxed">A AURORA de criar ebook, curso e checklist com IA — PDF completo, capa e página de vendas prontos pra subir na Kiwify, Cakto ou Sunize e divulgar.</p>
-            <form className="mt-6 flex gap-2 max-w-xl" onSubmit={e => { e.preventDefault(); if (idea.trim()) generate(idea); }}>
-              <input value={idea} onChange={e => setIdea(e.target.value)} placeholder={tool.hint} aria-label="Tua ideia de infoproduto" className="flex-1 min-w-0 !mt-0 !py-3.5 !rounded-2xl" />
+            <h1 className="mt-2 !text-4xl sm:!text-5xl leading-[1.04]">Teu infoproduto<br /><span className="grad-text">nasce aqui.</span></h1>
+            <p className="text-zinc-300 mt-3 max-w-md leading-relaxed">A AURORA de criar ebook, curso e checklist com IA: PDF bonito com imagens, capa e página de vendas prontos pra subir na Kiwify, Cakto ou Sunize e divulgar.</p>
+            <form className="lab-idea mt-6 max-w-xl" onSubmit={e => { e.preventDefault(); if (idea.trim()) generate(idea); }}>
+              <input value={idea} onChange={e => setIdea(e.target.value)} placeholder={tool.hint} aria-label="Tua ideia de infoproduto" className="flex-1 min-w-0 !mt-0 !py-3 !px-3.5" />
               <button type="submit" disabled={busy} className="btn btn-shine anim-glow shrink-0 !px-5 disabled:opacity-60">{busy ? "Criando…" : "✨ Criar"}</button>
             </form>
-            <div className="flex flex-wrap gap-2 mt-3">
+            <div className="flex flex-wrap gap-2 mt-3.5" role="group" aria-label="Tipo de produto">
+              {TOOLS.slice(0, 4).map(t => (
+                <button key={t.id} aria-pressed={tool.id === t.id} onClick={() => setTool(t)} className={`chip !min-h-[42px] font-black ${tool.id === t.id ? "!bg-gradient-to-r !from-cyan-400 !to-purple-500 !text-white border-transparent" : ""}`}>{t.emoji} {t.name.replace("Criar ", "")}</button>
+              ))}
+            </div>
+            <div className="flex flex-wrap gap-2 mt-2.5">
               {["ebook de marmita fitness", "curso de violão iniciante", "planner de estudos"].map(s => (
                 <button key={s} onClick={() => setIdea(s)} className="chip !min-h-[40px] font-bold">{s}</button>
               ))}
@@ -284,14 +292,15 @@ export default function AuroraLab() {
             </div>
             {msg && <p className="mt-3 text-sm text-amber-300" role="status">{msg}</p>}
           </div>
-          <div className="mx-auto w-full max-w-[240px] md:max-w-[260px] grid place-items-center float-slow" aria-hidden="true">
-            <div className="relative w-[190px] h-[292px]">
+          <div className="relative mx-auto w-full max-w-[270px] md:max-w-[300px] grid place-items-center" aria-hidden="true">
+            <span className="lab-float-badge -left-1 top-8 float-slow">📕 PDF completo</span><span className="lab-float-badge -right-1 top-24">📦 Pack Kiwify</span><span className="lab-float-badge left-0 bottom-14">📣 Divulgação pronta</span>
+            <div className="relative w-[188px] h-[290px] float-slow">
               <div className="absolute inset-0 rounded-r-2xl rounded-l-md bg-gradient-to-br from-pink-400 via-fuchsia-500 to-purple-600 rotate-[7deg] translate-x-7 translate-y-2 opacity-70 shadow-2xl" />
               <div className="absolute inset-0 rounded-r-2xl rounded-l-md bg-gradient-to-br from-amber-300 via-orange-500 to-rose-600 -rotate-[6deg] -translate-x-7 translate-y-2 opacity-70 shadow-2xl" />
-              <div className="absolute inset-0 rounded-r-2xl rounded-l-md lab-on-grad overflow-hidden bg-gradient-to-br from-cyan-400 via-blue-600 to-purple-600 shadow-[0_34px_64px_-24px_rgba(124,58,237,.8)]">
-                <div className="absolute left-0 inset-y-0 w-2.5 bg-black/30" />
+              <div className="lab-book lab-book-tilt absolute inset-0 lab-on-grad bg-gradient-to-br from-cyan-400 via-blue-600 to-purple-600">
+                <div className="lab-pages" />
                 <div className="absolute -top-12 -right-10 w-40 h-40 rounded-full bg-white/20 blur-2xl" />
-                <div className="relative p-5 pl-7 flex flex-col h-full">
+                <div className="relative z-[3] p-5 pl-7 flex flex-col h-full">
                   <span className="text-[10px] font-black uppercase tracking-wider bg-black/30 self-start rounded-full px-2 py-1">Ebook · PDF</span>
                   <span className="text-5xl mt-4">📖</span>
                   <span className="font-display font-black text-2xl leading-tight mt-3">Teu ebook aqui</span>
@@ -300,15 +309,19 @@ export default function AuroraLab() {
                 </div>
               </div>
             </div>
-            <p className="hint mt-4 text-center">Ebook, curso, checklist e mais — com imagens</p>
+            <div className="lab-floor w-[220px] -mt-1" /><p className="hint mt-2 text-center">Ebook, curso, checklist e mais — com imagens</p>
           </div>
         </section>
 
         <section className="grid grid-cols-2 items-stretch lg:grid-cols-4 gap-3 stagger" aria-label="Resumo do LAB">
-          <div className="[&>div]:h-full"><StatCard label="Meus produtos" value={shelf.length} detail="Na tua prateleira do LAB" icon={<span aria-hidden="true">📚</span>} /></div>
-          <div className="[&>div]:h-full"><StatCard label="Prontos pra vender" value={ready} detail="100% completos" icon={<span aria-hidden="true">🚀</span>} /></div>
-          <div className="[&>div]:h-full"><StatCard label="Ebooks criados" value={ebooks} detail="PDF pronto pra subir" icon={<span aria-hidden="true">📖</span>} /></div>
-          <div className="[&>div]:h-full"><StatCard label="Ferramentas de IA" value={TOOLS.length} detail="Pra criar e divulgar" icon={<span aria-hidden="true">🧪</span>} accent /></div>
+          {([["📚", shelf.length, "Meus produtos", "Na tua prateleira"], ["🚀", ready, "Prontos pra vender", "100% completos"], ["📖", ebooks, "Ebooks criados", "PDF pronto pra subir"], ["🧪", TOOLS.length, "Ferramentas de IA", "Pra criar e divulgar"]] as [string, number, string, string][]).map(([ic, v, l, d]) => (
+            <div key={l} className="lab-stat">
+              <span className="relative z-[1] grid place-items-center w-11 h-11 rounded-2xl text-[22px] bg-gradient-to-br from-cyan-400/25 to-purple-500/25 border border-cyan-400/30" aria-hidden="true">{ic}</span>
+              <div className="relative z-[1] font-display text-3xl font-black mt-3">{v}</div>
+              <div className="relative z-[1] text-sm font-black mt-0.5">{l}</div>
+              <div className="relative z-[1] text-xs text-zinc-400 mt-0.5">{d}</div>
+            </div>
+          ))}
         </section>
 
         <section className="fade-up-1">
@@ -316,17 +329,18 @@ export default function AuroraLab() {
             <div><h2 className="section-title !text-xl">Módulos do LAB</h2><p className="hint mt-0.5">Escolhe o que tu quer criar — a IA monta, tu edita e baixa.</p></div>
           </div>
           <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3 stagger">
-            {TOOLS.map(t => (
-              <button key={t.id} onClick={() => openTool(t)} className="card card-premium hover-lift p-4 sm:p-5 text-left group min-w-0 max-w-full">
+            {TOOLS.map((t, ti) => (
+              <button key={t.id} onClick={() => openTool(t)} className={`lab-tool hover-lift p-4 sm:p-5 group min-w-0 max-w-full ${ti === 0 ? "col-span-2" : ""}`}>
+                <span className={`lab-tool-glow bg-gradient-to-br ${t.grad}`} aria-hidden="true" />
                 <span className={`relative grid place-items-center w-12 h-12 rounded-2xl text-2xl overflow-hidden bg-gradient-to-br ${t.grad} shadow-[0_14px_28px_-12px_rgba(34,211,238,.7)]`}>
                   <span className="absolute -top-4 -right-4 w-10 h-10 rounded-full bg-white/25 blur-md" aria-hidden="true" />
                   <span className="relative">{t.emoji}</span>
                 </span>
-                <span className="block font-display font-black leading-tight mt-4 break-words">{t.name}</span>
-                <span className="block text-[13px] text-zinc-400 leading-snug mt-1.5 min-h-[36px] break-words">{t.desc}</span>
-                <span className="flex items-center justify-between mt-3">
+                <span className="relative block font-display font-black leading-tight mt-4 break-words">{t.name}</span>
+                <span className="relative block text-[13px] text-zinc-400 leading-snug mt-1.5 min-h-[36px] break-words">{t.desc}</span>
+                <span className="relative flex items-center justify-between mt-3">
                   <span className="badge badge-green">{t.badge}</span>
-                  <span className="font-black text-cyan-300 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
+                  <span className="lab-arrow" aria-hidden="true">→</span>
                 </span>
               </button>
             ))}
@@ -371,6 +385,11 @@ export default function AuroraLab() {
         </div>
         <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-5 items-start">
           <div className="card card-premium p-5 md:p-7 min-w-0 max-w-full">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-2.5 mb-6">
+              {[["1", "Conta a ideia"], ["2", "IA cria tudo"], ["3", "Baixa e vende"]].map(([n, l]) => (
+                <span key={n} className="flex items-center gap-2 text-sm font-black"><span className="lab-step">{n}</span>{l}</span>
+              ))}
+            </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <label className="text-sm font-bold">Nicho / tema<input value={niche} onChange={e => setNiche(e.target.value)} placeholder={tool.hint} className="w-full max-w-full" /></label>
               <label className="text-sm font-bold">Pra quem é<input value={audience} onChange={e => setAudience(e.target.value)} placeholder="Ex.: quem trabalha fora e quer comer bem" className="w-full max-w-full" /></label>
@@ -382,12 +401,23 @@ export default function AuroraLab() {
             {msg && <p className="mt-3 text-sm text-amber-300" role="status">{msg}</p>}
             <p className="mt-4 text-xs text-zinc-500">⚠️ Pra vender na Kiwify/Cakto/Sunize precisa conta de produtor de adulto responsável (18+, documento e banco no mesmo CPF/CNPJ). Revisa o conteúdo com a tua experiência antes de vender — nada de promessa milagrosa.</p>
           </div>
-          <aside className="card card-premium hero-band p-6 overflow-hidden min-w-0 max-w-full">
-            <span className={`relative grid place-items-center w-14 h-14 rounded-2xl text-3xl overflow-hidden bg-gradient-to-br ${tool.grad} shadow-[0_14px_28px_-12px_rgba(34,211,238,.7)]`} aria-hidden="true">{tool.emoji}</span>
-            <div className="font-display font-black text-lg mt-4">{tool.name}</div>
-            <p className="text-sm text-zinc-400 leading-relaxed mt-1.5">{tool.desc}.</p>
+          <aside className="lab-glass p-5 overflow-hidden min-w-0 max-w-full lg:sticky lg:top-6">
+            <p className="eyebrow">Prévia ao vivo</p>
+            <div className={`lab-book lab-on-grad relative mt-4 min-h-[300px] p-5 pl-7 flex flex-col bg-gradient-to-br ${tool.grad}`}>
+              <div className="lab-pages" aria-hidden="true" />
+              <div className="relative z-[3] flex items-start justify-between">
+                <span className="text-[10px] font-black uppercase tracking-wider bg-black/35 rounded-full px-2 py-1">{tool.name.replace("Criar ", "")}</span>
+                <span className="text-4xl drop-shadow" aria-hidden="true">{tool.emoji}</span>
+              </div>
+              <div className="relative z-[3] mt-auto">
+                <div className="font-display font-black text-[26px] leading-tight break-words line-clamp-3">{niche.trim() || "Teu produto aqui"}</div>
+                <p className="text-sm text-white/85 leading-snug mt-2 break-words line-clamp-3">{promise.trim() || tool.desc}</p>
+                {!!price && <div className="font-display text-2xl font-black mt-3">R$ {price}</div>}
+                <div className="flex items-center gap-2 text-[11px] font-black mt-4"><AuroraMark size={15} glow /> AURORA LAB</div>
+              </div>
+            </div>
             <span className="badge badge-green mt-4">{tool.badge}</span>
-            <ul className="text-sm text-zinc-300 space-y-2 mt-5">
+            <ul className="text-sm text-zinc-300 space-y-2 mt-4">
               <li>✓ Estrutura e conteúdo com IA</li>
               <li>✓ Capa com arte e cores</li>
               <li>✓ PDF + pack pra plataforma</li>
@@ -401,13 +431,13 @@ export default function AuroraLab() {
           <PageHeader eyebrow="AURORA LAB · Editor do produto" title={p.title} description="Edita, baixa o PDF/pack e sobe na plataforma pra divulgar." actions={<button onClick={() => setView("produtos")} className="btn-ghost !py-2.5 !px-4 text-sm font-bold">← Meus produtos</button>} />
           <div className="grid grid-cols-1 lg:grid-cols-[320px_minmax(0,1fr)] gap-5 items-start">
             <div className="space-y-4 lg:sticky lg:top-6 min-w-0 max-w-full">
-              <div className={`lab-on-grad relative overflow-hidden rounded-[28px] p-7 min-h-[430px] flex flex-col justify-between bg-gradient-to-br ${GRAD[p.cover?.gradient] || GRAD["cyan-purple"]} shadow-[0_34px_64px_-26px_rgba(124,58,237,.75)]`}>
-                <div className="absolute -top-14 -right-10 w-48 h-48 rounded-full bg-white/20 blur-3xl" />
-                <div className="relative flex items-start justify-between">
-                  <span className="text-6xl">{p.cover?.emoji || "📚"}</span>
+              <div className={`lab-on-grad lab-book relative p-7 pl-9 min-h-[430px] flex flex-col justify-between bg-gradient-to-br ${GRAD[p.cover?.gradient] || GRAD["cyan-purple"]}`}>
+                <div className="absolute -top-14 -right-10 w-48 h-48 rounded-full bg-white/20 blur-3xl" aria-hidden="true" /><div className="lab-pages" aria-hidden="true" />
+                <div className="relative z-[3] flex items-start justify-between">
+                  <span className="text-6xl drop-shadow">{p.cover?.emoji || "📚"}</span>
                   <span className="text-[10px] font-black uppercase tracking-wider bg-black/30 rounded-full px-2.5 py-1.5">{tool.name.replace("Criar ", "")}</span>
                 </div>
-                <div className="relative">
+                <div className="relative z-[3]">
                   <div className="font-display text-3xl font-black leading-tight break-words">{p.title}</div>
                   <p className="mt-2 text-white/85 break-words">{p.subtitle}</p>
                   {price && <div className="mt-4 text-3xl font-black">R$ {price}</div>}
@@ -415,7 +445,11 @@ export default function AuroraLab() {
                   <div className="text-xs font-bold mt-1.5">{progressOf({ ...p, price })}% pronto pra vender</div>
                 </div>
               </div>
-              <div className="card p-4 space-y-2 text-sm">
+              <div className="lab-glass p-4 space-y-2.5 text-sm">
+                <div className="flex items-center gap-3.5 pb-1">
+                  <div className="lab-ring" style={{ "--p": progressOf({ ...p, price }) } as React.CSSProperties} aria-hidden="true"><span>{progressOf({ ...p, price })}%</span></div>
+                  <div><div className="font-display font-black">Pronto pra vender</div><p className="text-xs text-zinc-400 leading-snug mt-0.5">Completa os itens abaixo, baixa o pack e sobe na {platform}.</p></div>
+                </div>
                 {[["Título e promessa", !!p.title], ["Conteúdo criado", p.chapters.some(c => c.content?.length > 40)], ["Capa", !!p.cover?.emoji], ["Página de vendas", p.salesCopy?.length > 80], ["Preço definido", !!price]].map(([l, ok]: any) => (
                   <div key={l} className="flex items-center gap-2.5"><span className={`w-6 h-6 grid place-items-center rounded-full text-xs font-black ${ok ? "bg-emerald-400/20 text-emerald-300" : "bg-white/5 text-zinc-500"}`}>{ok ? "✓" : "·"}</span><span className={ok ? "font-semibold" : "text-zinc-500"}>{l}</span></div>
                 ))}
@@ -428,10 +462,10 @@ export default function AuroraLab() {
                 {p.priceSuggestion ? <span className="badge badge-gray">Sugestão da IA: R$ {p.priceSuggestion} — preço final é teu</span> : null}
               </div>
 
-              {<div className="rounded-3xl border border-cyan-400/30 bg-gradient-to-br from-cyan-400/[.08] to-purple-500/[.08] p-4 sm:p-5 min-w-0 max-w-full">
+              {<div className="lab-panel p-4 sm:p-5 min-w-0 max-w-full">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <div className="font-display text-xl font-black">📕 Teu {tool.name.replace("Criar ", "").toLowerCase()} em PDF</div>
+                    <div className="flex items-center gap-3"><span className="lab-head-ic" aria-hidden="true">📕</span><div className="font-display text-xl font-black">Teu {tool.name.replace("Criar ", "").toLowerCase()} em PDF</div></div>
                     <p className="text-sm text-zinc-300 mt-1 break-words">{pdfPages} páginas · capa com arte, sumário e {p.chapters.length} partes completas. É esse PDF que tu sobe na {platform} e o comprador recebe.</p>
                   </div>
                 </div>
@@ -488,9 +522,9 @@ export default function AuroraLab() {
                 <label className="text-sm font-bold flex items-center gap-2">R$<input value={price} onChange={e => setPrice(e.target.value.replace(/[\u0300-\u036f]/g, ""))} inputMode="decimal" className="!w-24 !py-2.5" aria-label="Preço" /></label>
               </div>
               {p.chapters.map((c, i) => (
-                <div key={i} className="rounded-3xl border border-cyan-400/15 bg-cyan-400/[.03] p-4 md:p-5 space-y-2.5 min-w-0 max-w-full">
+                <div key={i} className="lab-panel !rounded-3xl p-4 md:p-5 space-y-2.5 min-w-0 max-w-full">
                   <div className="flex items-center gap-3">
-                    <span className="w-8 h-8 shrink-0 grid place-items-center rounded-full bg-gradient-to-br from-cyan-400 to-purple-500 font-black text-sm">{i + 1}</span>
+                    <span className="lab-step !w-9 !h-9">{i + 1}</span>
                     <input value={c.title} aria-label={`Parte ${i + 1}`} onChange={e => { const ch = [...p.chapters]; ch[i] = { ...c, title: e.target.value }; setP({ ...p, chapters: ch }); }} className="w-full min-w-0 font-bold" />
                   </div>
                   {!!c.lessons?.length && <div className="flex flex-wrap gap-1.5 pl-11">{c.lessons.map((l, j) => <span key={j} className="text-xs font-semibold bg-cyan-400/[.07] border border-cyan-400/15 rounded-full px-2.5 py-1">{l}</span>)}</div>}
@@ -499,8 +533,8 @@ export default function AuroraLab() {
               ))}
               <label className="block text-sm font-bold">Página de vendas (copy)<textarea value={p.salesCopy} rows={8} onChange={e => setP({ ...p, salesCopy: e.target.value })} className="w-full max-w-full mt-1.5" /></label>
 
-              <div className="rounded-3xl border border-cyan-400/20 bg-cyan-400/[.04] p-4 sm:p-5 min-w-0 max-w-full">
-                <div className="font-black">🚀 Publicar pra vender</div>
+              <div className="lab-panel p-4 sm:p-5 min-w-0 max-w-full">
+                <div className="flex items-center gap-3"><span className="lab-head-ic" aria-hidden="true">🚀</span><div className="font-display text-lg font-black">Publicar pra vender</div></div>
                 <div className="flex flex-wrap gap-2 mt-3">{["Kiwify", "Cakto", "Sunize"].map(x => (
                   <button key={x} aria-pressed={platform === x} onClick={() => setPlatform(x)} className={`chip !min-h-[44px] !px-5 font-black ${platform === x ? "!bg-gradient-to-r !from-cyan-400 !to-purple-500 !text-white border-transparent" : ""}`}>{x}</button>
                 ))}</div>
@@ -513,8 +547,8 @@ export default function AuroraLab() {
               </div>
 
 
-              {promo && <div className="rounded-3xl border border-purple-400/25 bg-purple-500/[.05] p-4 sm:p-5 min-w-0 max-w-full">
-                <div className="font-black">📣 Divulgação pronta</div>
+              {promo && <div className="lab-panel lab-panel-pink p-4 sm:p-5 min-w-0 max-w-full">
+                <div className="flex items-center gap-3"><span className="lab-head-ic" aria-hidden="true">📣</span><div className="font-display text-lg font-black">Divulgação pronta</div></div>
                 <p className="text-sm text-zinc-400 mt-1 break-words">Copia, posta e vende. Tudo isso também vai dentro do pack.</p>
                 <div className="grid sm:grid-cols-2 gap-2 mt-4">
                   {([["🎬 Roteiro TikTok", promo.tiktokRoteiro], ["📝 Legenda TikTok", promo.tiktokLegenda], ["💬 WhatsApp", promo.whatsapp], ["🟢 Status", promo.status]] as [string, string][]).map(([label, text]) => (
