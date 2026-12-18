@@ -142,7 +142,8 @@ async function fetchComments(
 /* ---------- rota ---------- */
 
 const DEMO: LiveComment[] = [
-  { user: "ana.souza", text: "eu quero" },
+  { user: "ana.souza", text: "me ensina como prospecta" },
+  { user: "rafael.m", text: "eu quero" },
   { user: "pedro.h", text: "quanto custa?" },
   { user: "maria.clara", text: "funciona no celular?" },
   { user: "joao.vitor", text: "como funciona isso?" },
