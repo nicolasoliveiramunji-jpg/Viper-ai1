@@ -7,7 +7,6 @@ import { useOwnProfile } from "../lib/profile";
 import { getSupabase, hardSignOut} from "../lib/supabase";
 import AuroraMark from "./AuroraMark";
 import Avatar from "./Avatar";
-import ModeSwitch from "./ModeSwitch";
 
 export const MENU_OPEN_EVENT = "viper-open-menu";
 export function openMobileMenu() {
@@ -194,7 +193,6 @@ export function MobileDrawer() {
           </div>
         </div>
 
-        <div className="px-4 pt-4"><ModeSwitch /></div>
         <nav className="flex-1 px-3 py-4 space-y-5 stagger">
           {menuGroups.map(g => (
             <div key={g.title}>
@@ -220,7 +218,6 @@ export default function Nav() {
     <>
       <aside className="aurora-sidebar aurora-solid stagger w-64 shrink-0 hidden md:flex flex-col gap-5 p-5 border-r border-cyan-400/10 min-h-screen sticky top-0 self-start h-screen overflow-y-auto">
         <Link href="/" className="px-1"><Logo /></Link>
-        <ModeSwitch />
         {menuGroups.map(g => (
           <div key={g.title}>
             <div className="text-[11px] font-black uppercase tracking-[.14em] text-zinc-500 mb-1.5 px-3">{g.title}</div>

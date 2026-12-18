@@ -9,7 +9,6 @@ import MusicToggle from "./MusicToggle";
 import ThemeToggle from "./ThemeToggle";
 import AccountMenu from "./AccountMenu";
 import { openMobileMenu, useIsOwner } from "./Nav";
-import ModeSwitch from "./ModeSwitch";
 
 const MODULES: { label: string; hint: string; href: string; keys: string }[] = [
   { label: "Central de comando", hint: "Início · resumo e faturamento", href: "/", keys: "inicio home dashboard resumo comando" },
@@ -24,7 +23,7 @@ const MODULES: { label: string; hint: string; href: string; keys: string }[] = [
   { label: "AURORA Members", hint: "Quem está na plataforma", href: "/members", keys: "members membros comunidade pessoas quem" },
   { label: "AURORA Shop", hint: "Vídeo de divulgação TikTok Shop", href: "/shop", keys: "shop tiktok video afiliado produto" },
   { label: "AURORA Digital", hint: "Cardápio digital com QR Code", href: "/digital", keys: "digital cardapio qr code restaurante menu" },
-  { label: "AURORA Infoproduto", hint: "Criar ebook, curso e checklist com IA", href: "/infoproduto", keys: "infoproduto ebook curso checklist planner kiwify cakto vender digital" },
+  { label: "AURORA LAB", hint: "Criar ebook, curso e checklist com IA", href: "/infoproduto", keys: "infoproduto ebook curso checklist planner kiwify cakto vender digital" },
   { label: "ORION AI", hint: "Chat de IA — pergunte qualquer coisa", href: "/orion", keys: "orion ia chat pergunta ajuda assistente" },
   { label: "Grupos", hint: "Grupos para divulgar", href: "/grupos", keys: "grupos whatsapp telegram divulgar" },
   { label: "AURORA Ranking", hint: "Quem fez mais vendas no mês", href: "/ranking", keys: "ranking vendas mes mês podio pódio lider líder" },
@@ -123,7 +122,6 @@ export default function TopBar() {
           <div className="search-drop p-4 text-sm text-zinc-400">Nenhum módulo encontrado para “{q.trim()}”.</div>
         )}
       </div>
-      <div className="hidden lg:block shrink-0"><ModeSwitch compact /></div>
       <div className="ml-auto flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
         <InstallApp />
         <ThemeToggle />
@@ -139,7 +137,6 @@ export default function TopBar() {
           <Link href="/login" className="btn-ghost !py-2 text-sm shrink-0 hidden md:inline-flex">Entrar</Link>
         )}
       </div>
-      <div className="w-full lg:hidden order-last"><ModeSwitch compact /></div>
     </header>
   );
 }

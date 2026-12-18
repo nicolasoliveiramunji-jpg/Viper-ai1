@@ -80,6 +80,14 @@ export default function AccountMenu() {
             </div>
           </div>
           <div className="divider my-1.5" aria-hidden="true" />
+          <Link
+            href="/infoproduto"
+            role="menuitem"
+            onClick={() => setOpen(false)}
+            className="list-row min-h-[44px] px-3 text-sm font-black text-white bg-gradient-to-r from-cyan-400/20 to-purple-500/20 border border-cyan-300/25 transition hover:from-cyan-400/30 hover:to-purple-500/30"
+          >
+            🧪 AURORA LAB
+          </Link>
           {[
             ["Meu perfil", "/config?aba=perfil"],
             ["Assinatura e Planos", "/config?aba=assinatura"],
