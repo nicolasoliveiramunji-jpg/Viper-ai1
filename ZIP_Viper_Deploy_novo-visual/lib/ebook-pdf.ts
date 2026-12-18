@@ -222,6 +222,9 @@ function illustration(pg: Page, scene: number, x: number, y: number, w: number, 
     pg.poly([[x, y + h], [x + w * 0.34, y + h * 0.42], [x + w * 0.62, y + h]], mix(ink, bg, 0.45));
     pg.poly([[x + w * 0.38, y + h], [x + w * 0.72, y + h * 0.52], [x + w, y + h]], ink);
     pg.poly([[x + w * 0.285, y + h * 0.525], [x + w * 0.34, y + h * 0.42], [x + w * 0.395, y + h * 0.525], [x + w * 0.36, y + h * 0.565], [x + w * 0.32, y + h * 0.565]], PAPER);
+    pg.ring(cx + w * 0.24, y + h * 0.3, h * 0.21, mix(acc, bg, 0.45), 1.4);
+    pg.line(x + w * 0.14, y + h * 0.44, x + w * 0.2, y + h * 0.38, mix(ink, bg, 0.3), 1.8);
+    pg.line(x + w * 0.2, y + h * 0.38, x + w * 0.26, y + h * 0.44, mix(ink, bg, 0.3), 1.8);
     pg.line(x + w * 0.08, y + h * 0.24, x + w * 0.3, y + h * 0.24, mix(ink, bg, 0.4), 2);
     pg.line(x + w * 0.12, y + h * 0.34, x + w * 0.26, y + h * 0.34, mix(ink, bg, 0.55), 2);
   } else if (s === 1) { // foguete
@@ -286,6 +289,10 @@ function coverPage(p: EbookProduct, label: string): Page {
   const muted = style === 1 || style === 3 ? MUTED : mix(fg, bg, 0.35);
   const center = style === 3;
   pg.rect(0, 0, W, H, bg);
+  pg.rect(0, 0, 9, H, mix(bg, [0, 0, 0], 0.35));
+  pg.rect(9, 0, 3, H, mix(bg, PAPER, 0.22));
+  pg.strokeRect(28, 28, W - 56, H - 56, mix(fg, bg, 0.62), 1);
+  pg.strokeRect(35, 35, W - 70, H - 70, mix(fg, bg, 0.78), 0.7);
   const M = 56, CW = W - M * 2;
   pg.line(M, 64, W - M, 64, mix(fg, bg, 0.55), 1);
   pg.text(spaced(label), center ? W / 2 : M, 92, 10, fg, "F2", center ? "center" : "left");
@@ -307,6 +314,7 @@ function coverPage(p: EbookProduct, label: string): Page {
 }
 
 function headerFooter(pg: Page, p: EbookProduct, n: number, total: number) {
+  pg.strokeRect(30, 30, W - 60, H - 60, mix(LINE, PAPER, 0.35), 0.8);
   pg.text(spaced((p.title || "Produto").slice(0, 42).toUpperCase()), 56, 46, 7.5, MUTED, "F2");
   pg.line(56, 58, W - 56, 58, LINE, 1);
   pg.line(56, H - 58, W - 56, H - 58, LINE, 1);
@@ -323,6 +331,7 @@ function tocPage(p: EbookProduct, starts: number[], n: number, total: number): P
   pg.rect(56, 172, 44, 3.5, t.a);
   let y = 226;
   p.chapters.forEach((c, i) => {
+    if (i % 2 === 0) pg.rect(48, y - 26, W - 96, 52, mix(t.soft, PAPER, 0.45));
     pg.text(String(i + 1).padStart(2, "0"), 56, y, 12, t.a, "F2");
     const title = wrap(c.title, 15, W - 210, "F5").slice(0, 1)[0] || c.title;
     pg.text(title, 96, y, 15, INK, "F5");
@@ -344,6 +353,8 @@ function openerPage(p: EbookProduct, ci: number, n: number, total: number): Page
   const t = themeOf(p); const pg = new Page();
   const c = p.chapters[ci];
   pg.rect(0, 0, W, H, t.dark);
+  pg.strokeRect(28, 28, W - 56, H - 56, mix(PAPER, t.dark, 0.72), 1);
+  pg.strokeRect(35, 35, W - 70, H - 70, mix(PAPER, t.dark, 0.85), 0.7);
   pg.line(56, 64, W - 56, 64, mix(PAPER, t.dark, 0.6), 1);
   pg.text(spaced(`PARTE ${ci + 1} DE ${p.chapters.length}`), 56, 92, 10, mix(PAPER, t.dark, 0.25), "F2");
   pg.text(String(ci + 1).padStart(2, "0"), 50, 252, 150, t.a, "F4");
@@ -389,13 +400,16 @@ function chapterPage(p: EbookProduct, page: Extract<EbookPage, { kind: "capitulo
       const qLines = wrap(`“${page.quote}”`, 15.5, W - 170, "F6").slice(0, 3);
       const boxH = qLines.length * 22 + 8;
       pg.rect(56, y - 14, 3.5, boxH, t.a);
+      pg.text("“", 62, y + 16, 30, mix(t.a, PAPER, 0.35), "F4");
       qLines.forEach((ln, j) => pg.text(ln, 80, y + 4 + j * 22, 15.5, INK, "F6"));
       y += boxH + 24;
     }
   });
   if (page.task && y < H - 160) { // tarefa: caixa de fio fino
     const boxH = 96;
+    pg.rect(56, y, W - 112, boxH, mix(t.soft, PAPER, 0.4));
     pg.strokeRect(56, y, W - 112, boxH, LINE, 1.2);
+    pg.rect(56, y, 3.5, boxH, t.a);
     pg.strokeRect(80, y + 26, 20, 20, t.a, 1.8);
     pg.text("Tarefa desta parte", 116, y + 36, 14.5, INK, "F5");
     pg.paragraph("Antes de virar a página: escolhe UMA ação desta parte e faz hoje, mesmo imperfeita. Marca a caixinha quando terminar.",
@@ -424,8 +438,9 @@ function finalPage(p: EbookProduct, n: number, total: number): Page {
   ];
   steps.forEach((st, i) => {
     pg.line(56, y - 20, W - 56, y - 20, LINE, 0.8);
-    pg.text(String(i + 1).padStart(2, "0"), 56, y + 6, 12, t.a, "F2");
-    pg.paragraph(st, 96, y + 6, 12.5, INK, W - 170, 17, "F4");
+    pg.strokeRect(56, y - 9, 18, 18, t.a, 1.6);
+    pg.text(String(i + 1).padStart(2, "0"), 84, y + 6, 12, t.a, "F2");
+    pg.paragraph(st, 118, y + 6, 12.5, INK, W - 190, 17, "F4");
     y += 52;
   });
   pg.line(56, y - 20, W - 56, y - 20, LINE, 0.8);
@@ -641,6 +656,9 @@ h1{font-size:clamp(2.4rem,6vw,4rem);font-weight:400;line-height:1.08;margin:22px
 .cover h2{margin:auto 0 0;font-size:1.85rem;font-weight:400;line-height:1.15}
 .cover .r{width:38px;height:3px;background:${acc};margin:16px 0}
 .cover p{color:rgba(244,240,230,.75);font-style:italic;margin:0}
+.cover::after{content:"";position:absolute;inset:10px 10px 10px 16px;border:1px solid rgba(244,240,230,.18);border-radius:2px;pointer-events:none}
+.plate{height:104px;margin-top:26px;border:1px solid rgba(244,240,230,.3);border-radius:3px;position:relative;background:radial-gradient(circle at 76% 30%,${acc} 0 15px,transparent 16px),linear-gradient(155deg,transparent 52%,rgba(244,240,230,.35) 53%),linear-gradient(25deg,transparent 58%,rgba(244,240,230,.8) 59%),#f4f0e6}
+.plate span{position:absolute;right:7px;bottom:5px;font-size:.62rem;font-style:italic;color:rgba(16,24,42,.62)}
 .wrap{max-width:820px;margin:auto;padding:36px 22px 80px}
 .copy{white-space:pre-wrap;font-size:1.05rem;border-top:1px solid #d8d0bc;padding-top:34px}
 h2.sec{font-size:2rem;font-weight:400;margin:54px 0 8px}
@@ -655,7 +673,7 @@ h2.sec{font-size:2rem;font-weight:400;margin:54px 0 8px}
 </style></head><body>
 <header class="hero"><p class="kicker">${esc(TYPE_LABEL[p.type || "ebook"] || "EBOOK")} · Aurora Lab</p>
 <h1>${esc(p.title)}</h1><div class="rule"></div><p class="sub">${esc(p.subtitle)}</p>
-<div class="cover"><span class="k">${esc(TYPE_LABEL[p.type || "ebook"] || "EBOOK")}</span><h2>${esc(p.title)}</h2><div class="r"></div><p>${esc(p.subtitle)}</p></div></header>
+<div class="cover"><span class="k">${esc(TYPE_LABEL[p.type || "ebook"] || "EBOOK")}</span><div class="plate"><span>arte ilustrativa</span></div><h2>${esc(p.title)}</h2><div class="r"></div><p>${esc(p.subtitle)}</p></div></header>
 <main class="wrap"><div class="copy">${esc(p.salesCopy || "")}</div>
 <h2 class="sec">O que tu vai aprender</h2>${chapters}
 <div class="price"><span>Investimento</span><b>R$ ${esc(price || "")}</b></div>

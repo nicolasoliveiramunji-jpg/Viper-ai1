@@ -76,6 +76,27 @@ function LabIcon({ id, size = 22 }: { id: string; size?: number }) {
     </svg>
   );
 }
+/** Prancha ilustrada plana emoldurada (mesma arte do PDF, rotulada). */
+function LabPlate({ className = "", scene = 0 }: { className?: string; scene?: number }) {
+  const hues = ["#3ec6da", "#c98a2d", "#4fae7f", "#d4708f", "#3ec6da", "#c98a2d"];
+  const acc = hues[((scene % 6) + 6) % 6];
+  return (
+    <figure className={`lab-plate ${className}`} aria-hidden="true">
+      <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid slice" className="block h-full w-full">
+        <rect width="320" height="150" fill="#f4f0e6" />
+        <circle cx="238" cy="42" r="21" fill={acc} />
+        <circle cx="238" cy="42" r="30" fill="none" stroke={acc} strokeOpacity=".45" strokeWidth="1.5" />
+        <path d="M28 38h62M40 54h44" stroke="#10182a" strokeOpacity=".35" strokeWidth="3" strokeLinecap="round" />
+        <path d="M52 66q7-8 14 0M76 58q6-7 12 0" fill="none" stroke="#10182a" strokeOpacity=".55" strokeWidth="2" strokeLinecap="round" />
+        <path d="M0 150 108 62l92 88Z" fill="#10182a" fillOpacity=".48" />
+        <path d="M92 82l16-20 16 20-8 8-8-5-8 5Z" fill="#faf7f0" />
+        <path d="M118 150 232 78l88 72Z" fill="#10182a" />
+        <path d="M0 150h320" stroke="#10182a" strokeWidth="3" />
+      </svg>
+      <figcaption>arte ilustrativa</figcaption>
+    </figure>
+  );
+}
 const esc = (s: string) => s.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]!));
 const slug = (s: string) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "produto";
 function download(name: string, content: string, type = "text/plain;charset=utf-8") {
@@ -154,6 +175,12 @@ async function coverPng(p: Product): Promise<Uint8Array> {
   ctx.strokeStyle = fg; ctx.globalAlpha = .45; ctx.lineWidth = 2; ctx.strokeRect(M, py, Wd, ph); ctx.globalAlpha = 1;
   ctx.fillStyle = muted; ctx.font = "italic 400 23px Georgia, serif"; ctx.textAlign = "right";
   ctx.fillText("arte ilustrativa", 900 - M, py + ph + 36);
+  // moldura dupla + lombada (cara de livro impresso)
+  ctx.strokeStyle = fg; ctx.globalAlpha = .38; ctx.lineWidth = 2; ctx.strokeRect(34, 34, 900 - 68, 1273 - 68);
+  ctx.globalAlpha = .18; ctx.lineWidth = 1; ctx.strokeRect(46, 46, 900 - 92, 1273 - 92); ctx.globalAlpha = 1;
+  const spine = ctx.createLinearGradient(0, 0, 26, 0);
+  spine.addColorStop(0, "rgba(0,0,0,.42)"); spine.addColorStop(.62, "rgba(255,255,255,.16)"); spine.addColorStop(1, "rgba(0,0,0,.10)");
+  ctx.fillStyle = spine; ctx.fillRect(0, 0, 26, 1273);
   // rodapé
   ctx.strokeStyle = fg; ctx.globalAlpha = .5;
   ctx.beginPath(); ctx.moveTo(M, 1152); ctx.lineTo(900 - M, 1152); ctx.stroke(); ctx.globalAlpha = 1;
@@ -285,11 +312,12 @@ export default function AuroraLab() {
     const prog = progressOf({ ...d, price: d.price });
     return (
       <button key={i} onClick={() => openProject(x)} className="lab-prod group min-w-0 max-w-full">
-        <div className={`lab-book !rounded-none relative h-44 p-4 pl-6 flex flex-col overflow-hidden ${coverClassOf(d.cover)}`}>
+        <div className={`lab-book !rounded-none relative h-52 p-4 pl-6 flex flex-col overflow-hidden ${coverClassOf(d.cover)}`}>
           <div className="relative z-[3] flex items-center justify-between gap-2">
             <span className="lab-index !text-current opacity-70">{(t?.name.replace("Criar ", "") || "Produto").toUpperCase()}</span>
             <span className="opacity-80"><LabIcon id={x.type || "ebook"} size={18} /></span>
           </div>
+          <LabPlate scene={i} className="relative z-[3] mt-4 h-16 shrink-0" />
           <div className="relative z-[3] mt-auto">
             <div className="lab-serif text-[19px] leading-snug line-clamp-2">{d.title}</div>
             {!!d.subtitle && <div className="text-[11px] opacity-75 leading-snug line-clamp-2 mt-1">{d.subtitle}</div>}
@@ -323,13 +351,13 @@ export default function AuroraLab() {
           <div className="relative min-w-0">
             <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4" style={{ borderBottom: "1px solid var(--lab-line)" }}>
               <p className="lab-eyebrow">Aurora Lab · Criação de infoprodutos</p>
-              <p className="lab-index capitalize">{today}</p>
+              <p className="lab-index">{today}</p>
             </div>
             {profile && <p className="text-sm font-semibold mt-5" style={{ color: "var(--lab-muted)" }}>Olá, {profile.name ?? "criador"}</p>}
             <h1 className="lab-serif mt-2 !text-[42px] sm:!text-6xl !leading-[1.04] !font-normal">Teu infoproduto<br /><em>nasce aqui.</em></h1>
             <p className="mt-4 max-w-md leading-relaxed" style={{ color: "var(--lab-muted)" }}>Ebook, curso, checklist e mais — com capa, PDF e página de vendas prontos pra subir na Kiwify, Cakto ou Sunize e divulgar.</p>
             <form className="lab-idea mt-7 max-w-xl" onSubmit={e => { e.preventDefault(); if (idea.trim()) generate(idea); }}>
-              <input value={idea} onChange={e => setIdea(e.target.value)} placeholder={tool.hint} aria-label="Tua ideia de infoproduto" className="flex-1 min-w-0 !py-2.5 !px-0" />
+              <input value={idea} onChange={e => setIdea(e.target.value)} placeholder={tool.hint.split(" pra ")[0]} aria-label="Tua ideia de infoproduto" className="flex-1 min-w-0 !py-2.5 !px-0" />
               <button type="submit" disabled={busy} className="btn shrink-0 !px-5 !py-2.5 disabled:opacity-60">{busy ? "Criando…" : "Criar"}</button>
             </form>
             <div className="flex flex-wrap gap-2 mt-4" role="group" aria-label="Tipo de produto">
@@ -341,13 +369,13 @@ export default function AuroraLab() {
             </div>
             <div className="flex flex-wrap gap-x-5 gap-y-1.5 mt-4">
               {["ebook de marmita fitness", "curso de violão iniciante", "planner de estudos"].map(sg => (
-                <button key={sg} onClick={() => setIdea(sg)} className="text-[13px] underline underline-offset-4 decoration-dotted" style={{ color: "var(--lab-muted)" }}>{sg}</button>
+                <button key={sg} onClick={() => setIdea(sg)} className="text-[13px] underline underline-offset-4 decoration-dotted" style={{ color: "var(--lab-muted)" }}><span aria-hidden="true" className="mr-1" style={{ color: "var(--lab-accent)" }}>+</span>{sg}</button>
               ))}
             </div>
             <div className="mt-6 max-w-xl" style={{ borderTop: "1px solid var(--lab-line)" }}>
               {chat.slice(-2).map((m, i) => (
                 <p key={i} className="text-sm leading-relaxed py-3" style={{ borderBottom: "1px solid var(--lab-line)", color: m.who === "tu" ? "var(--lab-ink)" : "var(--lab-muted)" }}>
-                  <span className="lab-index mr-2">{m.who === "tu" ? "TU" : "LAB"}</span>{m.text}
+                  <span className="lab-avatar" aria-hidden="true">{m.who === "tu" ? "Tu" : "A"}</span><span className="lab-index mr-2">{m.who === "tu" ? "TU" : "LAB"}</span>{m.text}
                 </p>
               ))}
             </div>
@@ -362,6 +390,7 @@ export default function AuroraLab() {
                 <span className="lab-index !text-current opacity-70">E B O O K</span>
                 <LabIcon id="ebook" size={20} />
               </div>
+              <LabPlate className="relative z-[3] mt-7 h-[104px]" />
               <div className="relative z-[3] mt-auto">
                 <div className="lab-serif text-[30px] leading-[1.12]">Teu ebook aqui</div>
                 <div className="w-10 h-[3px] mt-4" style={{ background: "var(--lab-accent)" }} />
@@ -375,8 +404,9 @@ export default function AuroraLab() {
         </section>
 
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-2 stagger" aria-label="Resumo do LAB">
-          {([[shelf.length, "Meus produtos", "Na tua prateleira"], [ready, "Prontos pra vender", "100% completos"], [ebooks, "Ebooks criados", "PDF pronto pra subir"], [TOOLS.length, "Ferramentas", "Pra criar e divulgar"]] as [number, string, string][]).map(([v, l, d]) => (
+          {([[shelf.length, "Meus produtos", "Na tua prateleira"], [ready, "Prontos pra vender", "100% completos"], [ebooks, "Ebooks criados", "PDF pronto pra subir"], [TOOLS.length, "Ferramentas", "Pra criar e divulgar"]] as [number, string, string][]).map(([v, l, d], si) => (
             <div key={l} className="lab-stat">
+              <div className="lab-index mb-2">{String(si + 1).padStart(2, "0")}</div>
               <div className="lab-stat-num">{v}</div>
               <div className="text-sm font-bold mt-1.5">{l}</div>
               <div className="text-xs mt-0.5" style={{ color: "var(--lab-muted)" }}>{d}</div>
@@ -401,6 +431,7 @@ export default function AuroraLab() {
                 </span>
                 <span className={`lab-serif block leading-tight mt-4 break-words ${ti === 0 ? "text-[26px]" : "text-[19px]"}`}>{t.name}</span>
                 <span className="block text-[13px] leading-snug mt-1.5 min-h-[36px] break-words" style={{ color: "var(--lab-muted)" }}>{t.desc}</span>
+                {ti === 0 && <LabPlate className="mt-4 hidden h-24 sm:block" />}
                 <span className="flex items-center justify-between mt-3">
                   <span className="badge">{t.badge}</span>
                   <span className="lab-arrow" aria-hidden="true">→</span>
@@ -473,6 +504,7 @@ export default function AuroraLab() {
                 <span className="lab-index !text-current opacity-70">{tool.name.replace("Criar ", "").toUpperCase()}</span>
                 <LabIcon id={tool.id} size={20} />
               </div>
+              <LabPlate className="relative z-[3] mt-6 h-24" />
               <div className="relative z-[3] mt-auto">
                 <div className="lab-serif text-[28px] leading-[1.14] break-words line-clamp-3">{niche.trim() || "Teu produto aqui"}</div>
                 <div className="w-10 h-[3px] mt-4" style={{ background: "var(--lab-accent)" }} />
@@ -501,6 +533,7 @@ export default function AuroraLab() {
                   <span className="lab-index !text-current opacity-70">{tool.name.replace("Criar ", "").toUpperCase()}</span>
                   <LabIcon id={tool.id} size={22} />
                 </div>
+                <LabPlate className="relative z-[3] mt-7 h-[118px] w-full" />
                 <div className="relative z-[3] mt-auto w-full">
                   <div className="lab-serif text-[34px] leading-[1.12] break-words">{p.title}</div>
                   <div className={`w-10 h-[3px] mt-4 ${((p.cover?.style ?? 0) % 4) === 3 ? "mx-auto" : ""}`} style={{ background: "var(--lab-accent)" }} />
@@ -549,6 +582,7 @@ export default function AuroraLab() {
                       <div className={`relative h-[181px] rounded-[4px] overflow-hidden border border-black/10 shadow-[0_14px_28px_-14px_rgba(0,0,0,.7)] ${pg.kind === "capa" ? coverClassOf(p.cover) : pg.kind === "abertura" ? "lab-cover-ink" : "bg-[#faf7f0] text-[#1d2129]"}`}>
                         {pg.kind === "capa" && <div className="p-3 pb-6 flex flex-col h-full">
                           <span className="lab-index !text-current opacity-70">EBOOK</span>
+                          <span className="lab-thumb-plate mt-3" aria-hidden="true" />
                           <span className="lab-serif text-[14px] leading-tight mt-auto line-clamp-4">{p.title}</span>
                           <span className="w-6 h-[2px] mt-2" style={{ background: "var(--lab-accent)" }} />
                           <span className="text-[8px] opacity-75 mt-1.5 line-clamp-2">{p.subtitle}</span>
@@ -624,7 +658,7 @@ export default function AuroraLab() {
                   ))}
                 </div>
               </div>}
-              <div className="flex flex-wrap gap-2 [&>button]:max-w-full [&>button]:!whitespace-normal">
+              <div className="lab-actions flex flex-wrap gap-2 [&>button]:max-w-full [&>button]:!whitespace-normal">
                 <button className="btn !py-3.5 !px-5" onClick={save}>Salvar na prateleira</button>
                 <button className="btn !py-3.5 !px-5 inline-flex items-center gap-2" onClick={baixarPdf}><LabIcon id="download" size={16} />Baixar PDF</button>
                 <button className="btn-ghost !py-3.5 font-bold inline-flex items-center gap-2" onClick={baixarPack}><LabIcon id="pack" size={16} />Pack {platform} (.zip)</button>
