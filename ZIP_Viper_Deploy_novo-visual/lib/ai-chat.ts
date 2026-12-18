@@ -36,6 +36,7 @@ async function callGeminiChat(
   thinking: { thinkingLevel?: "MINIMAL" | "LOW" },
   timeoutMs: number,
   messages: ChatMessage[],
+  maxTokens = 2048,
 ): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -55,7 +56,7 @@ async function callGeminiChat(
           generationConfig: {
             temperature: 0.7,
             topP: 0.9,
-            maxOutputTokens: 2048,
+            maxOutputTokens: maxTokens,
             thinkingConfig: { thinkingLevel: thinking.thinkingLevel ?? "LOW" },
           },
         }),
@@ -75,7 +76,7 @@ async function callGeminiChat(
   return text;
 }
 
-async function callOpenRouterChat(apiKey: string, model: string, messages: ChatMessage[]): Promise<string> {
+async function callOpenRouterChat(apiKey: string, model: string, messages: ChatMessage[], maxTokens = 2048): Promise<string> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45_000);
   let res: Response;
@@ -95,7 +96,7 @@ async function callOpenRouterChat(apiKey: string, model: string, messages: ChatM
           ...messages.map((m) => ({ role: m.role, content: m.content })),
         ],
         temperature: 0.7,
-        max_tokens: 2048,
+        max_tokens: maxTokens,
         reasoning: { effort: "low", exclude: true },
       }),
       signal: controller.signal,
@@ -117,7 +118,7 @@ async function callOpenRouterChat(apiKey: string, model: string, messages: ChatM
  * ou Error("provider") se todos os modelos falharem — a rota traduz
  * para mensagem honesta em PT-BR, sem detalhes do provedor.
  */
-export async function orionChat(messages: ChatMessage[]): Promise<{ reply: string; model: string }> {
+export async function orionChat(messages: ChatMessage[], opts?: { maxTokens?: number }): Promise<{ reply: string; model: string }> {
   const geminiKey = (process.env.GEMINI_API_KEY ?? "").trim();
   const openRouterKey = (process.env.OPENROUTER_API_KEY ?? "").trim();
   if (!geminiKey && !openRouterKey) throw new Error("not-configured");
@@ -136,7 +137,7 @@ export async function orionChat(messages: ChatMessage[]): Promise<{ reply: strin
   if (openRouterKey) {
     for (const model of OPENROUTER_BACKUP_MODELS) {
       try {
-        const reply = await callOpenRouterChat(openRouterKey, model, messages);
+        const reply = await callOpenRouterChat(openRouterKey, model, messages, opts?.maxTokens);
         return { reply, model };
       } catch (err) {
         console.error("[orion] reserva falhou", { model, message: err instanceof Error ? err.message : "erro" });
