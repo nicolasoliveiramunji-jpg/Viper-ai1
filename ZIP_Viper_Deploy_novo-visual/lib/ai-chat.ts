@@ -41,6 +41,7 @@ async function callGeminiChat(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   let res: Response;
+  let data: any;
   try {
     res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
@@ -63,11 +64,13 @@ async function callGeminiChat(
         signal: controller.signal,
       },
     );
+    if (!res.ok) throw new Error(`gemini ${res.status}`);
+    // Timer só desliga depois do corpo lido: resposta longa (ebook)
+    // pode demorar no corpo, e sem isso a leitura fica sem teto.
+    data = await res.json().catch(() => null);
   } finally {
     clearTimeout(timer);
   }
-  if (!res.ok) throw new Error(`gemini ${res.status}`);
-  const data: any = await res.json().catch(() => null);
   const parts = data?.candidates?.[0]?.content?.parts;
   const text = Array.isArray(parts)
     ? parts.filter((p: any) => p?.thought !== true).map((p: any) => (typeof p?.text === "string" ? p.text : "")).join("").trim()
@@ -127,7 +130,18 @@ export async function orionChat(messages: ChatMessage[], opts?: { maxTokens?: nu
     for (const step of CHAT_MODELS) {
       if (!KNOWN.has(step.model)) continue;
       try {
-        const reply = await callGeminiChat(geminiKey, step.model, step, step.timeoutMs, messages);
+        // Saída longa (ebook 8192 tokens) precisa do teto repassado e de
+        // mais tempo por modelo; sem isso o Gemini truncava em 2048 e o
+        // JSON do ebook caía no modelo honesto.
+        const longOutput = (opts?.maxTokens ?? 0) > 2048;
+        const reply = await callGeminiChat(
+          geminiKey,
+          step.model,
+          step,
+          longOutput ? Math.max(step.timeoutMs, 75_000) : step.timeoutMs,
+          messages,
+          opts?.maxTokens,
+        );
         return { reply, model: step.model };
       } catch (err) {
         console.error("[orion] modelo falhou", { model: step.model, message: err instanceof Error ? err.message : "erro" });
