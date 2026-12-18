@@ -135,6 +135,7 @@ export default function OnboardingGate({ children }: { children: React.ReactNode
     if (
       pathname === "/privacidade" ||
       pathname === "/redefinir-senha" ||
+      pathname === "/live-jubileu" ||
       pathname.startsWith("/pagamento/")
     ) { setGate("allowed"); return; }
     const sb = getSupabase();

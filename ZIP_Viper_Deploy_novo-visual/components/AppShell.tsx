@@ -33,6 +33,11 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
     return () => { alive = false; sub.subscription.unsubscribe(); };
   }, [pathname]);
 
+  // Live do JUBILEU: palco público em tela cheia (celular compartilha a
+  // tela no TikTok) — sem casca, sem padding, sem menu.
+  if (pathname === "/live-jubileu") {
+    return <main className="min-h-screen">{children}</main>;
+  }
   if (
     pathname === "/login" ||
     pathname === "/cadastro" ||

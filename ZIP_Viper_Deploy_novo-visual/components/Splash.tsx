@@ -12,6 +12,14 @@ export default function Splash() {
 
   useEffect(() => {
     let timers: ReturnType<typeof setTimeout>[] = [];
+    // Palco da live: nada de splash por cima da tela compartilhada.
+    if (window.location.pathname === "/live-jubileu") {
+      try {
+        window.sessionStorage.setItem(KEY, "1");
+      } catch {}
+      setVisible(false);
+      return;
+    }
     try {
       if (window.sessionStorage.getItem(KEY)) {
         setVisible(false);
