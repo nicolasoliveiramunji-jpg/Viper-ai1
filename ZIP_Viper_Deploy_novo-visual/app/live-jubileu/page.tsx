@@ -86,7 +86,6 @@ const CSS = `
 *{box-sizing:border-box}
 .lj-root{position:fixed;inset:0;background:#02040a;color:#fff;font-family:system-ui,Segoe UI,Arial,sans-serif;overflow:hidden;z-index:1}
 .lj-stage{height:100dvh;transition:padding .4s;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:10px 12px calc(10px + env(safe-area-inset-bottom));background:radial-gradient(120% 60% at 50% 0%,#123a6e 0%,#07142e 48%,#03081a 100%)}
-.lj-stage.pad{padding-bottom:196px}
 .lj-head{text-align:center;flex:none}
 .lj-live{display:inline-block;background:#e11d48;font-weight:800;font-size:13px;padding:4px 14px;border-radius:99px;letter-spacing:.06em;animation:lj-pulse 1.6s infinite}
 @keyframes lj-pulse{50%{opacity:.55}}
@@ -114,22 +113,13 @@ const CSS = `
 .lj-cta{flex:none;text-align:center;font-weight:900;font-size:clamp(16px,4.8vw,22px);padding:12px 8px;margin-top:8px;border-radius:16px;background:linear-gradient(90deg,#0891b2,#7c3aed)}
 .lj-barwrap{flex:none;height:5px;background:rgba(255,255,255,.15);border-radius:99px;margin-top:8px;overflow:hidden}
 .lj-bar{height:100%;background:#facc15;width:0}
-.lj-controls{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:20;width:min(520px,94vw);background:rgba(11,21,48,.97);padding:14px;border-radius:18px;border:1px solid #2b4a6b;transition:opacity .5s;box-shadow:0 18px 44px rgba(0,0,0,.7)}
-.lj-controls.hide{opacity:0;pointer-events:none}
-.lj-controls .row{display:flex;gap:8px}
-.lj-controls input{flex:1;min-width:0;font-size:17px;padding:13px;border-radius:12px;border:1px solid #2b4a6b;background:#050914;color:#fff}
-.lj-controls button{font-size:16px;font-weight:800;padding:13px 15px;border-radius:12px;border:0;cursor:pointer;background:#16a34a;color:#fff}
-.lj-controls button.alt{background:#312e81}.lj-controls button.warn{background:#7c2d12}
-.lj-status{color:#fde68a;font-size:14px;text-align:center;margin-top:10px;line-height:1.35}
 `;
 
 export default function LiveJubileuPage() {
-  const [user, setUser] = useState("");
-  const [status, setStatus] = useState("Cola teu @, aperta INICIAR e compartilha esta tela na LIVE do TikTok 📱");
-  const [controlsVisible, setControlsVisible] = useState(true);
+  const [, setStatus] = useState("");
   const [sceneNow, setSceneNow] = useState<Scene>(LESSON[1]);
   const [panKey, setPanKey] = useState(0);
-  const [cap, setCap] = useState("Eu sou o JUBILEU 🎙️ Cola teu @ e aperta INICIAR: eu ensino a AURORA na tela e respondo os comentários sozinho.");
+  const [cap, setCap] = useState("Eu sou o JUBILEU 🎙️ Ensino a AURORA na tela e respondo os comentários sozinho.");
   const [comment, setComment] = useState<{ user: string; text: string } | null>(null);
   const [talking, setTalking] = useState(false);
   const [cursorPos, setCursorPos] = useState<[number, number]>([55, 45]);
@@ -145,10 +135,7 @@ export default function LiveJubileuPage() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const hideRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wakeRef = useRef<{ release: () => Promise<void> } | null>(null);
-  const demoRef = useRef(false);
-  const demoNRef = useRef(0);
   const connRef = useRef({ room: "", cursor: "", ext: "", user: "" });
 
   function chunks(t: string) {
@@ -235,9 +222,7 @@ export default function LiveJubileuPage() {
     let delay = 3500;
     try {
       const c = connRef.current;
-      const qs = demoRef.current
-        ? `demo=1&n=${demoNRef.current++}`
-        : `user=${encodeURIComponent(c.user)}&room=${encodeURIComponent(c.room)}&cursor=${encodeURIComponent(c.cursor)}&ext=${encodeURIComponent(c.ext)}`;
+      const qs = `user=${encodeURIComponent(c.user)}&room=${encodeURIComponent(c.room)}&cursor=${encodeURIComponent(c.cursor)}&ext=${encodeURIComponent(c.ext)}`;
       const res = await fetch(`/api/live-jubileu?${qs}`, { cache: "no-store" });
       const data = await res.json().catch(() => null);
       if (data) {
@@ -253,20 +238,11 @@ export default function LiveJubileuPage() {
       setStatus("Sem internet agora. A aula continua; tento de novo já já.");
       delay = 8000;
     }
-    if (demoRef.current) delay = 14000;
     pollRef.current = setTimeout(poll, delay);
   }
 
-  function scheduleHide() {
-    if (hideRef.current) clearTimeout(hideRef.current);
-    hideRef.current = setTimeout(() => setControlsVisible(false), 5000);
-  }
-
-  async function start(demo: boolean) {
-    const u = user.trim();
-    if (!demo && !u) { setStatus("Cola teu @ primeiro, mano"); return; }
-    demoRef.current = demo;
-    demoNRef.current = 0;
+  async function start(userOverride: string) {
+    const u = userOverride.trim();
     connRef.current = { room: "", cursor: "", ext: "", user: u };
     seenRef.current.clear();
     startedRef.current = true;
@@ -277,24 +253,9 @@ export default function LiveJubileuPage() {
     } catch {}
     window.speechSynthesis.getVoices();
     showLesson();
-    setStatus(demo ? "DEMO: comentários de teste chegando, eu respondo mostrando na tela 🧪" : `Conectando nos comentários de ${u}... a aula já começou 🎙️`);
+    setStatus(`Conectando nos comentários de ${u}`);
     if (pollRef.current) clearTimeout(pollRef.current);
-    pollRef.current = setTimeout(poll, demo ? 3500 : 600);
-    scheduleHide();
-  }
-
-  function stopAll() {
-    startedRef.current = false;
-    audioRef.current?.pause();
-    window.speechSynthesis.cancel();
-    queueRef.current = [];
-    replyingRef.current = false;
-    setTalking(false);
-    setComment(null);
-    setControlsVisible(true);
-    if (pollRef.current) clearTimeout(pollRef.current);
-    wakeRef.current?.release().catch(() => {});
-    setStatus("Parado. Aperta INICIAR pra voltar.");
+    pollRef.current = setTimeout(poll, 600);
   }
 
   useEffect(() => {
@@ -314,6 +275,28 @@ export default function LiveJubileuPage() {
     return () => clearInterval(timer);
   }, []);
 
+  // Autoplay pode ser barrado no começo: tenta liberar o som sozinho.
+  useEffect(() => {
+    const t = setInterval(() => {
+      const a = audioRef.current;
+      if (startedRef.current && !replyingRef.current && a && a.paused && a.src && !a.ended) {
+        a.play().catch(() => {});
+      }
+    }, 3000);
+    return () => clearInterval(t);
+  }, []);
+
+  // Palco limpo, sem controles: inicia sozinho pelo ?user=@dono
+  // (padrão @dvmacedo3661) — fonte de link do TikTok LIVE Studio.
+  const autoRef = useRef(false);
+  useEffect(() => {
+    if (autoRef.current) return;
+    autoRef.current = true;
+    const q = new URLSearchParams(window.location.search);
+    start((q.get("user") || "dvmacedo3661").trim());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useEffect(() => () => {
     startedRef.current = false;
     if (pollRef.current) clearTimeout(pollRef.current);
@@ -321,9 +304,9 @@ export default function LiveJubileuPage() {
   }, []);
 
   return (
-    <div className="lj-root" onClick={() => { if (startedRef.current) { setControlsVisible(true); scheduleHide(); } }}>
+    <div className="lj-root">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
-      <div className={`lj-stage${controlsVisible ? " pad" : ""}`}>
+      <div className="lj-stage">
         <div className="lj-head">
           <span className="lj-live">● AO VIVO · AURORA AI</span>
           <div className="lj-title">{sceneNow.title}</div>
@@ -351,18 +334,6 @@ export default function LiveJubileuPage() {
         <div className="lj-barwrap"><div className="lj-bar" ref={barRef} /></div>
       </div>
 
-      <div className={`lj-controls${controlsVisible ? "" : " hide"}`} onClick={(e) => e.stopPropagation()}>
-        <div className="row">
-          <input value={user} onChange={(e) => setUser(e.target.value)} placeholder="@teuusuario do TikTok" autoCapitalize="none" autoCorrect="off" />
-          <button onClick={() => start(false)}>▶ INICIAR</button>
-        </div>
-        <div className="row" style={{ marginTop: 8 }}>
-          <button className="alt" style={{ flex: 1 }} onClick={() => start(true)}>🧪 DEMO</button>
-          <button className="alt" onClick={() => document.documentElement.requestFullscreen?.().catch(() => {})}>⛶ Tela cheia</button>
-          <button className="warn" onClick={stopAll}>⏹ Parar</button>
-        </div>
-        <div className="lj-status">{status}</div>
-      </div>
 
       <audio
         ref={audioRef}
