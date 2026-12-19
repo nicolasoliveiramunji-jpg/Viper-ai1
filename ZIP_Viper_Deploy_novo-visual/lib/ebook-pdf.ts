@@ -16,6 +16,7 @@ export type EbookProduct = {
 
 export type EbookPage =
   | { kind: "capa" }
+  | { kind: "rosto" }
   | { kind: "sumario"; starts: number[] }
   | { kind: "abertura"; chapter: number }
   | { kind: "capitulo"; chapter: number; first: boolean; paragraphs: string[]; quote?: string; task?: boolean }
@@ -91,8 +92,9 @@ export function paginateEbook(p: EbookProduct): EbookPage[] {
     return list;
   });
   const starts: number[] = [];
-  let next = 3;
+  let next = 4;
   for (const list of chapterPages) { starts.push(next); next += list.length; }
+  pages.push({ kind: "rosto" });
   pages.push({ kind: "sumario", starts });
   for (const list of chapterPages) pages.push(...list);
   pages.push({ kind: "final" });
@@ -201,6 +203,35 @@ class Page {
     for (const ln of wrap(s, size, maxWidth, font)) { this.text(ln, x, cy, size, c, font); cy += leading; }
     return cy;
   }
+  /** Parágrafo justificado de livro: espaçamento entre palavras (Tw) + recuo opcional. */
+  paragraphJustified(s: string, x: number, y: number, size: number, c: RGB, maxWidth: number, leading: number, font: PdfFont = "F4", indent = 0): number {
+    const words = String(s).replace(/\s+/g, " ").trim().split(" ").filter(Boolean);
+    const charW = size * FONT_W[font];
+    let cy = y, line: string[] = [], first = true;
+    const flush = (last: boolean) => {
+      if (!line.length) return;
+      const text = line.join(" ");
+      const lx = x + (first ? indent : 0), lw = maxWidth - (first ? indent : 0);
+      const spaces = Math.max(0, line.length - 1);
+      const extra = !last && spaces ? Math.min(3.2, Math.max(0, (lw - text.length * charW) / spaces)) : 0;
+      this.ops.push(`BT /${font} ${size} Tf ${rgb(c)} rg ${extra.toFixed(2)} Tw ${lx.toFixed(1)} ${(H - cy).toFixed(1)} Td (${escPdf(text)}) Tj ET`);
+      cy += leading; line = []; first = false;
+    };
+    for (const w of words) {
+      const trial = line.length ? line.join(" ") + " " + w : w;
+      const lw = maxWidth - (first ? indent : 0);
+      if (line.length && trial.length * charW > lw) { flush(false); line = [w]; }
+      else line.push(w);
+    }
+    flush(true);
+    return cy;
+  }
+  /** Grão de papel determinístico (pontinhos quase invisíveis). */
+  grain(c: RGB, n = 260) {
+    let seed = 1234567;
+    const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+    for (let i = 0; i < n; i++) this.circle(20 + rnd() * (W - 40), 20 + rnd() * (H - 40), 0.7, c);
+  }
   stream() { return this.ops.join("\n"); }
 }
 
@@ -289,6 +320,8 @@ function coverPage(p: EbookProduct, label: string): Page {
   const muted = style === 1 || style === 3 ? MUTED : mix(fg, bg, 0.35);
   const center = style === 3;
   pg.rect(0, 0, W, H, bg);
+  pg.grain(mix(bg, fg, 0.07));
+  pg.text((p.title || "A").trim().charAt(0).toUpperCase(), W - 118, 300, 230, mix(bg, fg, 0.08), "F4", "center");
   pg.rect(0, 0, 9, H, mix(bg, [0, 0, 0], 0.35));
   pg.rect(9, 0, 3, H, mix(bg, PAPER, 0.22));
   pg.strokeRect(28, 28, W - 56, H - 56, mix(fg, bg, 0.62), 1);
@@ -320,6 +353,25 @@ function headerFooter(pg: Page, p: EbookProduct, n: number, total: number) {
   pg.line(56, H - 58, W - 56, H - 58, LINE, 1);
   pg.text("AURORA LAB", 56, H - 38, 8, MUTED, "F2");
   pg.text(`${n} de ${total}`, W - 56, H - 38, 9.5, MUTED, "F4", "right");
+}
+
+function rostoPage(p: EbookProduct, label: string, n: number, total: number): Page {
+  const t = themeOf(p); const pg = new Page();
+  pg.rect(0, 0, W, H, PAPER); pg.grain(mix(PAPER, INK, 0.05), 180);
+  headerFooter(pg, p, n, total);
+  pg.text(spaced(label), W / 2, 150, 10, t.a, "F2", "center");
+  let y = 218;
+  for (const ln of wrap(p.title || "Meu produto", 34, W - 170, "F4").slice(0, 4)) { pg.text(ln, W / 2, y, 34, INK, "F4", "center"); y += 42; }
+  pg.rect(W / 2 - 22, y - 24, 44, 3.5, t.a); y += 16;
+  if (p.subtitle) for (const ln of wrap(p.subtitle, 14.5, W - 190, "F6").slice(0, 3)) { pg.text(ln, W / 2, y, 14.5, MUTED, "F6", "center"); y += 22; }
+  y = Math.max(y + 44, 470);
+  pg.line(120, y, W - 120, y, LINE, 1); y += 34;
+  pg.text(spaced("COMO USAR"), W / 2, y, 9.5, t.a, "F2", "center"); y += 30;
+  y = pg.paragraphJustified("Lê uma parte por vez e aplica a ação dela antes de passar pra próxima. No fim de cada parte tem uma tarefa curta: é ela que transforma leitura em resultado. Sem promessa milagrosa — o que muda é o que tu faz com o material.", 120, y, 12, [0.25, 0.23, 0.2], W - 240, 19, "F4");
+  pg.line(120, H - 150, W - 120, H - 150, LINE, 1);
+  pg.text(`${p.chapters.length} partes · edição prática`, W / 2, H - 118, 11, MUTED, "F6", "center");
+  pg.text(spaced("AURORA LAB"), W / 2, H - 92, 9, MUTED, "F2", "center");
+  return pg;
 }
 
 function tocPage(p: EbookProduct, starts: number[], n: number, total: number): Page {
@@ -363,6 +415,8 @@ function openerPage(p: EbookProduct, ci: number, n: number, total: number): Page
   pg.rect(56, y - 28, 44, 3.5, t.a);
   illustration(pg, ci, 56, y + 2, W - 112, 196, t);
   y += 248;
+  const lede = firstSentence(c.content || "");
+  if (lede && !c.lessons?.length) { y = pg.paragraphJustified(lede, 56, y, 13, mix(PAPER, t.dark, 0.18), W - 112, 20, "F6"); y += 18; }
   if (c.lessons?.length) {
     pg.text(spaced("NESTA PARTE"), 56, y, 9.5, mix(PAPER, t.dark, 0.3), "F2"); y += 30;
     c.lessons.slice(0, 5).forEach((l, j) => {
@@ -391,11 +445,11 @@ function chapterPage(p: EbookProduct, page: Extract<EbookPage, { kind: "capitulo
   page.paragraphs.forEach((para, pi) => {
     if (pi === 0 && page.first) { // capitular serifada, sem caixinha
       pg.text(para.charAt(0).toUpperCase(), 56, y + 22, 44, t.a, "F4");
-      y = pg.paragraph(para.slice(1), 98, y, 11.8, [0.2, 0.19, 0.16], W - 154, 18, "F4");
+      y = pg.paragraphJustified(para.slice(1), 98, y, 11.8, [0.2, 0.19, 0.16], W - 154, 18, "F4");
     } else {
-      y = pg.paragraph(para, 56, y, 11.8, [0.2, 0.19, 0.16], W - 112, 18, "F4");
+      y = pg.paragraphJustified(para, 56, y, 11.8, [0.2, 0.19, 0.16], W - 112, 18, "F4", pi > 0 ? 18 : 0);
     }
-    y += 13;
+    y += pi === 0 ? 13 : 6;
     if (pi === 0 && page.quote && y < H - 250) { // citação em itálico com fio
       const qLines = wrap(`“${page.quote}”`, 15.5, W - 170, "F6").slice(0, 3);
       const boxH = qLines.length * 22 + 8;
@@ -426,7 +480,7 @@ function finalPage(p: EbookProduct, n: number, total: number): Page {
   pg.text("Agora é contigo", 56, 158, 34, INK, "F4");
   pg.rect(56, 176, 44, 3.5, t.a);
   let y = 216;
-  y = pg.paragraph("Tu chegou no fim — mas material bom é o que sai do papel. Volta na parte 1, escolhe a primeira ação e faz ela hoje. Depois repete: um passo por dia, medindo o que funcionou.",
+  y = pg.paragraphJustified("Tu chegou no fim — mas material bom é o que sai do papel. Volta na parte 1, escolhe a primeira ação e faz ela hoje. Depois repete: um passo por dia, medindo o que funcionou.",
     56, y, 12.5, [0.2, 0.19, 0.16], W - 112, 19.5, "F4");
   illustration(pg, 1, 56, y + 18, W - 112, 190, t);
   y += 258;
@@ -622,6 +676,7 @@ export function buildProductPdf(p: EbookProduct, type = p.type || "ebook"): Uint
   pages.forEach((page, i) => {
     const n = i + 1;
     if (page.kind === "capa") rendered.push(coverPage(p, label));
+    else if (page.kind === "rosto") rendered.push(rostoPage(p, label, n, total));
     else if (page.kind === "sumario") rendered.push(tocPage(p, page.starts, n, total));
     else if (page.kind === "abertura") rendered.push(openerPage(p, page.chapter, n, total));
     else if (page.kind === "final") { rendered.push(...special); rendered.push(finalPage(p, total, total)); }

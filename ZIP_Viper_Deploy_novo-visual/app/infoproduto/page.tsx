@@ -127,6 +127,11 @@ async function coverPng(p: Product): Promise<Uint8Array> {
   const muted = style === 1 ? "#66625a" : style === 2 ? "rgba(16,24,42,.72)" : "rgba(244,240,230,.72)";
   const center = style === 3;
   ctx.fillStyle = bg; ctx.fillRect(0, 0, 900, 1273);
+  ctx.fillStyle = fg; ctx.globalAlpha = .05;
+  let seed = 987654; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  for (let i = 0; i < 900; i++) { ctx.beginPath(); ctx.arc(rnd() * 900, rnd() * 1273, 1.4, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = .07; ctx.font = "400 420px Georgia, serif"; ctx.textAlign = "center";
+  ctx.fillText((p.title || "A").trim().charAt(0).toUpperCase(), 730, 470); ctx.globalAlpha = 1;
   const M = 84, Wd = 900 - M * 2;
   const wrapText = (text: string, font: string, maxW: number) => {
     ctx.font = font;
@@ -185,7 +190,7 @@ async function coverPng(p: Product): Promise<Uint8Array> {
   ctx.strokeStyle = fg; ctx.globalAlpha = .5;
   ctx.beginPath(); ctx.moveTo(M, 1152); ctx.lineTo(900 - M, 1152); ctx.stroke(); ctx.globalAlpha = 1;
   ctx.fillStyle = fg; ctx.font = "700 28px Arial"; ctx.textAlign = center ? "center" : "left";
-  ctx.fillText(`${p.chapters.length} partes · passo a passo prático`, center ? 450 : M, 1204);
+  ctx.fillText(`${p.chapters.length} partes · edição prática`, center ? 450 : M, 1204);
   ctx.fillStyle = muted; ctx.font = "400 25px Arial"; ctx.textAlign = "right";
   if (!center) ctx.fillText("Criado com AURORA LAB", 900 - M, 1204);
   const blob = await new Promise<Blob | null>(res => cv.toBlob(res, "image/png"));
@@ -569,7 +574,7 @@ export default function AuroraLab() {
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-3"><span className="lab-head-ic"><LabIcon id="ebook" size={24} /></span><div className="lab-serif text-[22px]">Teu {tool.name.replace("Criar ", "").toLowerCase()} em PDF</div></div>
-                    <p className="text-sm mt-1.5 break-words" style={{ color: "var(--lab-muted)" }}>{pdfPages} páginas · capa com arte, sumário e {p.chapters.length} partes completas. É esse PDF que tu sobe na {platform} e o comprador recebe.</p>
+                    <p className="text-sm mt-1.5 break-words" style={{ color: "var(--lab-muted)" }}>{pdfPages} páginas · capa com arte, folha de rosto, sumário e {p.chapters.length} partes completas. É esse PDF que tu sobe na {platform} e o comprador recebe.</p>
                   </div>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 mt-4">
@@ -578,14 +583,21 @@ export default function AuroraLab() {
                 </div>
                 <div className="flex gap-3 overflow-x-auto mt-5 pb-2 -mx-1 px-1 max-w-full min-w-0" aria-label="Prévia das páginas do PDF">
                   {ebookPages.map((pg, i) => (
-                    <div key={i} className="shrink-0 w-[128px]">
-                      <div className={`relative h-[181px] rounded-[4px] overflow-hidden border border-black/10 shadow-[0_14px_28px_-14px_rgba(0,0,0,.7)] ${pg.kind === "capa" ? coverClassOf(p.cover) : pg.kind === "abertura" ? "lab-cover-ink" : "bg-[#faf7f0] text-[#1d2129]"}`}>
+                    <div key={i} className="shrink-0 w-[140px]">
+                      <div className={`relative h-[198px] rounded-[4px] overflow-hidden border border-black/10 shadow-[0_14px_28px_-14px_rgba(0,0,0,.7)] ${pg.kind === "capa" ? coverClassOf(p.cover) : pg.kind === "abertura" ? "lab-cover-ink" : "bg-[#faf7f0] text-[#1d2129]"}`}>
                         {pg.kind === "capa" && <div className="p-3 pb-6 flex flex-col h-full">
                           <span className="lab-index !text-current opacity-70">EBOOK</span>
                           <span className="lab-thumb-plate mt-3" aria-hidden="true" />
                           <span className="lab-serif text-[14px] leading-tight mt-auto line-clamp-4">{p.title}</span>
                           <span className="w-6 h-[2px] mt-2" style={{ background: "var(--lab-accent)" }} />
                           <span className="text-[8px] opacity-75 mt-1.5 line-clamp-2">{p.subtitle}</span>
+                        </div>}
+                        {pg.kind === "rosto" && <div className="p-3 h-full flex flex-col items-center text-center">
+                          <span className="lab-index mt-2">EBOOK</span>
+                          <span className="lab-serif text-[14px] leading-tight mt-4 line-clamp-4">{p.title}</span>
+                          <span className="w-6 h-[2px] mt-3" style={{ background: "var(--lab-accent)" }} />
+                          <span className="lab-serif italic text-[8px] opacity-70 mt-2 line-clamp-3">{p.subtitle}</span>
+                          <span className="lab-index mt-auto mb-5">AURORA LAB</span>
                         </div>}
                         {pg.kind === "sumario" && <div className="p-3">
                           <div className="lab-index">SUMÁRIO</div>
@@ -600,7 +612,7 @@ export default function AuroraLab() {
                         {pg.kind === "capitulo" && <div className="p-3">
                           {pg.first && <><div className="lab-index">PARTE {pg.chapter + 1}</div>
                           <div className="lab-serif text-[12px] leading-tight mt-1 line-clamp-2">{p.chapters[pg.chapter].title}</div></>}
-                          {pg.paragraphs.slice(0, 2).map((para, j) => <p key={j} className="lab-serif text-[8px] leading-[1.6] text-[#3d3a33] mt-2 line-clamp-[9]">{para}</p>)}
+                          {pg.paragraphs.slice(0, 2).map((para, j) => <p key={j} className="lab-serif lab-justified text-[8px] leading-[1.6] text-[#3d3a33] mt-2 line-clamp-[9]">{j === 0 && pg.first ? <><span className="lab-dropcap">{para.charAt(0)}</span>{para.slice(1)}</> : para}</p>)}
                         </div>}
                         {pg.kind === "final" && <div className="p-3">
                           <div className="lab-index">PRÓXIMOS PASSOS</div>
@@ -609,7 +621,7 @@ export default function AuroraLab() {
                         </div>}
                         <span className="absolute bottom-1.5 inset-x-0 text-center text-[8px] opacity-50">{i + 1} de {pdfPages}</span>
                       </div>
-                      <div className="text-[11px] font-semibold text-center mt-1.5" style={{ color: "var(--lab-muted)" }}>{pg.kind === "capa" ? "Capa" : pg.kind === "sumario" ? "Sumário" : pg.kind === "final" ? "Final" : pg.kind === "abertura" ? `Abertura ${pg.chapter + 1}` : `Parte ${pg.chapter + 1}`}</div>
+                      <div className="text-[11px] font-semibold text-center mt-1.5" style={{ color: "var(--lab-muted)" }}>{pg.kind === "capa" ? "Capa" : pg.kind === "rosto" ? "Folha de rosto" : pg.kind === "sumario" ? "Sumário" : pg.kind === "final" ? "Final" : pg.kind === "abertura" ? `Abertura ${pg.chapter + 1}` : `Parte ${pg.chapter + 1}`}</div>
                     </div>
                   ))}
                 </div>

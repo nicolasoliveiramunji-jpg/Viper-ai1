@@ -2214,3 +2214,14 @@ html[data-theme="light"] .lab-hero::before { background-image: radial-gradient(r
   .lab-actions > button { width: 100%; justify-content: center; padding: .8rem .5rem !important; font-size: .86rem; }
 }
 }
+
+/* ===== AURORA LAB v5 — ebook de livro (2026-12-18) ===== */
+@layer components {
+.lab-book::before { width: 9px; }
+.lab-justified { text-align: justify; hyphens: auto; }
+.lab-dropcap {
+  float: left; font-size: 26px; line-height: .82; padding: 2px 4px 0 0;
+  color: var(--lab-accent); font-family: var(--lab-serif);
+}
+.lab textarea { text-align: left; }
+}
