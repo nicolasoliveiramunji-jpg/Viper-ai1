@@ -1,87 +1,121 @@
 "use client";
-// /live-jubileu v5 — organizado, poucos elementos, hierarquia clara: — palco profissional: janela estilo Chrome aberta com a
+// /live-jubileu v5 + modo teste (?teste=1: toca/clica ou →/espaço pula cena/vinheta, sem controles na live normal) — — organizado, poucos elementos, hierarquia clara: — palco profissional: janela estilo Chrome aberta com a
 // AURORA REAL rolando em sincronia com a fala, JUBILEU em destaque perguntando
 // "Posso ir pra próxima etapa?" entre cenas (pedestal, equalizador,
-// balão de fala), vinhetas entre blocos e loop embaralhado: nunca repete
-// cena, frase, CTA ou vinheta seguidos. Auto-inicia (padrão @dvmacedo3661),
+// balão de fala), vinhetas entre blocos e cenas em ordem sequencial etapa 1 até o fim e
+// recomeça do 1; vinhetas/frases variam sem repetir seguidas. Auto-inicia (padrão @dvmacedo3661),
 // lê comentários públicos e responde mostrando a tela da dúvida.
 import { useEffect, useRef, useState } from "react";
 
 type Scene = { title: string; step: string; img: string; text: string };
 const LESSON: Scene[] = [
  {
+  "title": "INÍCIO · TESTE GRÁTIS SEM CADASTRO",
+  "step": "Etapa 1 de 17 · início e teste",
+  "img": "landing",
+  "text": "Se tu ainda tá só assistindo, faz o teste grátis. Olha a página real aqui na tela. Tu entra, coloca o nome de uma empresa, o nicho e a cidade, e vê uma prévia de site sendo criada, sem precisar se cadastrar e sem cartão. É pra tu sentir como funciona antes de qualquer decisão. Muita gente trava porque acha que precisa saber programar. Não precisa. A inteligência artificial monta e tu só ajusta. Testa aí e depois me conta no chat o que tu achou. Pra receber o link, comenta EU QUERO ou vem no PV."
+ },
+ {
   "title": "EMPRESA SEM SITE PERDE CLIENTE",
-  "step": "Por que vender site",
+  "step": "Etapa 2 de 17 · por que vender site",
   "img": "landing",
   "text": "Boa noite, pessoal. Se tu chegou agora, fica aqui comigo. Na tua cidade tem empresa boa perdendo cliente todo dia. Não por falta de qualidade. Por falta de presença. O cliente pesquisa no celular, não encontra site, não acha o WhatsApp, e compra do concorrente. Por isso eu recomendo a AURORA AI. Ela encontra a empresa, pontua a oportunidade e cria a prévia do site com inteligência artificial. Tu só manda no WhatsApp e conversa. Sem aparecer, sem live mostrando o rosto e sem saber programar. Comenta EU QUERO ou vem no PV que eu te mando o teste grátis."
  },
  {
   "title": "HUNTER ACHA A EMPRESA",
-  "step": "Passo 1 · prospectar",
+  "step": "Etapa 3 de 17 · Hunter · prospectar",
   "img": "hunter",
   "text": "Olha a tela real da AURORA. Isso aqui é o Hunter. Tu escolhe o nicho, escolhe a cidade, e ele procura empresas pra ti. Barbearia, restaurante, academia, salão, pet shop, o que tu quiser vender. Ele já mostra quem tem telefone, quem tem Instagram e quem ainda não tem site. Repara: sem site e com telefone é a combinação perfeita, porque tu consegue chamar a empresa direto no WhatsApp. Nada de ficar horas pesquisando no mapa. A AURORA organiza a lista e tu só escolhe quem abordar primeiro. Quer ver na tua cidade? Comenta EU QUERO ou vem no PV."
  },
  {
   "title": "SCORE MOSTRA QUEM ABORDAR",
-  "step": "Passo 2 · escolher a melhor",
+  "step": "Etapa 4 de 17 · Hunter · score",
   "img": "hunter",
   "text": "Cada empresa ganha um score, uma pontuação de oportunidade. Quanto maior, melhor pra abordar. Empresa sem site, com telefone e com avaliação boa sobe no ranking. Aí tu não perde tempo chutando quem chamar. Tu salva o lead, copia o WhatsApp com um toque e já parte pra conversa. Olha o botão de copiar aqui na tela real. É isso que os alunos fazem todo dia: abrir o Hunter, pegar as melhores empresas e abordar. Simples, direto e sem enrolação. Se tu quer fazer igual, comenta EU QUERO ou vem no PV que eu te mostro o caminho."
  },
  {
+  "title": "LEADS ORGANIZADOS POR ETAPA",
+  "step": "Etapa 5 de 17 · Leads · organizar",
+  "img": "lead",
+  "text": "Depois de achar a empresa, tu salva ela aqui nos Leads, olha a tela. Cada lead fica organizado por etapa: novo, abordado, respondeu, proposta enviada e fechado. Tu vê quem precisa de retorno hoje, copia o WhatsApp com um toque e não perde nenhuma conversa no meio do caminho. É a tua lista de trabalho do dia, sem caderno e sem bagunça. Achou no Hunter, salvou nos Leads, abordou no WhatsApp. Esse é o fluxo, todo dia um pouquinho. Comenta EU QUERO ou vem no PV."
+ },
+ {
   "title": "ABORDAGEM NO WHATSAPP",
-  "step": "Passo 3 · chamar no WhatsApp",
+  "step": "Etapa 6 de 17 · Abordar com IA",
   "img": "lead",
   "text": "Agora a parte que muita gente trava: o que falar no WhatsApp. A AURORA tem o Abordar com IA, que monta a mensagem pra ti. Curta, com curiosidade, sem textão e sem parecer robô. Olha esse exemplo de conversa na tela. A gente chama, a empresa responde perguntando o que seria, e aí tu mostra a prévia pronta. Repara que ninguém promete milagre. É só mostrar o trabalho pronto e deixar o cliente decidir. Quem responde, tu continua a conversa. Quem não responde, tu parte pra próxima empresa da lista. Comenta EU QUERO ou vem no PV."
  },
  {
-  "title": "STUDIO CRIA A PRÉVIA",
-  "step": "Passo 4 · IA cria o site",
+  "title": "STUDIO CRIA A PRÉVIA DO SITE",
+  "step": "Etapa 7 de 17 · Studio · criar",
   "img": "studio",
   "text": "Isso aqui é o Studio, onde a inteligência artificial cria o site. Tu coloca o nome da empresa, o nicho, a cidade e o WhatsApp, e a AURORA monta a prévia. Olha a prévia ao vivo rolando na tela real. Tem capa, serviços, sobre, avaliações e botão de WhatsApp. Tu pode trocar foto, texto e cor antes de mandar. A ideia é simples: em vez de tentar convencer a empresa com conversa, tu mostra o site dela pronto. A pessoa vê, gosta e pergunta o preço. Quer criar uma prévia assim? Comenta EU QUERO ou vem no PV."
  },
  {
-  "title": "CLIENTE VÊ E RESPONDE",
-  "step": "Passo 5 · fechar e registrar",
-  "img": "central",
-  "text": "Olha esse exemplo de fechamento, e presta atenção: é um exemplo, não é promessa de ganho. A empresa recebe a prévia, responde que ficou top e pergunta quanto fica. Tu passa o valor, combina a entrega e registra a venda na Central, só com cliente, valor e data. O resultado depende do teu trabalho, de quantas empresas tu aborda e de como tu conversa. A AURORA acelera a parte chata, que é achar a empresa e criar o site. O resto é contigo. Se tu quer começar do jeito certo, comenta EU QUERO ou vem no PV."
+  "title": "STUDIO EDITAR E PUBLICAR",
+  "step": "Etapa 8 de 17 · Studio · editar e publicar",
+  "img": "studio",
+  "text": "Criou a prévia? Agora olha a parte de editar. Tu troca as fotos da capa, do sobre e da galeria, ajusta texto, cor e WhatsApp, e vê tudo ao vivo antes de mandar. Quando a empresa aprovar, tu publica online e recebe o link pronto pra enviar, ou baixa o arquivo do site. Nada de entregar site quebrado: tu confere, publica, testa o botão de WhatsApp e só então entrega. É assim que o aluno entrega com confiança. Quer ver funcionando? Comenta EU QUERO ou vem no PV."
  },
  {
-  "title": "CARDÁPIO DIGITAL TAMBÉM",
-  "step": "Extra · cardápio com QR Code",
+  "title": "CARDÁPIO DIGITAL COM QR CODE",
+  "step": "Etapa 9 de 17 · Digital · cardápio",
   "img": "studio",
   "text": "E não é só site, não. A AURORA também faz cardápio digital pra restaurante, lanchonete, pizzaria, açaí e muito mais. O cliente abre pelo QR Code na mesa, vê os itens com foto e preço, monta o pedido e manda pro WhatsApp da empresa. Pra quem vende comida, isso vale muito, porque cardápio em papel ninguém atualiza. Mudou o preço, tu edita e o link continua o mesmo. É mais um serviço pra tu oferecer na mesma conversa. Empresa sem site tu oferece site. Restaurante tu oferece cardápio. Comenta EU QUERO ou vem no PV."
  },
  {
-  "title": "LAB CRIA EBOOK PRA VENDER",
-  "step": "Extra · AURORA LAB",
-  "img": "lab",
-  "text": "Isso aqui é o AURORA LAB, a parte de infoproduto. Com ele tu cria ebook de verdade, em PDF bonito, com capa, capítulos e imagens, pronto pra subir e divulgar. Olha a tela real do LAB aqui. Tu escolhe o tema, o público e a promessa honesta, e a inteligência artificial monta a estrutura. Depois tu baixa o PDF, a capa e os textos de divulgação. É outro caminho pra vender sem aparecer. Um dia tu vende site pra empresa, no outro tu divulga teu ebook. Quer conhecer o LAB? Comenta EU QUERO ou vem no PV."
+  "title": "CLIENTE VÊ, FECHA E REGISTRA",
+  "step": "Etapa 10 de 17 · Central de Vendas",
+  "img": "central",
+  "text": "Olha esse exemplo de fechamento, e presta atenção: é um exemplo, não é promessa de ganho. A empresa recebe a prévia, responde que ficou top e pergunta quanto fica. Tu passa o valor, combina a entrega e registra a venda na Central, só com cliente, valor e data. O resultado depende do teu trabalho, de quantas empresas tu aborda e de como tu conversa. A AURORA acelera a parte chata, que é achar a empresa e criar o site. O resto é contigo. Se tu quer começar do jeito certo, comenta EU QUERO ou vem no PV."
  },
  {
-  "title": "TESTE GRÁTIS SEM CADASTRO",
-  "step": "Testa antes de decidir",
-  "img": "landing",
-  "text": "Se tu ainda tá só assistindo, faz o teste grátis. Olha a página real aqui na tela. Tu entra, coloca o nome de uma empresa, o nicho e a cidade, e vê uma prévia de site sendo criada, sem precisar se cadastrar e sem cartão. É pra tu sentir como funciona antes de qualquer decisão. Muita gente trava porque acha que precisa saber programar. Não precisa. A inteligência artificial monta e tu só ajusta. Testa aí e depois me conta no chat o que tu achou. Pra receber o link, comenta EU QUERO ou vem no PV."
- },
- {
-  "title": "AFILIADO GANHA 30%",
-  "step": "Divulga e ganha comissão",
-  "img": "landing",
-  "text": "Agora presta atenção quem quer divulgar. A AURORA tem programa de afiliados com trinta por cento de comissão por venda feita pelo teu link. Tu entra por um link só, pega os teus links de afiliado lá dentro e divulga do teu jeito: vídeo curto, status, grupo, onde tu quiser. E quem entra ainda recebe o curso completo de bônus, com sete módulos e vinte aulas, ensinando a vender, fazer funil e postar no TikTok. Sem promessa de dinheiro fácil. Quem trabalha, divulga e ajuda gente de verdade, colhe resultado. Comenta EU QUERO ou vem no PV."
- },
- {
-  "title": "ROTINA, MISSÕES E RANKING",
-  "step": "Todo dia sabendo o que fazer",
+  "title": "RANKING, MISSÕES E ROTINA",
+  "step": "Etapa 11 de 17 · Ranking e missões",
   "img": "central",
   "text": "A AURORA não é só ferramenta, ela te empurra pra trabalhar. Tem missões diárias pra tu prospectar, abordar empresas e postar divulgação. Tem ranking mostrando quem mais vendeu no mês. E tem a Central pra registrar cada venda e ver quanto tu faturou. Olha a tela real aqui. A ideia é tu abrir a plataforma todo dia sabendo exatamente o que fazer: achar empresa, mandar prévia, conversar e registrar. Sem ficar perdido, sem depender de motivação. Constância ganha de talento parado. Quer entrar nessa rotina? Comenta EU QUERO ou vem no PV."
  },
  {
+  "title": "AURORA LAB CRIA EBOOK",
+  "step": "Etapa 12 de 17 · LAB · ebook em PDF",
+  "img": "lab",
+  "text": "Isso aqui é o AURORA LAB, a parte de infoproduto. Com ele tu cria ebook de verdade, em PDF bonito, com capa, capítulos e imagens, pronto pra subir e divulgar. Olha a tela real do LAB aqui. Tu escolhe o tema, o público e a promessa honesta, e a inteligência artificial monta a estrutura. Depois tu baixa o PDF, a capa e os textos de divulgação. É outro caminho pra vender sem aparecer. Um dia tu vende site pra empresa, no outro tu divulga teu ebook. Quer conhecer o LAB? Comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "SHOP · VÍDEO DE PRODUTO",
+  "step": "Etapa 13 de 17 · Shop · afiliado 18+",
+  "img": "landing",
+  "text": "Tem também o Shop, pra quem divulga produto de afiliado. Tu cola o link do produto, sobe a foto, coloca nome e preço, escolhe a pessoa e o cenário, e a AURORA monta um vídeo vertical narrado com a legenda pronta pra postar. Atenção: afiliado de loja é só pra maior de dezoito anos, com documento e seguidores, tá? Pra quem já pode, é mais um caminho de divulgação sem aparecer. Sem promessa de venda, é ferramenta pra trabalhar. Comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "ORION AJUDA E GRUPOS",
+  "step": "Etapa 14 de 17 · ORION e Grupos",
+  "img": "landing",
+  "text": "Travou em alguma parte? Pergunta pro ORION, a inteligência artificial de ajuda dentro da AURORA. Ele monta abordagem, responde objeção, cria legenda e te dá ideia do próximo passo, tudo em português e direto ao ponto. E tem a parte de Grupos, pra tu guardar os grupos que tu já participa e divulgar do jeito certo, sem spam e sem link inventado. Ferramenta boa é a que te destrava todo dia. Comenta EU QUERO ou vem no PV que eu te mostro."
+ },
+ {
+  "title": "PLANOS SEM ENROLAÇÃO",
+  "step": "Etapa 15 de 17 · planos e teste",
+  "img": "landing",
+  "text": "Agora os planos, sem enrolação. Mensal noventa e sete reais, trimestral cento e quarenta e sete, anual novecentos e noventa e sete e vitalício duzentos e noventa e sete, pagamento único. Com plano ativo, sites e buscas são ilimitados. Sem plano, o teste grátis é uma busca e uma prévia de site pra tu sentir como funciona. Nada de preço escondido e nada de promessa de ganho: tu testa, vê se faz sentido e decide. Pra receber o teste, comenta EU QUERO ou vem no PV."
+ },
+ {
+  "title": "AFILIADO GANHA 30% + CURSO",
+  "step": "Etapa 16 de 17 · afiliado e curso bônus",
+  "img": "landing",
+  "text": "Agora presta atenção quem quer divulgar. A AURORA tem programa de afiliados com trinta por cento de comissão por venda feita pelo teu link. Tu entra por um link só, pega os teus links de afiliado lá dentro e divulga do teu jeito: vídeo curto, status, grupo, onde tu quiser. E quem entra ainda recebe o curso completo de bônus, com sete módulos e vinte aulas, ensinando a vender, fazer funil e postar no TikTok. Sem promessa de dinheiro fácil. Quem trabalha, divulga e ajuda gente de verdade, colhe resultado. Comenta EU QUERO ou vem no PV."
+ },
+ {
   "title": "ÚLTIMA CHAMADA · EU QUERO",
-  "step": "Pra quem chegou agora",
+  "step": "Etapa 17 de 17 · fechamento da aula",
   "img": "landing",
   "text": "Pra fechar esse ciclo da live, responde as dúvidas mais comuns. Precisa aparecer? Não. Precisa saber programar? Não. Precisa de computador forte? Não, funciona no celular. E se a empresa já tiver Instagram? Instagram não é site, e é exatamente aí que tu mostra a diferença com a prévia pronta. Eu vou repetir a demonstração do começo pra quem acabou de chegar. Enquanto isso, comenta EU QUERO aqui no chat ou vem no PV que eu te mando o teste grátis e o caminho pra começar hoje. Bora trabalhar, pessoal."
  }
 ];
+
+// Envelope de volume de cada áudio (10 amostras/s): a boca abre/fecha
+// sincronizada com a fala de verdade, sem WebAudio (não arrisca o som).
+const ENVELOPE: number[][] = [[0, 0.23, 0.17, 0.77, 0.69, 0.64, 0.01, 0.98, 0, 0, 0.96, 0.79, 0.03, 0.2, 0.01, 0.3, 0.43, 0.29, 0.11, 0, 0, 0.55, 0.3, 0.22, 0.01, 0.25, 0.72, 0.16, 0.23, 0.48, 0.79, 0.68, 0, 0.02, 0, 0, 0, 0, 0, 0, 0, 0.71, 0.82, 0, 0.83, 1, 0.35, 0.41, 0.34, 0.57, 0.68, 0.69, 0.44, 0.16, 0.1, 0.18, 0.07, 0.02, 0.05, 0, 0, 0, 0, 0, 0, 0, 0.06, 0.31, 0.56, 0.52, 0.1, 0.44, 0.6, 0.46, 0.0, 0.16, 0.33, 0, 0.2, 0.28, 0.3, 0.16, 0.15, 0.01, 0, 0.37, 0.57, 0.56, 0.33, 0.14, 0.38, 0.26, 0.05, 0.08, 0.36, 0.4, 0.4, 0.14, 0.1, 0.36, 0.33, 0.2, 0.07, 0, 0.02, 0.16, 0.59, 0.56, 0.17, 0.21, 0, 0, 0, 0, 0, 0.13, 0.08, 0.73, 0.48, 0.48, 0, 0, 0.55, 0.68, 0.26, 0.49, 0.14, 0, 0, 0.53, 0.29, 0.03, 0, 0.21, 0.18, 0, 0.3, 0.67, 0.37, 0.07, 0, 0, 0, 0, 0, 0.36, 0.22, 0.14, 0, 0.18, 0.35, 0.02, 0, 0.18, 0.06, 0.02, 0, 0.28, 0.61, 0.69, 0.43, 0.23, 0.12, 0, 0.2, 0.25, 0.17, 0.27, 0, 0.06, 0, 0, 0, 0, 0, 0, 0, 0.01, 0.26, 0.18, 0.16, 0, 0.22, 0.32, 0, 0.23, 0.13, 0.01, 0.64, 0.32, 0, 0.29, 0.12, 0, 0.32, 0.53, 0.36, 0.18, 0, 0, 0.3, 0.5, 0.14, 0.23, 0.22, 0.08, 0.48, 0.13, 0.29, 0.21, 0, 0.09, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0.34, 0.44, 0.49, 0.46, 0.1, 0.02, 0, 0.41, 0.84, 0.97, 0.13, 0.25, 0, 0.06, 0.08, 0.42, 0.32, 0.17, 0, 0.21, 0.32, 0, 0.14, 0, 0.14, 0.14, 0.07, 0.24, 0.34, 0, 0.33, 0.32, 0.38, 0.12, 0.02, 0, 0, 0, 0, 0.03, 0.26, 0.46, 0.29, 0.09, 0.17, 0, 0.01, 0.0, 0, 0, 0, 0, 0, 0, 0, 0.08, 0.19, 0.37, 0.26, 0.38, 0.28, 0.2, 0.06, 0.22, 0, 0.35, 0.29, 0.15, 0.34, 0.58, 0.28, 0.15, 0.26, 0.02, 0, 0.08, 0, 0.13, 0.16, 0.0, 0.16, 0.3, 0.34, 0.34, 0.45, 0.09, 0.0, 0, 0, 0, 0, 0, 0, 0, 0.68, 0.59, 0.1, 0.67, 0.62, 0.58, 0.22, 0, 0.05, 0.31, 0.24, 0.33, 0.03, 0.38, 0.29, 0.16, 0.19, 0.47, 0.2, 0.31, 0.12, 0.21, 0.47, 0.11, 0.08, 0.13, 0.0, 0.3, 0.03, 0.03, 0.01, 0, 0, 0, 0, 0, 0, 0.03, 0.38, 0.41, 0.41, 0.34, 0.65, 0.38, 0.56, 0.45, 0.05, 0.04, 0, 0.39, 0.42, 0.26, 0.08, 0.21, 0, 0, 0.03, 1, 0.76, 0.1, 0, 0.25, 0.61, 0.6, 0.41, 0.31, 0, 0, 0, 0.33, 0.47, 0.22, 0.08, 0, 0, 0.03, 0.37, 0.25, 0.1, 0.32, 0.15, 0.2, 0.01, 0], [0, 0.72, 0.79, 0.76, 0.6, 0, 0.44, 0.02, 0.98, 0.59, 0.02, 0, 0, 0, 0, 0.08, 0.32, 0.22, 0.55, 0.33, 1, 0.29, 0.22, 0.82, 1, 0.48, 0.32, 0, 0, 0, 0, 0.37, 0.04, 0.47, 0.1, 0.22, 0.25, 0.28, 0.1, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0.16, 0.21, 0.36, 0.12, 0.21, 0.54, 0.87, 0.43, 0.11, 0.03, 0.13, 0.27, 0.19, 0.1, 0.43, 0.17, 0.43, 0.04, 0.03, 0.48, 0.44, 0.5, 0.01, 0.2, 0.13, 0.14, 0.25, 0.14, 0.01, 0.19, 0.26, 0.06, 0, 0, 0.18, 0.6, 0.35, 0.31, 0.03, 0.04, 0, 0, 0, 0, 0, 0, 0, 0.14, 0, 0.28, 0, 0.76, 0.18, 0.2, 0.04, 0, 0.64, 0.37, 0.12, 0.07, 0.08, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.55, 0.12, 0.18, 0.04, 0.15, 0.25, 0.13, 0, 0.1, 0.13, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.38, 0.37, 0.13, 0.38, 0, 0.28, 0.17, 0.06, 0.29, 0.31, 0.16, 0.12, 0.29, 0.16, 0.32, 0.72, 0.67, 0.56, 0.07, 0.04, 0.22, 0.21, 0.02, 0.21, 0.02, 0, 0, 0.38, 0.8, 0.58, 0.31, 0, 0.12, 0.15, 0.14, 0.23, 0.11, 0.08, 0.13, 0, 0, 0.3, 0.66, 0.44, 0, 0.11, 0, 0, 0, 0, 0, 0.19, 0.32, 0.36, 0.27, 0.16, 0.17, 0.36, 0.26, 0.24, 0.06, 0, 0, 0, 0, 0, 0, 0, 0, 0.19, 0.53, 0.58, 0, 0.08, 0.04, 0.11, 0.2, 0.28, 0.22, 0.3, 0.31, 0.2, 0.56, 0.53, 0.46, 0.19, 0.48, 0.43, 0.28, 0.64, 0.74, 0.49, 0.3, 0.3, 0.21, 0.08, 0, 0, 0, 0, 0.03, 0.09, 0.07, 0.02, 0, 0.1, 0.36, 0.07, 0.26, 0.06, 0.07, 0.36, 0.44, 0.27, 0.16, 0.35, 0, 0, 0, 0, 0.19, 0.03, 0.05, 0.54, 0.61, 0.43, 0.1, 0.05, 0.07, 0.11, 0.01, 0.27, 0.47, 0.21, 0.1, 0, 0, 0, 0.02, 0.04, 0.07, 0.31, 0.6, 0.12, 0, 0.19, 0.39, 0.41, 0.31, 0.16, 0.13, 0, 0.26, 0.3, 0.05, 0, 0.09, 0.16, 0.16, 0.23, 0.11, 0.23, 0.25, 0.23, 0.08, 0.13, 0.0, 0, 0.08, 0, 0.26, 0.19, 0, 0, 0, 0, 0, 0, 0, 0.4, 0.35, 0.36, 0.4, 0.39, 0.49, 0, 0.35, 0.54, 0.14, 0.06, 0.05, 0.05, 0.06, 0.09, 0.21, 0.45, 0.2, 0, 0, 0, 0, 0, 0, 0, 0.16, 0.34, 0.21, 0.22, 0, 0, 0.25, 0.39, 0.34, 0.4, 0.23, 0, 0.15, 0.16, 0.08, 0.23, 0.46, 0.33, 0.09, 0.15, 0.07, 0, 0.12, 0.11, 0.0, 0.14, 0.28, 0.27, 0.05, 0.0, 0.16, 0.13, 0.07, 0, 0.0, 0.15, 0, 0.15, 0.2, 0.05, 0.27, 0.38, 0.16, 0.04, 0, 0, 0, 0, 0, 0, 0, 0.27, 0.39, 0.43, 0.16, 0.65, 0.31, 0, 0, 0.25, 1, 0.16, 0, 0.41, 0.71, 0.35, 0.16, 0, 0, 0.22, 0.34, 0.08, 0.03, 0.27, 0.25, 0.15, 0.31, 0.23, 0.15, 0.26, 0.08, 0, 0.13, 0.02, 0.05, 0.15, 0.22, 0.16, 0.07, 0.15, 0.15, 0.01, 0.05, 0.04, 0, 0, 0, 0, 0, 0, 0], [0.05, 0.76, 0.62, 0.28, 0.7, 0.65, 0.42, 0.58, 0.78, 0.43, 0.37, 0.62, 0.48, 0.19, 0.22, 0.21, 0.04, 0, 0, 0, 0.06, 0.09, 0.24, 0.42, 0.76, 0.59, 0.13, 0.11, 0.43, 0.29, 0, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0.22, 0.06, 0.55, 0.17, 0.07, 0.27, 0.39, 0.45, 0.16, 0.09, 0.28, 0.33, 0.18, 0.04, 0.23, 0.16, 0, 0, 0, 0.2, 0.58, 0.55, 0.22, 0.1, 0.22, 0, 0, 0, 0, 0.17, 0.46, 0.17, 0, 0.52, 0.3, 0.52, 0.26, 0.18, 0.29, 0.81, 0.34, 0.23, 0, 0.19, 0, 0.02, 0, 0, 0, 0, 0.15, 0.06, 0.28, 0.13, 0.24, 0.36, 0.45, 0.25, 0.11, 0.03, 0.14, 0.02, 0.14, 0.06, 0.32, 0.37, 0.3, 0.01, 0.06, 0.01, 0.17, 0.08, 0.01, 0.1, 0.18, 0.29, 0.26, 0.07, 0, 0.2, 0.17, 0.02, 0.19, 0.29, 0.31, 0.22, 0.08, 0, 0.34, 0, 0.18, 0.09, 0.49, 0.84, 0.31, 0.02, 0.15, 0, 0, 0, 0, 0.09, 0.04, 0.17, 0.34, 0.52, 0.31, 0.25, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0.32, 0.3, 0.49, 0.35, 0.38, 0.01, 0.09, 0.09, 0.21, 0.1, 0.06, 0.04, 0, 0, 0.11, 0.47, 0.54, 0.32, 0.3, 0.26, 0.11, 0.06, 0.08, 0.09, 0.06, 0.12, 0.05, 0.01, 0.09, 0.27, 0.32, 0.26, 0.01, 0, 0, 0, 0.04, 0.26, 0.28, 0.23, 0.24, 0.36, 0.31, 0.41, 0.3, 0, 0.23, 0.05, 0, 0.17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.28, 0.48, 0.34, 0, 0, 0, 0, 0, 0, 0.37, 0.35, 0, 0.21, 0.45, 0.0, 0, 0.0, 0, 0.03, 0, 0.22, 0.36, 0.12, 0.34, 0.11, 0, 0.34, 0.34, 0.08, 0, 0, 0.06, 0.15, 0.17, 0.23, 0.25, 0.12, 0.15, 0.06, 0.2, 0.27, 0, 0.08, 0.41, 0.01, 0, 0, 0, 0, 0, 0, 0, 0.19, 0, 0.19, 0.04, 0.29, 0.12, 0.21, 0.36, 0.31, 0.27, 0.23, 0.06, 0.29, 0.22, 0.11, 0.11, 0.43, 0.47, 0.58, 0.29, 0.07, 0.31, 0.28, 0.2, 0, 0, 0.04, 0, 0, 0, 0, 0, 0, 0, 0.18, 0.32, 0.6, 0.53, 0.36, 0.11, 0, 0.15, 0.51, 0.28, 0.56, 0.7, 0.41, 0.18, 0.03, 0.08, 0.03, 0.08, 0.09, 0.11, 0.09, 0.04, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.34, 0.51, 0.27, 0.38, 0.68, 0.51, 0.4, 0.24, 0.15, 0.18, 0.14, 0.26, 0.39, 0.19, 0.35, 0.12, 0.22, 0.13, 0.01, 0.19, 0.2, 0.09, 0.04, 0, 0, 0.04, 0, 0.17, 0.23, 0.15, 0, 0.46, 0.38, 0.17, 0, 0, 0.27, 0.27, 0.19, 0.43, 0.13, 0.46, 0.07, 0.19, 0.2, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0.41, 0.25, 0.56, 0.36, 0.1, 0.23, 0.05, 0.27, 0.91, 0.21, 0, 0, 0, 0, 0, 0.11, 0.33, 0.35, 0.05, 0.33, 0, 0.1, 1, 0.31, 0, 0.55, 0.51, 0.44, 0.3, 0.05, 0, 0.24, 0.25, 0.12, 0.0, 0.22, 0.32, 0.22, 0.14, 0.1, 0, 0, 0, 0], [0, 0.94, 0.7, 0.73, 0.07, 0.57, 0.73, 0.4, 0.24, 0.51, 0.33, 0.35, 0.35, 0.35, 0.15, 0.02, 0.01, 0.63, 0.64, 0.1, 0, 0, 0.18, 0.29, 0.13, 0.19, 0.37, 0.26, 0.87, 0, 0.29, 0.45, 0.47, 0.12, 0.23, 0.19, 0.32, 0.19, 0.14, 0, 0.02, 0, 0, 0.28, 0.06, 0.27, 0.87, 0.53, 0.8, 0.75, 0.04, 0, 0.08, 0.34, 0.45, 0.77, 0.07, 0.28, 0.19, 0.42, 0.16, 0.23, 0, 0, 0, 0, 0, 0, 0, 0.13, 0.12, 0.68, 0.55, 0.32, 0.19, 0.26, 0, 0.16, 0.66, 0.89, 0.54, 0.09, 0.11, 0.25, 0.14, 0.0, 0.11, 0.21, 0.24, 0, 0, 0.23, 0.35, 0.33, 0.27, 0.21, 0.16, 0, 0.21, 0.16, 0.37, 0.3, 0, 0.18, 0.17, 0.18, 0.54, 0.42, 0, 0, 0, 0.73, 0.28, 0.29, 0.26, 0.28, 0.09, 0, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.52, 0.53, 0.62, 0, 0.34, 0.31, 0, 0.54, 0.45, 0.21, 0.19, 0.37, 0.15, 0.34, 0.12, 0.34, 0.19, 0.11, 0.46, 0.36, 0.15, 0.22, 0.2, 0.18, 0.1, 0.01, 0, 0, 0, 0, 0, 0.01, 0, 0.37, 0.52, 0.31, 0.54, 0.59, 0.6, 0.39, 0.17, 0.26, 0, 0, 0, 0, 0.26, 0.2, 0, 0.3, 0.81, 0.77, 0.1, 0.02, 0.52, 0.45, 0, 0.06, 0.19, 0.37, 0.38, 0, 0.64, 0.59, 0, 0.05, 0.06, 0, 0.13, 0.17, 0.26, 0.1, 0, 0.43, 0.27, 0.03, 0.02, 0.22, 0.14, 0.19, 0.26, 0.07, 0, 0, 0, 0, 0, 0, 0, 0, 0.74, 0.7, 0.88, 0.3, 0.63, 0.33, 0.39, 0, 0.65, 0, 0.3, 0.5, 0.43, 0.0, 0.18, 0.2, 0, 0.31, 0.27, 0.14, 0.15, 0.01, 0, 0, 0, 0, 0, 0.05, 0.32, 0.38, 0.33, 0.09, 0.04, 0.27, 0.72, 0.36, 0.23, 0.1, 0.18, 0.33, 0.15, 0, 0, 0.36, 0.65, 0.3, 0.17, 0.15, 0.11, 0, 0, 0, 0, 0, 0.04, 0.13, 0.73, 0.45, 0.41, 0.53, 0.26, 0.23, 0.34, 0, 0, 0.12, 0.18, 0.37, 0.14, 0.24, 0.14, 0.36, 0.55, 0.39, 0.23, 0.08, 0.19, 0.33, 0.29, 0.25, 0.07, 0.15, 0.14, 0.18, 0.25, 0.35, 0.18, 0.17, 0, 0, 0, 0, 0, 0, 0.06, 0.56, 0.29, 0.17, 0.37, 0.07, 0, 0.17, 0.53, 0.3, 0.56, 0.1, 0.14, 0.2, 0, 0, 0.03, 0.34, 0.26, 0.18, 0.36, 0.31, 0, 0, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0.1, 0.17, 0.73, 0.14, 0.58, 0.49, 0.31, 0.57, 1, 0.57, 0.02, 0, 0.36, 0.35, 0.26, 0.34, 0.41, 0, 0, 1, 0.55, 0, 0.46, 0.61, 0.38, 0.14, 0, 0, 0, 0, 0.32, 0.35, 0.14, 0.02, 0.49, 0.35, 0, 0.57, 0.11, 0.38, 0.15, 0.12, 0.06, 0.15, 0.24, 0.43, 0.11, 0.13, 0.14, 0.22, 0.06, 0, 0, 0], [0, 0.64, 0.18, 1, 1, 0.41, 0.95, 0.53, 0, 0.54, 0.81, 0.5, 0.25, 0.07, 0, 0.21, 0.45, 0.44, 0.14, 0, 1, 0.77, 0.86, 0.77, 0.67, 0.34, 0.16, 0.39, 0.18, 0.1, 0.19, 0.38, 0.04, 0, 0, 0, 0.13, 0.27, 0.09, 0.09, 0.07, 0, 0, 0, 0, 0, 0, 0, 0, 0.83, 1, 1, 0.55, 0.77, 0.46, 0.3, 0, 0.33, 0, 0.52, 0.63, 0.55, 0.48, 0.38, 0.4, 0.23, 0.57, 0.12, 0.26, 0.45, 0, 0.19, 0.15, 0, 0, 0, 0, 0.06, 0.3, 0.6, 0.72, 0.42, 0.14, 0.34, 0.31, 0.24, 0.09, 0.1, 0.03, 0.52, 0.74, 0.64, 0.32, 0.14, 0.16, 0.08, 0.08, 0.08, 0.0, 0.03, 0.13, 0.36, 0.45, 0.3, 0.07, 0, 0, 0, 0.08, 0.07, 0.31, 0.09, 0.11, 0.03, 0.1, 0.64, 0.92, 0.67, 0.23, 0.35, 0.37, 0.15, 0.25, 0.23, 0.19, 0.13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.34, 0.32, 0.78, 0.7, 0.1, 0, 0.59, 0.23, 0.32, 0.03, 0.28, 0.31, 0.29, 0.36, 0.02, 0.34, 0.26, 0.14, 0.37, 0.7, 0.66, 0.25, 0.3, 0.2, 0, 0, 0, 0.03, 0.26, 0.11, 0.77, 0.45, 0.58, 0, 0.23, 0.59, 0, 0.04, 0.28, 0.26, 0, 0.51, 0.75, 0.14, 0.02, 0.14, 0, 0, 0, 0.13, 0.29, 0.09, 0.54, 0.25, 0.21, 0.24, 0.26, 0.31, 0.43, 0.34, 0.36, 0.18, 0.36, 0.26, 0.23, 0, 0.24, 0.24, 0.24, 0.13, 0.04, 0.3, 0.13, 0.0, 0, 0, 0, 0, 0, 0, 0.03, 0.24, 0, 0.16, 0.52, 0.38, 0.21, 0.27, 0.39, 0.12, 0.44, 0.13, 0.23, 0.4, 0.58, 0.45, 0.19, 0.15, 0.03, 0.26, 0.45, 0.43, 0.06, 0, 0, 0.3, 0.43, 0.22, 0.62, 0.17, 0.43, 0.6, 0.32, 0.22, 0.32, 0.32, 0.06, 0, 0, 0.3, 0.31, 0.64, 0.08, 0.07, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.16, 0.31, 0.59, 0.45, 0.36, 0.68, 0.46, 0.01, 0.48, 0.19, 0, 0, 0, 0.34, 0.15, 0.46, 0.4, 0.22, 0.23, 0.5, 0.5, 0.12, 0.31, 0.08, 0, 0, 0, 0.17, 0.42, 0.2, 0.47, 0.51, 0.55, 0.19, 0, 0.38, 0.64, 0.47, 0, 0, 0, 0, 0, 0.08, 0.15, 0.59, 0, 0.3, 0.22, 0, 0, 0, 0, 0, 0.42, 0.45, 0.16, 0.36, 0.25, 0.31, 0.17, 0.04, 0.07, 0, 0, 0, 0, 0, 0, 0.34, 0.54, 0.63, 0.15, 0.7, 0.52, 0.07, 0, 0.0, 1, 0.57, 0, 0.47, 0.73, 0.68, 0.44, 0.11, 0, 0.1, 0.43, 0.36, 0.15, 0, 0.19, 0.4, 0.34, 0.18, 0.22, 0.02, 0.01, 0, 0], [0, 0.43, 0.8, 1, 1, 0.23, 0.08, 0.3, 0.53, 0.61, 0.05, 0.31, 0.4, 0.52, 0.51, 0.42, 0.35, 0.26, 0.09, 0.12, 0.34, 0.2, 0, 0, 0, 0, 0.02, 0.01, 0, 0.35, 0.09, 0.59, 1, 0.5, 0.75, 0.54, 0.4, 0.45, 0.41, 0, 0.05, 0.06, 0, 0, 0, 0, 0, 0, 0.04, 0.73, 0.72, 0.61, 1, 0.75, 0.3, 0.15, 0.4, 0.41, 0.29, 0.1, 0.48, 0.52, 0.33, 0.12, 0.48, 0.6, 0.05, 0.24, 0.39, 0.48, 0.36, 0.17, 0, 0, 0, 0.13, 0.12, 0.25, 0.33, 0.14, 0.41, 0.33, 0.12, 0, 0.44, 0.27, 0.21, 0.06, 0.2, 0, 0.04, 0.01, 0, 0, 0, 0, 0.48, 0.67, 0.06, 0.09, 0.55, 0.35, 0, 0.14, 0, 0.28, 0.22, 0.07, 0.06, 0.58, 0.71, 0.45, 0.11, 0.21, 0.22, 0, 0, 0.26, 0.12, 0.21, 0.08, 0.0, 0.21, 0.31, 0.22, 0.27, 0.16, 0, 0, 0.04, 0.0, 0.27, 0.18, 0.02, 0.29, 0.42, 0.1, 0.08, 0, 0, 0, 0, 0, 0, 0, 0.44, 0.62, 0.12, 0.55, 0.3, 0.33, 0.37, 0.21, 0.16, 0.01, 0.33, 0.26, 0.23, 0.03, 0.19, 0.08, 0, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0.18, 0.3, 0.08, 0.23, 0.65, 0.72, 0.65, 0.49, 0.44, 0.23, 0.01, 0.11, 0.11, 0.2, 0.23, 0.2, 0.25, 0.14, 0.04, 0.4, 0.27, 0.15, 0, 0.17, 0.1, 0.2, 0, 0.23, 0.15, 0, 0.01, 0, 0.14, 0.14, 0.22, 0.48, 0.49, 0.09, 0, 0, 0, 0.28, 0.53, 0, 0.44, 0.38, 0.61, 0.62, 0.21, 0.13, 0.42, 0, 0.37, 0.4, 0.32, 0, 0.13, 0.27, 0.11, 0, 0, 0, 0, 0, 0, 0, 0, 0.19, 0.88, 0.52, 0.11, 0.43, 0.14, 0.1, 0.35, 0.46, 0.21, 0.45, 0.53, 0.19, 0.36, 0.31, 0.07, 0.17, 0.26, 0.24, 0.01, 0, 0, 0, 0, 0, 0, 0.21, 0.46, 0.21, 0.16, 0.25, 0.14, 0.16, 0.67, 0.07, 0.31, 0.38, 0.14, 0, 0.14, 0.52, 0.4, 0.25, 0.0, 0.27, 0.29, 0.22, 0.08, 0.24, 0.11, 0.4, 0, 0.32, 0.3, 0.29, 0.03, 0.16, 0.14, 0.16, 0.08, 0.03, 0, 0, 0, 0, 0, 0, 0, 0.32, 0.4, 0.34, 0.04, 0.44, 0.57, 0.31, 0.23, 0, 0, 0, 0.14, 0.05, 0.1, 0.21, 0.19, 0.28, 0.42, 0.16, 0.3, 0.4, 0.08, 0, 0, 0, 0, 0, 0, 0.06, 0.23, 0.3, 0.46, 0.63, 0.5, 0.29, 0.08, 0.02, 0.36, 0.37, 0.22, 0.0, 0, 0.03, 0.07, 0, 0.23, 0.27, 0, 0.13, 0.21, 0, 0.4, 0.8, 0, 0.23, 0.2, 0.09, 0.35, 0.29, 0.28, 0.28, 0.12, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.49, 0.47, 0.25, 0.28, 0.15, 0, 0.45, 1, 0, 0.23, 0.63, 0.83, 0.51, 0.25, 0.01, 0.17, 0.42, 0.32, 0.17, 0, 0.45, 0.38, 0.24, 0.26, 0.16, 0.01, 0, 0, 0], [0, 0.23, 0.66, 0, 0.33, 0.59, 0.96, 0.79, 0.71, 0.56, 0.03, 0, 0.32, 0.74, 0.18, 0.09, 0, 0, 0.16, 0.37, 0.42, 0.67, 0.57, 0.38, 0.23, 0.31, 0.37, 0.39, 0.3, 0.33, 0.06, 0.02, 0.23, 0, 0.52, 0.35, 0, 0.34, 0.46, 0.32, 0, 0.17, 0.05, 0, 0, 0, 0, 0, 0, 0, 0.04, 0.26, 0.73, 0.6, 0.37, 0.34, 0.5, 0.4, 0.18, 0.1, 0.06, 0.56, 0.92, 0.75, 0.21, 0.47, 0.27, 0.13, 0.23, 0.46, 0.51, 0.43, 0.22, 0.06, 0.33, 0.25, 0.05, 0, 0.01, 0.25, 0.86, 0.85, 0.25, 0.15, 0.14, 0.14, 0.09, 0, 0.24, 0.74, 0.45, 0.09, 0.01, 0, 0, 0, 0, 0.34, 0.64, 0.68, 0.43, 0.1, 1, 0.74, 0.61, 1, 1, 0.69, 0.23, 0.32, 0.51, 0.21, 0.42, 0.41, 0, 0.15, 0.22, 0.05, 0, 0, 0, 0, 0, 0, 0, 0.36, 0.62, 0, 0, 0.62, 0.57, 0.62, 0.77, 0.17, 0.02, 0.28, 0.53, 0.18, 0.16, 0.5, 0.35, 0.39, 0.36, 0.24, 0, 0.39, 0.28, 0.19, 0.12, 0.01, 0, 0, 0, 0, 0, 0.19, 0.08, 0, 0.56, 1, 1, 0, 0.2, 0.36, 0.17, 0, 0.01, 0, 0.03, 0.46, 0.57, 0.25, 0, 0.09, 0.07, 0, 0, 0.51, 0.66, 0.56, 0.16, 0.26, 0.16, 0.15, 0.38, 0.17, 0, 0, 0.2, 0.5, 0.44, 0.31, 0.16, 0.11, 0.16, 0.08, 0.1, 0.14, 0.08, 0.43, 0.22, 0.19, 0, 0, 0.36, 0.69, 0.12, 0.1, 0, 0, 0, 0, 0, 0, 0.04, 0.64, 0.08, 0.15, 0.26, 0.18, 0, 0, 0.6, 0.99, 1, 0.16, 0, 0.18, 0, 0, 0.32, 0.56, 0.43, 0.13, 0.06, 0.08, 0, 0.18, 0.51, 0.59, 0.25, 0.4, 0.1, 0.19, 0.28, 0.1, 0.12, 0.5, 0.43, 0.02, 0, 0, 0, 0, 0, 0, 0.24, 0.34, 0.6, 0.3, 0.27, 0, 0.54, 0.38, 0, 0, 0, 0, 0, 0, 0, 0, 0.22, 0.61, 0.46, 0.51, 0.42, 0, 0.45, 0.09, 0.53, 0, 0.36, 0.49, 0.28, 0.47, 0.18, 0, 0.14, 0.53, 0.49, 0.26, 0.04, 0.2, 0.25, 0.12, 0, 0.11, 0.0, 0.06, 0.19, 0.52, 0.04, 0, 0, 0, 0, 0, 0, 0.06, 0.42, 0.44, 0.51, 0.86, 0.49, 0.14, 0.3, 0.21, 0, 0.5, 0.21, 0.11, 0.23, 0.35, 0.12, 0, 0.52, 0.5, 0.13, 0, 0, 0, 0, 0, 0, 0, 0.08, 0, 0.26, 0.11, 0.02, 0.54, 0.78, 0.42, 0.12, 0, 0.07, 0.51, 0.87, 0.36, 0.11, 0.12, 0.17, 0.14, 0.03, 0.34, 0.3, 0.3, 0.25, 0.22, 0.18, 0.39, 0.07, 0, 0, 0, 0, 0, 0, 0, 0, 0.16, 0.54, 0.27, 0.57, 0.77, 0.52, 0.03, 0.28, 0.5, 0.22, 0.15, 0.12, 0.46, 0.3, 0, 0, 0, 0, 0, 0.36, 0.47, 0.3, 0.31, 0.12, 0, 1, 0.65, 0, 0.5, 0.76, 0.69, 0.41, 0.07, 0, 0.31, 0.46, 0.32, 0.08, 0.07, 0.5, 0.42, 0.02, 0.32, 0, 0, 0, 0], [0, 0.53, 0.96, 1, 0, 0.74, 1, 0.25, 0.2, 0, 0, 0, 0, 0, 0, 0, 0.19, 0.95, 1, 0.77, 0.28, 0.81, 0.83, 0, 0.79, 0.0, 0.17, 0.28, 0.45, 0.29, 0.11, 0.07, 0.2, 0, 0, 0, 0, 0, 0, 0, 0.13, 0.35, 1, 0.3, 0.25, 0.03, 0.42, 0.38, 0.07, 0.13, 0.01, 0.07, 1, 1, 0.52, 0, 0.48, 0.37, 0.09, 0.01, 0, 0, 0.63, 0.79, 0.49, 0.22, 0.17, 0.19, 0.19, 0.08, 0.03, 0.3, 0.51, 0.5, 0.48, 0.33, 0, 0, 0, 0.05, 0.16, 0.17, 0.05, 0.0, 0, 0.31, 0.52, 0.47, 0.16, 0, 0.0, 0, 0.15, 0.68, 0.82, 0.44, 0.16, 0.19, 0.06, 0, 0.24, 0.74, 0.79, 0.2, 0.15, 0.2, 0, 0, 0, 0.05, 0.1, 0.48, 0, 0, 0.13, 0.36, 0.21, 0.82, 0.62, 0.07, 0.27, 0.42, 0.14, 0.1, 0, 0.1, 0.47, 0.32, 0.2, 0.21, 0.24, 0.26, 0.2, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0.15, 0.56, 0.82, 0.31, 0.28, 0.43, 0.34, 0, 0.21, 0.08, 0.65, 0.71, 0.16, 0, 0, 0, 0, 0.09, 0, 0.25, 0.12, 0.65, 0.29, 0.51, 0.45, 0.36, 0.45, 0.36, 0.31, 0.16, 0, 0.1, 0.35, 0.17, 0.3, 0.26, 0.53, 0.51, 0.33, 0.38, 0.21, 0.03, 0.04, 0, 0.34, 0.71, 0.36, 0.08, 0.22, 0.27, 0.24, 0.48, 0.12, 0, 0, 0, 0.25, 0.64, 0.27, 0.0, 0, 0.04, 0.61, 0.73, 0.25, 0.3, 0.51, 0.04, 0.05, 0.26, 0.17, 0.13, 0, 0.25, 0, 0, 0.0, 0, 0, 0, 0, 0, 0.02, 0.15, 0.35, 0.7, 0.37, 0.51, 0.38, 0.17, 0.41, 0.33, 0.26, 0, 0.41, 0.14, 0.03, 0.25, 0.26, 0.3, 0.04, 0, 0, 0, 0, 0, 0, 0.01, 0, 0, 0.56, 0.67, 0.7, 0.36, 0.18, 0, 0.29, 0.72, 0.66, 0.41, 0.27, 0.29, 0.41, 0, 0, 0, 0, 0.28, 0.56, 0.26, 0.36, 0.2, 0.22, 0.2, 0.28, 0.18, 0.2, 0, 0, 0.49, 0.74, 0.37, 0.11, 0.17, 0.01, 0.03, 0, 0, 0.14, 0.47, 0.25, 0.05, 0.14, 0.26, 0.13, 0.02, 0.05, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0.18, 0.36, 0, 0.1, 0.22, 0.35, 0.85, 0.37, 0.36, 0.27, 0.16, 0.21, 0.27, 0.19, 0.06, 0.14, 0, 0.28, 0.17, 0, 0.28, 0.13, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0.16, 0.2, 0.4, 0.17, 0.03, 0.25, 0.39, 0.53, 0.17, 0, 0, 0, 0, 0, 0.28, 0.31, 0.43, 0.09, 0.5, 0.19, 0, 0, 0.98, 0.8, 0, 0.37, 0.62, 0.37, 0.22, 0, 0, 0.16, 0.43, 0.22, 0, 0, 0.02, 0.37, 0.28, 0, 0.28, 0.07, 0.03, 0, 0], [0, 0.27, 0.81, 0.82, 0.12, 0.57, 0, 0.39, 1, 0.44, 0.08, 0.2, 0.13, 0.07, 0, 0, 0.15, 0.42, 0.45, 0.59, 0.67, 0.43, 0.59, 0.91, 0.38, 0.29, 0.35, 0.23, 0.3, 0.55, 0.22, 0, 0.54, 0.12, 0.62, 0.65, 0.32, 0.19, 0.22, 0.19, 0, 0.39, 0.64, 0.23, 0.08, 0.21, 0.08, 0, 0.07, 0.07, 0.16, 0.02, 0.18, 0.48, 0.49, 0.25, 0.06, 0.09, 0.15, 0.05, 0.09, 0.01, 0.22, 0.38, 0.23, 0, 0.0, 0.16, 0.11, 0.05, 0.26, 0.03, 0.37, 0.45, 0.37, 0.17, 0.36, 0.22, 0, 0.28, 0.14, 0.41, 0.37, 0, 0, 0, 0.01, 0.27, 0.42, 0.84, 0.42, 0.29, 0.18, 0.01, 0, 0, 0, 0, 0, 0, 0.03, 0.19, 0.51, 0.37, 0.25, 0.81, 1, 0.29, 0.21, 0.25, 0.34, 0.26, 0, 0.37, 0.44, 0, 0.16, 0.33, 0.13, 0.08, 0.04, 0.19, 0.41, 0.44, 0.1, 0.36, 0.06, 0, 0, 0, 0.44, 0.43, 0.03, 0.38, 0.09, 0.15, 0, 0.01, 0, 0, 0.55, 0.86, 0.49, 0.0, 0.02, 0, 0.19, 0.45, 0.48, 0.17, 0, 0.18, 0, 0, 0, 0.35, 0.64, 0.17, 0.25, 0.19, 0.1, 0.19, 0.47, 0.26, 0.3, 0, 0, 0, 0.22, 0.31, 0.44, 0.35, 0.3, 0.16, 0.4, 0.39, 0, 0.46, 0.19, 0.16, 0.33, 0.03, 0.09, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0.26, 0.14, 0.5, 0.19, 0.45, 0.45, 0.2, 0.06, 0.14, 0.21, 0.4, 0.18, 0.17, 0.01, 0.06, 0.05, 0.01, 0.06, 0.23, 0.15, 0.21, 0.32, 0.37, 0.58, 0.45, 0.01, 0, 0, 0, 0, 0.04, 0.37, 0.22, 0, 0, 0, 0, 0.41, 0.13, 0.74, 0.25, 0.3, 0.24, 0.63, 0, 0.34, 0.44, 0.16, 0.12, 0.16, 0.24, 0.19, 0.47, 0.37, 0.17, 0.29, 0.13, 0.06, 0.01, 0, 0, 0, 0, 0, 0, 0.11, 0.39, 0.54, 0.54, 0, 0.36, 0.6, 0.27, 0, 0.18, 0, 0.04, 0.5, 0.2, 0.09, 0.33, 0.21, 0, 0.3, 0.23, 0.15, 0.27, 0.27, 0.31, 0.24, 0, 0.12, 0.11, 0.15, 0.24, 0.22, 0.17, 0.07, 0.01, 0, 0, 0, 0, 0, 0, 0, 0.08, 0.17, 0.19, 0.25, 0.32, 0.15, 0.2, 0.08, 0.4, 0.12, 0.18, 0.26, 0.01, 0, 0.26, 0, 0.21, 0.13, 0.14, 0.16, 0, 0.13, 0.2, 0.23, 0.24, 0.37, 0.51, 0.19, 0.25, 0.14, 0.08, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0.07, 0, 0.59, 0.33, 0.16, 0.13, 0.11, 0, 0.65, 0.8, 0.26, 0.02, 0, 0, 0, 0.05, 0.02, 0.15, 0.2, 0.01, 0.07, 0.01, 0.54, 0.04, 0, 0, 0, 0, 0, 0, 0.1, 0.14, 0.33, 0.18, 0.29, 0.63, 0.3, 0.03, 0, 0, 0.06, 0.01, 0.16, 0.2, 0, 0.14, 0.19, 0.09, 0.24, 0.04, 0, 0, 0, 0, 0, 0, 0, 0.14, 0.52, 0.47, 0.19, 0.83, 0.31, 0, 0.25, 1, 0.05, 0, 0.62, 0.64, 0.47, 0.31, 0, 0, 0.16, 0.27, 0.17, 0, 0.28, 0.29, 0.13, 0.28, 0.12, 0, 0, 0, 0], [0, 1, 0.89, 0.08, 1, 0.45, 0.86, 0.23, 0.37, 0.12, 0.53, 0.29, 0.58, 0.27, 0.07, 0, 0, 0, 0, 0.07, 0.29, 0.34, 0, 0.31, 0.84, 0.44, 0.29, 0.56, 0, 0.41, 0.07, 0, 0, 0, 0, 0.06, 0.2, 0.35, 0.56, 0.3, 0.1, 0.56, 0.68, 0.48, 0, 0.03, 0, 0, 0, 0.05, 0.11, 0.37, 0.39, 0, 0.47, 0.93, 0.63, 0.65, 0, 0.36, 0.36, 0.22, 0.19, 0.0, 0, 0, 0, 0, 0, 0, 0, 0.06, 0.18, 0.15, 0.7, 0.4, 0.56, 0.39, 0, 0.42, 0.47, 0.33, 0.36, 1, 1, 0.48, 0.52, 0.41, 0, 0, 0, 0, 0.2, 0.38, 0.02, 0.44, 0.5, 0.17, 0.07, 0.17, 0.15, 0.05, 0.47, 0, 0.71, 1, 1, 0, 0.31, 0.45, 0.26, 0.07, 0.31, 0.3, 0, 0.48, 0.26, 0.4, 0.26, 0.04, 0.43, 0, 0, 0.43, 0, 0, 0, 0, 0, 0, 0, 0, 0.06, 0, 0.48, 0, 0.13, 0.91, 0.74, 0.79, 0.86, 0.78, 0.1, 0, 0, 0, 0.12, 0.15, 0.23, 0.31, 0.29, 0, 0.47, 0.64, 0.65, 0.32, 0.2, 0, 0, 0, 0, 0.34, 0.32, 0.67, 0.45, 0.38, 0.37, 0.19, 0.65, 0.3, 0.46, 0.4, 0.32, 0, 0.27, 0.06, 0.55, 0.43, 0, 0, 0, 0, 0, 0.7, 0.45, 0.09, 0.26, 0.27, 0, 0.29, 0.26, 0.38, 0.46, 0.4, 0.05, 0.21, 0.15, 0.43, 0.15, 0.4, 0.55, 0.46, 0.39, 0.12, 0.34, 0.0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.25, 0.9, 0.5, 0.17, 0.78, 1, 0.4, 0.33, 0.46, 0.19, 0.34, 0.2, 0.19, 0.14, 0, 0.79, 0.65, 0.15, 0.36, 1.0, 0.78, 0.17, 0, 0, 0, 0, 0.02, 0.06, 0, 0.54, 1, 0.47, 0.52, 0.42, 0.41, 0.2, 0.64, 0.32, 0.07, 0.19, 0.26, 0.08, 0.51, 0.77, 1, 0.36, 0.3, 0.46, 0.47, 0.18, 0.19, 0.24, 0.06, 0.1, 0.0, 0.4, 0.16, 0.07, 0.14, 0.29, 0.44, 0.22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.43, 0.67, 0.45, 0.36, 0.77, 1, 0.65, 0.28, 0.24, 0.04, 0, 0.67, 0.45, 0.49, 0.73, 0.71, 0.19, 0.37, 0.02, 0.23, 0.36, 0.25, 0.78, 0.34, 0, 0.04, 0, 0.12, 0.28, 0.21, 0.16, 0.08, 0.22, 0.53, 0.31, 0.08, 0.0, 0.45, 0.65, 0.58, 0.54, 0.07, 0.23, 0.16, 0.1, 0, 0.26, 0.48, 0.29, 0, 0.14, 0.04, 0, 0.0, 0, 0, 0, 0, 0, 0.13, 0.17, 0.75, 0.26, 0.08, 0.19, 0.12, 0, 0.21, 0.11, 0.53, 0.51, 0.11, 0, 0, 0, 0, 0, 0, 0, 0.13, 0.18, 0.43, 0.56, 0.6, 0.58, 0.26, 0.36, 0.65, 0.34, 0.18, 0.41, 0.63, 0.04, 0.15, 0, 0.48, 0.56, 0, 0.01, 0, 0, 0.37, 0.5, 0.58, 0.27, 0.36, 0.24, 0, 0, 1, 0.44, 0, 0.4, 0.7, 0.68, 0.44, 0.09, 0, 0.12, 0.37, 0.23, 0.1, 0.29, 0.51, 0.27, 0.09, 0.44, 0.12, 0.1, 0, 0], [0, 0.49, 0.47, 0.37, 0.31, 0.93, 0.55, 0.85, 1, 0.6, 0.23, 0.08, 0.2, 0.32, 0.06, 0.42, 0.33, 0.33, 0.32, 0.31, 0.1, 0.0, 0, 0.01, 0.21, 0.2, 0, 0.15, 0.2, 0, 0, 0.29, 0.5, 0.41, 0.29, 0, 0.17, 0.02, 0.23, 0.22, 0.1, 0.01, 0, 0, 0, 0, 0, 0, 0.07, 0.37, 0.47, 0.42, 0.55, 0.02, 0.35, 0.65, 0.18, 0.27, 0.43, 0.81, 0.91, 0.31, 0.2, 0.01, 0.16, 0.02, 0.14, 0.26, 0.19, 0, 0.15, 0.02, 0.1, 0, 0, 0.39, 0.69, 0.52, 0.22, 0.18, 0.18, 0.26, 0.18, 0.32, 0.11, 0, 0.28, 0.47, 0.55, 0.16, 0.11, 0.03, 0.08, 0.12, 0.03, 0.1, 0.13, 0.04, 0.22, 0.12, 0.13, 0.12, 0.06, 0, 0.08, 0.31, 0.2, 0, 0, 0, 0, 0, 0.36, 0.41, 0.05, 0.47, 0.81, 0.37, 0.1, 0.23, 0.21, 0.18, 0.04, 0.29, 0.34, 0.29, 0.17, 0, 0.27, 0.44, 0.46, 0.49, 0.16, 0.22, 0.14, 0.32, 0.24, 0.12, 0.13, 0.34, 0.21, 0.05, 0, 0, 0, 0, 0, 0.1, 0.13, 0.36, 0.17, 0.19, 0.45, 0.11, 0.49, 1, 0.35, 0, 0, 0.15, 0.24, 0.18, 0.08, 0.31, 0.19, 0.14, 0.1, 0.33, 0, 0, 0.55, 0.24, 0.48, 0.04, 0.21, 0.25, 0.21, 0.21, 0.16, 0.14, 0.15, 0.05, 0.23, 0, 0.16, 0.52, 0.15, 0.12, 0.07, 0.2, 0.26, 0.15, 0.24, 0.18, 0, 0, 0, 0, 0, 0, 0.01, 0.37, 0.34, 0.33, 0.77, 0.5, 0.29, 0.38, 0.42, 0.13, 0, 0, 0, 0, 0, 0, 0, 0, 0.23, 0.11, 0.42, 0.63, 0.47, 0.13, 0.11, 0.15, 0, 0.35, 0.34, 0.35, 0.23, 0.07, 0.41, 0.57, 0.1, 0.41, 0.22, 0, 0.25, 0.27, 0.21, 0, 0.21, 0.75, 0.34, 0.35, 0.11, 0.17, 0.21, 0.01, 0.23, 0.17, 0.3, 0.25, 0, 0, 0.22, 0.15, 0.01, 0, 0.52, 0.56, 0, 0.31, 0.34, 0.27, 0.31, 0.13, 0, 0.1, 0.2, 0.16, 0, 0, 0, 0, 0, 0, 0, 0.03, 0.14, 0.14, 0.03, 0, 0.42, 0.55, 0.49, 0.09, 0.35, 0.3, 0.16, 0.15, 0.12, 0.1, 0, 0.13, 0.43, 0.43, 0.35, 0.03, 0.26, 0.14, 0, 0.16, 0.08, 0, 0, 0.1, 0.51, 0.54, 0.46, 0.2, 0.09, 0.22, 0.07, 0.07, 0, 0.27, 0.51, 0.08, 0, 0, 0, 0, 0, 0.09, 0.21, 0, 0.43, 0.43, 0.39, 0.05, 0.08, 0.32, 0.48, 0.56, 0.13, 0.13, 0, 0.14, 0.27, 0.29, 0.14, 0.15, 0.1, 0.18, 0.1, 0.23, 0.08, 0.24, 0.05, 0.08, 0.11, 0, 0, 0.12, 0.23, 0, 0, 0, 0, 0, 0, 0, 0.3, 0.37, 0.23, 0, 0.39, 0.42, 0.05, 0.21, 0.26, 0.06, 0.3, 0.47, 0.4, 0.26, 0.09, 0.22, 0.23, 0.18, 0.02, 0, 0.33, 0.08, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0.12, 0.35, 0.19, 0.15, 0.68, 0.26, 0.08, 0.15, 0.19, 0.1, 0.1, 0.18, 0.43, 0.35, 0.08, 0, 0, 0.15, 0.31, 0.31, 0.01, 0.35, 0.04, 0, 0.09, 1, 0.53, 0, 0.34, 0.87, 0.54, 0.29, 0.02, 0, 0.01, 0.24, 0.21, 0.16, 0, 0, 0.23, 0.3, 0.2, 0.19, 0.12, 0, 0, 0, 0], [0, 0.18, 0.87, 0.05, 0.37, 1, 1, 0.62, 0.7, 0.8, 1, 0.73, 1, 0.72, 0.78, 0.33, 0.48, 0.13, 0.01, 0, 0, 0, 0.38, 0.2, 0.15, 0.18, 0.29, 0.24, 0.32, 0.03, 0.34, 0.18, 0.36, 0.03, 0.15, 0, 0, 0, 0, 0, 0, 0, 0, 0.36, 0.63, 0.68, 0.3, 0.06, 0.4, 0.66, 0.8, 0.45, 0.42, 0, 0.56, 0.1, 0.2, 0.24, 0.42, 0.05, 0.15, 0.46, 0.61, 0.28, 0.12, 0.14, 0.07, 0, 0.2, 0.3, 0.34, 0.06, 0.17, 0.12, 0.2, 0.54, 0.29, 0.02, 0, 0.02, 0, 0.23, 0.67, 0.65, 0.14, 0.09, 0.16, 0.04, 0.08, 0.02, 0, 0.4, 0.26, 0.07, 0.15, 0.08, 0.09, 0.1, 0.21, 0.35, 0.22, 0.2, 0, 0, 0, 0, 0, 0.5, 0.59, 0, 0.31, 0.2, 0.12, 0.29, 0.19, 0.33, 0.2, 0.13, 0.21, 0.25, 0.2, 0.13, 0, 0, 0, 0, 0, 0, 0.03, 0.75, 1, 0.86, 0.25, 0.24, 0.26, 0.8, 0.56, 0.46, 0.58, 0.7, 0.58, 0.18, 0.23, 0.2, 0.19, 0.05, 0.06, 0, 0, 0, 0, 0, 0, 0, 0.02, 0.12, 0.14, 0.61, 0.15, 0, 0.38, 0.5, 0.55, 0.41, 0.35, 0.1, 0, 0.18, 0.66, 0.72, 0.3, 0.38, 0.01, 0.32, 0.28, 0.18, 0.1, 0.06, 0.29, 0.27, 0.19, 0.12, 0.2, 0.15, 0.33, 0.17, 0, 0.15, 0, 0, 0, 0, 0.02, 0.43, 0.48, 0.38, 0.32, 0.34, 0.45, 0.31, 0.37, 0.21, 0.08, 0.05, 0.21, 0, 0.26, 0.55, 0.38, 0.29, 0.32, 0.51, 0.36, 0.16, 0.28, 0.11, 0.12, 0.05, 0.04, 0.07, 0, 0, 0, 0, 0, 0, 0.1, 0.16, 0.48, 0.16, 0.14, 0.48, 0.75, 0.17, 0.04, 0.24, 0.11, 0.18, 0.58, 0.76, 0.37, 0, 0.14, 0.0, 0, 0.33, 0.68, 0.69, 0, 0.28, 0.48, 0.29, 0.27, 0.21, 0.11, 0.06, 0.04, 0.07, 0.5, 0.12, 0.15, 0.17, 0.16, 0.2, 0.13, 0.16, 0.09, 0, 0.02, 0, 0, 0, 0, 0, 0, 0.03, 0.24, 0.06, 0.38, 0.65, 0.12, 0.04, 0.56, 0.42, 0.39, 0.27, 0.33, 0.45, 0.22, 0.19, 0.3, 0.23, 0.27, 0.0, 0.26, 0.06, 0.32, 0.19, 0, 0, 0, 0, 0, 0, 0, 0, 0.16, 0.29, 0.48, 0.18, 0.23, 0.37, 0.16, 0, 0.05, 0.54, 0.23, 0.05, 0.13, 0.05, 0.12, 0.62, 0.71, 0.42, 0.12, 0.38, 0.27, 0.29, 0.24, 0.39, 0.06, 0.07, 0.14, 0.12, 0.03, 0.17, 0.07, 0.37, 0.25, 0.07, 0.14, 0.01, 0.28, 0.55, 0.04, 0.1, 0.0, 0, 0, 0, 0, 0, 0.34, 0.18, 0.51, 0.27, 0.33, 0.41, 0.63, 1, 0.18, 0.05, 0, 0, 0.28, 0.38, 0.16, 0.42, 0.23, 0, 0.73, 0.91, 0, 0.4, 0.64, 0.42, 0.23, 0, 0, 0.24, 0.25, 0.07, 0.04, 0.3, 0.2, 0, 0.35, 0.06, 0.09, 0, 0], [0, 0.63, 0.37, 0.44, 0.55, 0.35, 0.33, 0.22, 0.28, 1, 0.68, 0, 0.06, 0, 0, 0.16, 0.05, 0.27, 0.36, 0.36, 0.22, 0.2, 0.32, 0.41, 0.03, 0.31, 0.23, 0.08, 0.12, 0.34, 0, 0.22, 0.22, 0.21, 0.06, 0, 0, 0, 0, 0, 0, 0, 0.03, 0.23, 0.2, 0.0, 0.09, 0.86, 0.47, 0.29, 0.3, 0.41, 0.15, 0.26, 0.01, 0.22, 0.12, 0.49, 0.72, 0.3, 0.02, 0.3, 0.24, 0, 0.23, 0.18, 0.05, 0, 0.27, 0.72, 1, 0.41, 0, 0.23, 0.18, 0, 0.18, 0.15, 0.02, 0.05, 0.3, 0.5, 0.32, 0.1, 0, 0.24, 0.37, 0.39, 0, 0.08, 0.17, 0, 0, 0, 0, 0.02, 0.03, 0.43, 0.21, 0, 0, 0, 0.33, 0.53, 0.53, 0.36, 0.22, 0.04, 0.01, 0.07, 0.18, 0.45, 0.56, 0.33, 0.07, 0, 0, 0, 0, 0.33, 0.74, 0.1, 0.44, 0.94, 0.43, 0.45, 0.82, 0.52, 0.32, 0.19, 0.33, 0.2, 0.09, 0.26, 0.18, 0.17, 0.18, 0.19, 0.24, 0.31, 0.0, 0.07, 0, 0.35, 0.46, 0.26, 0.38, 0.3, 0.11, 0.45, 0.48, 0.13, 0.17, 0, 0.14, 0.29, 0.24, 0.3, 0.17, 0.27, 0.2, 0, 0.09, 0.46, 0.25, 0.19, 0.17, 0.04, 0.25, 0.04, 0, 0.02, 0, 0, 0, 0, 0, 0, 0.05, 0.12, 0.73, 0, 0.53, 0.17, 0, 0, 0, 0, 0, 0.1, 0.15, 0.39, 0.61, 0.95, 0.36, 0.3, 0.31, 0.38, 0.87, 0.5, 0.14, 0.12, 0, 0.11, 0, 0, 0.05, 0.75, 0.09, 0.41, 0.38, 0.38, 0.57, 0.2, 0.21, 0.13, 0.03, 0.37, 0.38, 0, 0.31, 0.2, 0.24, 0.15, 0.08, 0, 0, 0.06, 0.12, 0.15, 0.05, 0.06, 0.23, 0.34, 0.3, 0.11, 0.07, 0, 0.16, 0.22, 0.04, 0.04, 0, 0, 0.04, 0.18, 0, 0, 0, 0, 0, 0, 0, 0.13, 0.29, 0.4, 0.57, 0, 0.16, 0.8, 0.5, 0.07, 0.07, 0, 0, 0.04, 0.06, 0.04, 0.16, 0.24, 0.14, 0.25, 0.27, 0.36, 0.17, 0.24, 0.12, 0.1, 0.07, 0.21, 0.29, 0, 0.07, 0.23, 0.07, 0, 0, 0.31, 0.23, 0.03, 0.33, 0.17, 0, 0.05, 0.0, 0, 0, 0, 0, 0, 0, 0.09, 0.09, 0.57, 0.46, 0.5, 0.25, 0.27, 0.1, 0, 0.26, 0.37, 0.41, 0.36, 0.32, 0.34, 0.28, 0.06, 0.05, 0.09, 0, 0.23, 0.42, 0.35, 0.23, 0.11, 0.14, 0.09, 0.29, 0.32, 0.37, 0.08, 0, 0, 0, 0, 0, 0, 0, 0.38, 0.49, 0.17, 0.53, 0, 0.55, 1, 0, 0.42, 0.78, 0.97, 0.59, 0.21, 0.0, 0.13, 0.29, 0.25, 0.08, 0.27, 0.23, 0.07, 0.33, 0.08, 0.01, 0, 0], [0, 1, 0.64, 0.47, 1, 0.56, 0.5, 0.4, 0.29, 0.14, 0.95, 0.2, 0, 0.03, 0, 0, 0, 0, 0, 0.24, 0.29, 0.39, 0.3, 0.28, 0.37, 0.47, 0, 0.38, 1, 0.84, 0.39, 0.08, 0, 0, 0, 0.17, 0.27, 0.21, 0.2, 0.19, 0.47, 0.26, 0.37, 0.02, 0.29, 0.07, 0.07, 0.07, 0.11, 0.47, 0.41, 0.21, 0.28, 0.06, 0.15, 0.31, 0.16, 0.1, 0.16, 0.22, 0.02, 0.18, 0.37, 0.36, 0.2, 0.16, 0.22, 0.12, 0, 0, 0, 0, 0, 0, 0, 0.18, 0.36, 0.43, 0.43, 0.21, 0.37, 0.18, 0, 0.08, 0.51, 0.54, 0.44, 0.22, 0.18, 0.2, 0.2, 0.08, 0.08, 0.06, 0.13, 0.31, 0.23, 0.06, 0.05, 0, 0, 0.03, 0.24, 0.27, 0.3, 0.22, 0, 0, 0, 0.01, 0.42, 0.51, 0.28, 0.04, 0.09, 0.29, 0.28, 0.23, 0.23, 0.34, 0.29, 0.23, 0.16, 0.0, 0.14, 0.21, 0.2, 0.07, 0.45, 0.29, 0.21, 0, 0.39, 0.38, 0, 0.21, 0, 0.59, 0.35, 0, 0.05, 0, 0, 0, 0, 0.0, 0.43, 0.48, 0.22, 0.45, 0.01, 0.21, 0.25, 0.33, 0.13, 0.0, 0, 0, 0.21, 0.15, 0.12, 0.45, 0.34, 0.01, 0.23, 0, 0.12, 0.04, 0, 0, 0, 0, 0, 0, 0, 0.09, 0.16, 0.4, 0.17, 0.6, 0.22, 0.15, 0.14, 0.27, 0.22, 0.03, 0.18, 0.44, 0.06, 0, 0, 0, 0, 0, 0.01, 0.01, 0.17, 0.11, 0.06, 0.41, 0.04, 0.05, 0.56, 0.43, 0.02, 0.06, 0.28, 0, 0.04, 0, 0.02, 0.1, 0.1, 0.06, 0, 0, 0, 0.24, 0.3, 0.14, 0.17, 0, 0, 0, 0.06, 0.19, 0.13, 0.3, 0.49, 0.32, 0.24, 0.29, 0, 0, 0.01, 0.36, 0.05, 0, 0, 0, 0, 0.15, 0.2, 0.05, 0.01, 0, 0.2, 0.36, 0.38, 0.33, 0.13, 0.08, 0.03, 0, 0.04, 0.23, 0.3, 0.21, 0.32, 0.04, 0.2, 0.15, 0.11, 0, 0.06, 0.22, 0.29, 0.1, 0.04, 0, 0, 0, 0, 0, 0, 0, 0.42, 0.49, 0.38, 0.28, 0.55, 0.08, 0.4, 0.74, 0.64, 0.32, 0.03, 0.07, 0.28, 0, 0.09, 0.02, 0.2, 0.07, 0.2, 0.15, 0, 0.4, 0.3, 0.25, 0, 0.03, 0.6, 0.2, 0.31, 0.01, 0.06, 0, 0, 0, 0, 0, 0, 0, 0.3, 0.4, 0.27, 0.29, 0.24, 0, 0.42, 0.88, 0.0, 0, 0.31, 0.43, 0.31, 0.18, 0, 0, 0.15, 0.36, 0.26, 0.06, 0.17, 0.26, 0.17, 0.14, 0.28, 0.1, 0.29, 0, 0.11, 0.01, 0.15, 0.13, 0.0, 0, 0, 0, 0], [0, 0.21, 1, 0.75, 0.22, 0, 0.63, 0.29, 0.06, 0, 0.05, 0, 0.33, 0.42, 0.52, 0.65, 0.27, 0, 0.03, 0, 0, 0, 0, 0, 0, 0.33, 0.59, 0, 0.5, 1, 0.71, 0.27, 0.01, 0.21, 0.53, 0.13, 0.65, 0.21, 0.28, 0.09, 0.31, 0.02, 0.11, 0.21, 0.59, 0.68, 0.38, 0.11, 0.05, 0, 0, 0.21, 0.41, 0.22, 0.04, 0.15, 0.51, 0.34, 0.03, 0, 0.16, 0.44, 0.09, 0, 0.32, 0.17, 0.03, 0, 0, 0.44, 0.57, 0.12, 0.04, 0.1, 0, 0, 0, 0, 0.17, 0.46, 0.57, 0.83, 0.49, 0.17, 0.2, 0.65, 0.43, 0.12, 0, 0, 0.52, 0.35, 0.25, 0.28, 0.36, 0.23, 0.26, 0.04, 0.03, 0, 0.18, 0.42, 0.15, 0.06, 0.07, 0, 0, 0, 0, 0.21, 0.21, 0.26, 0.51, 0.36, 0.34, 0.26, 0, 0.38, 0.13, 0.0, 0.48, 0.15, 0, 0.48, 0.35, 0.12, 0.22, 0.3, 0.37, 0.3, 0.11, 0.21, 0, 0.05, 0, 0, 0, 0, 0.15, 0.22, 0.24, 0.18, 0.12, 0.27, 0.2, 0.25, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.04, 0.26, 0.68, 0.89, 0.44, 0, 0.29, 0.65, 0.21, 0.08, 0, 0, 0, 0.58, 0.9, 0.68, 0.34, 0.04, 0.2, 0.08, 0.12, 0.04, 0.31, 0.39, 0.1, 0.14, 0.06, 0, 0.29, 0.2, 0.11, 0, 0.26, 0.3, 0.33, 0.14, 0.2, 0.25, 0.03, 0, 0, 0, 0, 0, 0, 0, 0, 0.49, 0.22, 0.27, 0.58, 0.46, 0.37, 0.12, 0, 0, 0.12, 0.19, 0.07, 0.38, 0.45, 0.04, 0.21, 0.37, 0.59, 0.2, 0.21, 0.14, 0.5, 0.39, 0.31, 0.39, 0.63, 0.11, 0.32, 0.36, 0.36, 0.16, 0, 0.32, 0.39, 0.38, 0.26, 0.22, 0, 0.39, 0.55, 0.3, 0.3, 0.07, 0, 0.22, 0.44, 0.3, 0.03, 0, 0.1, 0, 0.16, 0.14, 0, 0.2, 0.1, 0.16, 0.01, 0.24, 0.01, 0.13, 0.02, 0, 0.02, 0, 0, 0, 0, 0, 0, 0, 0, 0.12, 0.35, 0.58, 0.33, 0.47, 0.22, 0.13, 0, 0.43, 0.3, 0.03, 0.07, 0.08, 0.04, 0, 0.26, 0.38, 0.52, 0.29, 0.2, 0.2, 0.17, 0.13, 0.06, 0.12, 0.28, 0.21, 0.24, 0, 0.42, 0.35, 0.25, 0.15, 0.17, 0.12, 0.08, 0.08, 0.01, 0, 0, 0, 0, 0, 0, 0, 0.04, 0, 0.29, 0.68, 0.43, 0.14, 0.06, 0.21, 0.08, 0, 0, 0.51, 0.16, 0.05, 0.23, 0.27, 0, 0.18, 0, 0.22, 0.31, 0.16, 0.19, 0, 0, 0.1, 0.17, 0, 0.31, 0.32, 0.04, 0, 0, 0, 0, 0, 0, 0, 0.06, 0.42, 0.52, 0.3, 0.33, 0.34, 0, 0.59, 0.46, 0.17, 0.02, 0.02, 0, 0.38, 0.44, 0.3, 0.14, 0.28, 0, 0, 0.97, 0.47, 0, 0.43, 0.47, 0.34, 0.2, 0, 0, 0.19, 0.27, 0.11, 0.05, 0.25, 0.37, 0.21, 0.07, 0.22, 0.15, 0.05, 0, 0], [0, 0.27, 1, 0.56, 0, 0.89, 0.32, 0.41, 0.35, 0.34, 0, 0.59, 0.23, 0.28, 0.16, 0.53, 0.41, 0.29, 0.43, 0.2, 0.15, 0, 0, 0, 0, 0, 0, 0, 0.22, 0.53, 0.32, 0.34, 1, 0.52, 0.69, 1, 0.39, 0.03, 0.18, 0.17, 0.18, 0.32, 0.34, 0.32, 0.23, 0.19, 0.04, 0.26, 0.19, 0.32, 0.16, 0.07, 0, 0.19, 0, 0, 0.2, 0.39, 0.28, 0.17, 0.13, 0.13, 0, 0, 0.29, 0.06, 0.14, 0, 0.25, 0.16, 0, 0.06, 0.17, 0.11, 0, 0.15, 0.04, 0.19, 0.2, 0.23, 0, 0.17, 0.03, 0.11, 0, 0.15, 0.28, 0.14, 0.16, 0.33, 0.13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.35, 0.3, 0.25, 0.02, 0.33, 0.21, 0.16, 0.16, 0, 0, 0, 0.48, 0.66, 0.7, 0.29, 0, 0, 0, 0, 0.52, 0.4, 0.25, 0, 0.23, 0.09, 0.11, 0.3, 0.21, 0.1, 0.06, 0.13, 0, 0.08, 0.13, 0.18, 0.2, 0.08, 0.09, 0, 0.1, 0.21, 0.19, 0.03, 0.12, 0, 0, 0, 0.07, 0.27, 0.17, 0.4, 0.22, 0.4, 0.13, 0, 0.49, 0.27, 0.17, 0.34, 0.01, 0, 0, 0, 0, 0.15, 0.05, 0, 0, 0.37, 0.43, 0.34, 0, 0.05, 0.25, 0.17, 0.02, 0.03, 0, 0.29, 0.42, 0.36, 0.06, 0.03, 0.04, 0, 0.08, 0.38, 0.46, 0.09, 0.06, 0.25, 0.02, 0, 0, 0.17, 0.15, 0, 0.13, 0.23, 0.08, 0.12, 0, 0, 0, 0, 0, 0, 0, 0.04, 0, 0.45, 0.37, 0.41, 0.48, 0.04, 0.11, 0.05, 0.08, 0.25, 0.27, 0.22, 0.01, 0.26, 0.19, 0.2, 0, 0.17, 0.03, 0, 0.13, 0.22, 0, 0.18, 0.38, 0.16, 0.13, 0.23, 0.09, 0.27, 0.16, 0, 0, 0, 0, 0, 0, 0.05, 0, 0, 0.27, 0.67, 0.06, 0.26, 0.3, 0.34, 0.39, 0.18, 0.25, 0.09, 0.13, 0, 0, 0.23, 0.31, 0.08, 0.32, 0.34, 0.33, 0.19, 0.03, 0, 0, 0, 0.02, 0.09, 0.16, 0.25, 0.26, 0.2, 0.02, 0.05, 0.01, 0.11, 0.4, 0.41, 0.34, 0, 0.08, 0.08, 0.16, 0, 0.02, 0.05, 0.24, 0.27, 0.46, 0.21, 0, 0, 0, 0.09, 0.15, 0.34, 0, 0.27, 0.21, 0.06, 0.13, 0, 0, 0.1, 0, 0, 0, 0, 0, 0, 0, 0, 0.31, 0.36, 0.12, 0.59, 0.28, 0.36, 0.09, 0.2, 0.14, 0.21, 0.24, 0.19, 0, 0.39, 0.01, 0, 0, 0, 0, 0, 0, 0, 0.04, 0.02, 0.07, 0, 0.37, 0.61, 0.51, 0.34, 0.28, 0.05, 0.06, 0, 0.1, 0.41, 0.48, 0.21, 0.27, 0.25, 0.11, 0.05, 0.1, 0.06, 0.12, 0.19, 0.25, 0.14, 0.17, 0.03, 0, 0.04, 0.21, 0.35, 0.26, 0.05, 0.22, 0.31, 0.06, 0.01, 0, 0, 0, 0.0, 0.25, 0.22, 0.13, 0.14, 0.11, 0.0, 0.2, 0, 0, 0, 0, 0, 0, 0, 0.37, 0.39, 0.41, 0.21, 0.57, 0.08, 0, 0.61, 0.87, 0, 0.24, 0.45, 0.42, 0.2, 0, 0, 0.06, 0.31, 0.14, 0.02, 0, 0.16, 0.14, 0.14, 0.17, 0.1, 0.1, 0, 0], [0, 0.58, 0.12, 0.72, 0.37, 0.77, 1, 0.34, 0.13, 0.01, 0.0, 0.31, 0.2, 0.24, 0.38, 0.2, 0.75, 0.63, 0.17, 0.08, 0.0, 0, 0.23, 0.2, 0.04, 0.44, 0.57, 0.31, 0.28, 0.41, 0.19, 0.54, 0.38, 0.07, 0.01, 0.17, 0.28, 0.54, 0.39, 0.08, 0.42, 0.32, 0.08, 0, 0, 0, 0, 0, 0, 0.2, 0, 0.38, 0.55, 0.34, 0.46, 0.17, 0, 0.59, 0.44, 0, 0, 0, 0, 0, 0.05, 0.32, 0.48, 0.08, 0, 0, 0, 0, 0, 0, 0.03, 0, 0.29, 0.25, 0.11, 0.33, 0.39, 0.02, 0.27, 0.22, 0.28, 0.56, 0.44, 0.0, 0, 0, 0, 0.21, 0.43, 0.46, 0.09, 0, 0, 0, 0, 0, 0, 0.15, 0.28, 0.31, 0.38, 0.07, 0.31, 0, 0.34, 0.36, 0.27, 0, 0.39, 1, 0.39, 0, 0.07, 0, 0, 0, 0.25, 0.46, 0.53, 0.01, 0, 0, 0.08, 0, 0.17, 0.32, 0.36, 0.38, 0.3, 0, 0.34, 0.43, 0.3, 0.05, 0, 0, 0, 0, 0, 0, 0.09, 0.08, 0.56, 0.42, 0, 0.59, 0.45, 0.4, 0.51, 0.33, 0.1, 0.35, 0.48, 0.07, 0.3, 0.2, 0.36, 0.29, 0.03, 0.28, 0.11, 0.11, 0, 0, 0, 0, 0, 0, 0, 0.15, 0.4, 0.35, 0.42, 0.39, 0.42, 0.36, 0, 0.49, 0.65, 0.13, 0, 0.06, 0, 0, 0.03, 0.22, 0.31, 0.06, 0, 0.36, 0.24, 0.08, 0.35, 0.37, 0.15, 0.27, 0.25, 0.33, 0, 0.03, 0.31, 0.37, 0.26, 0.02, 0.23, 0.07, 0.02, 0.28, 0.16, 0.24, 0.02, 0.11, 0, 0, 0, 0, 0.24, 0.17, 0, 0.36, 0.3, 0.35, 0, 0.06, 0.15, 0.04, 0, 0, 0, 0, 0, 0, 0, 0, 0.15, 0.73, 0.73, 0.33, 0.16, 0.48, 0.28, 0.12, 0.17, 0.48, 0.74, 0.34, 0.38, 0.17, 0.16, 0.07, 0.18, 0.33, 0.03, 0.22, 0.15, 0.29, 0.39, 0, 0.11, 0.01, 0.19, 0.1, 0, 0.12, 0.1, 0.18, 0.12, 0.25, 0.06, 0.08, 0.07, 0.09, 0.35, 0.1, 0, 0, 0, 0, 0, 0.11, 0.51, 0.15, 0.54, 0.53, 0, 0.07, 0, 0.17, 0.47, 0.39, 0.1, 0.43, 0, 0, 0.82, 0.59, 0, 0.1, 0.46, 0.84, 0.3, 0.04, 0, 0.03, 0, 0.21, 0.09, 0.13, 0.23, 0.47, 0.15, 0.1, 0, 0, 0, 0, 0.5, 0.62, 0.15, 0.38, 0.34, 0.14, 0.37, 0.13, 0.33, 0.42, 0, 0.21, 0.11, 0.28, 0.32, 0.31, 0.23, 0.04, 0.0, 0.28, 0.12, 0.04, 0.05, 0.25, 0.59, 0.49, 0.03, 0.17, 0.18, 0.15, 0.29, 0.23, 0.04, 0.28, 0.26, 0.33, 0.22, 0.14, 0.02, 0.23, 0.16, 0, 0.41, 0.25, 0.27, 0.17, 0.08, 0, 0, 0, 0, 0, 0, 0, 0, 0.75, 1, 0.45, 0.46, 0.43, 0.39, 0.17, 0, 0.01, 0, 0.3, 0.17, 0, 0]];
 
 // Vinhetas faladas entre blocos (rodízio embaralhado, sem repetir seguida).
 const HOOKS = [
@@ -266,6 +300,24 @@ const CSS = `
 @keyframes lj-tap{40%{transform:scale(.55);background:#fff}}
 .lj-ripple{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:3px solid #67e8f9;border-radius:50%;z-index:6;pointer-events:none;animation:lj-rip .8s ease-out forwards}
 @keyframes lj-rip{from{transform:scale(1);opacity:1}to{transform:scale(8);opacity:0}}
+/* JUBILEU falando: boca sincronizada, cabeça/corpo balançam, braços gesticulam, pisca; parado respira */
+.lj-jwrap{position:relative;width:112%;line-height:0}
+.lj-jwrap img{width:100%;display:block;filter:brightness(.84) saturate(1.25) contrast(1.12) drop-shadow(0 18px 28px rgba(0,0,0,.65))}
+.lj-jwrap .lj-arm{position:absolute;inset:0}
+.lj-jwrap .lj-arm-l{clip-path:polygon(0 42%,24% 46%,22% 80%,2% 82%,0 62%);transform-origin:20% 48%}
+.lj-jwrap .lj-arm-r{clip-path:polygon(76% 46%,100% 42%,100% 62%,98% 82%,78% 80%);transform-origin:80% 48%}
+.lj-jwrap.talking .lj-arm-l{animation:lj-gest-l .62s ease-in-out infinite alternate}
+.lj-jwrap.talking .lj-arm-r{animation:lj-gest-r .62s ease-in-out .18s infinite alternate}
+@keyframes lj-gest-l{from{transform:rotate(1deg)}to{transform:rotate(-5deg)}}
+@keyframes lj-gest-r{from{transform:rotate(-1deg)}to{transform:rotate(5deg)}}
+.lj-jwrap svg{position:absolute;inset:0;width:100%;height:100%}
+.lj-lid{transform-box:fill-box;transform-origin:center;transform:scaleY(0);animation:lj-blink 4.3s infinite}
+@keyframes lj-blink{0%,92%,100%{transform:scaleY(0)}95%,97%{transform:scaleY(1)}}
+.lj-jwrap{animation:lj-breathe 3.6s ease-in-out infinite;transform-origin:50% 94%}
+@keyframes lj-breathe{50%{transform:translateY(-4px) scale(1.012)}}
+.lj-jwrap.talking{animation:lj-head .9s ease-in-out infinite alternate}
+@keyframes lj-head{from{transform:translateY(0) rotate(-1.6deg)}to{transform:translateY(-8px) rotate(1.6deg)}}
+.lj-vinheta .lj-jwrap{width:min(52vw,220px)}
 .lj-side{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
 .lj-jubi{width:110%;max-width:none;filter:brightness(.84) saturate(1.25) contrast(1.12) drop-shadow(0 18px 28px rgba(0,0,0,.65));animation:lj-idle 2.8s ease-in-out infinite;transform-origin:50% 92%}
 @keyframes lj-idle{50%{transform:translateY(-8px) rotate(-1.4deg)}}
@@ -281,15 +333,40 @@ const CSS = `
 .lj-comment{flex:none;background:#fff;color:#0f172a;border-radius:12px;padding:10px 14px;font-size:15.5px;margin-top:14px;animation:lj-in .4s ease both}
 .lj-comment b{color:#0891b2}
 .lj-cap{flex:none;text-align:left;font-size:clamp(18px,5vw,21px);font-weight:700;line-height:1.38;background:#0b1424;border:1px solid rgba(148,163,184,.28);border-left:4px solid #22d3ee;border-radius:12px;padding:14px 16px;margin-top:14px;min-height:86px;display:flex;align-items:center}
+.lj-testhint{flex:none;text-align:center;color:#67e8f9;font-size:12.5px;font-weight:700;letter-spacing:.06em;margin-top:9px}
+.lj-root.lj-test{cursor:pointer}
 .lj-cta{flex:none;text-align:center;font-weight:800;font-size:clamp(17px,4.8vw,20px);padding:15px 10px;margin-top:12px;border-radius:12px;background:#2563eb;letter-spacing:.01em}
 .lj-vinheta{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;background:radial-gradient(90% 55% at 50% 40%,#0d2242,#04070f 78%);animation:lj-in .4s ease both}
-.lj-vinheta img{width:min(52vw,220px);filter:brightness(.84) saturate(1.25) contrast(1.12) drop-shadow(0 18px 30px rgba(0,0,0,.65));animation:lj-talk .26s ease-in-out infinite alternate}
+
 .lj-vinheta h2{font-size:clamp(25px,7vw,36px);font-weight:800;line-height:1.18;margin:20px 0 0}
 .lj-votes{margin-top:18px;border:1px solid rgba(103,232,249,.55);color:#a5f3fc;font-weight:800;letter-spacing:.16em;font-size:15px;padding:9px 20px;border-radius:99px;background:rgba(8,47,73,.55)}.lj-votes b{color:#fff;font-size:19px}.lj-votechip{margin-top:9px;border:1px solid rgba(103,232,249,.5);color:#a5f3fc;font-weight:800;letter-spacing:.1em;font-size:12.5px;padding:5px 13px;border-radius:99px}.lj-vinheta p{color:#22d3ee;font-weight:700;letter-spacing:.22em;font-size:12px;margin-top:14px}
 `;
 
+function Jubi({ talking, slot, mouthRefs, tongueRefs }: {
+  talking: boolean; slot: number;
+  mouthRefs: React.MutableRefObject<(SVGEllipseElement | null)[]>;
+  tongueRefs: React.MutableRefObject<(SVGEllipseElement | null)[]>;
+}) {
+  return (
+    <div className={`lj-jwrap${talking ? " talking" : ""}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/live-jubileu/jubileu.png" alt="JUBILEU, apresentador da live" />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="lj-arm lj-arm-l" src="/live-jubileu/jubileu.png" alt="" aria-hidden />
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="lj-arm lj-arm-r" src="/live-jubileu/jubileu.png" alt="" aria-hidden />
+      <svg viewBox="0 0 100 122" aria-hidden>
+        <ellipse className="lj-lid" cx="36.6" cy="40.4" rx="3.4" ry="3.4" fill="#e8eef4" opacity="0.96" />
+        <ellipse className="lj-lid" cx="61.9" cy="40.4" rx="3.4" ry="3.4" fill="#e8eef4" opacity="0.96" />
+        <ellipse ref={(el) => { mouthRefs.current[slot] = el; }} cx="49.3" cy="46.8" rx="4.4" ry="0.35" fill="#40222e" />
+        <ellipse ref={(el) => { tongueRefs.current[slot] = el; }} cx="49.3" cy="47.6" rx="2.6" ry="0" fill="#e26d8d" />
+      </svg>
+    </div>
+  );
+}
+
 export default function LiveJubileuPage() {
-  const [sceneNow, setSceneNow] = useState<Scene>(LESSON[1]);
+  const [sceneNow, setSceneNow] = useState<Scene>(LESSON[0]);
   const [sceneKey, setSceneKey] = useState(0);
   const [pan, setPan] = useState(0);
   const [cap, setCap] = useState("Eu sou o JUBILEU. Ensino a AURORA na tela e respondo os comentários sozinho.");
@@ -299,6 +376,7 @@ export default function LiveJubileuPage() {
   const [pos, setPos] = useState(0);
   const [progress, setProgress] = useState(0);
   const [vinheta, setVinheta] = useState<string | null>(null);
+  const vinhetaRef = useRef<string | null>(null);
   const [cursorPos, setCursorPos] = useState<[number, number]>([55, 45]);
   const [tapKey, setTapKey] = useState(0);
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
@@ -308,8 +386,8 @@ export default function LiveJubileuPage() {
   const replyingRef = useRef(false);
   const queueRef = useRef<[string, string, Answer][]>([]);
   const seenRef = useRef<Set<string>>(new Set());
-  const bagRef = useRef<number[]>([]);
-  const bagPosRef = useRef(0);
+  const seqRef = useRef(0);
+  const resumeRef = useRef(0);
   const currentRef = useRef(-1);
   const hookBagRef = useRef<number[]>([]);
   const hookPosRef = useRef(0);
@@ -323,6 +401,14 @@ export default function LiveJubileuPage() {
   const voteRef = useRef<Map<string, number>>(new Map());
   const waitRef = useRef<{ idx: number; timer: ReturnType<typeof setTimeout> } | null>(null);
   const advancingRef = useRef(false);
+  const testRef = useRef(false);
+  const [testMode, setTestMode] = useState(false);
+  const pendingIdxRef = useRef<number | null>(null);
+  const speakGenRef = useRef(0);
+  const flowRef = useRef(0);
+  const mouthRefs = useRef<(SVGEllipseElement | null)[]>([]);
+  const tongueRefs = useRef<(SVGEllipseElement | null)[]>([]);
+  const talkingRef = useRef(false);
 
   function chunks(t: string) {
     const w = t.split(" ");
@@ -332,12 +418,14 @@ export default function LiveJubileuPage() {
   }
 
   function speak(text: string, done: () => void) {
+    const gen = ++speakGenRef.current;
     let finished = false;
-    const finish = () => { if (!finished) { finished = true; done(); } };
+    const finish = () => { if (!finished && gen === speakGenRef.current) { finished = true; done(); } };
     const words = text.split(" ").length;
     const estMs = Math.max(3500, (words / 2.6) * 1000);
     const started = Date.now();
     const capTimer = setInterval(() => {
+      if (gen !== speakGenRef.current) { clearInterval(capTimer); return; }
       const p = Math.min(1, (Date.now() - started) / estMs);
       const c = capsRef.current[Math.min(capsRef.current.length - 1, Math.floor(p * capsRef.current.length))];
       if (c) setCap(c);
@@ -363,7 +451,10 @@ export default function LiveJubileuPage() {
   }
 
   function playScene(idx: number) {
+    pendingIdxRef.current = null;
     currentRef.current = idx;
+    seqRef.current = idx + 1;
+    setPos(idx);
     const s = LESSON[idx];
     setSceneNow(s);
     setSceneKey((k) => k + 1);
@@ -381,28 +472,25 @@ export default function LiveJubileuPage() {
     audio.play().catch(() => {});
   }
 
-  function nextInBag(): number {
-    if (bagPosRef.current >= bagRef.current.length) {
-      bagRef.current = shuffledBag(LESSON.length, currentRef.current, (i) => LESSON[i].img);
-      bagPosRef.current = 0;
-    }
-    const idx = bagRef.current[bagPosRef.current];
-    setPos(bagPosRef.current);
-    bagPosRef.current += 1;
+  // Ordem sequencial: etapa 1, 2, 3... até o fim, depois recomeça do 1.
+  function nextSequential(): number {
+    const idx = seqRef.current % LESSON.length;
+    seqRef.current = idx + 1;
     return idx;
   }
 
   // Vinheta curta com frase nova entre blocos, depois a próxima cena.
   function advance(withVinheta: boolean) {
     if (!startedRef.current || replyingRef.current) return;
-    const idx = nextInBag();
+    const idx = nextSequential();
     if (!withVinheta) { playScene(idx); return; }
+    pendingIdxRef.current = idx;
     if (hookPosRef.current >= hookBagRef.current.length) {
       hookBagRef.current = shuffledBag(HOOKS.length, hookBagRef.current[hookBagRef.current.length - 1] ?? -1);
       hookPosRef.current = 0;
     }
     const hook = HOOKS[hookBagRef.current[hookPosRef.current++]];
-    setVinheta(hook);
+    setVinheta(hook); vinhetaRef.current = hook;
     setTalking(true);
     capsRef.current = [hook];
     setCap(hook);
@@ -410,12 +498,13 @@ export default function LiveJubileuPage() {
       // Janela de votação: audiência comenta "pode" (3 pessoas = avança na
       // hora). Se vier pouco ou nada, avança sozinho pra live não travar.
       if (!startedRef.current || replyingRef.current) return;
+      setTalking(false);
       setCap("Comenta pode pra eu ir pra próxima etapa.");
       const timer = setTimeout(() => {
         waitRef.current = null;
         const n = voteRef.current.size;
         voteRef.current.clear(); setVotes(0);
-        setVinheta(null);
+        setVinheta(null); vinhetaRef.current = null;
         if (!startedRef.current || replyingRef.current) return;
         if (n > 0) {
           capsRef.current = ["Valeu quem comentou pode. Bora pra próxima etapa."];
@@ -432,13 +521,15 @@ export default function LiveJubileuPage() {
     if (!item) {
       replyingRef.current = false;
       setComment(null);
-      // Volta pra aula na PRÓXIMA cena do loop (não repete a que parou).
-      if (startedRef.current) advance(false);
+      // Volta pra mesma etapa da sequência (não pula conteúdo por dúvida).
+      if (startedRef.current) playScene(resumeRef.current);
       return;
     }
+    if (!replyingRef.current) resumeRef.current = pendingIdxRef.current ?? Math.max(0, currentRef.current);
     replyingRef.current = true;
+    pendingIdxRef.current = null;
     audioRef.current?.pause();
-    setVinheta(null);
+    setVinheta(null); vinhetaRef.current = null;
     const [u, text, ans] = item;
     setSceneNow(ans.scene);
     setSceneKey((k) => k + 1);
@@ -448,7 +539,7 @@ export default function LiveJubileuPage() {
     capsRef.current = chunks(ans.text);
     setCap(capsRef.current[0]);
     setTalking(true);
-    speak(u.split(/[._]/)[0] + ", " + ans.text, () => setTimeout(nextReply, 600));
+    speak(u.split(/[._]/)[0] + ", " + ans.text, () => { const f = flowRef.current; setTimeout(() => { if (f === flowRef.current) nextReply(); }, 600); });
   }
 
   function clearWait() {
@@ -466,7 +557,7 @@ export default function LiveJubileuPage() {
     voteRef.current.clear(); setVotes(0);
     audioRef.current?.pause();
     try { window.speechSynthesis.cancel(); } catch {}
-    setVinheta(null);
+    setVinheta(null); vinhetaRef.current = null;
     const thanks = "Valeu, pessoal! Bora pra próxima etapa.";
     capsRef.current = [thanks]; setCap(thanks); setTalking(true);
     speak(thanks, () => {
@@ -518,12 +609,39 @@ export default function LiveJubileuPage() {
     pollRef.current = setTimeout(poll, delay);
   }
 
+  // Modo teste (?teste=1): pula a cena/vinheta atual sem iniciar live.
+  // Na live normal nada disso existe: sem clique, sem tecla, sem dica.
+  function skip() {
+    if (!testRef.current || !startedRef.current) return;
+    flowRef.current += 1;
+    speakGenRef.current += 1;
+    try { window.speechSynthesis.cancel(); } catch {}
+    audioRef.current?.pause();
+    const waitIdx = clearWait();
+    const pending = waitIdx ?? pendingIdxRef.current;
+    pendingIdxRef.current = null;
+    voteRef.current.clear(); setVotes(0);
+    advancingRef.current = false;
+    setVinheta(null); vinhetaRef.current = null;
+    if (replyingRef.current) {
+      queueRef.current = [];
+      replyingRef.current = false;
+      setComment(null);
+      advance(true);
+    } else if (pending !== null && pending !== undefined) {
+      playScene(pending);
+    } else {
+      advance(true);
+    }
+  }
+  const skipRef = useRef(skip);
+  skipRef.current = skip;
+
   async function start(userOverride: string) {
     connRef.current = { room: "", cursor: "", ext: "", user: userOverride.trim() };
     seenRef.current.clear();
     startedRef.current = true;
-    bagRef.current = shuffledBag(LESSON.length, -1, (i) => LESSON[i].img);
-    bagPosRef.current = 0;
+    seqRef.current = 0;
     hookBagRef.current = shuffledBag(HOOKS.length, -1);
     hookPosRef.current = 0;
     try {
@@ -531,9 +649,9 @@ export default function LiveJubileuPage() {
       wakeRef.current = (await nav.wakeLock?.request("screen")) ?? null;
     } catch {}
     window.speechSynthesis.getVoices();
-    advance(true);
+    playScene(nextSequential());
     if (pollRef.current) clearTimeout(pollRef.current);
-    pollRef.current = setTimeout(poll, 600);
+    if (!testRef.current) pollRef.current = setTimeout(poll, 600);
   }
 
   useEffect(() => {
@@ -555,12 +673,51 @@ export default function LiveJubileuPage() {
     return () => clearInterval(timer);
   }, []);
 
+  // Boca: envelope real do áudio da cena; na fala TTS (vinheta/dúvida),
+  // ritmo silábico procedural. Fecha suave quando para de falar.
+  useEffect(() => {
+    let raf = 0; let cur = 0;
+    const loop = () => {
+      raf = requestAnimationFrame(loop);
+      let target = 0;
+      const audio = audioRef.current;
+      if (talkingRef.current && audio && !audio.paused && !replyingRef.current && !vinhetaRef.current) {
+        const env = ENVELOPE[currentRef.current];
+        if (env) target = env[Math.min(env.length - 1, Math.floor(audio.currentTime * 10))] ?? 0;
+      } else if (talkingRef.current) {
+        const t = performance.now() / 1000;
+        target = Math.max(0, Math.sin(t * 11) * 0.55 + Math.sin(t * 6.7 + 1.3) * 0.45);
+        if (Math.sin(t * 1.9) > 0.92) target = 0;
+      }
+      cur += (target - cur) * 0.55;
+      const ry = 0.35 + cur * 3.6;
+      for (const el of mouthRefs.current) if (el) el.setAttribute("ry", ry.toFixed(2));
+      for (const el of tongueRefs.current) if (el) { el.setAttribute("ry", (cur * 1.5).toFixed(2)); el.setAttribute("cy", (47.6 + cur * 1.6).toFixed(2)); }
+    };
+    raf = requestAnimationFrame(loop);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+
   // Cursor acompanha o trecho falado: desce pela tela conforme a fala avança.
   useEffect(() => {
     const spots: [number, number][] = [[58, 30], [36, 42], [66, 52], [44, 63], [60, 72], [38, 82]];
     const i = Math.min(spots.length - 1, Math.floor(progress * spots.length));
     setCursorPos(spots[i]);
   }, [progress, sceneKey]);
+
+  useEffect(() => { talkingRef.current = talking; }, [talking]);
+
+  useEffect(() => {
+    if (!testMode) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "ArrowRight" || e.key === " " || e.key === "Enter") {
+        e.preventDefault();
+        skipRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [testMode]);
 
   // Autoplay pode ser barrado no começo: tenta liberar o som sozinho.
   useEffect(() => {
@@ -580,6 +737,8 @@ export default function LiveJubileuPage() {
     if (autoRef.current) return;
     autoRef.current = true;
     const q = new URLSearchParams(window.location.search);
+    testRef.current = q.get("teste") === "1" || q.get("test") === "1";
+    setTestMode(testRef.current);
     start((q.get("user") || "dvmacedo3661").trim());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -591,14 +750,14 @@ export default function LiveJubileuPage() {
   }, []);
 
   return (
-    <div className="lj-root">
+    <div className={`lj-root${testMode ? " lj-test" : ""}`} onPointerDown={testMode ? () => skipRef.current() : undefined}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <div className="lj-bg" />
       <div className="lj-stage">
         <div className="lj-top">
           <span className="lj-live"><i />AO VIVO</span>
           <span className="lj-brand">AURORA <b>AI</b></span>
-          <span className="lj-class">AULA AO VIVO</span>
+          <span className="lj-class">{testMode ? "MODO TESTE" : "AULA AO VIVO"}</span>
         </div>
         <div className="lj-head" key={`h${sceneKey}`}>
           <span className="lj-step">{sceneNow.step}</span>
@@ -637,8 +796,7 @@ export default function LiveJubileuPage() {
             </div>
           </div>
           <div className="lj-side">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={`lj-jubi${talking ? " talking" : ""}`} src="/live-jubileu/jubileu.png" alt="JUBILEU, apresentador da live" />
+            <Jubi talking={talking} slot={0} mouthRefs={mouthRefs} tongueRefs={tongueRefs} />
             <div className="lj-name">JUBILEU<b>.</b></div>
             <div className={`lj-eq${talking ? " on" : ""}`}><i /><i /><i /><i /><i /><i /><i /></div>
             {votes > 0 && <div className="lj-votechip">pode {Math.min(votes, 3)}/3</div>}
@@ -647,11 +805,11 @@ export default function LiveJubileuPage() {
         {comment && <div className="lj-comment"><b>{comment.user}</b> {comment.text}</div>}
         <div className="lj-cap">{cap}</div>
         <div className="lj-cta">{cta}</div>
+        {testMode && <div className="lj-testhint">Toca na tela ou aperta → / espaço pra pular</div>}
       </div>
       {vinheta && (
         <div className="lj-vinheta">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/live-jubileu/jubileu.png" alt="JUBILEU" />
+          <Jubi talking={talking} slot={1} mouthRefs={mouthRefs} tongueRefs={tongueRefs} />
           <h2>{vinheta}</h2>
           <div className="lj-votes">PODE <b>{Math.min(votes, 3)}/3</b></div>
           <p>JUBILEU · AURORA AI</p>
@@ -670,8 +828,10 @@ export default function LiveJubileuPage() {
           if (c) setCap(c);
         }}
         onEnded={() => {
+          setTalking(false);
           if (replyingRef.current || !startedRef.current) return;
-          setTimeout(() => advance(true), 700);
+          const f = flowRef.current;
+          setTimeout(() => { if (f === flowRef.current) advance(true); }, 700);
         }}
       />
     </div>
