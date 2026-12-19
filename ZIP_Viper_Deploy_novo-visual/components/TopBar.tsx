@@ -24,6 +24,7 @@ const MODULES: { label: string; hint: string; href: string; keys: string }[] = [
   { label: "AURORA Shop", hint: "Vídeo de divulgação TikTok Shop", href: "/shop", keys: "shop tiktok video afiliado produto" },
   { label: "AURORA Digital", hint: "Cardápio digital com QR Code", href: "/digital", keys: "digital cardapio qr code restaurante menu" },
   { label: "AURORA LAB", hint: "Criar ebook, curso e checklist com IA", href: "/infoproduto", keys: "infoproduto ebook curso checklist planner kiwify cakto vender digital" },
+  { label: "AURORA Live", hint: "Live sem aparecer com o JUBILEU apresentando", href: "/live", keys: "live jubileu tiktok ao vivo sem aparecer apresentador" },
   { label: "ORION AI", hint: "Chat de IA — pergunte qualquer coisa", href: "/orion", keys: "orion ia chat pergunta ajuda assistente" },
   { label: "Grupos", hint: "Grupos para divulgar", href: "/grupos", keys: "grupos whatsapp telegram divulgar" },
   { label: "AURORA Ranking", hint: "Quem fez mais vendas no mês", href: "/ranking", keys: "ranking vendas mes mês podio pódio lider líder" },
