@@ -15,7 +15,7 @@
 // NUNCA inventar grupo, nome ou link: sem link real, sem resultado.
 import { load, save } from "./store";
 import { getSupabase } from "./supabase";
-import { ALL_NICHES } from "./niches";
+import { isValidGroupNiche } from "./group-niches";
 
 export type GroupPlatform = "WhatsApp" | "Telegram" | "Facebook";
 export type HotCold = "quente" | "frio" | "";
@@ -275,8 +275,8 @@ export async function saveGroup(input: SaveGroupInput): Promise<{ status: "creat
   if (!detected || detected !== input.platform) {
     throw new Error("O link tem que ser o convite direto do grupo (chat.whatsapp.com/…, t.me/… ou facebook.com/groups/…) e bater com a plataforma.");
   }
-  if (!ALL_NICHES.includes(input.niche)) {
-    throw new Error("Nicho inválido. Escolha um nicho da lista.");
+  if (!isValidGroupNiche(input.niche)) {
+    throw new Error("Tema inválido. Escolha um tema da lista de grupos.");
   }
   const token = await sessionToken();
   if (token) {
@@ -360,12 +360,14 @@ export async function deleteSavedGroup(id: string, source: GroupSource): Promise
 export type GroupSearchSource = { name: string; status: string; found: number };
 
 export async function searchGroupsWeb(filters: {
+  query?: string;
   niche: string;
   state: string;
   city: string;
   platform: string;
 }): Promise<{ results: WebGroupResult[]; note?: string; error?: string; sources?: GroupSearchSource[] }> {
   const params = new URLSearchParams({
+    q: (filters.query ?? "").trim(),
     niche: filters.niche,
     state: filters.state,
     city: filters.city,

@@ -7,7 +7,7 @@
 // Filtro rígido: só convite real, deduplicado, extraído do link, do
 // título e da descrição. Resposta traz `sources` (o que foi tentado).
 import { NextResponse } from "next/server";
-import { ALL_NICHES } from "../../../../lib/niches";
+import { isValidGroupNiche } from "../../../../lib/group-niches";
 import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { requireApprovedUser } from "../../../../lib/server-auth";
 import { clientIp, rateLimited } from "../../../../lib/rate-limit";
@@ -126,13 +126,21 @@ export async function GET(req: Request) {
   }
   const params = new URL(req.url).searchParams;
   const niche = (params.get("niche") ?? "").trim();
+  // Texto livre: o que a pessoa escreveu manda na busca (ex.:
+  // "emagrecimento", "adestramento"). Limpa e limita o tamanho.
+  const freeText = (params.get("q") ?? "").replace(/[\u0000-\u001f<>"]/g, " ").replace(/\s+/g, " ").trim().slice(0, 80);
   const state = (params.get("state") ?? "").trim().toUpperCase();
   const city = (params.get("city") ?? "").trim();
   const platform = (params.get("platform") ?? "all").trim().toLowerCase();
 
-  if (!niche || !ALL_NICHES.includes(niche)) {
-    return NextResponse.json({ results: [], error: "Nicho inválido. Escolha um nicho da lista." }, { status: 400 });
+  if (!freeText && !niche) {
+    return NextResponse.json({ results: [], error: "Escreva o que você procura ou escolha um tema da lista." }, { status: 400 });
   }
+  if (niche && !isValidGroupNiche(niche)) {
+    return NextResponse.json({ results: [], error: "Tema inválido. Escolha um tema da lista de grupos ou escreva no campo de busca." }, { status: 400 });
+  }
+  // Termo principal da busca: texto escrito > tema da lista.
+  const term = freeText || niche;
   if (state && !/^[A-Z]{2}$/.test(state)) {
     return NextResponse.json({ results: [], error: "Estado inválido." }, { status: 400 });
   }
@@ -163,11 +171,19 @@ export async function GET(req: Request) {
   const queries: string[] = [];
   for (const p of wantPlatforms) {
     const label = p.toLowerCase();
-    queries.push(`grupo ${label} ${niche} ${place}`.trim());
-    queries.push(`"grupo de ${label}" ${niche} ${city || state}`.trim());
-    if (p === "WhatsApp") queries.push(`"chat.whatsapp.com" grupo ${niche} ${place}`.trim());
-    if (p === "Telegram") queries.push(`"t.me" grupo ${niche} ${place}`.trim());
-    if (p === "Facebook") queries.push(`"facebook.com/groups" ${niche} ${place}`.trim());
+    queries.push(`grupo ${label} ${term} ${place}`.trim());
+    queries.push(`"grupo de ${label}" ${term} ${city || state}`.trim());
+    queries.push(`grupo ${term} ${label} entrar`.trim());
+    if (p === "WhatsApp") {
+      queries.push(`"chat.whatsapp.com" ${term} ${place}`.trim());
+      queries.push(`link grupo whatsapp ${term}`.trim());
+    }
+    if (p === "Telegram") queries.push(`"t.me" grupo ${term} ${place}`.trim());
+    if (p === "Facebook") queries.push(`"facebook.com/groups" ${term} ${place}`.trim());
+  }
+  // Texto livre + tema da lista juntos reforçam quando os dois existem.
+  if (freeText && niche && freeText.toLowerCase() !== niche.toLowerCase()) {
+    queries.push(`grupo whatsapp ${freeText} ${niche} ${place}`.trim());
   }
 
   const sources: { name: string; status: string; found: number }[] = [];
@@ -185,8 +201,8 @@ export async function GET(req: Request) {
         if (results.length < MAX_RESULTS) {
           results.push({
             platform: found,
-            name: item.title && !/https?:\/\//.test(item.title) ? item.title.slice(0, 120) : `Grupo de ${niche}${city ? ` · ${city}` : ""}`,
-            niche,
+            name: item.title && !/https?:\/\//.test(item.title) ? item.title.slice(0, 120) : `Grupo de ${term}${city ? ` · ${city}` : ""}`,
+            niche: niche || term,
             city: city || "",
             state,
             inviteUrl: url,
@@ -213,7 +229,7 @@ export async function GET(req: Request) {
   let ddgFound = 0;
   let ddgStatus = "não respondeu";
   try {
-    const ddg = await duckDuckGo(`grupo whatsapp ${niche} ${place}`.trim());
+    const ddg = await duckDuckGo(`grupo whatsapp ${term} ${place}`.trim());
     if (ddg.blocked) ddgStatus = "bloqueou robôs (CAPTCHA) — sem burlar";
     else { ddgStatus = "respondeu"; ddgFound = collect(ddg.items, "DuckDuckGo"); }
   } catch { /* status já diz não respondeu */ }

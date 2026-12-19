@@ -1,7 +1,8 @@
 // AURORA Grupos — encontre grupos públicos para divulgar o trabalho e a
 // plataforma, como o Hunter, mas para grupos. Filtros SÓ em lista
-// fechada (nicho, estado, cidade, local, quente/frio, plataforma) —
-// nada de texto livre nos filtros.
+// Campo de texto livre no topo (escreve "emagrecimento",
+// "adestramento", qualquer palavra) + temas de grupos em lista
+// completa (lib/group-niches) e filtros opcionais de região.
 // HONESTIDADE: links de convite quase não são indexados pelos
 // buscadores, então a busca na web (Bing RSS) quase sempre volta vazia
 // — e isso é mostrado como está, sem inventar nada. O DIRETÓRIO SALVO
@@ -15,7 +16,7 @@ import EmptyState, { ErrorBox, SkeletonList } from "../../components/ui/EmptySta
 import ConfirmModal from "../../components/ui/ConfirmModal";
 import Toast from "../../components/Toast";
 import { useToastState } from "../../components/ui/useToastState";
-import { NICHE_GROUPS } from "../../lib/niches";
+import { GROUP_NICHE_GROUPS, POPULAR_GROUP_TOPICS, isValidGroupNiche, normalizeTopic } from "../../lib/group-niches";
 import { withTimeout } from "../../lib/timeout";
 import {
   UFS,
@@ -60,7 +61,8 @@ const PITCH_TEMPLATES: { label: string; text: string }[] = [
 const PLATFORM_BADGE: Record<GroupPlatform, string> = { WhatsApp: "badge-green", Telegram: "badge-gray", Facebook: "badge-gray" };
 
 export default function Grupos() {
-  const [niche, setNiche] = useState("Barbearia");
+  const [query, setQuery] = useState("");
+  const [niche, setNiche] = useState("");
   const [state, setState] = useState("");
   const [city, setCity] = useState("");
   const [neighborhood, setNeighborhood] = useState("");
@@ -90,7 +92,7 @@ export default function Grupos() {
 
   const [showAdd, setShowAdd] = useState(false);
   const [addName, setAddName] = useState("");
-  const [addNiche, setAddNiche] = useState("Barbearia");
+  const [addNiche, setAddNiche] = useState("Compra e venda local");
   const [addState, setAddState] = useState("CE");
   const [addCity, setAddCity] = useState("");
   const [addNeighborhood, setAddNeighborhood] = useState("Não informado");
@@ -129,6 +131,7 @@ export default function Grupos() {
   useEffect(() => { if (addCity && !addCityOptions.includes(addCity)) setAddCity(addCityOptions[0] ?? ""); }, [addState]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const filteredSaved = useMemo(() => [...saved].sort((a, b) => `${a.niche}|${a.city}|${a.name}`.localeCompare(`${b.niche}|${b.city}|${b.name}`, "pt-BR")).filter((g) =>
+    (!query.trim() || normalizeTopic(`${g.name} ${g.niche} ${g.city} ${g.neighborhood} ${g.notes}`).includes(normalizeTopic(query))) &&
     (!savedQuery.trim() || `${g.name} ${g.niche} ${g.city} ${g.neighborhood} ${g.notes}`.toLowerCase().includes(savedQuery.trim().toLowerCase())) &&
     (!niche || g.niche === niche) &&
     (!state || g.state === state || (!g.state && state === "")) &&
@@ -136,14 +139,14 @@ export default function Grupos() {
     (!neighborhood || g.neighborhood === neighborhood) &&
     (hotCold === "" || (hotCold === "none" ? g.hotCold === "" : g.hotCold === hotCold)) &&
     (platform === "all" || g.platform.toLowerCase() === platform)
-  ), [saved, niche, state, city, neighborhood, hotCold, platform, savedQuery]);
+  ), [saved, query, niche, state, city, neighborhood, hotCold, platform, savedQuery]);
 
-  async function searchWeb() {
-    if (!niche) { t.show("Escolha um nicho na lista para buscar na web.", "info"); return; }
-    if (!state) { t.show("Escolha um estado para buscar na web.", "info"); return; }
+  async function searchWeb(topicOverride?: string) {
+    const q = (topicOverride ?? query).trim();
+    if (!q && !niche) { t.show("Escreva o que você procura (ex.: emagrecimento) ou escolha um tema da lista.", "info"); return; }
     setWebSearching(true); setWebError(null); setWebNote(null);
     try {
-      const r = await searchGroupsWeb({ niche, state, city, platform });
+      const r = await searchGroupsWeb({ query: q, niche, state, city, platform });
       setWebSources(r.sources ?? []);
       if (r.error) { setWebError(r.error); setWebResults([]); }
       else { setWebResults(r.results); setWebNote(r.note ?? null); }
@@ -157,6 +160,16 @@ export default function Grupos() {
   }
 
   async function saveWebResult(r: WebGroupResult) {
+    if (!isValidGroupNiche(r.niche) || !r.city) {
+      setAddName(r.name); setAddInviteUrl(r.inviteUrl);
+      setAddNiche(isValidGroupNiche(r.niche) ? r.niche : "Compra e venda local");
+      setAddState(r.state || state || "SP");
+      setAddCity(r.city || citiesForState(r.state || state || "SP", saved)[0] || "");
+      setAddNeighborhood("Não informado"); setAddNotes("Encontrado na busca na web.");
+      setShowAdd(true);
+      t.show("Confira o tema e a cidade e toque em Salvar no diretório.", "info");
+      return;
+    }
     setSavingUrl(r.inviteUrl);
     try {
       const res = await saveGroup({
@@ -176,7 +189,7 @@ export default function Grupos() {
   }
 
   function openAddForm() {
-    setAddNiche(niche || "Barbearia");
+    setAddNiche(niche && isValidGroupNiche(niche) ? niche : "Compra e venda local");
     setAddState(state || "CE");
     setAddCity(city || citiesForState(state, saved)[0] || "");
     setAddNeighborhood(neighborhood || "Não informado");
@@ -232,14 +245,14 @@ export default function Grupos() {
     setDeletingId(null);
   }
 
-  const clearFilters = () => { setNiche(""); setState(""); setCity(""); setNeighborhood(""); setHotCold(""); setPlatform("all"); };
+  const clearFilters = () => { setQuery(""); setNiche(""); setState(""); setCity(""); setNeighborhood(""); setHotCold(""); setPlatform("all"); };
 
   return (
     <div className="space-y-5 page-enter">
       <PageHeader
         eyebrow="AURORA Grupos · Divulgação"
         title="Grupos"
-        description={<>Guarde grupos para divulgar seu trabalho e tente encontrar convites públicos. <b className="text-zinc-200">Só aparecem links reais</b>; como convites quase não são indexados, o <b className="text-zinc-200">diretório salvo</b> é a parte que cresce com o uso.</>}
+        description={<>Escreva o tema que você procura — emagrecimento, adestramento de cães, afiliados, o que for — e guarde grupos para divulgar seu trabalho. <b className="text-zinc-200">Só aparecem links reais</b>; como convites quase não são indexados, o <b className="text-zinc-200">diretório salvo</b> é a parte que cresce com o uso.</>}
         actions={<button type="button" className="btn" onClick={openAddForm}>+ Adicionar grupo</button>}
       />
 
@@ -248,14 +261,32 @@ export default function Grupos() {
           <span className="icon-chip shrink-0" aria-hidden="true">⌕</span>
           <div className="min-w-0">
             <h2 className="section-title">Buscar grupos</h2>
-            <p className="hint mt-0.5">Tudo em lista fechada — escolha o nicho e a região. Os mesmos filtros valem para a busca na web e para o diretório salvo.</p>
+            <p className="hint mt-0.5">Escreva qualquer palavra ou toque num tema. Estado, cidade e os outros filtros são opcionais.</p>
           </div>
         </div>
+        <label className="block mb-4">
+          <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">O que você procura?</span>
+          <input
+            className="input mt-0 min-h-[56px] w-full rounded-2xl px-4 text-base"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => { if (e.key === "Enter") void searchWeb(); }}
+            placeholder="Escreve aqui: emagrecimento, adestramento de cães, afiliados…"
+            maxLength={80}
+            aria-label="Escrever o tema do grupo que você procura"
+          />
+        </label>
+        <div className="flex flex-wrap gap-2 mb-5" aria-label="Temas populares">
+          {POPULAR_GROUP_TOPICS.map((topic) => (
+            <button key={topic} type="button" className="chip min-h-[44px] px-3.5 font-semibold" aria-pressed={query === topic}
+              onClick={() => { setQuery(topic); void searchWeb(topic); }}>{topic}</button>
+          ))}
+        </div>
         <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
-          <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Nicho</span>
+          <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Tema do grupo (opcional)</span>
             <select value={niche} onChange={(e) => setNiche(e.target.value)}>
-              <option value="">Todos os nichos</option>
-              {NICHE_GROUPS.map((g) => (<optgroup key={g.group} label={g.group}>{g.niches.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>))}
+              <option value="">Todos os temas</option>
+              {GROUP_NICHE_GROUPS.map((g) => (<optgroup key={g.group} label={g.group}>{g.niches.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>))}
             </select>
           </label>
           <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Estado</span>
@@ -284,8 +315,8 @@ export default function Grupos() {
           </label>
         </div>
         <div className="mt-5 flex flex-wrap gap-2">
-          <button className="btn btn-shine anim-glow w-full px-7 max-sm:py-3.5 max-sm:text-base sm:w-auto" onClick={searchWeb} disabled={webSearching || !niche}>{webSearching ? "Buscando…" : "Buscar grupos na web"}</button>
-          <button type="button" className="btn-ghost flex-1 sm:flex-none" onClick={clearFilters}>Limpar filtros</button>
+          <button className="btn btn-shine anim-glow w-full px-7 max-sm:py-3.5 max-sm:text-base sm:w-auto" onClick={() => void searchWeb()} disabled={webSearching}>{webSearching ? "Buscando…" : "Buscar grupos na web"}</button>
+          <button type="button" className="btn-ghost flex-1 sm:flex-none" onClick={clearFilters}>Limpar tudo</button>
         </div>
         <p className="hint mt-4">A busca na web procura links de convite públicos (WhatsApp, Telegram, Facebook). Como os buscadores quase não indexam convites, o resultado mais comum é nenhum grupo — use o diretório salvo como fonte principal.</p>
       </section>
@@ -304,7 +335,7 @@ export default function Grupos() {
           </div>
           <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
             <label className="sm:col-span-2 md:col-span-1"><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Nome do grupo</span>
-              <input className="input" value={addName} onChange={(e) => setAddName(e.target.value)} placeholder="Ex.: Barbearias de Fortaleza" maxLength={120} />
+              <input className="input" value={addName} onChange={(e) => setAddName(e.target.value)} placeholder="Ex.: Emagrecimento Potirendaba" maxLength={120} />
             </label>
             <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Link de convite</span>
               <input className="input" value={addInviteUrl} onChange={(e) => setAddInviteUrl(e.target.value)} placeholder="chat.whatsapp.com/… · t.me/… · facebook.com/groups/…" inputMode="url" />
@@ -314,9 +345,9 @@ export default function Grupos() {
                 </span>
               )}
             </label>
-            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Nicho</span>
+            <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Tema do grupo</span>
               <select value={addNiche} onChange={(e) => setAddNiche(e.target.value)}>
-                {NICHE_GROUPS.map((g) => (<optgroup key={g.group} label={g.group}>{g.niches.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>))}
+                {GROUP_NICHE_GROUPS.map((g) => (<optgroup key={g.group} label={g.group}>{g.niches.map((n) => <option key={n} value={n}>{n}</option>)}</optgroup>))}
               </select>
             </label>
             <label><span className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-zinc-400">Estado</span>
@@ -355,7 +386,7 @@ export default function Grupos() {
         <div className="space-y-3 fade-up" role="status" aria-label="Buscando grupos na web">
           <div className="flex items-center gap-2 px-1">
             <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" aria-hidden="true" />
-            <span className="text-sm text-zinc-400">Buscando grupos de {niche || "todos os nichos"} em {city || state || "todo o Brasil"}…</span>
+            <span className="text-sm text-zinc-400">Buscando grupos de {query.trim() || niche || "todos os temas"} em {city || state || "todo o Brasil"}…</span>
           </div>
           {[0, 1].map((i) => <div key={i} className="card p-4 sm:p-5 space-y-3"><div className="skeleton h-5 w-2/3" /><div className="skeleton h-4 w-1/2" /><div className="skeleton h-9 w-full" /></div>)}
         </div>
@@ -432,7 +463,7 @@ export default function Grupos() {
           <span className="text-sm text-zinc-300"><b className="mono text-[#22d3ee]">{filteredSaved.length}</b> de {saved.length}</span>
           <span className={`badge ${savedSource === "supabase" ? "badge-green" : "badge-gray"}`}>{savedSource === "supabase" ? "Salvo no Supabase" : "Só neste navegador"}</span>
         </div>
-        <input className="input mt-0 min-h-[48px] rounded-xl px-4 text-[15px]" value={savedQuery} onChange={(e) => setSavedQuery(e.target.value)} placeholder="Buscar nos meus grupos (nome, nicho, cidade…)" aria-label="Buscar nos grupos salvos" />
+        <input className="input mt-0 min-h-[48px] rounded-xl px-4 text-[15px]" value={savedQuery} onChange={(e) => setSavedQuery(e.target.value)} placeholder="Buscar nos meus grupos (nome, tema, cidade…)" aria-label="Buscar nos grupos salvos" />
         {tableMissing && (
           <p className="hint px-1 leading-relaxed">A tabela <span className="mono text-zinc-300">saved_groups</span> ainda não existe no Supabase — os grupos estão guardados só neste navegador. Crie a tabela (o SQL está com o JUBILEU) para sincronizar o diretório na conta.</p>
         )}
@@ -444,7 +475,7 @@ export default function Grupos() {
           <EmptyState title="Seu diretório está vazio" description="Nenhum grupo salvo ainda. Busque na web e salve os que encontrar, ou adicione manualmente um grupo que você já conhece." action={<button type="button" className="btn" onClick={openAddForm}>+ Adicionar grupo</button>} />
         )}
         {!savedLoading && !savedError && saved.length > 0 && filteredSaved.length === 0 && (
-          <EmptyState title="Nenhum grupo salvo com esses filtros" description="Mude o nicho, a cidade ou o local, ou limpe os filtros para ver o diretório inteiro." action={<button type="button" className="btn-ghost flex-1 sm:flex-none" onClick={clearFilters}>Limpar filtros</button>} />
+          <EmptyState title="Nenhum grupo salvo com esses filtros" description="Mude o que você escreveu, o tema, a cidade ou o local, ou limpe tudo para ver o diretório inteiro." action={<button type="button" className="btn-ghost flex-1 sm:flex-none" onClick={clearFilters}>Limpar filtros</button>} />
         )}
         {filteredSaved.map((g, i) => (
           <article key={g.id} className="card p-4 sm:p-5 animate-rise hover-lift" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>

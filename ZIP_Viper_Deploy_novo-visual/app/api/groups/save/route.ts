@@ -12,10 +12,10 @@
 // devolve { tableMissing: true } e o cliente cai para o localStorage
 // (chave viper_saved_groups) sem quebrar a página. Nada é inventado:
 // o link tem que ser um convite real (chat.whatsapp.com, t.me,
-// facebook.com/groups) e o nicho tem que estar na lista dos 78.
+// facebook.com/groups) e o tema tem que estar na lista de nichos de grupos (ou nos 78 antigos).
 import { NextResponse } from "next/server";
 import { requireApprovedUser, type ApprovedUser } from "../../../../lib/server-auth";
-import { ALL_NICHES } from "../../../../lib/niches";
+import { isValidGroupNiche } from "../../../../lib/group-niches";
 import {
   LOCAL_OPTIONS,
   isInviteUrl,
@@ -130,8 +130,8 @@ async function postInner(req: Request) {
   if (!name) {
     return NextResponse.json({ ok: false, error: "Informe o nome do grupo." }, { status: 400 });
   }
-  if (!ALL_NICHES.includes(niche)) {
-    return NextResponse.json({ ok: false, error: "Nicho inválido. Escolha um nicho da lista." }, { status: 400 });
+  if (!isValidGroupNiche(niche)) {
+    return NextResponse.json({ ok: false, error: "Tema inválido. Escolha um tema da lista de grupos." }, { status: 400 });
   }
   if (!city || !stateForCity(city)) {
     return NextResponse.json({ ok: false, error: "Escolha a cidade na lista." }, { status: 400 });
