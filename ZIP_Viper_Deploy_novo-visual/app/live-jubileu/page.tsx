@@ -1,6 +1,7 @@
 "use client";
-// /live-jubileu v3 — palco profissional: fundo aurora animado, celular com
-// tela REAL da AURORA, JUBILEU personagem em destaque (pedestal, equalizador,
+// /live-jubileu v4 — palco profissional: janela estilo Chrome aberta com a
+// AURORA REAL rolando em sincronia com a fala, JUBILEU em destaque perguntando
+// "Posso ir pra próxima etapa?" entre cenas (pedestal, equalizador,
 // balão de fala), vinhetas entre blocos e loop embaralhado: nunca repete
 // cena, frase, CTA ou vinheta seguidos. Auto-inicia (padrão @dvmacedo3661),
 // lê comentários públicos e responde mostrando a tela da dúvida.
@@ -84,20 +85,20 @@ const LESSON: Scene[] = [
 
 // Vinhetas faladas entre blocos (rodízio embaralhado, sem repetir seguida).
 const HOOKS = [
-  "Fica aí que a próxima parte é a que vende.",
-  "Quem chegou agora, presta atenção nisso aqui.",
-  "Isso aqui ninguém te mostra de graça, então aproveita.",
-  "Anota aí, porque essa parte faz diferença.",
-  "Bora pra próxima etapa, gente?",
-  "Se tu vende pra empresa local, olha isso.",
-  "Sem aparecer e sem programar, lembra disso.",
-  "Manda tua dúvida no chat que eu mostro na tela.",
-  "Essa é a parte que o pessoal mais pergunta.",
-  "Respira, que agora vem o passo prático.",
-  "Quem tá gostando manda EU QUERO no chat.",
-  "Olha a tela comigo, é rapidinho.",
-  "Isso funciona no celular, tá? Presta atenção.",
-  "Próxima cena, direto ao ponto.",
+  "Posso ir pra próxima etapa, gente?",
+  "Bora pra próxima etapa ou alguém quer perguntar algo?",
+  "Posso avançar, pessoal? Manda tua dúvida no chat.",
+  "Próxima etapa, posso ir? Fica aí comigo.",
+  "Quem chegou agora, posso seguir pra próxima parte?",
+  "Posso ir pra próxima etapa? Essa é a que vende.",
+  "Bora continuar, gente? Pergunta no chat se travar.",
+  "Posso mostrar a próxima tela, pessoal?",
+  "Seguimos pra próxima etapa? Anota aí.",
+  "Posso ir, gente? Olha a tela comigo.",
+  "Próxima parte, posso avançar? Manda EU QUERO no chat.",
+  "Bora pra próxima, pessoal? Sem aparecer e sem programar.",
+  "Posso ir pra próxima etapa? É rapidinho.",
+  "Continuo, gente? Essa parte faz diferença.",
 ];
 
 // CTAs em rodízio (um por cena, nunca o mesmo seguido).
@@ -123,6 +124,15 @@ const TICKER = [
   "Sem aparecer · sem saber programar",
   "Missões diárias e ranking do mês",
 ];
+
+const BROWSER: Record<string, { tab: string; url: string; scroll: number; scale?: number }> = {
+  landing: { tab: "AURORA AI", url: "aurora-ai-app.vercel.app", scroll: 0.18 },
+  hunter: { tab: "Hunter · AURORA", url: "aurora-ai-app.vercel.app/hunter", scroll: 0.24 },
+  lead: { tab: "Leads · AURORA", url: "aurora-ai-app.vercel.app/leads", scroll: 0.24 },
+  studio: { tab: "Studio · AURORA", url: "aurora-ai-app.vercel.app/studio", scroll: 0.24 },
+  central: { tab: "Central · AURORA", url: "aurora-ai-app.vercel.app/central", scroll: 0.12, scale: 1.3 },
+  lab: { tab: "AURORA LAB", url: "aurora-ai-app.vercel.app/infoproduto", scroll: 0.26 },
+};
 
 function norm(s: string) {
   return s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -243,20 +253,26 @@ const CSS = `
 .lj-seg.now{background:rgba(255,255,255,.22)}
 .lj-seg.now i{display:block;height:100%;width:0;background:linear-gradient(90deg,#facc15,#fb923c);border-radius:99px}
 .lj-main{flex:1;min-height:0;display:flex;gap:10px;align-items:stretch;margin-top:10px}
-.lj-phone{flex:1.55;min-width:0;position:relative;border-radius:30px;overflow:hidden;border:3px solid rgba(125,211,252,.85);box-shadow:0 18px 44px rgba(0,0,0,.6),0 0 34px rgba(14,165,233,.4),inset 0 0 0 2px #020617;background:#0b1530;animation:lj-in .55s ease both}
-.lj-notch{position:absolute;top:7px;left:50%;transform:translateX(-50%);width:34%;height:17px;background:#020617;border-radius:99px;z-index:5}
-.lj-screenbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(22px) brightness(.55);transform:scale(1.15)}
-.lj-screen{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;will-change:transform,object-position}
-.lj-pan0{animation:lj-pan0 24s ease-in-out infinite alternate}
-.lj-pan1{animation:lj-pan1 24s ease-in-out infinite alternate}
-.lj-pan2{animation:lj-pan2 24s ease-in-out infinite alternate}
-.lj-pan3{animation:lj-pan3 24s ease-in-out infinite alternate}
-@keyframes lj-pan0{from{object-position:50% 0%;transform:scale(1.03)}to{object-position:50% 88%;transform:scale(1.08)}}
-@keyframes lj-pan1{from{object-position:50% 85%;transform:scale(1.08)}to{object-position:50% 5%;transform:scale(1.03)}}
-@keyframes lj-pan2{from{object-position:42% 18%;transform:scale(1.1)}to{object-position:58% 62%;transform:scale(1.16)}}
-@keyframes lj-pan3{from{object-position:50% 42%;transform:scale(1.15)}to{object-position:50% 30%;transform:scale(1.04)}}
-.lj-real{position:absolute;top:30px;left:9px;background:rgba(2,6,23,.78);color:#67e8f9;font-weight:900;font-size:10.5px;letter-spacing:.08em;padding:5px 11px;border-radius:99px;z-index:4;border:1px solid rgba(103,232,249,.5)}
-.lj-cursor{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #fff;border-radius:50%;background:rgba(34,211,238,.35);z-index:6;pointer-events:none;transition:left 1.1s ease,top 1.1s ease;box-shadow:0 0 18px #22d3ee}
+.lj-browser{flex:1.72;min-width:0;position:relative;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;border:1px solid rgba(148,197,255,.75);box-shadow:0 22px 50px rgba(0,0,0,.65),0 0 38px rgba(14,165,233,.42);background:#0b1226;animation:lj-in .55s ease both}
+.lj-chrome{flex:none;background:linear-gradient(180deg,#25304d,#18223c);padding:8px 9px 7px;border-bottom:1px solid rgba(255,255,255,.14)}
+.lj-tabrow{display:flex;align-items:center;gap:7px}
+.lj-dots{display:flex;gap:5px;flex:none}.lj-dots i{width:10px;height:10px;border-radius:50%}.lj-dots i:nth-child(1){background:#fb7185}.lj-dots i:nth-child(2){background:#facc15}.lj-dots i:nth-child(3){background:#34d399}
+.lj-tab{flex:1;min-width:0;display:flex;align-items:center;gap:7px;background:#f1f5f9;color:#0f172a;border-radius:10px 10px 4px 4px;padding:6px 9px;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden}
+.lj-favicon{flex:none;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:900;background:linear-gradient(135deg,#06b6d4,#2563eb,#7c3aed)}
+.lj-tab span{overflow:hidden;text-overflow:ellipsis}.lj-tab b{margin-left:auto;color:#64748b}
+.lj-plus{flex:none;color:#cbd5e1;font-size:19px;font-weight:700}
+.lj-addrrow{display:flex;align-items:center;gap:7px;margin-top:7px}
+.lj-nav{flex:none;color:#cbd5e1;font-size:17px;letter-spacing:2px}
+.lj-addr{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:#fff;color:#334155;border-radius:99px;padding:6px 11px;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden}
+.lj-addr span{overflow:hidden;text-overflow:ellipsis}.lj-lock{color:#059669;flex:none}
+.lj-load{height:3px;background:rgba(255,255,255,.14);overflow:hidden}.lj-load i{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#818cf8,#e879f9);transition:width .45s linear}
+.lj-viewport{position:relative;flex:1;min-height:0;overflow:hidden;background:#07122e}
+.lj-screenbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(22px) brightness(.5);transform:scale(1.15)}
+.lj-screen{position:absolute;left:0;top:0;transform-origin:50% 0;width:100%;height:auto;will-change:transform;transition:transform .55s linear;box-shadow:0 0 30px rgba(0,0,0,.45)}
+.lj-real{position:absolute;top:9px;left:9px;background:rgba(2,6,23,.82);color:#67e8f9;font-weight:900;font-size:10.5px;letter-spacing:.08em;padding:5px 11px;border-radius:99px;z-index:4;border:1px solid rgba(103,232,249,.5)}
+.lj-scrollbar{position:absolute;right:4px;top:8px;bottom:8px;width:5px;border-radius:99px;background:rgba(255,255,255,.18);z-index:5}
+.lj-scrollbar i{position:absolute;left:0;width:100%;height:28%;border-radius:99px;background:linear-gradient(180deg,#67e8f9,#818cf8);transition:top .55s linear}
+.lj-cursor{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #fff;border-radius:50%;background:rgba(34,211,238,.35);z-index:6;pointer-events:none;transition:left .8s ease,top .8s ease;box-shadow:0 0 18px #22d3ee}
 .lj-cursor.tap{animation:lj-tap .55s ease}
 @keyframes lj-tap{40%{transform:scale(.55);background:#fff}}
 .lj-ripple{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:3px solid #67e8f9;border-radius:50%;z-index:6;pointer-events:none;animation:lj-rip .8s ease-out forwards}
@@ -299,6 +315,7 @@ export default function LiveJubileuPage() {
   const [talking, setTalking] = useState(false);
   const [cta, setCta] = useState(CTAS[0]);
   const [pos, setPos] = useState(0);
+  const [progress, setProgress] = useState(0);
   const [vinheta, setVinheta] = useState<string | null>(null);
   const [cursorPos, setCursorPos] = useState<[number, number]>([55, 45]);
   const [tapKey, setTapKey] = useState(0);
@@ -339,6 +356,7 @@ export default function LiveJubileuPage() {
       const c = capsRef.current[Math.min(capsRef.current.length - 1, Math.floor(p * capsRef.current.length))];
       if (c) setCap(c);
       if (barRef.current) barRef.current.style.width = `${p * 100}%`;
+      setProgress(p);
     }, 400);
     const safety = setTimeout(() => { clearInterval(capTimer); finish(); }, estMs + 4000);
     try {
@@ -366,6 +384,7 @@ export default function LiveJubileuPage() {
     setPan((p) => (p + 1 + Math.floor(Math.random() * 3)) % 4);
     ctaRef.current = (ctaRef.current + 1 + Math.floor(Math.random() * (CTAS.length - 1))) % CTAS.length;
     setCta(CTAS[ctaRef.current]);
+    setProgress(0);
     capsRef.current = chunks(s.text);
     setCap(capsRef.current[0]);
     if (barRef.current) barRef.current.style.width = "0%";
@@ -402,8 +421,11 @@ export default function LiveJubileuPage() {
     capsRef.current = [hook];
     setCap(hook);
     speak(hook, () => {
-      setVinheta(null);
-      if (startedRef.current && !replyingRef.current) playScene(idx);
+      // Pausa curta pra audiência responder no chat antes de avançar.
+      setTimeout(() => {
+        setVinheta(null);
+        if (startedRef.current && !replyingRef.current) playScene(idx);
+      }, 900);
     });
   }
 
@@ -424,6 +446,7 @@ export default function LiveJubileuPage() {
     setSceneKey((k) => k + 1);
     setPan((p) => (p + 1) % 4);
     setComment({ user: u, text });
+    setProgress(0);
     capsRef.current = chunks(ans.text);
     setCap(capsRef.current[0]);
     setTalking(true);
@@ -500,6 +523,13 @@ export default function LiveJubileuPage() {
     return () => clearInterval(timer);
   }, []);
 
+  // Cursor acompanha o trecho falado: desce pela tela conforme a fala avança.
+  useEffect(() => {
+    const spots: [number, number][] = [[58, 30], [36, 42], [66, 52], [44, 63], [60, 72], [38, 82]];
+    const i = Math.min(spots.length - 1, Math.floor(progress * spots.length));
+    setCursorPos(spots[i]);
+  }, [progress, sceneKey]);
+
   // Autoplay pode ser barrado no começo: tenta liberar o som sozinho.
   useEffect(() => {
     const t = setInterval(() => {
@@ -553,17 +583,37 @@ export default function LiveJubileuPage() {
           ))}
         </div>
         <div className="lj-main">
-          <div className="lj-phone" key={`p${sceneKey}`}>
-            <div className="lj-notch" />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="lj-screenbg" src={`/live-jubileu/assets/${sceneNow.img}.jpg`} alt="" aria-hidden />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className={`lj-screen lj-pan${pan}`} src={`/live-jubileu/assets/${sceneNow.img}.jpg`} alt="Tela real da AURORA" />
-            <span className="lj-real">TELA REAL DA AURORA</span>
-            <div key={tapKey} className="lj-cursor tap" style={{ left: `${cursorPos[0]}%`, top: `${cursorPos[1]}%` }} />
-            {ripples.map((r) => (
-              <div key={r.id} className="lj-ripple" style={{ left: `${r.x}%`, top: `${r.y}%` }} />
-            ))}
+          <div className="lj-browser" key={`p${sceneKey}`}>
+            <div className="lj-chrome">
+              <div className="lj-tabrow">
+                <span className="lj-dots"><i /><i /><i /></span>
+                <div className="lj-tab"><span className="lj-favicon">A</span><span>{BROWSER[sceneNow.img]?.tab ?? "AURORA AI"}</span><b>×</b></div>
+                <span className="lj-plus">+</span>
+              </div>
+              <div className="lj-addrrow">
+                <span className="lj-nav">‹ › ⟳</span>
+                <div className="lj-addr"><span className="lj-lock">🔒</span><span>{BROWSER[sceneNow.img]?.url ?? "aurora-ai-app.vercel.app"}</span></div>
+                <span className="lj-nav">☆</span>
+              </div>
+            </div>
+            <div className="lj-load"><i style={{ width: `${Math.max(6, progress * 100)}%` }} /></div>
+            <div className="lj-viewport">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="lj-screenbg" src={`/live-jubileu/assets/${sceneNow.img}.jpg`} alt="" aria-hidden />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                className="lj-screen"
+                src={`/live-jubileu/assets/${sceneNow.img}.jpg`}
+                alt="Tela real da AURORA aberta no navegador"
+                style={{ transform: `translateY(${-(pan % 2 ? 1 - progress : progress) * (BROWSER[sceneNow.img]?.scroll ?? 0.35) * 100}%) scale(${BROWSER[sceneNow.img]?.scale ?? 1})` }}
+              />
+              <span className="lj-real">● TELA REAL DA AURORA</span>
+              <div className="lj-scrollbar"><i style={{ top: `${(pan % 2 ? 1 - progress : progress) * 72}%` }} /></div>
+              <div key={tapKey} className="lj-cursor tap" style={{ left: `${cursorPos[0]}%`, top: `${cursorPos[1]}%` }} />
+              {ripples.map((r) => (
+                <div key={r.id} className="lj-ripple" style={{ left: `${r.x}%`, top: `${r.y}%` }} />
+              ))}
+            </div>
           </div>
           <div className="lj-side">
             <div className="lj-halo" />
@@ -595,6 +645,7 @@ export default function LiveJubileuPage() {
           if (!audio?.duration || replyingRef.current) return;
           const p = audio.currentTime / audio.duration;
           if (barRef.current) barRef.current.style.width = `${p * 100}%`;
+          setProgress(p);
           const c = capsRef.current[Math.min(capsRef.current.length - 1, Math.floor(p * capsRef.current.length))];
           if (c) setCap(c);
         }}
