@@ -1,5 +1,5 @@
 "use client";
-// /live-jubileu v4 — palco profissional: janela estilo Chrome aberta com a
+// /live-jubileu v5 — organizado, poucos elementos, hierarquia clara: — palco profissional: janela estilo Chrome aberta com a
 // AURORA REAL rolando em sincronia com a fala, JUBILEU em destaque perguntando
 // "Posso ir pra próxima etapa?" entre cenas (pedestal, equalizador,
 // balão de fala), vinhetas entre blocos e loop embaralhado: nunca repete
@@ -85,30 +85,29 @@ const LESSON: Scene[] = [
 
 // Vinhetas faladas entre blocos (rodízio embaralhado, sem repetir seguida).
 const HOOKS = [
-  "Posso ir pra próxima etapa, gente?",
-  "Bora pra próxima etapa ou alguém quer perguntar algo?",
-  "Posso avançar, pessoal? Manda tua dúvida no chat.",
-  "Próxima etapa, posso ir? Fica aí comigo.",
-  "Quem chegou agora, posso seguir pra próxima parte?",
-  "Posso ir pra próxima etapa? Essa é a que vende.",
-  "Bora continuar, gente? Pergunta no chat se travar.",
-  "Posso mostrar a próxima tela, pessoal?",
-  "Seguimos pra próxima etapa? Anota aí.",
-  "Posso ir, gente? Olha a tela comigo.",
-  "Próxima parte, posso avançar? Manda EU QUERO no chat.",
-  "Bora pra próxima, pessoal? Sem aparecer e sem programar.",
-  "Posso ir pra próxima etapa? É rapidinho.",
-  "Continuo, gente? Essa parte faz diferença.",
+  "Posso ir pra próxima etapa, gente? Comenta pode.",
+  "Bora pra próxima etapa? Comenta pode aí no chat.",
+  "Posso avançar, pessoal? Comenta pode.",
+  "Próxima etapa, posso ir? Comenta pode pra eu seguir.",
+  "Quem chegou agora, posso seguir? Comenta pode.",
+  "Posso ir pra próxima etapa? Essa é a que vende. Comenta pode.",
+  "Bora continuar, gente? Comenta pode.",
+  "Posso mostrar a próxima tela? Comenta pode, pessoal.",
+  "Seguimos pra próxima etapa? Comenta pode aí.",
+  "Posso ir, gente? Comenta pode que eu avanço.",
+  "Próxima parte, posso avançar? Comenta pode no chat.",
+  "Bora pra próxima, pessoal? Comenta pode.",
+  "Posso ir pra próxima etapa? É rapidinho. Comenta pode.",
+  "Continuo, gente? Comenta pode pra próxima parte.",
 ];
 
 // CTAs em rodízio (um por cena, nunca o mesmo seguido).
 const CTAS = [
-  "Comenta EU QUERO ou vem no PV 🚀",
-  "Quer o teste grátis? Comenta EU QUERO ✨",
-  "Vem no PV que eu te mando o link 📩",
-  "Comenta EU QUERO pra ver na tua cidade 🔎",
-  "Teste grátis sem cadastro · comenta EU QUERO 🎁",
-  "Afiliado ganha 30% · vem no PV 💸",
+  "Comenta EU QUERO ou vem no PV",
+  "Teste grátis: comenta EU QUERO",
+  "Vem no PV que eu mando o link",
+  "Comenta EU QUERO pra ver na tua cidade",
+  "Afiliado ganha 30% · vem no PV",
 ];
 
 // Letreiro inferior com frases variadas.
@@ -126,12 +125,12 @@ const TICKER = [
 ];
 
 const BROWSER: Record<string, { tab: string; url: string; scroll: number; scale?: number }> = {
-  landing: { tab: "AURORA AI", url: "aurora-ai-app.vercel.app", scroll: 0.18 },
-  hunter: { tab: "Hunter · AURORA", url: "aurora-ai-app.vercel.app/hunter", scroll: 0.24 },
-  lead: { tab: "Leads · AURORA", url: "aurora-ai-app.vercel.app/leads", scroll: 0.24 },
-  studio: { tab: "Studio · AURORA", url: "aurora-ai-app.vercel.app/studio", scroll: 0.24 },
-  central: { tab: "Central · AURORA", url: "aurora-ai-app.vercel.app/central", scroll: 0.12, scale: 1.3 },
-  lab: { tab: "AURORA LAB", url: "aurora-ai-app.vercel.app/infoproduto", scroll: 0.26 },
+  landing: { tab: "AURORA AI", url: "aurora-ai-app.vercel.app", scroll: 0.14 },
+  hunter: { tab: "Hunter · AURORA", url: "aurora-ai-app.vercel.app/hunter", scroll: 0.17 },
+  lead: { tab: "Leads · AURORA", url: "aurora-ai-app.vercel.app/leads", scroll: 0.17 },
+  studio: { tab: "Studio · AURORA", url: "aurora-ai-app.vercel.app/studio", scroll: 0.17 },
+  central: { tab: "Central · AURORA", url: "aurora-ai-app.vercel.app/central", scroll: 0.10 },
+  lab: { tab: "AURORA LAB", url: "aurora-ai-app.vercel.app/infoproduto", scroll: 0.18 },
 };
 
 function norm(s: string) {
@@ -227,90 +226,73 @@ function answerFor(raw: string): Answer | null {
 
 const CSS = `
 *{box-sizing:border-box}
-.lj-root{position:fixed;inset:0;background:#02040c;color:#fff;font-family:system-ui,Segoe UI,Arial,sans-serif;overflow:hidden;z-index:1}
-.lj-bg{position:absolute;inset:0;background:radial-gradient(130% 55% at 50% -5%,#17457f 0%,#0a1f45 42%,#03081c 78%)}
-.lj-ribbon{position:absolute;left:-30%;width:160%;height:34vh;border-radius:50%;filter:blur(46px);opacity:.55;pointer-events:none}
-.lj-r1{top:-8vh;background:linear-gradient(90deg,transparent,#06b6d4,#3b82f6,transparent);animation:lj-wave 11s ease-in-out infinite alternate}
-.lj-r2{top:6vh;background:linear-gradient(90deg,transparent,#7c3aed,#06b6d4,transparent);animation:lj-wave 14s ease-in-out infinite alternate-reverse}
-.lj-r3{bottom:-14vh;background:linear-gradient(90deg,transparent,#0ea5e9,#8b5cf6,transparent);animation:lj-wave 17s ease-in-out infinite alternate}
-@keyframes lj-wave{from{transform:translateX(-4%) rotate(-4deg)}to{transform:translateX(4%) rotate(3deg)}}
-.lj-stars{position:absolute;inset:0;background-image:radial-gradient(1.6px 1.6px at 12% 18%,#fff9,transparent),radial-gradient(1.2px 1.2px at 82% 12%,#fff8,transparent),radial-gradient(1.8px 1.8px at 64% 30%,#a5f3fc99,transparent),radial-gradient(1.2px 1.2px at 28% 42%,#fff7,transparent),radial-gradient(1.5px 1.5px at 92% 48%,#c4b5fd99,transparent),radial-gradient(1.2px 1.2px at 6% 62%,#fff6,transparent),radial-gradient(1.6px 1.6px at 74% 72%,#67e8f988,transparent),radial-gradient(1.2px 1.2px at 40% 84%,#fff6,transparent);animation:lj-twinkle 3.4s ease-in-out infinite alternate}
-@keyframes lj-twinkle{from{opacity:.45}to{opacity:1}}
-.lj-stage{position:relative;height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:12px 14px calc(10px + env(safe-area-inset-bottom))}
-.lj-top{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px}
-.lj-live{display:inline-flex;align-items:center;gap:7px;background:linear-gradient(90deg,#e11d48,#f43f5e);font-weight:900;font-size:13px;padding:6px 14px;border-radius:99px;letter-spacing:.07em;box-shadow:0 4px 18px rgba(225,29,72,.55)}
-.lj-live i{width:8px;height:8px;border-radius:50%;background:#fff;animation:lj-pulse 1.2s infinite}
+.lj-root{position:fixed;inset:0;background:#04070f;color:#f8fafc;font-family:system-ui,Segoe UI,Arial,sans-serif;overflow:hidden;z-index:1}
+.lj-bg{position:absolute;inset:0;background:radial-gradient(120% 42% at 50% -6%,#10294f 0%,#071222 46%,#04070f 78%)}
+.lj-stage{position:relative;height:100dvh;max-width:560px;margin:0 auto;display:flex;flex-direction:column;padding:16px 16px calc(14px + env(safe-area-inset-bottom))}
+.lj-top{flex:none;display:flex;align-items:center;justify-content:space-between}
+.lj-live{display:inline-flex;align-items:center;gap:7px;background:#dc2626;font-weight:800;font-size:12px;padding:5px 12px;border-radius:6px;letter-spacing:.1em}
+.lj-live i{width:7px;height:7px;border-radius:50%;background:#fff;animation:lj-pulse 1.2s infinite}
 @keyframes lj-pulse{50%{opacity:.25}}
-.lj-brand{font-weight:900;letter-spacing:.14em;font-size:15px;background:linear-gradient(90deg,#67e8f9,#60a5fa,#c084fc);-webkit-background-clip:text;background-clip:text;color:transparent}
-.lj-class{font-size:11px;font-weight:800;letter-spacing:.12em;color:#bae6fd;border:1px solid rgba(125,211,252,.45);padding:5px 10px;border-radius:99px;background:rgba(8,47,73,.5)}
-.lj-head{flex:none;text-align:center;margin-top:10px;animation:lj-in .55s ease both}
-@keyframes lj-in{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
-.lj-title{font-size:clamp(22px,6.2vw,32px);font-weight:900;line-height:1.1;letter-spacing:.01em;text-shadow:0 2px 22px rgba(34,211,238,.55)}
-.lj-step{display:inline-block;margin-top:6px;color:#a5f3fc;font-weight:800;font-size:13.5px;letter-spacing:.05em;background:rgba(8,145,178,.22);border:1px solid rgba(103,232,249,.4);padding:4px 14px;border-radius:99px}
-.lj-segs{flex:none;display:flex;gap:4px;margin:10px 2px 0}
-.lj-seg{flex:1;height:4px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
-.lj-seg.done{background:linear-gradient(90deg,#22d3ee,#818cf8)}
-.lj-seg.now{background:rgba(255,255,255,.22)}
-.lj-seg.now i{display:block;height:100%;width:0;background:linear-gradient(90deg,#facc15,#fb923c);border-radius:99px}
-.lj-main{flex:1;min-height:0;display:flex;gap:10px;align-items:stretch;margin-top:10px}
-.lj-browser{flex:1.72;min-width:0;position:relative;display:flex;flex-direction:column;border-radius:20px;overflow:hidden;border:1px solid rgba(148,197,255,.75);box-shadow:0 22px 50px rgba(0,0,0,.65),0 0 38px rgba(14,165,233,.42);background:#0b1226;animation:lj-in .55s ease both}
-.lj-chrome{flex:none;background:linear-gradient(180deg,#25304d,#18223c);padding:8px 9px 7px;border-bottom:1px solid rgba(255,255,255,.14)}
-.lj-tabrow{display:flex;align-items:center;gap:7px}
-.lj-dots{display:flex;gap:5px;flex:none}.lj-dots i{width:10px;height:10px;border-radius:50%}.lj-dots i:nth-child(1){background:#fb7185}.lj-dots i:nth-child(2){background:#facc15}.lj-dots i:nth-child(3){background:#34d399}
-.lj-tab{flex:1;min-width:0;display:flex;align-items:center;gap:7px;background:#f1f5f9;color:#0f172a;border-radius:10px 10px 4px 4px;padding:6px 9px;font-size:12px;font-weight:800;white-space:nowrap;overflow:hidden}
-.lj-favicon{flex:none;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:900;background:linear-gradient(135deg,#06b6d4,#2563eb,#7c3aed)}
-.lj-tab span{overflow:hidden;text-overflow:ellipsis}.lj-tab b{margin-left:auto;color:#64748b}
-.lj-plus{flex:none;color:#cbd5e1;font-size:19px;font-weight:700}
-.lj-addrrow{display:flex;align-items:center;gap:7px;margin-top:7px}
-.lj-nav{flex:none;color:#cbd5e1;font-size:17px;letter-spacing:2px}
-.lj-addr{flex:1;min-width:0;display:flex;align-items:center;gap:6px;background:#fff;color:#334155;border-radius:99px;padding:6px 11px;font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden}
-.lj-addr span{overflow:hidden;text-overflow:ellipsis}.lj-lock{color:#059669;flex:none}
-.lj-load{height:3px;background:rgba(255,255,255,.14);overflow:hidden}.lj-load i{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#818cf8,#e879f9);transition:width .45s linear}
-.lj-viewport{position:relative;flex:1;min-height:0;overflow:hidden;background:#07122e}
-.lj-screenbg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(22px) brightness(.5);transform:scale(1.15)}
-.lj-screen{position:absolute;left:0;top:0;transform-origin:50% 0;width:100%;height:auto;will-change:transform;transition:transform .55s linear;box-shadow:0 0 30px rgba(0,0,0,.45)}
-.lj-real{position:absolute;top:9px;left:9px;background:rgba(2,6,23,.82);color:#67e8f9;font-weight:900;font-size:10.5px;letter-spacing:.08em;padding:5px 11px;border-radius:99px;z-index:4;border:1px solid rgba(103,232,249,.5)}
-.lj-scrollbar{position:absolute;right:4px;top:8px;bottom:8px;width:5px;border-radius:99px;background:rgba(255,255,255,.18);z-index:5}
-.lj-scrollbar i{position:absolute;left:0;width:100%;height:28%;border-radius:99px;background:linear-gradient(180deg,#67e8f9,#818cf8);transition:top .55s linear}
-.lj-cursor{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #fff;border-radius:50%;background:rgba(34,211,238,.35);z-index:6;pointer-events:none;transition:left .8s ease,top .8s ease;box-shadow:0 0 18px #22d3ee}
+.lj-brand{font-weight:800;letter-spacing:.22em;font-size:14px;color:#e2e8f0}
+.lj-brand b{color:#22d3ee}
+.lj-class{font-size:11px;font-weight:700;letter-spacing:.14em;color:#94a3b8}
+.lj-head{flex:none;margin-top:18px;animation:lj-in .45s ease both}
+@keyframes lj-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.lj-step{display:block;color:#22d3ee;font-weight:700;font-size:12px;letter-spacing:.18em;text-transform:uppercase}
+.lj-title{margin-top:5px;font-size:clamp(23px,6vw,30px);font-weight:800;line-height:1.14;letter-spacing:-.01em}
+.lj-track{flex:none;height:3px;border-radius:99px;background:rgba(255,255,255,.14);margin-top:14px;overflow:hidden}
+.lj-track i{display:block;height:100%;background:#22d3ee;border-radius:99px;transition:width .5s linear}
+.lj-main{flex:1;min-height:0;display:flex;gap:14px;align-items:stretch;margin-top:16px}
+.lj-browser{flex:2.05;min-width:0;position:relative;display:flex;flex-direction:column;border-radius:14px;overflow:hidden;border:1px solid rgba(148,163,184,.4);box-shadow:0 24px 54px rgba(0,0,0,.66);background:#0b1226;animation:lj-in .45s ease both}
+.lj-chrome{flex:none;background:#dee1e6;padding:8px 9px 8px}
+.lj-tabrow{display:flex;align-items:center;gap:8px}
+.lj-dots{display:flex;gap:6px;flex:none}.lj-dots i{width:11px;height:11px;border-radius:50%}.lj-dots i:nth-child(1){background:#f87171}.lj-dots i:nth-child(2){background:#fbbf24}.lj-dots i:nth-child(3){background:#34d399}
+.lj-tab{flex:1;min-width:0;display:flex;align-items:center;gap:8px;background:#fff;color:#1e293b;border-radius:9px 9px 0 0;padding:7px 10px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden}
+.lj-favicon{flex:none;width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:#fff;font-size:12px;font-weight:800;background:linear-gradient(135deg,#0891b2,#2563eb)}
+.lj-tab span{overflow:hidden;text-overflow:ellipsis}.lj-tab b{margin-left:auto;color:#94a3b8;font-weight:600}
+.lj-plus{flex:none;color:#475569;font-size:20px;line-height:1}
+.lj-addrrow{display:flex;align-items:center;gap:8px;background:#fff;margin:0 -9px -8px;padding:7px 10px}
+.lj-nav{flex:none;color:#64748b;font-size:15px;letter-spacing:1px}
+.lj-addr{flex:1;min-width:0;display:flex;align-items:center;gap:7px;background:#f1f3f4;color:#334155;border-radius:99px;padding:7px 10px;font-size:11.5px;font-weight:600;white-space:nowrap;overflow:hidden}
+.lj-addr span{overflow:hidden;text-overflow:ellipsis}.lj-lock{color:#059669;flex:none;font-size:11px}
+.lj-load{height:3px;background:rgba(255,255,255,.1);overflow:hidden}.lj-load i{display:block;height:100%;background:#22d3ee;transition:width .45s linear}
+.lj-viewport{position:relative;flex:1;min-height:0;overflow:hidden;background:#050b1a}
+.lj-screen{position:absolute;left:-4%;top:0;width:108%;height:auto;will-change:transform;transition:transform .55s linear}
+.lj-real{position:absolute;bottom:10px;left:10px;background:rgba(2,6,23,.88);color:#67e8f9;font-weight:700;font-size:10.5px;letter-spacing:.1em;padding:5px 10px;border-radius:6px;z-index:4}
+.lj-scrollbar{position:absolute;right:4px;top:8px;bottom:8px;width:5px;border-radius:99px;background:rgba(255,255,255,.16);z-index:5}
+.lj-scrollbar i{position:absolute;left:0;width:100%;height:28%;border-radius:99px;background:#67e8f9;transition:top .55s linear}
+.lj-cursor{position:absolute;width:30px;height:30px;margin:-15px 0 0 -15px;border:3px solid #fff;border-radius:50%;background:rgba(34,211,238,.35);z-index:6;pointer-events:none;transition:left .8s ease,top .8s ease}
 .lj-cursor.tap{animation:lj-tap .55s ease}
 @keyframes lj-tap{40%{transform:scale(.55);background:#fff}}
 .lj-ripple{position:absolute;width:12px;height:12px;margin:-6px 0 0 -6px;border:3px solid #67e8f9;border-radius:50%;z-index:6;pointer-events:none;animation:lj-rip .8s ease-out forwards}
 @keyframes lj-rip{from{transform:scale(1);opacity:1}to{transform:scale(8);opacity:0}}
-.lj-side{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
-.lj-halo{position:absolute;bottom:16%;left:50%;transform:translateX(-50%);width:130%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,rgba(34,211,238,.4) 0%,rgba(124,58,237,.22) 45%,transparent 68%);filter:blur(6px);animation:lj-halo 3.2s ease-in-out infinite alternate}
-@keyframes lj-halo{from{opacity:.65;transform:translateX(-50%) scale(.94)}to{opacity:1;transform:translateX(-50%) scale(1.05)}}
-.lj-jubi{position:relative;width:112%;max-width:none;filter:drop-shadow(0 16px 26px rgba(34,211,238,.45));animation:lj-idle 2.8s ease-in-out infinite;transform-origin:50% 92%}
-@keyframes lj-idle{50%{transform:translateY(-9px) rotate(-1.6deg)}}
+.lj-side{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.lj-jubi{width:110%;max-width:none;filter:brightness(.84) saturate(1.25) contrast(1.12) drop-shadow(0 18px 28px rgba(0,0,0,.65));animation:lj-idle 2.8s ease-in-out infinite;transform-origin:50% 92%}
+@keyframes lj-idle{50%{transform:translateY(-8px) rotate(-1.4deg)}}
 .lj-jubi.talking{animation:lj-talk .24s ease-in-out infinite alternate}
-@keyframes lj-talk{from{transform:translateY(0) rotate(-2.4deg) scale(1)}to{transform:translateY(-12px) rotate(2.2deg) scale(1.045)}}
-.lj-pedestal{position:relative;width:88%;height:20px;margin-top:-8px;border-radius:50%;background:radial-gradient(ellipse at center,rgba(103,232,249,.75),rgba(59,130,246,.25) 55%,transparent 72%);filter:blur(2px)}
-.lj-name{position:relative;margin-top:2px;background:linear-gradient(90deg,#0891b2,#2563eb,#7c3aed);font-weight:900;padding:6px 18px;border-radius:99px;font-size:16px;letter-spacing:.06em;box-shadow:0 6px 22px rgba(37,99,235,.6);white-space:nowrap}
-.lj-eq{position:relative;display:flex;gap:3.5px;align-items:flex-end;height:18px;margin-top:7px}
-.lj-eq i{width:4.5px;border-radius:99px;background:linear-gradient(180deg,#67e8f9,#818cf8);height:5px}
+@keyframes lj-talk{from{transform:translateY(0) rotate(-2deg)}to{transform:translateY(-10px) rotate(2deg)}}
+.lj-name{margin-top:10px;font-weight:800;font-size:15px;letter-spacing:.24em;color:#e2e8f0}
+.lj-name b{color:#22d3ee}
+.lj-eq{display:flex;gap:3.5px;align-items:flex-end;height:16px;margin-top:8px}
+.lj-eq i{width:4px;border-radius:99px;background:#22d3ee;height:5px;opacity:.85}
 .lj-eq.on i{animation:lj-eq .5s ease-in-out infinite alternate}
 .lj-eq i:nth-child(2){animation-delay:.09s}.lj-eq i:nth-child(3){animation-delay:.18s}.lj-eq i:nth-child(4){animation-delay:.05s}.lj-eq i:nth-child(5){animation-delay:.14s}.lj-eq i:nth-child(6){animation-delay:.22s}.lj-eq i:nth-child(7){animation-delay:.11s}
-@keyframes lj-eq{from{height:5px}to{height:18px}}
-.lj-comment{flex:none;background:#fff;color:#0f172a;border-radius:16px;padding:10px 14px;font-size:16px;margin-top:10px;box-shadow:0 12px 30px rgba(0,0,0,.6);animation:lj-in .4s ease both}
+@keyframes lj-eq{from{height:5px}to{height:16px}}
+.lj-comment{flex:none;background:#fff;color:#0f172a;border-radius:12px;padding:10px 14px;font-size:15.5px;margin-top:14px;animation:lj-in .4s ease both}
 .lj-comment b{color:#0891b2}
-.lj-cap{flex:none;position:relative;text-align:center;font-size:clamp(16.5px,4.7vw,21px);font-weight:800;line-height:1.32;background:rgba(2,6,23,.8);border:1px solid rgba(125,211,252,.35);border-radius:18px;padding:13px 15px;margin-top:10px;min-height:4.5em;display:flex;align-items:center;justify-content:center;box-shadow:0 12px 32px rgba(0,0,0,.5)}
-.lj-cap:after{content:"";position:absolute;top:-9px;right:17%;border:10px solid transparent;border-top:0;border-bottom-color:rgba(2,6,23,.8)}
-.lj-cta{flex:none;text-align:center;font-weight:900;font-size:clamp(16px,4.9vw,22px);padding:13px 8px;margin-top:10px;border-radius:16px;background:linear-gradient(90deg,#0891b2,#2563eb,#7c3aed);box-shadow:0 10px 28px rgba(37,99,235,.5);animation:lj-cta 1.8s ease-in-out infinite}
-@keyframes lj-cta{50%{transform:scale(1.018);filter:brightness(1.14)}}
-.lj-ticker{flex:none;margin-top:9px;overflow:hidden;border-radius:99px;background:rgba(2,6,23,.65);border:1px solid rgba(255,255,255,.12);padding:6px 0}
-.lj-tick{display:flex;gap:34px;width:max-content;white-space:nowrap;font-size:13px;font-weight:800;letter-spacing:.04em;color:#bae6fd;animation:lj-tick 42s linear infinite}
-@keyframes lj-tick{to{transform:translateX(-50%)}}
-.lj-vinheta{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(90% 60% at 50% 42%,rgba(23,69,127,.94),rgba(3,8,28,.97));animation:lj-in .45s ease both}
-.lj-vinheta img{width:min(58vw,250px);filter:drop-shadow(0 18px 34px rgba(34,211,238,.55));animation:lj-talk .26s ease-in-out infinite alternate}
-.lj-vinheta h2{font-size:clamp(24px,7vw,36px);font-weight:900;line-height:1.15;margin:14px 0 0;text-shadow:0 2px 24px rgba(34,211,238,.6)}
-.lj-vinheta p{color:#a5f3fc;font-weight:800;letter-spacing:.14em;font-size:13px;margin-top:10px}
+.lj-cap{flex:none;text-align:left;font-size:clamp(18px,5vw,21px);font-weight:700;line-height:1.38;background:#0b1424;border:1px solid rgba(148,163,184,.28);border-left:4px solid #22d3ee;border-radius:12px;padding:14px 16px;margin-top:14px;min-height:86px;display:flex;align-items:center}
+.lj-cta{flex:none;text-align:center;font-weight:800;font-size:clamp(17px,4.8vw,20px);padding:15px 10px;margin-top:12px;border-radius:12px;background:#2563eb;letter-spacing:.01em}
+.lj-vinheta{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;background:radial-gradient(90% 55% at 50% 40%,#0d2242,#04070f 78%);animation:lj-in .4s ease both}
+.lj-vinheta img{width:min(52vw,220px);filter:brightness(.84) saturate(1.25) contrast(1.12) drop-shadow(0 18px 30px rgba(0,0,0,.65));animation:lj-talk .26s ease-in-out infinite alternate}
+.lj-vinheta h2{font-size:clamp(25px,7vw,36px);font-weight:800;line-height:1.18;margin:20px 0 0}
+.lj-votes{margin-top:18px;border:1px solid rgba(103,232,249,.55);color:#a5f3fc;font-weight:800;letter-spacing:.16em;font-size:15px;padding:9px 20px;border-radius:99px;background:rgba(8,47,73,.55)}.lj-votes b{color:#fff;font-size:19px}.lj-votechip{margin-top:9px;border:1px solid rgba(103,232,249,.5);color:#a5f3fc;font-weight:800;letter-spacing:.1em;font-size:12.5px;padding:5px 13px;border-radius:99px}.lj-vinheta p{color:#22d3ee;font-weight:700;letter-spacing:.22em;font-size:12px;margin-top:14px}
 `;
 
 export default function LiveJubileuPage() {
   const [sceneNow, setSceneNow] = useState<Scene>(LESSON[1]);
   const [sceneKey, setSceneKey] = useState(0);
   const [pan, setPan] = useState(0);
-  const [cap, setCap] = useState("Eu sou o JUBILEU 🎙️ Ensino a AURORA na tela e respondo os comentários sozinho.");
+  const [cap, setCap] = useState("Eu sou o JUBILEU. Ensino a AURORA na tela e respondo os comentários sozinho.");
   const [comment, setComment] = useState<{ user: string; text: string } | null>(null);
   const [talking, setTalking] = useState(false);
   const [cta, setCta] = useState(CTAS[0]);
@@ -320,6 +302,7 @@ export default function LiveJubileuPage() {
   const [cursorPos, setCursorPos] = useState<[number, number]>([55, 45]);
   const [tapKey, setTapKey] = useState(0);
   const [ripples, setRipples] = useState<{ id: number; x: number; y: number }[]>([]);
+  const [votes, setVotes] = useState(0);
 
   const startedRef = useRef(false);
   const replyingRef = useRef(false);
@@ -337,6 +320,9 @@ export default function LiveJubileuPage() {
   const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const wakeRef = useRef<{ release: () => Promise<void> } | null>(null);
   const connRef = useRef({ room: "", cursor: "", ext: "", user: "" });
+  const voteRef = useRef<Map<string, number>>(new Map());
+  const waitRef = useRef<{ idx: number; timer: ReturnType<typeof setTimeout> } | null>(null);
+  const advancingRef = useRef(false);
 
   function chunks(t: string) {
     const w = t.split(" ");
@@ -421,11 +407,23 @@ export default function LiveJubileuPage() {
     capsRef.current = [hook];
     setCap(hook);
     speak(hook, () => {
-      // Pausa curta pra audiência responder no chat antes de avançar.
-      setTimeout(() => {
+      // Janela de votação: audiência comenta "pode" (3 pessoas = avança na
+      // hora). Se vier pouco ou nada, avança sozinho pra live não travar.
+      if (!startedRef.current || replyingRef.current) return;
+      setCap("Comenta pode pra eu ir pra próxima etapa.");
+      const timer = setTimeout(() => {
+        waitRef.current = null;
+        const n = voteRef.current.size;
+        voteRef.current.clear(); setVotes(0);
         setVinheta(null);
-        if (startedRef.current && !replyingRef.current) playScene(idx);
-      }, 900);
+        if (!startedRef.current || replyingRef.current) return;
+        if (n > 0) {
+          capsRef.current = ["Valeu quem comentou pode. Bora pra próxima etapa."];
+          setCap(capsRef.current[0]);
+          speak(capsRef.current[0], () => { if (startedRef.current && !replyingRef.current) playScene(idx); });
+        } else playScene(idx);
+      }, 12000);
+      waitRef.current = { idx, timer };
     });
   }
 
@@ -453,7 +451,41 @@ export default function LiveJubileuPage() {
     speak(u.split(/[._]/)[0] + ", " + ans.text, () => setTimeout(nextReply, 600));
   }
 
+  function clearWait() {
+    if (waitRef.current) { clearTimeout(waitRef.current.timer); }
+    const idx = waitRef.current?.idx;
+    waitRef.current = null;
+    return idx;
+  }
+
+  // 3+ "pode" de pessoas diferentes: agradece falando e avança na hora.
+  function advanceByVotes() {
+    if (advancingRef.current || replyingRef.current || !startedRef.current) return;
+    advancingRef.current = true;
+    const idx = clearWait();
+    voteRef.current.clear(); setVotes(0);
+    audioRef.current?.pause();
+    try { window.speechSynthesis.cancel(); } catch {}
+    setVinheta(null);
+    const thanks = "Valeu, pessoal! Bora pra próxima etapa.";
+    capsRef.current = [thanks]; setCap(thanks); setTalking(true);
+    speak(thanks, () => {
+      advancingRef.current = false;
+      if (!startedRef.current || replyingRef.current) return;
+      if (idx !== undefined) playScene(idx); else advance(false);
+    });
+  }
+
   function onComment(u: string, text: string) {
+    // "pode" é o voto pra avançar de etapa (EU QUERO é interesse/teste).
+    if (/^(pode|sim|bora|vai|segue|continua|pode ir|vai la|avanca)\b/.test(norm(text).trim())) {
+      const now = Date.now();
+      voteRef.current.forEach((t, usr) => { if (now - t > 20000) voteRef.current.delete(usr); });
+      voteRef.current.set(u, now);
+      setVotes(voteRef.current.size);
+      if (voteRef.current.size >= 3) advanceByVotes();
+      return;
+    }
     const key = u + "|" + text;
     if (seenRef.current.has(key)) return;
     seenRef.current.add(key);
@@ -558,30 +590,21 @@ export default function LiveJubileuPage() {
     window.speechSynthesis?.cancel();
   }, []);
 
-  const tick = [...TICKER, ...TICKER];
   return (
     <div className="lj-root">
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       <div className="lj-bg" />
-      <div className="lj-ribbon lj-r1" /><div className="lj-ribbon lj-r2" /><div className="lj-ribbon lj-r3" />
-      <div className="lj-stars" />
       <div className="lj-stage">
         <div className="lj-top">
           <span className="lj-live"><i />AO VIVO</span>
-          <span className="lj-brand">AURORA AI</span>
+          <span className="lj-brand">AURORA <b>AI</b></span>
           <span className="lj-class">AULA AO VIVO</span>
         </div>
         <div className="lj-head" key={`h${sceneKey}`}>
-          <div className="lj-title">{sceneNow.title}</div>
           <span className="lj-step">{sceneNow.step}</span>
+          <div className="lj-title">{sceneNow.title}</div>
         </div>
-        <div className="lj-segs">
-          {LESSON.map((_, i) => (
-            <div key={i} className={`lj-seg${i < pos ? " done" : i === pos ? " now" : ""}`}>
-              {i === pos && <i ref={barRef} />}
-            </div>
-          ))}
-        </div>
+        <div className="lj-track"><i style={{ width: `${((pos + progress) / LESSON.length) * 100}%` }} /></div>
         <div className="lj-main">
           <div className="lj-browser" key={`p${sceneKey}`}>
             <div className="lj-chrome">
@@ -599,15 +622,13 @@ export default function LiveJubileuPage() {
             <div className="lj-load"><i style={{ width: `${Math.max(6, progress * 100)}%` }} /></div>
             <div className="lj-viewport">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="lj-screenbg" src={`/live-jubileu/assets/${sceneNow.img}.jpg`} alt="" aria-hidden />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 className="lj-screen"
                 src={`/live-jubileu/assets/${sceneNow.img}.jpg`}
                 alt="Tela real da AURORA aberta no navegador"
-                style={{ transform: `translateY(${-(pan % 2 ? 1 - progress : progress) * (BROWSER[sceneNow.img]?.scroll ?? 0.35) * 100}%) scale(${BROWSER[sceneNow.img]?.scale ?? 1})` }}
+                style={{ transform: `translateY(${-(pan % 2 ? 1 - progress : progress) * (BROWSER[sceneNow.img]?.scroll ?? 0.35) * 100}%) ` }}
               />
-              <span className="lj-real">● TELA REAL DA AURORA</span>
+              <span className="lj-real">TELA REAL DA AURORA</span>
               <div className="lj-scrollbar"><i style={{ top: `${(pan % 2 ? 1 - progress : progress) * 72}%` }} /></div>
               <div key={tapKey} className="lj-cursor tap" style={{ left: `${cursorPos[0]}%`, top: `${cursorPos[1]}%` }} />
               {ripples.map((r) => (
@@ -616,24 +637,23 @@ export default function LiveJubileuPage() {
             </div>
           </div>
           <div className="lj-side">
-            <div className="lj-halo" />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img className={`lj-jubi${talking ? " talking" : ""}`} src="/live-jubileu/jubileu.png" alt="JUBILEU, apresentador da live" />
-            <div className="lj-pedestal" />
-            <div className="lj-name">JUBILEU 🎙️</div>
+            <div className="lj-name">JUBILEU<b>.</b></div>
             <div className={`lj-eq${talking ? " on" : ""}`}><i /><i /><i /><i /><i /><i /><i /></div>
+            {votes > 0 && <div className="lj-votechip">pode {Math.min(votes, 3)}/3</div>}
           </div>
         </div>
-        {comment && <div className="lj-comment">💬 <b>{comment.user}</b> {comment.text}</div>}
+        {comment && <div className="lj-comment"><b>{comment.user}</b> {comment.text}</div>}
         <div className="lj-cap">{cap}</div>
         <div className="lj-cta">{cta}</div>
-        <div className="lj-ticker"><div className="lj-tick">{tick.map((t, i) => <span key={i}>✦ {t}</span>)}</div></div>
       </div>
       {vinheta && (
         <div className="lj-vinheta">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/live-jubileu/jubileu.png" alt="JUBILEU" />
           <h2>{vinheta}</h2>
+          <div className="lj-votes">PODE <b>{Math.min(votes, 3)}/3</b></div>
           <p>JUBILEU · AURORA AI</p>
         </div>
       )}
