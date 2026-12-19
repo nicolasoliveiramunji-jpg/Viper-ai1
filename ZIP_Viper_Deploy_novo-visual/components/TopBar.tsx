@@ -13,6 +13,7 @@ import { openMobileMenu, useIsOwner } from "./Nav";
 const MODULES: { label: string; hint: string; href: string; keys: string }[] = [
   { label: "Central de comando", hint: "Início · resumo e faturamento", href: "/", keys: "inicio home dashboard resumo comando" },
   { label: "AURORA Hunter", hint: "Buscar empresas sem site", href: "/hunter", keys: "hunter buscar empresas prospeccao prospecção nicho cidade" },
+  { label: "AURORA Online", hint: "Empresas online sem site próprio", href: "/online", keys: "online instagram linktree sem site presenca presença hunter" },
   { label: "AURORA Leads", hint: "Leads salvos e Lead Score", href: "/leads", keys: "leads salvos score contato" },
   { label: "AURORA CRM", hint: "Funil de 7 etapas", href: "/crm", keys: "crm funil kanban etapas negocio negociação" },
   { label: "AURORA Studio", hint: "Criar sites com IA", href: "/studio", keys: "studio site criar publicar modelo" },
