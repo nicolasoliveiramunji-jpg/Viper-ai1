@@ -1,163 +1,199 @@
 "use client";
-import { useState } from "react";
-import PageHeader from "../../components/ui/PageHeader";
+import { useEffect, useState } from "react";
 import { copyText } from "../../lib/clipboard";
 
-// AURORA Live — central da live faceless/aparecendo.
-// O palco do JUBILEU já existe em /live-jubileu (público, tela cheia,
-// lê os comentários públicos e avança quando o chat comenta "pode").
-// Esta página é o passo a passo pra colocar esse palco no TikTok LIVE
-// Studio ou no OBS e iniciar a live da própria conta. Ninguém entra na
-// conta de ninguém: quem aperta "Iniciar LIVE" é o dono da conta.
-
-const PALCO = "https://viperai-tau.vercel.app/live-jubileu?user=dvmacedo3661";
-const PALCO_TESTE = PALCO + "&teste=1";
+// AURORA Live — simples de propósito.
+// O palco do JUBILEU (/live-jubileu) apresenta a AURORA etapa por etapa,
+// lê os comentários públicos da live pelo @ e responde as dúvidas.
+// Quem aperta "Iniciar LIVE" no TikTok é o dono da conta — ninguém
+// entra na conta de ninguém.
 
 const ROTEIRO = `ROTEIRO DA LIVE — AURORA AI
 
-ABERTURA (primeiros 2 minutos)
-"Fala, pessoal! Hoje eu vou mostrar como achar empresa sem site na tua cidade, montar a prévia do site com IA e mandar no WhatsApp pra vender. Sem aparecer e sem saber programar. Fica aí que eu mostro passo a passo."
+ABERTURA
+"Fala, pessoal! Hoje eu vou mostrar como achar empresa sem site na tua cidade, montar a prévia com IA e mandar no WhatsApp pra vender. Sem aparecer e sem saber programar."
 
-APRESENTAÇÃO (etapa por etapa, sem pular)
-1. Empresa sem site perde cliente todo dia pra quem aparece no Google.
-2. Hunter: escolhe nicho + cidade, marca "Com telefone" e "Sem site", a IA acha as empresas.
-3. Score: começa pelas notas mais altas, são as que mais precisam.
-4. Abordar com IA: mensagem pronta, curta, com curiosidade — copia e manda no WhatsApp.
+APRESENTAÇÃO (etapa por etapa)
+1. Empresa sem site perde cliente pra quem aparece no Google.
+2. Hunter: nicho + cidade, "Com telefone" e "Sem site" marcados.
+3. Score: começa pelas notas mais altas.
+4. Abordar com IA: mensagem pronta e curta pro WhatsApp.
 5. Studio: gera a prévia do site com cardápio e botão de WhatsApp.
-6. Manda a prévia, a empresa vê, pede ajuste e fecha. Registra a venda na Central.
-7. Digital: cardápio com QR Code pra restaurante. LAB: ebook em PDF pra vender. Ranking e missões pra manter o ritmo.
+6. Manda a prévia, ajusta com a empresa e fecha. Registra na Central.
+7. Digital (cardápio QR), LAB (ebook PDF), Ranking e missões.
 
-INTERAÇÃO (a cada etapa)
-"Posso ir pra próxima etapa, gente? Comenta PODE aí no chat."
-Espera o chat responder, lê 1 ou 2 comentários em voz alta e avança. Se perguntarem preço: planos a partir de R$97/mês, com teste grátis de 1 busca + 1 site antes.
+INTERAÇÃO
+"Posso ir pra próxima etapa, gente? Comenta PODE aí."
+Preço se perguntarem: a partir de R$97/mês, teste grátis de 1 busca + 1 site.
 
-CTA (repete a cada 10 minutos)
-"Quer testar grátis? Comenta EU QUERO ou vem no PV que eu te mando o link."
+CTA (a cada 10 minutos)
+"Quer testar grátis? Comenta EU QUERO ou vem no PV."
 
 FECHAMENTO
-"Valeu, pessoal! Quem comentou EU QUERO eu chamo no PV. Amanhã tem mais, mesmo horário. Bora vender."`;
-
-const STUDIO = [
-  "Abre o TikTok LIVE Studio no notebook e fecha todo o resto (Chrome, outros programas) pra não travar.",
-  "Clica em Adicionar fonte → Link / Página da web.",
-  "Cola o link do palco do JUBILEU (botão copiar aqui em cima) e confirma.",
-  "Liga o som da fonte e marca “Manter sempre ativo”.",
-  "Resolução personalizada da fonte: largura 720 × altura 1280.",
-  "Clica com o botão direito na fonte → Tela cheia → Ajustar à tela (não usa Preencher/Esticar, que corta).",
-  "Microfone: deixa MUTADO (ícone riscado) — quem fala é o JUBILEU. Não clica no alto-falante da fonte.",
-  "Se o Studio exigir câmera pra liberar o botão de iniciar: adiciona a câmera do celular e esconde ela atrás do palco (arrasta pra baixo na lista de fontes). Sem webcam também funciona assim.",
-  "Título da live: “Empresa sem site? A IA cria 🔥” + hashtag #MarketingDigital. Categoria: Vida cotidiana ou Educação (não Jogos).",
-  "Notebook fraco travando? Baixa pra 480p e 25 FPS nas configurações de vídeo. Melhor liso em 480p do que travado em 720p.",
-  "Aperta Iniciar LIVE. O palco começa sozinho, lê os comentários e avança quando 3 pessoas comentarem “pode”.",
-];
-
-const OBS = [
-  "Só usa o OBS se o LIVE Studio não funcionar — ele é mais pesado pro notebook fraco. E tu disse que não quer instalar: então o caminho principal é o LIVE Studio aqui em cima.",
-  "Se for usar: Configurações → Vídeo → resolução base e de saída 720×1280, 25 ou 30 FPS.",
-  "Cria uma cena chamada “AURORA Live”.",
-  "Adiciona fonte → Navegador, cola o link do palco, largura 720 × altura 1280.",
-  "Marca “Controlar áudio via OBS” e confere o medidor de áudio mexendo (é a voz do JUBILEU).",
-  "Microfone: mutado no mixer, pra ninguém ouvir o ambiente.",
-  "Pra transmitir no TikTok pelo OBS precisa de chave de transmissão da tua conta — ela fica nas configurações da tua conta, nunca manda essa chave pra ninguém (nem pra mim). Sem chave, usa o LIVE Studio.",
-  "Testa antes em modo teste do palco (link com &teste=1): clica na tela ou aperta → pra pular etapa sem entrar ao vivo.",
-];
+"Valeu, pessoal! Quem comentou EU QUERO eu chamo no PV. Amanhã tem mais."`;
 
 const CHECKLIST = [
-  "Não perturbe ligado no celular",
-  "Microfone mutado (só o JUBILEU fala)",
-  "Som da fonte ligado e testado",
-  "Palco ajustado à tela, sem cortar o título",
+  "Não perturbe ligado",
+  "Microfone mutado — só o JUBILEU fala",
+  "Som do palco ligado e testado",
+  "Palco ajustado à tela, sem cortar",
   "Título + #MarketingDigital prontos",
-  "Notebook na tomada e programas fechados",
-  "Água do lado e roteiro aberto",
 ];
 
-function CopyBtn({ text, label }: { text: string; label: string }) {
+function CopyBtn({ text, label, className = "" }: { text: string; label: string; className?: string }) {
   const [ok, setOk] = useState(false);
   return (
-    <button type="button" className="btn-ghost !py-2 text-sm"
+    <button type="button" className={`btn-ghost min-h-[44px] px-4 text-sm ${className}`}
       onClick={async () => { const r = await copyText(text); setOk(r); setTimeout(() => setOk(false), 2000); }}>
       {ok ? "Copiado ✓" : label}
     </button>
   );
 }
 
-function Steps({ items }: { items: string[] }) {
+function Fold({ title, children }: { title: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
   return (
-    <ol className="space-y-2.5 mt-3">
-      {items.map((s, i) => (
-        <li key={i} className="flex gap-3 text-sm leading-relaxed text-zinc-300">
-          <span className="icon-chip shrink-0 font-black text-cyan-200">{i + 1}</span>
-          <span className="min-w-0">{s}</span>
-        </li>
-      ))}
-    </ol>
+    <section className="card overflow-hidden">
+      <button type="button" onClick={() => setOpen(o => !o)} aria-expanded={open}
+        className="flex w-full items-center justify-between gap-3 px-5 py-4 text-left">
+        <span className="font-display text-base font-black text-white">{title}</span>
+        <span className={`text-cyan-300 transition-transform duration-200 ${open ? "rotate-180" : ""}`}>▾</span>
+      </button>
+      {open && <div className="px-5 pb-5">{children}</div>}
+    </section>
   );
 }
 
 export default function LivePage() {
-  const [modo, setModo] = useState<"sem" | "com">("sem");
+  const [user, setUser] = useState("dvmacedo3661");
   const [done, setDone] = useState<boolean[]>(CHECKLIST.map(() => false));
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("aurora-live-user");
+      if (saved) setUser(saved);
+    } catch { /* aparelho sem storage */ }
+  }, []);
+
+  const clean = user.trim().replace(/^@/, "") || "dvmacedo3661";
+  const palco = `https://viperai-tau.vercel.app/live-jubileu?user=${encodeURIComponent(clean)}`;
+
   return (
-    <div className="space-y-5">
-      <PageHeader eyebrow="AURORA Live" title="Live sem aparecer (ou aparecendo)"
-        description="O JUBILEU apresenta a AURORA etapa por etapa, lê os comentários e avança quando o chat comenta “pode”. Tu só coloca o palco no LIVE Studio e aperta Iniciar LIVE na tua conta." />
-
-      <section className="card p-5">
-        <h2 className="font-display text-lg font-black">Palco do JUBILEU</h2>
-        <p className="text-sm text-zinc-400 mt-1 leading-relaxed">É esse link que vai dentro do LIVE Studio ou do OBS. Ele já vem com teu @ e começa sozinho, sem botão nenhum.</p>
-        <div className="mt-3 rounded-xl border border-cyan-400/20 bg-black/30 px-3 py-2.5 text-sm break-all text-cyan-100">{PALCO}</div>
-        <div className="flex flex-wrap gap-2 mt-3">
-          <CopyBtn text={PALCO} label="📋 Copiar link do palco" />
-          <a className="btn !py-2 text-sm" href={PALCO_TESTE} target="_blank" rel="noreferrer">Testar o palco (pular com clique/→)</a>
-          <a className="btn-ghost !py-2 text-sm" href={PALCO} target="_blank" rel="noreferrer">Abrir palco</a>
+    <div className="mx-auto max-w-3xl space-y-5">
+      {/* HERO */}
+      <section className="relative overflow-hidden rounded-[28px] border border-cyan-400/20 px-5 pb-7 pt-8 sm:px-8"
+        style={{ background: "radial-gradient(560px 300px at 85% -20%, rgba(168,85,247,.28), transparent 60%), radial-gradient(560px 320px at 0% 0%, rgba(34,211,238,.22), transparent 55%), linear-gradient(180deg, #071633, #030b1f)" }}>
+        <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl" />
+        <div className="relative flex items-start gap-4">
+          <div className="min-w-0 flex-1">
+            <p className="text-[11px] font-black uppercase tracking-[.22em] text-cyan-300">AURORA Live</p>
+            <h1 className="mt-2 text-[28px] font-black leading-[1.08] text-white sm:text-4xl">
+              O JUBILEU faz a live.<br />
+              <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-purple-400 bg-clip-text text-transparent">Tu não precisa aparecer.</span>
+            </h1>
+            <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-300">
+              Ele apresenta a AURORA etapa por etapa, lê os comentários do chat e responde as dúvidas trocando pra tela certa. Quando o chat comenta <b className="text-cyan-200">“pode”</b>, ele avança sozinho.
+            </p>
+          </div>
+          <img src="/live-jubileu/jubileu.png" alt="JUBILEU, apresentador da live"
+            className="hidden w-28 shrink-0 select-none drop-shadow-[0_18px_30px_rgba(34,211,238,.35)] min-[420px]:block sm:w-36" />
         </div>
-      </section>
 
-      <section className="card p-5">
-        <h2 className="font-display text-lg font-black">Como tu quer fazer?</h2>
-        <div className="flex flex-wrap gap-2 mt-3">
-          <button type="button" onClick={() => setModo("sem")} className={modo === "sem" ? "btn !py-2 text-sm" : "btn-ghost !py-2 text-sm"}>Sem aparecer (JUBILEU apresenta)</button>
-          <button type="button" onClick={() => setModo("com")} className={modo === "com" ? "btn !py-2 text-sm" : "btn-ghost !py-2 text-sm"}>Aparecendo (eu apresento)</button>
+        <div className="relative mt-6">
+          <label htmlFor="live-user" className="text-xs font-bold uppercase tracking-[.14em] text-zinc-400">Teu @ do TikTok</label>
+          <div className="mt-2 flex items-center gap-2 rounded-2xl border border-white/12 bg-black/40 px-4 focus-within:border-cyan-400/60">
+            <span className="text-lg font-black text-cyan-300">@</span>
+            <input id="live-user" value={user} autoCapitalize="none" autoCorrect="off" spellCheck={false}
+              onChange={e => { setUser(e.target.value); try { window.localStorage.setItem("aurora-live-user", e.target.value); } catch { /* ok */ } }}
+              className="!mt-0 min-h-[52px] !border-0 !bg-transparent !p-0 text-base font-bold text-white !shadow-none" placeholder="teuusuario" />
+          </div>
+          <p className="mt-2 text-xs leading-relaxed text-zinc-500">É pelo teu @ que o palco encontra tua live e lê os comentários públicos. Sem senha, sem login.</p>
         </div>
-        {modo === "sem" ? (
-          <p className="text-sm text-zinc-300 leading-relaxed mt-3">Teu microfone fica mutado e tua câmera nem aparece. O JUBILEU fala, mostra a tela real da AURORA rolando e responde as dúvidas do chat trocando pra tela certa. Tu só fica de olho nos comentários EU QUERO pra chamar no PV depois.</p>
-        ) : (
-          <p className="text-sm text-zinc-300 leading-relaxed mt-3">Tu aparece na câmera e apresenta com o roteiro pronto aqui embaixo. Deixa o palco do JUBILEU como fonte atrás de ti ou alterna as cenas: tu fala a abertura, o palco mostra a etapa, tu volta pra responder o chat. Microfone ligado só nesse modo.</p>
-        )}
-      </section>
 
-      <section className="card p-5">
-        <h2 className="font-display text-lg font-black">TikTok LIVE Studio — passo a passo</h2>
-        <Steps items={STUDIO} />
-      </section>
-
-      <section className="card p-5">
-        <h2 className="font-display text-lg font-black">OBS — alternativa</h2>
-        <Steps items={OBS} />
-      </section>
-
-      <section className="card p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-display text-lg font-black">Roteiro pronto da live</h2>
-          <CopyBtn text={ROTEIRO} label="📋 Copiar roteiro" />
+        <div className="relative mt-5 grid gap-3 sm:grid-cols-[1fr_auto]">
+          <a href={palco} target="_blank" rel="noreferrer"
+            className="btn flex min-h-[56px] items-center justify-center gap-2 rounded-2xl text-base">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white/70" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
+            </span>
+            Abrir palco do JUBILEU
+          </a>
+          <a href={palco + "&teste=1"} target="_blank" rel="noreferrer"
+            className="btn-ghost flex min-h-[56px] items-center justify-center rounded-2xl px-5 text-sm">
+            Testar palco
+          </a>
         </div>
-        <pre className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-zinc-300 rounded-xl border border-white/10 bg-black/30 p-4 font-sans">{ROTEIRO}</pre>
+        <p className="relative mt-3 text-center text-xs text-zinc-500 sm:text-left">No teste, toca na tela ou aperta → pra pular etapa sem entrar ao vivo.</p>
       </section>
 
-      <section className="card p-5">
-        <h2 className="font-display text-lg font-black">Checklist antes de iniciar</h2>
-        <div className="space-y-2 mt-3">
+      {/* COMO FUNCIONA — 3 passos grandes */}
+      <section className="card p-5 sm:p-6">
+        <h2 className="font-display text-lg font-black text-white">Pra entrar ao vivo</h2>
+        <ol className="mt-4 space-y-4">
+          {[
+            ["Coloca teu @ aqui em cima", "O palco já fica pronto pra tua conta."],
+            ["Abre o TikTok LIVE Studio no notebook", "Adicionar fonte → Link. Cola o link do palco com o botão aqui do lado, liga o som e marca “Manter sempre ativo”."],
+            ["Ajusta e aperta Iniciar LIVE", "Fonte em 720×1280, Ajustar à tela, microfone mutado. Quem aperta o botão és tu, na tua conta — o JUBILEU cuida do resto."],
+          ].map(([t, d], i) => (
+            <li key={t} className="flex gap-4">
+              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-gradient-to-br from-cyan-400/25 to-purple-500/25 font-display text-base font-black text-cyan-200 ring-1 ring-cyan-400/30">{i + 1}</span>
+              <div className="min-w-0 pt-0.5">
+                <p className="font-bold leading-snug text-white">{t}</p>
+                <p className="mt-1 text-sm leading-relaxed text-zinc-400">{d}</p>
+                {i === 1 && <CopyBtn text={palco} label="📋 Copiar link do palco" className="mt-3" />}
+              </div>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-5 rounded-2xl border border-white/8 bg-black/25 px-4 py-3.5 text-sm leading-relaxed text-zinc-300">
+          <b className="text-white">Só com o celular?</b> Abre o palco no Chrome, entra no TikTok → LIVE → compartilhar tela e volta pro Chrome. Liga o Não perturbe pra ninguém ver tuas notificações.
+        </div>
+        <p className="mt-4 text-xs leading-relaxed text-zinc-500">
+          Notebook travando? Baixa o LIVE Studio pra 480p e 25 FPS e fecha todo o resto. Se ele exigir câmera, adiciona a do celular e esconde atrás do palco.
+        </p>
+      </section>
+
+      {/* CHECKLIST curto */}
+      <section className="card p-5 sm:p-6">
+        <div className="flex items-baseline justify-between gap-3">
+          <h2 className="font-display text-lg font-black text-white">Antes de iniciar</h2>
+          <span className="text-xs font-bold text-cyan-300">{done.filter(Boolean).length} de {CHECKLIST.length}</span>
+        </div>
+        <div className="mt-4 space-y-2">
           {CHECKLIST.map((c, i) => (
-            <label key={c} className="flex items-center gap-3 text-sm text-zinc-300 cursor-pointer rounded-xl border border-white/5 px-3 py-2.5 hover:bg-white/5 transition">
+            <label key={c} className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-2xl border border-white/6 bg-black/20 px-4 py-2.5 text-sm text-zinc-200 transition hover:bg-white/5">
               <input type="checkbox" checked={done[i]} onChange={() => setDone(d => d.map((v, j) => (j === i ? !v : v)))}
-                className="w-5 h-5 shrink-0 accent-cyan-400" />
-              <span className={done[i] ? "line-through text-zinc-500" : ""}>{c}</span>
+                className="h-5 w-5 shrink-0 accent-cyan-400" />
+              <span className={done[i] ? "text-zinc-500 line-through" : ""}>{c}</span>
             </label>
           ))}
         </div>
-        <p className="text-xs text-zinc-500 mt-3">{done.filter(Boolean).length} de {CHECKLIST.length} prontos{done.every(Boolean) ? " — bora iniciar a live 🔥" : ""}</p>
+        {done.every(Boolean) && <p className="mt-4 text-sm font-bold text-emerald-300">Tudo pronto. Bora iniciar a live 🔥</p>}
       </section>
+
+      <Fold title="Roteiro pronto (se tu for aparecer)">
+        <p className="text-sm leading-relaxed text-zinc-400">Tu apresenta com esse roteiro e deixa o palco como fonte atrás, ou alterna as cenas.</p>
+        <CopyBtn text={ROTEIRO} label="📋 Copiar roteiro" className="mt-3" />
+        <pre className="mt-4 whitespace-pre-wrap rounded-2xl border border-white/8 bg-black/30 p-4 font-sans text-sm leading-relaxed text-zinc-300">{ROTEIRO}</pre>
+      </Fold>
+
+      <Fold title="OBS (alternativa)">
+        <ol className="space-y-3 text-sm leading-relaxed text-zinc-300">
+          {[
+            "Só se o LIVE Studio não funcionar — o OBS é mais pesado pro notebook fraco.",
+            "Configurações → Vídeo: 720×1280, 25 ou 30 FPS.",
+            "Cena nova → fonte Navegador → cola o link do palco (720×1280), áudio da fonte ligado, microfone mutado.",
+            "Pra transmitir no TikTok pelo OBS precisa da chave da tua conta. Nunca manda essa chave pra ninguém. Sem chave, fica no LIVE Studio.",
+          ].map((s, i) => (
+            <li key={i} className="flex gap-3">
+              <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-cyan-400/15 text-xs font-black text-cyan-200">{i + 1}</span>
+              <span className="min-w-0 pt-0.5">{s}</span>
+            </li>
+          ))}
+        </ol>
+        <CopyBtn text={palco} label="📋 Copiar link do palco" className="mt-4" />
+      </Fold>
     </div>
   );
 }

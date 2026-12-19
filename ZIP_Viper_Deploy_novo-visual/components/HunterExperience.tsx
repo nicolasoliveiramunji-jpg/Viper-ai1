@@ -603,7 +603,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
       <>
         <div className="mt-3 flex flex-wrap gap-1.5">
           {online && onlineReason(r)
-            ? <span className="badge badge-amber">🌐 {onlineReason(r)}</span>
+            ? <span className="badge border border-cyan-400/40 bg-gradient-to-r from-cyan-400/18 to-purple-500/18 font-bold text-cyan-100">🌐 {onlineReason(r)}</span>
             : <span className={`badge ${r.hasSite ? "badge-gray" : "badge-green"}`}>{r.hasSite ? "Site identificado" : "Sem site"}</span>}
           {hasPhone(r) && <span className="badge badge-green">Com telefone</span>}
           {validWhatsapp(r) && <span className="badge badge-green">WhatsApp disponível</span>}

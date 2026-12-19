@@ -2225,3 +2225,73 @@ html[data-theme="light"] .lab-hero::before { background-image: radial-gradient(r
 }
 .lab textarea { text-align: left; }
 }
+
+/* ===== REFORMA PREMIUM 2026-12-19 — plataforma inteira bem bonita =====
+   Mesma identidade (azul escuro/ciano/um pouco de roxo), hierarquia e
+   espaçamento reais, sem neon exagerado, sem cara de template. Só
+   refinamento visual: nenhuma funcionalidade muda. */
+@layer components {
+/* Fundo com profundidade calma, sem grade chamativa */
+body {
+  background-image:
+    radial-gradient(1000px 520px at 88% -12%, rgba(34,211,238,.09), transparent 60%),
+    radial-gradient(820px 560px at -12% 108%, rgba(168,85,247,.10), transparent 60%),
+    linear-gradient(180deg, #030b1f 0%, #020617 340px);
+}
+body::before { opacity: .45; }
+
+/* Tipografia: títulos com presença, texto respirando */
+h1 { letter-spacing: -.025em; }
+.lead { color: #c3d2e8; }
+
+/* Cards: vidro escuro limpo, borda fina, sombra macia */
+.card {
+  background: linear-gradient(180deg, rgba(15,30,58,.66), rgba(6,14,30,.78));
+  border-color: rgba(125,211,252,.13);
+  border-radius: 20px;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 18px 38px -24px rgba(0,0,0,.85);
+}
+@media (hover: hover) {
+  .card:hover { transform: translateY(-1px); border-color: rgba(125,211,252,.24); box-shadow: inset 0 1px 0 rgba(255,255,255,.05), 0 22px 42px -24px rgba(0,0,0,.9), 0 0 28px -14px rgba(34,211,238,.30); }
+}
+.card-premium { border-radius: 20px; }
+
+/* Botões: gradiente da marca, alvo de toque confortável */
+.btn { border-radius: 14px; padding: .78rem 1.25rem; letter-spacing: .01em; }
+.btn-ghost { border-radius: 14px; border-color: rgba(125,211,252,.30); background: rgba(34,211,238,.04); }
+.btn-ghost:hover { background: rgba(34,211,238,.10); }
+.chip { padding: .42rem .85rem; background: rgba(255,255,255,.03); }
+
+/* Campos: fundo calmo, foco ciano claro */
+.input, select, input[type="text"], input[type="number"], input[type="email"], input[type="password"], input[type="date"], textarea {
+  background: rgba(2,8,23,.72); border-color: rgba(148,197,255,.16); border-radius: 13px; padding: .68rem .9rem;
+}
+.input::placeholder, textarea::placeholder { color: #5f7492; }
+
+/* Badges e selos mais legíveis */
+.badge { border-radius: 999px; letter-spacing: .02em; }
+
+/* Tabelas com respiro */
+.tbl th { padding: .72rem .8rem; }
+.tbl td { padding: .8rem; }
+
+/* Entrada de página leve e rápida */
+.page-enter { animation-duration: .32s; }
+.fade-up, .fade-up-1, .fade-up-2, .fade-up-3 { animation-duration: .32s; }
+
+/* Barra inferior mobile: vidro escuro, nunca cobre o conteúdo
+   (o padding do AppShell já reserva o espaço; aqui só o visual) */
+.aurora-mobile-nav { backdrop-filter: blur(16px); border-radius: 24px; }
+
+/* Celular: ritmo e alvos de toque, sem corte */
+@media (max-width: 640px) {
+  h1 { font-size: clamp(1.35rem, 6vw, 1.7rem); }
+  .card { border-radius: 18px; }
+  .btn, .btn-ghost { min-height: 46px; }
+  .tbl { min-width: 30rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .page-enter, .fade-up, .fade-up-1, .fade-up-2, .fade-up-3 { animation: none !important; }
+  .card, .btn { transition: none !important; }
+}
+}
