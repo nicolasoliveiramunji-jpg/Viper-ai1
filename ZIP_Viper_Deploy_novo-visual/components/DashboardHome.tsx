@@ -55,7 +55,7 @@ export default function DashboardHome() {
     .sort((a, b) => dueDate(a.next_contact_at).localeCompare(dueDate(b.next_contact_at)));
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-7 md:space-y-10">
       {error && (
         <div className="state-box state-error flex-row flex-wrap items-center justify-between gap-3 px-4 py-3 text-left anim-slide-up" role="alert">
           <p className="text-sm text-zinc-300">{error}</p>
@@ -64,11 +64,11 @@ export default function DashboardHome() {
       )}
       <header className="fade-up">
         <p className="eyebrow">Início · Visão geral</p>
-        <h1 className="mt-1.5">Dashboard</h1>
-        <p className="hint mt-1 capitalize">{today}{profile ? ` · Olá, ${profile.name ?? "bem-vindo(a)"}` : ""}{planLabel ? ` · Plano ${planLabel}` : ""}</p>
+        <h1 className="mt-2.5">Dashboard</h1>
+        <p className="hint mt-2 capitalize">{today}{profile ? ` · Olá, ${profile.name ?? "bem-vindo(a)"}` : ""}{planLabel ? ` · Plano ${planLabel}` : ""}</p>
       </header>
 
-      <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 stagger" aria-label="Resumo">
+      <section className="grid grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 stagger" aria-label="Resumo">
         <div className="[&>div]:h-full"><StatCard label="Faturamento total" value={t.total} format={n => brl(Math.round(n * 100) / 100)} detail={sales.length ? `Ticket médio ${brl(t.total / sales.length)}` : "Registre a primeira venda"} accent icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15.5 9.5c0-1.5-1.5-2.5-3.5-2.5s-3.5 1-3.5 2.5 1.4 2.2 3.5 2.5 3.5 1 3.5 2.5-1.5 2.5-3.5 2.5-3.5-1-3.5-2.5"/></svg>} /></div>
         <div className="[&>div]:h-full"><StatCard label="Faturamento do mês" value={t.mes} format={n => brl(Math.round(n * 100) / 100)} detail={`${sales.length} venda${sales.length === 1 ? "" : "s"} registrada${sales.length === 1 ? "" : "s"}`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>} /></div>
         <div className="[&>div]:h-full"><StatCard label="Leads salvos" value={leads.length} detail={`${found} empresas encontradas`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>} /></div>
@@ -76,12 +76,12 @@ export default function DashboardHome() {
       </section>
 
       <section>
-        <div className="card p-5 md:p-6 fade-up-2 min-w-0" aria-label="Faturamento dos últimos 14 dias">
+        <div className="card p-6 md:p-9 fade-up-2 min-w-0" aria-label="Faturamento dos últimos 14 dias">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="section-title">Faturamento</h2>
             <span className="hint">últimos 14 dias · {brl(series.reduce((a, d) => a + d.value, 0))}</span>
           </div>
-          <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="mt-4 h-44 w-full md:h-56" role="img" aria-label="Gráfico de faturamento por dia">
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="mt-7 h-44 w-full md:h-60" role="img" aria-label="Gráfico de faturamento por dia">
             <defs><linearGradient id="dashArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a855f7" stopOpacity=".55"/><stop offset="100%" stopColor="#22d3ee" stopOpacity=".04"/></linearGradient></defs>
             <polygon points={`0,40 ${pts} 100,40`} fill="url(#dashArea)" />
             <polyline points={pts} fill="none" stroke="#c084fc" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
@@ -91,7 +91,7 @@ export default function DashboardHome() {
         </div>
       </section>
 
-      <Link href="/central" className="card fade-up-2 flex min-h-[56px] items-center justify-between gap-3 px-5 py-3.5" aria-label="Central de Vendas — registrar venda">
+      <Link href="/central" className="card fade-up-2 flex min-h-[72px] items-center justify-between gap-4 px-6 md:px-8 py-5" aria-label="Central de Vendas — registrar venda">
         <span className="min-w-0">
           <span className="block text-sm font-semibold leading-snug">Central de Vendas</span>
           <span className="block text-xs text-zinc-500 mt-0.5">Registrar venda e ver o faturado</span>
@@ -100,7 +100,7 @@ export default function DashboardHome() {
       </Link>
 
       {followUps.length > 0 && (
-        <section className="card p-5 md:p-6 fade-up-2" aria-label="Follow-ups de hoje">
+        <section className="card p-6 md:p-9 fade-up-2" aria-label="Follow-ups de hoje">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="section-title">Follow-ups de hoje</h2>
