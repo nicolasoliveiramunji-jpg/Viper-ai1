@@ -159,12 +159,13 @@ export function PerfilPanel(p: { name: string; setName: (v: string) => void; sav
 }
 
 export function AparenciaPanel() {
-  const [reduce, setReduce] = useState(false); const [noGlow, setNoGlow] = useState(false);
-  useEffect(() => { setReduce(getPref("viper_pref_motion") === "reduce"); setNoGlow(getPref("viper_pref_glow") === "off"); }, []);
+  const [reduce, setReduce] = useState(false); const [noGlow, setNoGlow] = useState(false); const [desktop, setDesktop] = useState(false);
+  useEffect(() => { setReduce(getPref("viper_pref_motion") === "reduce"); setNoGlow(getPref("viper_pref_glow") === "off"); setDesktop(getPref("viper_pref_desktop") === "on"); }, []);
   return (
     <Section title="Aparência" description="Tema claro ou escuro (o ciano neon continua nos dois) e nível de efeitos:">
       <div className="rounded-2xl border border-white/10 bg-white/[0.02] px-4 py-1">
         <div className="pref-row flex-wrap"><div className="min-w-0"><b>Tema</b><p className="hint">Claro, escuro ou automático (segue o aparelho). Também dá pra trocar pelo sol/lua no topo.</p></div><ThemeToggle variant="segmented" /></div>
+        <div className="pref-row flex-wrap"><div className="min-w-0"><b>Modo computador</b><p className="hint">No celular, mostra a plataforma igual no computador: menu lateral, cards lado a lado e tudo menor. Desligado volta pro layout de celular.</p></div><Switch label="Modo computador" checked={desktop} onChange={v => { setDesktop(v); setPref("viper_pref_desktop", v ? "on" : null); }} /></div>
         <div className="pref-row flex-wrap"><div className="min-w-0"><b>Reduzir animações</b><p className="hint">Menos movimento nas telas, radar e transições.</p></div><Switch label="Reduzir animações" checked={reduce} onChange={v => { setReduce(v); setPref("viper_pref_motion", v ? "reduce" : null); }} /></div>
         <div className="pref-row flex-wrap"><div className="min-w-0"><b>Desligar brilhos</b><p className="hint">Remove os brilhos ciano e roxo de cartões e botões.</p></div><Switch label="Desligar brilhos" checked={noGlow} onChange={v => { setNoGlow(v); setPref("viper_pref_glow", v ? "off" : null); }} /></div>
       </div>

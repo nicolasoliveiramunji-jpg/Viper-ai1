@@ -8,6 +8,14 @@ export function applyPrefs() {
     const root = document.documentElement;
     root.classList.toggle("no-motion", localStorage.getItem("viper_pref_motion") === "reduce");
     root.classList.toggle("no-glow", localStorage.getItem("viper_pref_glow") === "off");
+    // Modo computador (pedido 2026-12-20): no celular, força a largura
+    // de desktop (1280) — sidebar, grades multi-coluna e layout de PC,
+    // igual "versão para computador" do navegador. Desligado volta ao
+    // layout de celular (device-width).
+    const desktop = localStorage.getItem("viper_pref_desktop") === "on";
+    root.classList.toggle("desktop-mode", desktop);
+    const vp = document.querySelector('meta[name="viewport"]');
+    if (vp) vp.setAttribute("content", desktop ? "width=1280, viewport-fit=cover" : "width=device-width, initial-scale=1, viewport-fit=cover");
   } catch { /* sem storage */ }
 }
 export default function PrefsApplier() {

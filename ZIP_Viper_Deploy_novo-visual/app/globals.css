@@ -2295,3 +2295,23 @@ h1 { letter-spacing: -.025em; }
   .card, .btn { transition: none !important; }
 }
 }
+
+/* ===== Clean 2026-12-20 (pedido do dono: "mais clean" + celular) =====
+   Referência: dashboard escuro com respiro, cards arredondados,
+   hierarquia clara. Identidade AURORA mantida (azul/ciano/roxo),
+   menos brilho neon, espaçamento generoso, nada cortado no celular. */
+.card { border-radius: 1.25rem; }
+h1 { letter-spacing: -0.01em; }
+@media (max-width: 767px) {
+  h1 { font-size: 1.65rem; line-height: 1.15; }
+  .section-title { font-size: 1.05rem; }
+  .card { border-radius: 1.1rem; }
+  .btn, .btn-ghost, .btn-danger { min-height: 48px; }
+  input, select, textarea { font-size: 16px; } /* sem zoom automático no iPhone */
+  .pref-row { gap: .75rem; padding-block: .9rem; }
+}
+/* Modo computador no celular: viewport larga cuida do layout;
+   aqui só garante que a nav de baixo some e a sidebar aparece
+   mesmo se algum breakpoint escapar. */
+html.desktop-mode .aurora-mobile-nav { display: none !important; }
+html.desktop-mode .aurora-sidebar { display: flex !important; }

@@ -3,7 +3,6 @@
 // está logado — ver app/page.tsx e components/Landing.tsx.
 "use client";
 import Link from "next/link";
-import Radar from "./Radar";
 import PageHeader from "./ui/PageHeader";
 import { ErrorBox } from "./ui/EmptyState";
 import StatCard from "./ui/StatCard";
@@ -11,7 +10,7 @@ import { useLoad } from "../lib/use-load";
 import { countSites, dataSource, listLeads, listSales, listSearches, totalFoundUnique, type LeadRec, type SearchRec } from "../lib/data";
 import { useOwnProfile } from "../lib/profile";
 import { PLANS } from "../lib/plans";
-import { brl, totals, type Sale } from "../lib/stats";
+import { brl, dailyRevenue, totals, type Sale } from "../lib/stats";
 
 type Home = { sales: Sale[]; leads: LeadRec[]; searches: SearchRec[]; sites: number; source: "supabase" | "local" };
 
@@ -45,7 +44,9 @@ export default function DashboardHome() {
   const lost = leads.filter(l => l.stage === "Perdido").length;
   const closed = won + lost;
   const closeRate = closed ? Math.round((won / closed) * 100) : null;
-  const blips = leads.filter(l => typeof l.score === "number").slice(0, 24).map(l => ({ id: l.id, score: l.score as number }));
+  const series = dailyRevenue(sales, 14);
+  const peak = Math.max(...series.map(d => d.value), 1);
+  const pts = series.map((d, i) => `${(i / (series.length - 1)) * 100},${36 - (d.value / peak) * 32}`).join(" ");
   // Follow-ups: leads com próximo contato hoje ou atrasado (só a data, sem hora).
   const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; })();
   const dueDate = (v?: string) => (v ?? "").slice(0, 10);
@@ -61,39 +62,42 @@ export default function DashboardHome() {
           <button type="button" className="btn-ghost shrink-0 px-4 text-sm" onClick={reload}>Tentar de novo</button>
         </div>
       )}
-      <section className="card card-premium hero-band glow p-6 md:p-8 grid md:grid-cols-[1fr_auto] gap-6 md:gap-10 items-center overflow-hidden fade-up" aria-label="Central de comando">
-        <div className="min-w-0">
-          <p className="eyebrow">Início · Visão geral da operação</p>
-          {profile && <p className="text-base font-bold text-zinc-100 mt-3">Olá, {profile.name ?? "bem-vindo(a)"}{planLabel ? <span className="font-normal text-zinc-400"> · Plano {planLabel}</span> : ""}</p>}
-          <p className="text-sm text-zinc-400 capitalize mt-3">{today}</p>
-          <h1 className="mt-2"><span className="grad-text">Central de comando</span></h1>
-          <p className="text-zinc-300 mt-3 max-w-md leading-relaxed">Aqui você acompanha empresas encontradas, leads, sites publicados e faturamento — e começa a próxima prospecção.</p>
-          <div className="mt-6 flex flex-col gap-3.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3">
-            <Link href="/hunter" className="btn btn-shine anim-glow inline-flex min-h-[52px] w-full shrink-0 items-center justify-center px-6 py-3.5 text-center text-base leading-snug sm:w-auto">Iniciar prospecção</Link>
-            <Link href="/central" className="btn-ghost inline-flex min-h-[52px] w-full shrink-0 items-center justify-center px-6 py-3.5 text-center leading-snug sm:w-auto">Registrar venda</Link>
-          </div>
-        </div>
-        <div className="mx-auto w-full max-w-[240px] md:max-w-[260px] grid place-items-center float-slow"><Radar size={240} blips={blips} /><p className="hint mt-1 text-center">{blips.length ? `${blips.length} lead${blips.length > 1 ? "s" : ""} no radar` : "Salve leads para vê-los no radar"}</p></div>
+      <header className="fade-up">
+        <p className="eyebrow">Início · Visão geral</p>
+        <h1 className="mt-1.5">Dashboard</h1>
+        <p className="hint mt-1 capitalize">{today}{profile ? ` · Olá, ${profile.name ?? "bem-vindo(a)"}` : ""}{planLabel ? ` · Plano ${planLabel}` : ""}</p>
+      </header>
+
+      <section className="grid grid-cols-2 xl:grid-cols-4 gap-3 stagger" aria-label="Resumo">
+        <div className="[&>div]:h-full"><StatCard label="Faturamento total" value={t.total} format={n => brl(Math.round(n * 100) / 100)} detail={sales.length ? `Ticket médio ${brl(t.total / sales.length)}` : "Registre a primeira venda"} accent icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15.5 9.5c0-1.5-1.5-2.5-3.5-2.5s-3.5 1-3.5 2.5 1.4 2.2 3.5 2.5 3.5 1 3.5 2.5-1.5 2.5-3.5 2.5-3.5-1-3.5-2.5"/></svg>} /></div>
+        <div className="[&>div]:h-full"><StatCard label="Faturamento do mês" value={t.mes} format={n => brl(Math.round(n * 100) / 100)} detail={`${sales.length} venda${sales.length === 1 ? "" : "s"} registrada${sales.length === 1 ? "" : "s"}`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>} /></div>
+        <div className="[&>div]:h-full"><StatCard label="Leads salvos" value={leads.length} detail={`${found} empresas encontradas`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>} /></div>
+        <div className="[&>div]:h-full"><StatCard label="Sites publicados" value={sites} detail={closeRate === null ? "Nenhum lead finalizado ainda" : `Performance ${closeRate}% (${won}/${closed})`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>} /></div>
       </section>
 
-      <section className="grid grid-cols-2 items-stretch lg:grid-cols-3 xl:grid-cols-6 gap-3 stagger" aria-label="Resumo">
-        <div className="[&>div]:h-full">
-        <StatCard label="Empresas encontradas" value={found} detail="Buscas únicas no Hunter" icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>} />
+      <section className="grid gap-3 lg:grid-cols-[1fr_300px] items-stretch">
+        <div className="card p-5 md:p-6 fade-up-2 min-w-0" aria-label="Faturamento dos últimos 14 dias">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="section-title">Faturamento</h2>
+            <span className="hint">últimos 14 dias · {brl(series.reduce((a, d) => a + d.value, 0))}</span>
+          </div>
+          <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="mt-4 h-44 w-full md:h-56" role="img" aria-label="Gráfico de faturamento por dia">
+            <defs><linearGradient id="dashArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#a855f7" stopOpacity=".55"/><stop offset="100%" stopColor="#22d3ee" stopOpacity=".04"/></linearGradient></defs>
+            <polygon points={`0,40 ${pts} 100,40`} fill="url(#dashArea)" />
+            <polyline points={pts} fill="none" stroke="#c084fc" strokeWidth="1.6" vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+          </svg>
+          <div className="mt-1 flex justify-between text-[11px] text-zinc-500"><span>{series[0]?.label}</span><span>{series[6]?.label}</span><span>{series[13]?.label}</span></div>
+          {sales.length === 0 && <p className="hint mt-3">Sem vendas registradas ainda — o gráfico enche com as suas vendas reais da Central.</p>}
         </div>
-        <div className="[&>div]:h-full">
-        <StatCard label="Leads salvos" value={leads.length} detail="Prontos para o contato" icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>} />
-        </div>
-        <div className="[&>div]:h-full">
-        <StatCard label="Sites publicados" value={sites} detail="Sites online de verdade" icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>} />
-        </div>
-        <div className="[&>div]:h-full">
-        <StatCard label="Performance" value={closeRate ?? 0} format={n => closeRate === null ? "—" : `${Math.round(n)}%`} detail={closed ? `${won} de ${closed} leads finalizados` : "Nenhum lead finalizado ainda"} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>} />
-        </div>
-        <div className="[&>div]:h-full">
-        <StatCard label="Vendas registradas" value={sales.length} detail="Na Central de Vendas" icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>} />
-        </div>
-        <div className="[&>div]:h-full">
-        <StatCard label="Faturamento total" value={t.total} format={n => brl(Math.round(n * 100) / 100)} detail={sales.length ? `Ticket médio ${brl(t.total / sales.length)}` : "Registre a primeira venda"} accent icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15.5 9.5c0-1.5-1.5-2.5-3.5-2.5s-3.5 1-3.5 2.5 1.4 2.2 3.5 2.5 3.5 1 3.5 2.5-1.5 2.5-3.5 2.5-3.5-1-3.5-2.5"/></svg>} />
+        <div className="card p-5 md:p-6 fade-up-2" aria-label="Ações rápidas">
+          <h2 className="section-title">Ações rápidas</h2>
+          <div className="mt-4 grid gap-2.5">
+            <Link href="/hunter" className="btn inline-flex min-h-[50px] items-center justify-center px-5 text-center">Iniciar prospecção</Link>
+            <Link href="/online" className="btn-ghost inline-flex min-h-[50px] items-center justify-center px-5 text-center">Empresas online sem site</Link>
+            <Link href="/studio" className="btn-ghost inline-flex min-h-[50px] items-center justify-center px-5 text-center">Criar site com IA</Link>
+            <Link href="/leads" className="btn-ghost inline-flex min-h-[50px] items-center justify-center px-5 text-center">Meus leads</Link>
+            <Link href="/central" className="btn-ghost inline-flex min-h-[50px] items-center justify-center px-5 text-center">Central de Vendas</Link>
+          </div>
         </div>
       </section>
 
