@@ -22,12 +22,13 @@
 //   qualquer falha do Foursquare é ignorada e os dados do mapa seguem.
 // - O Instagram NÃO vem do Foursquare (a API não devolve) — só da
 //   verificação do site do lead (POST /api/leads/verify).
-import { isBrazilianMobile, normalizeEmail, normalizePhotoUrl } from "./osm-search";
+import { isBrazilianMobile, normalizeEmail, normalizeInstagram, normalizePhotoUrl } from "./osm-search";
+import { classifyPresenceUrl } from "./online-presence";
 import type { Lead } from "./score";
 
 export const FSQ_SEARCH_URL = "https://api.foursquare.com/v3/places/search";
 /** Campos pedidos à API — só o que o Aurora usa. */
-export const FSQ_FIELDS = "fsq_id,name,geocodes,location,tel,website,email,rating,stats,photos";
+export const FSQ_FIELDS = "fsq_id,name,geocodes,location,tel,website,email,rating,stats,photos,social_media";
 const FSQ_TIMEOUT_MS = 8000;
 
 /** Chave do servidor (nunca vai para o cliente). undefined = sem chave. */
@@ -45,6 +46,7 @@ export type FoursquarePlace = {
   website?: string;
   email?: string;
   photos?: { prefix?: string; suffix?: string }[];
+  social_media?: { facebook_id?: string; instagram?: string; twitter?: string };
   /** Avaliação do Foursquare, escala 0–10 (não 0–5!). */
   rating?: number;
   stats?: { total_ratings?: number; total_tips?: number; total_photos?: number };
@@ -105,7 +107,10 @@ export function foursquarePlaceToLead(place: FoursquarePlace, niche: string, cit
   const name = (place.name ?? "").trim();
   if (!name) return null;
   const phone = (place.tel ?? "").trim() || undefined;
-  const website = (place.website ?? "").trim() || undefined;
+  const social = place.social_media ?? {};
+  const website = (place.website ?? "").trim()
+    || (social.facebook_id ? `https://www.facebook.com/${social.facebook_id}` : "")
+    || undefined;
   const rating = typeof place.rating === "number" && Number.isFinite(place.rating) && place.rating > 0
     ? Math.round((place.rating / 2) * 10) / 10
     : undefined;
@@ -115,7 +120,7 @@ export function foursquarePlaceToLead(place: FoursquarePlace, niche: string, cit
     name, niche, city, state,
     phone,
     whatsapp: isBrazilianMobile(phone) ? phone : undefined,
-    instagram: undefined,
+    instagram: normalizeInstagram(social.instagram),
     website,
     email: normalizeEmail(place.email),
     photoUrl: normalizePhotoUrl(place.photos?.[0]?.prefix && place.photos?.[0]?.suffix ? `${place.photos[0].prefix}800x450${place.photos[0].suffix}` : undefined),
@@ -124,7 +129,7 @@ export function foursquarePlaceToLead(place: FoursquarePlace, niche: string, cit
     sources: ["Foursquare"],
     rating,
     reviews,
-    hasSite: !!website,
+    hasSite: classifyPresenceUrl(website) === "own",
     hasWhatsappButton: undefined,
   };
 }

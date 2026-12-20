@@ -18,6 +18,7 @@ import TrialBanner, { TrialPaywallModal } from "./TrialBanner";
 import ApproachPanel from "./ApproachPanel";
 import { notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../lib/trial-shared";
 import { copyText } from "../lib/clipboard";
+import { hasOwnSite, onlineReason } from "../lib/online-presence";
 
 /** Resultado da busca real: Lead + score e motivos calculados no servidor. */
 type HunterResult = Lead & { score: number; reasons: string[] };
@@ -69,23 +70,11 @@ const normalizeText = (v: string) => v.normalize("NFD").replace(/[\u0300-\u036f]
 
 /** AURORA Online: empresa que já está online (Instagram, Linktree,
  * Facebook, diretório ou avaliação/listagem pública) mas sem site
- * próprio. O motivo vem SÓ do que a fonte informou — sem evidência
- * de presença online, não entra no Online (nada é presumido). */
+ * próprio. Classificação compartilhada em lib/online-presence —
+ * selo 🌐 só com evidência real; sem evidência a empresa aparece
+ * marcada como presença não confirmada, nunca como "online". */
 export type HunterMode = "hunter" | "online";
-const DIRECTORY_HINTS = ["linktr.ee", "tripadvisor.", "yelp.", "foursquare.com", "guiamais.com.br", "telelistas.net", "apontador.com.br", "soludo.com.br", "booksy.com", "fresha.com", "doctoralia.", "ifood.com.br", "bestbarbers.app", "topsalao.com", "divulgaempresasmarketing.com.br"];
-export function onlineReason(r: Lead): string | null {
-  if (r.hasSite) return null;
-  const site = (r.website ?? "").toLowerCase();
-  if (site.includes("linktr.ee")) return "Só Linktree";
-  if (r.instagram?.trim() || site.includes("instagram.com")) return "Só tem Instagram";
-  if (site.includes("facebook.com") || site.includes("fb.com")) return "Só tem Facebook";
-  if (site.includes("tiktok.com")) return "Só tem TikTok";
-  if (DIRECTORY_HINTS.some(d => site.includes(d))) return "Só em diretório online";
-  if (typeof r.rating === "number" || (typeof r.reviews === "number" && r.reviews > 0)) return "Sem site, com avaliação online";
-  const src = `${r.source ?? ""} ${(r.sources ?? []).join(" ")}`;
-  if (/bing|duckduckgo|foursquare|web/i.test(src)) return "Online nas buscas, sem site";
-  return null;
-}
+export { onlineReason };
 
 /** Ícones minimalistas (traço fino, currentColor) das ações do lead. */
 function LeadIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
@@ -394,7 +383,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
     if (override) { setNiche(n); setCountry(co); setState(st); setStateId(undefined); setCity(override.city); }
     setSearching(true); setSearchError(null); setUnsupportedNiche(false); setVisibleCount(PAGE_SIZE);
     try {
-      const params = new URLSearchParams({ niche: n, city: c, state: st, country: co, radius_km: String(parseInt(radius, 10) || 15) });
+      const params = new URLSearchParams({ niche: n, city: c, state: st, country: co, radius_km: String(parseInt(radius, 10) || 15), ...(online ? { mode: "online" } : {}) });
       const res = await authedFetch(`/api/hunter/search?${params.toString()}`);
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -427,7 +416,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   async function save(r: Lead, s: { score: number; reasons: string[] }, quiet = false): Promise<"created" | "exists" | "error"> {
     setSaving(r.id);
     try {
-      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: phoneOf(r), whatsapp: validWhatsapp(r) ? phoneOf(r) : undefined, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons, notes: [r.address ? `Endereço: ${r.address}` : "", r.email ? `Email: ${r.email}` : "", r.photoUrl ? `Foto: ${r.photoUrl}` : "", r.photoKind ? `FotoTipo: ${r.photoKind}` : "", r.source ? `Fonte: ${r.source}` : "", r.sourceUrl ? `Conferir: ${r.sourceUrl}` : ""].filter(Boolean).join("\n") || undefined });
+      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: phoneOf(r), whatsapp: validWhatsapp(r) ? phoneOf(r) : undefined, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: hasOwnSite(r), score: s.score, scoreReasons: s.reasons, notes: [r.address ? `Endereço: ${r.address}` : "", r.email ? `Email: ${r.email}` : "", r.photoUrl ? `Foto: ${r.photoUrl}` : "", r.photoKind ? `FotoTipo: ${r.photoKind}` : "", r.source ? `Fonte: ${r.source}` : "", r.sourceUrl ? `Conferir: ${r.sourceUrl}` : ""].filter(Boolean).join("\n") || undefined });
       setSaved(current => current.includes(r.id) ? current : [...current, r.id]);
       if (!quiet) t.show(res === "exists" ? `${r.name} já estava nos seus leads.` : `Lead salvo: ${r.name}`, res === "exists" ? "info" : "success");
       return res;
@@ -504,8 +493,9 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   })), [results]);
   const counts = useMemo(() => ({
     total: scored.length,
-    noSite: scored.filter(({ r }) => !r.hasSite).length,
-    withSite: scored.filter(({ r }) => r.hasSite).length,
+    noSite: scored.filter(({ r }) => !hasOwnSite(r)).length,
+    onlineConfirmed: scored.filter(({ r }) => onlineReason(r) !== null).length,
+    withSite: scored.filter(({ r }) => hasOwnSite(r)).length,
     withPhone: scored.filter(({ r }) => hasPhone(r)).length,
     noPhone: scored.filter(({ r }) => !hasPhone(r)).length,
     withRating: scored.filter(({ r }) => hasRating(r)).length,
@@ -523,8 +513,8 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
     const qDigits = query.replace(/\D/g, "");
     const matchesQuery = !q || normalizeText([r.name, r.niche, r.city, r.state ?? "", r.address ?? "", r.instagram ?? ""].join(" ")).includes(q)
       || (qDigits.length >= 4 && `${r.phone ?? ""}${r.whatsapp ?? ""}`.replace(/\D/g, "").includes(qDigits));
-    return matchesQuery && (!online || onlineReason(r) !== null) && (
-    (siteFilter === "all" || (siteFilter === "no" ? !r.hasSite : r.hasSite)) &&
+    return matchesQuery && (!online || !hasOwnSite(r)) && (
+    (siteFilter === "all" || (siteFilter === "no" ? !hasOwnSite(r) : hasOwnSite(r))) &&
     (phoneFilter === "all" || (phoneFilter === "yes" ? hasPhone(r) : !hasPhone(r))) &&
     (ratingFilter === "all" || (ratingFilter === "yes" ? hasRating(r) : !hasRating(r))) &&
     (!whatsappOnly || Boolean(validWhatsapp(r))) &&
@@ -535,7 +525,8 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
     // Abordável primeiro SEMPRE (score e telefone): a ordenação
     // antiga só por score desfazia a ordem do servidor e punha
     // empresa sem contato de score alto no topo da lista.
-    : contactRank(b.r) - contactRank(a.r) || b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
+    : (online ? Number(onlineReason(b.r) !== null) - Number(onlineReason(a.r) !== null) : 0)
+      || contactRank(b.r) - contactRank(a.r) || b.s.score - a.s.score || a.r.name.localeCompare(b.r.name, "pt-BR")
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [scored, query, siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort, phoneCountry]);
   const visibleRows = rows.slice(0, visibleCount);
@@ -623,7 +614,9 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
         <div className="mt-3 flex flex-wrap gap-1.5">
           {online && onlineReason(r)
             ? <span className="badge border border-cyan-400/40 bg-gradient-to-r from-cyan-400/18 to-purple-500/18 font-bold text-cyan-100">🌐 {onlineReason(r)}</span>
-            : <span className={`badge ${r.hasSite ? "badge-gray" : "badge-green"}`}>{r.hasSite ? "Site identificado" : "Sem site"}</span>}
+            : online
+              ? <span className="badge badge-amber">Sem site · presença online não confirmada</span>
+              : <span className={`badge ${hasOwnSite(r) ? "badge-gray" : "badge-green"}`}>{hasOwnSite(r) ? "Site identificado" : "Sem site"}</span>}
           {hasPhone(r) && <span className="badge badge-green">Com telefone</span>}
           {validWhatsapp(r) && <span className="badge badge-green">WhatsApp disponível</span>}
           {hasInstagram(r) && <span className="badge badge-gray">Com Instagram</span>}
@@ -679,7 +672,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   /** Descrição curta do card — só fatos reais da fonte, sem inventar. */
   function resultDescription(r: Lead) {
     const parts: string[] = [];
-    parts.push(r.hasSite ? "Site identificado nas fontes" : "Não tem site próprio");
+    parts.push(hasOwnSite(r) ? "Site identificado nas fontes" : online && onlineReason(r) === null ? "Sem site próprio encontrado, presença online não confirmada" : "Não tem site próprio");
     if (validWhatsapp(r)) parts.push("telefone com cara de WhatsApp");
     else if (hasPhone(r)) parts.push("telefone na fonte");
     if (typeof r.reviews === "number" && r.reviews > 0) parts.push(`${r.reviews} avaliações`);
@@ -739,7 +732,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   return (
     <div className="space-y-4 sm:space-y-5 page-enter">
       {online
-        ? <PageHeader eyebrow="AURORA Online · Prospecção" title="AURORA Online" description="Empresas que já estão online — Instagram, Linktree, Facebook ou avaliação pública — mas ainda não têm site próprio. São as que mais precisam de um site: já vendem online, só falta a página delas. O selo 🌐 mostra o motivo de cada uma." />
+        ? <PageHeader eyebrow="AURORA Online · Prospecção" title="AURORA Online" description="Empresas sem site próprio, com quem já está online primeiro — Instagram, Linktree, Facebook ou avaliação pública, selo 🌐 com o motivo. Se a região tiver poucas confirmadas, as demais sem site aparecem marcadas como presença não confirmada." />
         : <PageHeader eyebrow="AURORA Hunter · Prospecção" title="AURORA Hunter" description="Encontre empresas reais, veja quem tem mais chance de virar cliente e salve os melhores leads. Telefone, site e avaliação só aparecem quando a fonte informa — confirme antes de ligar." />}
       <TrialBanner />
 
@@ -827,7 +820,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
               ))}
             </div>
             <p className="hint mt-2">{online
-              ? <>Aqui só entra empresa <b className="text-[#a5f3fc]">online e sem site próprio</b>, com telefone por padrão. Desmarque o telefone para ver também quem só tem Instagram.</>
+              ? <>Empresa <b className="text-[#a5f3fc]">sem site próprio</b>, online confirmada primeiro, com telefone por padrão. Desmarque o telefone para ver também quem só tem Instagram.</>
               : <>Por padrão só aparecem empresas <b className="text-[#a5f3fc]">com telefone</b>. Desmarque para ver todas.</>}</p>
           </fieldset>
           <div className="mt-5">
@@ -867,8 +860,8 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
         </div>
       ) : (<>
         {rows.length === 0 && results.length === 0 && <EmptyState title="Nenhuma empresa encontrada" description={`Nenhuma empresa de ${searchContext?.niche ?? niche} foi encontrada num raio de ${searchContext?.radius ?? radius} de ${place}. Tente um raio maior, outra cidade ou outro nicho.`} action={<button type="button" className="btn-ghost min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />}
-        {rows.length === 0 && results.length > 0 && online && scored.every(({ r }) => onlineReason(r) === null)
-          ? <EmptyState title="Nenhuma empresa online sem site nessa busca" description="As empresas encontradas já têm site próprio ou não mostraram presença online nas fontes (Instagram, avaliação ou listagem). Tente outro nicho, raio maior ou outra cidade — ou use o AURORA Hunter para ver todas." action={<button type="button" className="btn min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />
+        {rows.length === 0 && results.length > 0 && online && counts.noSite === 0
+          ? <EmptyState title="Todas já têm site próprio nessa busca" description="As empresas encontradas já têm site próprio nas fontes. Tente outro nicho, raio maior ou outra cidade." action={<button type="button" className="btn min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />
           : rows.length === 0 && results.length > 0 && (phoneFilter === "yes" && counts.withPhone === 0
           ? <EmptyState title="Nenhuma com telefone nessa busca" description={`Foram ${counts.total} ${counts.total === 1 ? "empresa encontrada" : "empresas encontradas"}, mas nenhuma com telefone válido nas fontes. Tente um raio maior ou outra cidade — ou desmarque "Com telefone" para ver todas mesmo assim.`} action={<button type="button" className="btn min-h-[44px]" onClick={() => setPhoneFilter("all")}>Ver todas mesmo assim</button>} />
           : <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros para ver a busca inteira." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />)}
@@ -910,7 +903,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5">
               <p className="text-[13px] text-zinc-400">
                 {online
-                  ? <><b className="text-emerald-300">{scored.filter(({ r }) => onlineReason(r) !== null).length} online sem site</b> de {counts.total} {counts.total === 1 ? "encontrada" : "encontradas"} na busca</>
+                  ? <><b className="text-emerald-300">{counts.onlineConfirmed} online confirmada{counts.onlineConfirmed === 1 ? "" : "s"} sem site</b> · {counts.noSite} sem site próprio de {counts.total} {counts.total === 1 ? "encontrada" : "encontradas"}</>
                   : <><b className="text-emerald-300">{counts.withPhone} com telefone</b> de {counts.total} {counts.total === 1 ? "encontrada" : "encontradas"}</>}
                 <> · mostrando <b className="text-white">{rows.length}</b></>
                 {searchContext ? <> · {searchContext.niche} em {searchContext.city}{searchContext.state && searchContext.city !== searchContext.state ? `/${searchContext.state}` : ""}</> : null}
@@ -978,7 +971,9 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
                   <ScoreBadge score={s.score} label={opportunityLabel(s.score)} />
                   {online && onlineReason(r)
                     ? <span className="badge border border-cyan-400/40 bg-gradient-to-r from-cyan-400/18 to-purple-500/18 font-bold text-cyan-100">🌐 {onlineReason(r)}</span>
-                    : <span className={`badge ${r.hasSite ? "badge-gray" : "badge-green"}`}>{r.hasSite ? "Site identificado" : "Sem site"}</span>}
+                    : online
+                      ? <span className="badge badge-amber">Sem site · presença online não confirmada</span>
+                      : <span className={`badge ${hasOwnSite(r) ? "badge-gray" : "badge-green"}`}>{hasOwnSite(r) ? "Site identificado" : "Sem site"}</span>}
                 </div>
                 <p className="mt-2.5 text-[13.5px] leading-relaxed text-zinc-400">{resultDescription(r)}</p>
                 <p className="mt-2 text-[13px] font-bold text-zinc-300">{r.niche}</p>

@@ -21,6 +21,7 @@ import type { OsmTagQuery } from "./osm-tags";
 import { normalizePlaceName } from "./foursquare";
 import type { Lead } from "./score";
 import { commonsPhotoUrl, findLeadPhoto } from "./lead-photo";
+import { classifyPresenceUrl, hasOwnSite, onlineReason } from "./online-presence";
 
 export type HunterSourceStatus = { name: string; status: string; found: number };
 export type HunterPlace = Lead & { source: string; sources: string[] };
@@ -176,6 +177,9 @@ function bbox(lat: number, lon: number, radiusKm: number): [number, number, numb
 }
 
 export type PlaceSearchOpts = {
+  /** "online" = AURORA Online: prioriza empresa sem site próprio e
+   * evidência de presença online no enriquecimento/expansão. */
+  mode?: "hunter" | "online";
   niche: string;
   city: string;
   state: string;
@@ -192,7 +196,7 @@ function baseLead(opts: PlaceSearchOpts, partial: Partial<Lead> & { id: string; 
     niche: opts.niche,
     city: opts.city,
     state: opts.state,
-    hasSite: !!partial.website,
+    hasSite: classifyPresenceUrl(partial.website) === "own",
     hasWhatsappButton: undefined,
     ...partial,
     source,
@@ -219,7 +223,9 @@ export function parseNominatimPlaces(data: unknown, opts: PlaceSearchOpts): Hunt
     if (["highway", "place", "boundary", "natural", "waterway", "railway"].includes(cls)) continue;
     const phoneCandidate = (tags.phone || tags["contact:phone"] || tags["contact:mobile"] || "").split(";")[0]?.trim() || undefined;
     const phone = isValidPhone(phoneCandidate, opts.country) ? phoneCandidate : undefined;
-    const website = (tags.website || tags["contact:website"] || "").trim() || undefined;
+    const website = (tags.website || tags["contact:website"] || tags.url
+      || tags["contact:facebook"] || tags.facebook || tags["contact:linktree"]
+      || tags["contact:tiktok"] || tags["contact:youtube"] || tags["contact:twitter"] || "").trim() || undefined;
     const address = display.split(",").slice(1, 4).join(",").trim() || undefined;
     out.push(baseLead(opts, {
       id: `nominatim-${raw?.osm_type ?? "x"}-${raw?.osm_id ?? hash(name + lat + lon)}`,
@@ -396,7 +402,7 @@ export function extractContact(text: string, country?: string): { phone?: string
   return { phone, whatsapp: nearWhats || isBrazilianMobile(phone) ? phone : undefined };
 }
 
-function extractRating(text: string): { rating?: number; reviews?: number } {
+function extractRating(text: string): { rating?: number | null; reviews?: number | null } {
   const m = /\b([0-5](?:[.,]\d)?)\s*(?:★|stars?|estrelas?)?\s*\(\s*(\d{1,6})\s*(?:avaliações|avaliacoes|reviews?|ratings?)?\s*\)/i.exec(text)
     ?? /\b([0-5](?:[.,]\d)?)\s*(?:de\s*5|\/\s*5|★|stars?|estrelas?)\b[^.]{0,40}?(\d{1,6})\s*(?:avaliações|avaliacoes|reviews?)/i.exec(text);
   if (!m) return {};
@@ -492,7 +498,10 @@ export function webItemToLead(item: WebItem, opts: PlaceSearchOpts): HunterPlace
   const { rating, reviews } = extractRating(`${title} ${desc}`);
   const instagram = extractInstagram(item);
   const addressMatch = /(?:endereço|endereco|address)\s*[:\-]\s*([^|•]{8,110})/i.exec(desc);
-  const website = !isSocial && !isDirectory ? item.link : undefined;
+  const presenceKind = classifyPresenceUrl(item.link);
+  const website = !isSocial && !isDirectory ? item.link
+    : ["instagram", "facebook", "tiktok", "linktree", "social"].includes(presenceKind) ? item.link
+    : undefined;
   return baseLead(opts, {
     id: `web-${hash(`${nameNorm}|${host}|${opts.city}`)}`,
     name,
@@ -659,9 +668,8 @@ function instagramKey(instagram?: string): string {
   return (instagram ?? "").replace(/^@/, "").toLowerCase();
 }
 function domainKey(website?: string): string {
-  if (!website) return "";
-  const host = hostOf(website.startsWith("http") ? website : `https://${website}`);
-  return isDomain(host, [...DIRECTORY_DOMAINS, ...SOCIAL_DOMAINS]) ? "" : host;
+  if (!website || classifyPresenceUrl(website) !== "own") return "";
+  return hostOf(website.startsWith("http") ? website : `https://${website}`);
 }
 const NAME_GENERIC = new Set(["loja", "clinica", "studio", "escola", "centro", "empresa", "servicos", "beleza", "shop", "store", "center", "salon", "salao", "fitness", "gym", "oficial", "official", "brasil", "brazil"]);
 /** Tokens distintivos do nome: fora termo do nicho e palavra genérica. */
@@ -788,7 +796,7 @@ export function mergeHunterPlaces(groups: HunterPlace[][], country?: string): Hu
   sanitizeHunterPhones(out, country);
   for (const lead of out) {
     // Link social/diretório gravado como "site" não é site próprio.
-    lead.hasSite = !!domainKey(lead.website);
+    lead.hasSite = hasOwnSite(lead);
     if (!lead.instagram && lead.website && hostOf(lead.website.startsWith("http") ? lead.website : `https://${lead.website}`).includes("instagram.com")) {
       lead.instagram = extractInstagram({ title: "", link: lead.website, description: "", engine: "Bing" });
     }
@@ -823,6 +831,10 @@ export function strongWebMatch(
   opts?: { city?: string },
 ): boolean {
   const tokens = nameTokens(lead.name, lead.niche);
+  // Cidade no nome ("Soz Café Bebedouro") não é token distintivo:
+  // sem tirar, qualquer resultado da cidade casava forte e a
+  // presença/telefone de outra empresa entrava no lead.
+  if (opts?.city) for (const w of normalizePlaceName(opts.city).split(" ")) tokens.delete(w);
   if (!tokens.size) return false;
   const hayText = normalizePlaceName(`${item.title} ${item.description} ${item.link}`);
   const hayWords = new Set(hayText.split(" "));
@@ -839,6 +851,10 @@ export function strongWebMatch(
   // Nome colado no handle/link ("sozcafebebedouro") com cidade no
   // resultado também casa, mesmo com token curto ("soz").
   const glued = Array.from(tokens).filter((w) => linkNorm.includes(w)).length;
+  // Nome curto exato no título/resumo + cidade ("Soz Café" em
+  // Bebedouro): token distintivo curto demais pras regras acima.
+  const exactName = normalizePlaceName(lead.name);
+  if (exactName.length >= 5 && hayText.includes(exactName) && hasCity) return true;
   return hits >= 2
     || (hits === 1 && tokens.size === 1 && Array.from(tokens)[0].length >= 5)
     || (hasCity && hits >= 1 && longestHit >= 6)
@@ -887,18 +903,31 @@ export function photoPagesFromWebItem(
  * nem sobrescreve contato existente. */
 export function enrichmentFromWebItem(
   item: WebItem,
-  lead: { name: string; niche: string; phone?: string; whatsapp?: string; instagram?: string },
+  lead: { name: string; niche: string; phone?: string; whatsapp?: string; instagram?: string; website?: string; hasSite?: boolean; rating?: number | null; reviews?: number | null },
   opts?: { city?: string; country?: string },
-): { phone?: string; whatsapp?: string; instagram?: string } | null {
+): { phone?: string; whatsapp?: string; instagram?: string; website?: string; rating?: number | null; reviews?: number | null } | null {
   if (!strongWebMatch(item, lead, opts)) return null;
   const instagram = extractInstagram(item);
   const { phone, whatsapp } = extractContact(`${item.title} ${item.description} ${item.link}`, opts?.country);
-  const out: { phone?: string; whatsapp?: string; instagram?: string } = {};
+  const out: { phone?: string; whatsapp?: string; instagram?: string; website?: string; rating?: number | null; reviews?: number | null } = {};
   if (!hasValidPhone(lead, opts?.country) && (phone || whatsapp)) {
     out.phone = phone ?? whatsapp;
     out.whatsapp = whatsapp;
   }
   if (!lead.instagram && instagram) out.instagram = instagram;
+  // Presença online casada forte: Facebook/Linktree/diretório vira a
+  // página dela (prova pro AURORA Online); site próprio de verdade
+  // também entra — e aí ela sai do Online honestamente, em vez de
+  // aparecer como "sem site" tendo site. Antes o enriquecimento
+  // jogava essa evidência fora e o Online voltava zerado.
+  const kind = classifyPresenceUrl(item.link);
+  if (kind !== "none" && classifyPresenceUrl(lead.website) !== "own"
+    && (kind === "own" || !lead.website)) {
+    out.website = item.link;
+  }
+  const { rating, reviews } = extractRating(`${item.title} ${item.description}`);
+  if (typeof lead.rating !== "number" && typeof rating === "number") out.rating = rating;
+  if (!(typeof lead.reviews === "number" && lead.reviews > 0) && typeof reviews === "number") out.reviews = reviews;
   return Object.keys(out).length ? out : null;
 }
 
@@ -916,16 +945,27 @@ export async function enrichHunterPlaces(
   deadlineAt?: number,
 ): Promise<{ leads: HunterPlace[]; status: HunterSourceStatus }> {
   sanitizeHunterPhones(leads, opts.country);
+  const onlineMode = opts.mode === "online";
   const candidates = leads
-    .filter((l) => !hasValidPhone(l, opts.country) || !l.instagram || !l.photoUrl)
-    .sort((a, b) =>
-      Number(hasValidPhone(a, opts.country) && !!a.instagram) - Number(hasValidPhone(b, opts.country) && !!b.instagram)
-      || Number(hasValidPhone(a, opts.country)) - Number(hasValidPhone(b, opts.country))
-      || Number(!!b.instagram) - Number(!!a.instagram)
-      || Number(a.hasSite) - Number(b.hasSite)
-      || (b.reviews ?? 0) - (a.reviews ?? 0)
-      || (b.rating ?? 0) - (a.rating ?? 0)
-      || a.name.localeCompare(b.name, "pt-BR"))
+    .filter((l) => !hasValidPhone(l, opts.country) || !l.instagram || !l.photoUrl
+      || (onlineMode && !hasOwnSite(l) && onlineReason(l) === null))
+    .sort((a, b) => onlineMode
+      // Online: quem pode virar "online sem site" primeiro — sem site
+      // próprio, ainda sem evidência, abordável (telefone) na frente.
+      // Antes a fila era telefone-primeiro e as 40 vagas morriam em
+      // empresa sem contato, sem nunca provar presença de ninguém.
+      ? Number(hasOwnSite(a)) - Number(hasOwnSite(b))
+        || Number(onlineReason(a) !== null) - Number(onlineReason(b) !== null)
+        || Number(hasValidPhone(b, opts.country)) - Number(hasValidPhone(a, opts.country))
+        || (b.reviews ?? 0) - (a.reviews ?? 0)
+        || a.name.localeCompare(b.name, "pt-BR")
+      : Number(hasValidPhone(a, opts.country) && !!a.instagram) - Number(hasValidPhone(b, opts.country) && !!b.instagram)
+        || Number(hasValidPhone(a, opts.country)) - Number(hasValidPhone(b, opts.country))
+        || Number(!!b.instagram) - Number(!!a.instagram)
+        || Number(a.hasSite) - Number(b.hasSite)
+        || (b.reviews ?? 0) - (a.reviews ?? 0)
+        || (b.rating ?? 0) - (a.rating ?? 0)
+        || a.name.localeCompare(b.name, "pt-BR"))
     .slice(0, maxLeads);
   const pt = PT_COUNTRIES.has(opts.country);
   let skippedForDeadline = 0;
@@ -979,7 +1019,8 @@ export async function enrichHunterPlaces(
     // paralelo. Com telefone sem Instagram: Instagram + Facebook.
     // Contato completo mas SEM foto: busca a página pública dela
     // (Instagram/Facebook/site) pra foto — antes não buscava nada.
-    const contactComplete = !noPhone && !!lead.instagram;
+    const contactComplete = !noPhone && !!lead.instagram
+      && !(onlineMode && !hasOwnSite(lead) && onlineReason(lead) === null);
     const jobs: Promise<WebItem[]>[] = contactComplete
       ? (lead.photoUrl ? [] : [fetchBingItems(queries[4], 1, timeout), fetchBingItems(queries[3], 1, timeout)])
       : noPhone
@@ -998,12 +1039,14 @@ export async function enrichHunterPlaces(
   let answered = 0;
   let enriched = 0;
   let gainedPhone = 0;
+  let gainedPresence = 0;
   for (const s of settled) {
     if (s.status !== "fulfilled" || s.value.skipped) continue;
     answered++;
     const { lead, items } = s.value;
     itemsByLead.set(lead, items);
     const hadPhone = hasValidPhone(lead, opts.country);
+    const hadPresence = onlineReason(lead) !== null;
     let gained = false;
     for (const item of items) {
       const extra = enrichmentFromWebItem(item, lead, { city: opts.city, country: opts.country });
@@ -1011,9 +1054,19 @@ export async function enrichHunterPlaces(
       if (extra.phone && !hasValidPhone(lead, opts.country)) { lead.phone = extra.phone; gained = true; }
       if (extra.whatsapp && !lead.whatsapp) { lead.whatsapp = extra.whatsapp; gained = true; }
       if (extra.instagram && !lead.instagram) { lead.instagram = extra.instagram; gained = true; }
-      if (hasValidPhone(lead, opts.country) && lead.instagram) break;
+      if (extra.website && classifyPresenceUrl(lead.website) !== "own"
+        && (classifyPresenceUrl(extra.website) === "own" || !lead.website)) {
+        lead.website = extra.website;
+        lead.hasSite = hasOwnSite(lead);
+        gained = true;
+      }
+      if (typeof extra.rating === "number" && typeof lead.rating !== "number") { lead.rating = extra.rating; gained = true; }
+      if (typeof extra.reviews === "number" && !(typeof lead.reviews === "number" && lead.reviews > 0)) { lead.reviews = extra.reviews; gained = true; }
+      if (hasValidPhone(lead, opts.country) && lead.instagram
+        && (onlineReason(lead) !== null || hasOwnSite(lead))) break;
     }
     if (!hadPhone && hasValidPhone(lead, opts.country)) gainedPhone++;
+    if (!hadPresence && onlineReason(lead) !== null) gainedPresence++;
     if (gained) {
       enriched++;
       lead.sources = Array.from(new Set([...(lead.sources ?? [lead.source]), "Web (Bing)"]));
@@ -1036,7 +1089,7 @@ export async function enrichHunterPlaces(
       name: "Web (enriquecimento)",
       status: answered === 0 && gainedPhoto === 0
         ? (skippedForDeadline ? "sem tempo no prazo da busca" : "não respondeu")
-        : `${answered}/${candidates.length} empresas consultadas · ${gainedPhone} ganharam telefone · ${gainedPhoto} ganharam foto${skippedForDeadline ? ` · ${skippedForDeadline} fora do prazo` : ""}`,
+        : `${answered}/${candidates.length} empresas consultadas · ${gainedPhone} ganharam telefone · ${gainedPresence} ganharam presença online · ${gainedPhoto} ganharam foto${skippedForDeadline ? ` · ${skippedForDeadline} fora do prazo` : ""}`,
       found: enriched + gainedPhoto,
     },
   };

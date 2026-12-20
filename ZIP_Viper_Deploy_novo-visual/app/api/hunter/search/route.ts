@@ -29,6 +29,7 @@ import {
   type HunterPlace, type HunterSourceStatus, type PlaceSearchOpts,
 } from "../../../../lib/hunter-sources";
 import { leadScore, type Lead } from "../../../../lib/score";
+import { hasOwnSite, onlineReason } from "../../../../lib/online-presence";
 import { requireApprovedUser } from "../../../../lib/server-auth";
 import { recordMissionEvent } from "../../../../lib/missions-server";
 import { hasActivePaidPlan, trialExhaustedMessage, TRIAL_EXHAUSTED_CODE } from "../../../../lib/trial-shared";
@@ -193,6 +194,9 @@ export async function GET(req: Request) {
   const stateRaw = (params.get("state") ?? "").trim().slice(0, 60);
   const state = isBrazil ? stateRaw.toUpperCase() : stateRaw;
   const radiusKm = Number(params.get("radius_km") ?? "15");
+  // AURORA Online: mesma busca, mas expansão/enriquecimento miram
+  // empresa SEM site próprio com presença online confirmada.
+  const onlineMode = params.get("mode") === "online";
 
   // hasOwnProperty: "constructor"/"toString" não são nichos (o `in`
   // enxergava a cadeia de protótipos e quebrava/enganava o mapa).
@@ -252,6 +256,7 @@ export async function GET(req: Request) {
 
   const mapping = NICHE_OSM[niche];
   const placeOpts: PlaceSearchOpts = {
+    mode: onlineMode ? "online" : "hunter",
     niche, city: fallbackCity, state, country,
     lat: coords.lat, lon: coords.lon, radiusKm: radius, mapping,
     timeoutMs: 9000,
@@ -336,15 +341,24 @@ export async function GET(req: Request) {
   // e 1 com telefone não ampliava nada e o filtro padrão mostrava
   // quase nada (ou, desmarcado, uma lista de empresas sem contato).
   const withPhoneCount = () => merged.filter((l) => hasValidPhone(l, country)).length;
+  // Online: o que conta é presença confirmada sem site próprio (com
+  // telefone primeiro). 26 empresas sem evidência nenhuma NÃO é
+  // resultado do Online — amplia igual cidade pequena sem telefone.
+  const onlineReadyCount = () => merged.filter((l) => onlineReason(l) !== null && hasValidPhone(l, country)).length;
+  const expansionNeeded = () => onlineMode
+    // Com dezenas de candidatas sem evidência, ampliar o mapa não
+    // cria presença online e só come o prazo do enriquecimento.
+    ? onlineReadyCount() < 6 && merged.length < 40
+    : withPhoneCount() < 6;
 
   // Poucas com telefone (<6): amplia o MAPA (30 → 50 → 100 km) e o
   // Photon no raio maior, MESCLANDO com o que já veio — nunca
   // substituindo — e o aviso abaixo diz que entrou cidade vizinha.
   // Para assim que juntar 6 com telefone: raio do usuário manda
   // quando já há contato suficiente na região escolhida.
-  if (withPhoneCount() < 6 && mapping) {
+  if (expansionNeeded() && mapping) {
     for (const r of [30, 50, 100].filter((x) => x > radius)) {
-      if (withPhoneCount() >= 6) break;
+      if (!expansionNeeded()) break;
       if (Date.now() - startedAt > ROUTE_DEADLINE_MS - OVERPASS_TIMEOUT_MS - 5000) break;
       const expanded = await osmAtRadius(r);
       if (expanded.failed) break;
@@ -354,7 +368,7 @@ export async function GET(req: Request) {
         merged = mergeHunterPlaces([merged, expanded.leads], country);
         statuses[0].found += merged.length - before;
       }
-      if (withPhoneCount() < 6 && Date.now() - startedAt < ROUTE_DEADLINE_MS - 22000) {
+      if (expansionNeeded() && Date.now() - startedAt < ROUTE_DEADLINE_MS - 22000) {
         try {
           const photonWide = await searchPhotonPlaces({ ...placeOpts, radiusKm: r });
           if (photonWide.length) {
@@ -377,7 +391,7 @@ export async function GET(req: Request) {
     const enrichDeadline = startedAt + ROUTE_DEADLINE_MS - 8000;
     if (Date.now() < enrichDeadline - 5000) {
       try {
-        const enriched = await enrichHunterPlaces(merged, placeOpts, 40, enrichDeadline);
+        const enriched = await enrichHunterPlaces(merged, placeOpts, onlineMode ? 70 : 40, enrichDeadline);
         merged = enriched.leads;
         statuses.push(enriched.status);
       } catch {
@@ -404,13 +418,21 @@ export async function GET(req: Request) {
     // WhatsApp > telefone+Instagram > telefone > Instagram > sem
     // contato; dentro do grupo, maior score. O corte MAX_RESULTS
     // vem depois: empresa sem contato nunca expulsa uma com telefone.
-    .sort((a, b) => contactabilityRank(b, country) - contactabilityRank(a, country) || b.score - a.score || a.name.localeCompare(b.name, "pt-BR"))
+    .sort((a, b) => (onlineMode
+        ? Number(onlineReason(b) !== null) - Number(onlineReason(a) !== null)
+          || Number(hasOwnSite(a)) - Number(hasOwnSite(b))
+        : 0)
+      || contactabilityRank(b, country) - contactabilityRank(a, country) || b.score - a.score || a.name.localeCompare(b.name, "pt-BR"))
     .slice(0, MAX_RESULTS);
 
   if (results.length === 0) await refundOnce();
   void recordMissionEvent(auth.user.uid, "prospectar", results.length);
   const sourceNames = Array.from(new Set(results.flatMap((r) => r.sources ?? [r.source ?? "OpenStreetMap"])));
-  const note = results.length === 0
+  const onlineConfirmed = results.filter((r) => onlineReason(r) !== null).length;
+  const noOwnSite = results.filter((r) => !hasOwnSite(r)).length;
+  const note = onlineMode && results.length > 0 && onlineConfirmed < 6
+    ? `Só ${onlineConfirmed} ${onlineConfirmed === 1 ? "empresa com" : "empresas com"} presença online confirmada (Instagram/Facebook/listagem) sem site próprio nessa região. As demais sem site aparecem marcadas como presença não confirmada — confira antes de abordar.${usedRadius > radius ? ` Ampliei o mapa para ${usedRadius} km, pode incluir cidades vizinhas.` : ""}`
+    : results.length === 0
     ? `Nenhuma empresa de ${niche} foi encontrada nas fontes públicas num raio de ${usedRadius} km de ${fallbackCity}. Isso não prova que não existe empresa na cidade — confira o nicho/cidade ou tente um raio maior.`
     : usedRadius > radius
       ? `Achei poucas empresas com telefone na região escolhida e ampliei o mapa para ${usedRadius} km — pode incluir cidades vizinhas. Confira a cidade de cada resultado antes de abordar.`
@@ -425,6 +447,8 @@ export async function GET(req: Request) {
     expanded: usedRadius > radius,
     // Contagem honesta para a tela: quantas têm telefone válido.
     phoneCount: results.filter((r) => hasValidPhone(r, country)).length,
+    onlineCount: onlineConfirmed,
+    noOwnSiteCount: noOwnSite,
     totalFound: results.length,
     ...(note ? { note } : {}),
     ...(trialInfo() ? { trial: trialInfo() } : {}),

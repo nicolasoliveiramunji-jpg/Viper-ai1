@@ -3,6 +3,7 @@
 import type { OsmTagQuery } from "./osm-tags";
 import type { Lead } from "./score";
 import { commonsPhotoUrl } from "./lead-photo";
+import { classifyPresenceUrl } from "./online-presence";
 
 export const OSM_USER_AGENT = "AuroraAI/1.0 (contact: nicolasoliveiramunji@gmail.com)";
 export const OVERPASS_INSTANCES = [
@@ -142,7 +143,12 @@ export function elementToLead(el: OsmElement, niche: string, city: string, state
   const phone = isValidPhone(phoneCandidate, country) ? phoneCandidate : undefined;
   const whatsappRaw = firstTag(tags, "contact:whatsapp", "whatsapp")?.split(";")[0]?.trim() || undefined;
   const whatsappTag = isValidPhone(whatsappRaw, country) ? whatsappRaw : undefined;
-  const website = firstTag(tags, "website", "contact:website");
+  // Presença online também mora nas tags contact:*: empresa que só
+  // tem Facebook/Instagram no mapa precisa aparecer no AURORA Online
+  // (antes só website/contact:website era lido e ela sumia do filtro).
+  const website = firstTag(tags, "website", "contact:website", "url",
+    "contact:facebook", "facebook", "contact:linktree", "contact:tiktok",
+    "contact:youtube", "contact:twitter");
   const address = [firstTag(tags, "addr:street"), firstTag(tags, "addr:housenumber"), firstTag(tags, "addr:suburb", "addr:neighbourhood"), firstTag(tags, "addr:city")]
     .filter(Boolean).join(", ") || undefined;
   return {
@@ -161,7 +167,7 @@ export function elementToLead(el: OsmElement, niche: string, city: string, state
     sourceUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
     rating: undefined,
     reviews: undefined,
-    hasSite: !!website,
+    hasSite: classifyPresenceUrl(website) === "own",
     hasWhatsappButton: undefined,
   };
 }
