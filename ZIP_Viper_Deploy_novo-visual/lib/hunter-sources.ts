@@ -545,6 +545,9 @@ async function fetchBingItems(query: string, first: number, timeoutMs: number): 
   url.searchParams.set("format", "rss");
   url.searchParams.set("q", query);
   url.searchParams.set("count", "20");
+  url.searchParams.set("cc", "BR");
+  url.searchParams.set("setlang", "pt-BR");
+  url.searchParams.set("mkt", "pt-BR");
   url.searchParams.set("first", String(first));
   const res = await fetchWithTimeout(url.toString(), timeoutMs, { headers: { "User-Agent": UA } });
   if (!res.ok) throw new Error(`Bing ${res.status}`);
@@ -810,6 +813,74 @@ export function contactabilityRank(
   return 0;
 }
 
+/** Resultado web casa FORTE com esta empresa? Nome distintivo no
+ * título/resumo/handle + cidade quando o nome é curto. É o critério
+ * tanto pra contato quanto pra página/foto: sem casamento forte,
+ * nada do resultado entra (foto de outra empresa é pior que nenhuma). */
+export function strongWebMatch(
+  item: WebItem,
+  lead: { name: string; niche: string },
+  opts?: { city?: string },
+): boolean {
+  const tokens = nameTokens(lead.name, lead.niche);
+  if (!tokens.size) return false;
+  const hayText = normalizePlaceName(`${item.title} ${item.description} ${item.link}`);
+  const hayWords = new Set(hayText.split(" "));
+  const hits = tokenHits(tokens, hayWords);
+  const instagram = extractInstagram(item);
+  const handle = instagramKey(instagram).replace(/[^a-z0-9]/g, "");
+  const linkNorm = normalizePlaceName(item.link).replace(/[^a-z0-9]/g, "");
+  const handleHits = Array.from(tokens).filter((w) => w.length >= 3 && (handle.includes(w) || linkNorm.includes(w))).length;
+  const cityNorm = opts?.city ? normalizePlaceName(opts.city) : "";
+  const hasCity = !!cityNorm && hayText.includes(cityNorm);
+  const longestHit = Array.from(tokens)
+    .filter((w) => Array.from(hayWords).some((x) => tokenMatch(w, x)))
+    .reduce((m, w) => Math.max(m, w.length), 0);
+  // Nome colado no handle/link ("sozcafebebedouro") com cidade no
+  // resultado também casa, mesmo com token curto ("soz").
+  const glued = Array.from(tokens).filter((w) => linkNorm.includes(w)).length;
+  return hits >= 2
+    || (hits === 1 && tokens.size === 1 && Array.from(tokens)[0].length >= 5)
+    || (hasCity && hits >= 1 && longestHit >= 6)
+    || handleHits >= 2 || (handleHits === 1 && tokens.size === 1)
+    || (hasCity && handleHits >= 1 && Array.from(tokens).some((w) => w.length >= 6 && handle.includes(w)))
+    || (hasCity && glued >= Math.min(2, tokens.size) && hits >= 1);
+}
+
+/** Páginas públicas DESTA empresa num resultado web casado forte:
+ * Instagram/Facebook (perfil/logo), site próprio (capa) e, por
+ * último, página de diretório da empresa. Só link que o resultado
+ * realmente mostra — nunca URL chutada pelo nome. */
+export function photoPagesFromWebItem(
+  item: WebItem,
+  lead: { name: string; niche: string },
+  opts?: { city?: string },
+): { url: string; kind: "photo" | "profile"; via: string }[] {
+  if (!strongWebMatch(item, lead, opts)) return [];
+  const out: { url: string; kind: "photo" | "profile"; via: string }[] = [];
+  const push = (url: string, kind: "photo" | "profile", via: string) => {
+    if (url && !out.some((x) => x.url === url)) out.push({ url, kind, via });
+  };
+  const instagram = extractInstagram(item);
+  if (instagram) push(`https://www.instagram.com/${instagram.replace(/^@/, "")}/`, "profile", "Foto do Instagram da empresa");
+  const urls = [`${item.link}`, ...Array.from(`${item.description} ${item.title}`.matchAll(/https?:\/\/[^\s"'<>]+/gi)).map((m) => m[0])];
+  for (const raw of urls) {
+    const host = hostOf(raw);
+    if (!host) continue;
+    if (host.includes("facebook.com") || host.includes("fb.com")) {
+      push(raw, "profile", "Foto do Facebook da empresa");
+    } else if (host.includes("instagram.com")) {
+      const handle = extractInstagram({ ...item, link: raw, description: "", title: "" });
+      if (handle) push(`https://www.instagram.com/${handle.replace(/^@/, "")}/`, "profile", "Foto do Instagram da empresa");
+    } else if (!isDomain(host, DIRECTORY_DOMAINS)) {
+      push(raw, "photo", "Foto do site da empresa");
+    } else if (!/google\.|bing\.com|duckduckgo\.com|openstreetmap\.org/.test(host)) {
+      push(raw, "photo", "Foto da página da empresa");
+    }
+  }
+  return out;
+}
+
 /** Contato extraível de um resultado web para UMA empresa conhecida.
  * Só devolve algo se o resultado casa com o nome distintivo dela
  * (título, resumo ou handle do Instagram); nunca cria empresa nova
@@ -819,32 +890,8 @@ export function enrichmentFromWebItem(
   lead: { name: string; niche: string; phone?: string; whatsapp?: string; instagram?: string },
   opts?: { city?: string; country?: string },
 ): { phone?: string; whatsapp?: string; instagram?: string } | null {
-  const tokens = nameTokens(lead.name, lead.niche);
-  if (!tokens.size) return null;
-  const hayText = normalizePlaceName(`${item.title} ${item.description}`);
-  const hayWords = new Set(hayText.split(" "));
-  const hits = tokenHits(tokens, hayWords);
+  if (!strongWebMatch(item, lead, opts)) return null;
   const instagram = extractInstagram(item);
-  // Handle "@barbearianavalha" contém os tokens colados: evidência forte.
-  const handle = instagramKey(instagram).replace(/[^a-z0-9]/g, "");
-  const handleHits = handle
-    ? Array.from(tokens).filter((w) => w.length >= 4 && handle.includes(w)).length
-    : 0;
-  // Cidade no mesmo resultado + 1 token distintivo longo também casa
-  // ("Navalha ... Potirendaba" para "Barbearia Navalha de Ouro"):
-  // antes exigia os 2 tokens e o telefone real era descartado.
-  // Sem cidade, 1 token só casa se for o nome distintivo inteiro.
-  const cityNorm = opts?.city ? normalizePlaceName(opts.city) : "";
-  const hasCity = !!cityNorm && hayText.includes(cityNorm);
-  const longestHit = Array.from(tokens)
-    .filter((w) => Array.from(hayWords).some((x) => tokenMatch(w, x)))
-    .reduce((m, w) => Math.max(m, w.length), 0);
-  const strong = hits >= 2
-    || (hits === 1 && tokens.size === 1 && Array.from(tokens)[0].length >= 5)
-    || (hasCity && hits >= 1 && longestHit >= 6)
-    || handleHits >= 2 || (handleHits === 1 && tokens.size === 1)
-    || (hasCity && handleHits >= 1 && Array.from(tokens).some((w) => w.length >= 6 && handle.includes(w)));
-  if (!strong) return null;
   const { phone, whatsapp } = extractContact(`${item.title} ${item.description} ${item.link}`, opts?.country);
   const out: { phone?: string; whatsapp?: string; instagram?: string } = {};
   if (!hasValidPhone(lead, opts?.country) && (phone || whatsapp)) {
@@ -870,8 +917,7 @@ export async function enrichHunterPlaces(
 ): Promise<{ leads: HunterPlace[]; status: HunterSourceStatus }> {
   sanitizeHunterPhones(leads, opts.country);
   const candidates = leads
-    .filter((l) => !hasValidPhone(l, opts.country) || !l.instagram
-      || (!l.photoUrl && (!!l.website || !!l.instagram || !!l.sourceUrl)))
+    .filter((l) => !hasValidPhone(l, opts.country) || !l.instagram || !l.photoUrl)
     .sort((a, b) =>
       Number(hasValidPhone(a, opts.country) && !!a.instagram) - Number(hasValidPhone(b, opts.country) && !!b.instagram)
       || Number(hasValidPhone(a, opts.country)) - Number(hasValidPhone(b, opts.country))
@@ -881,12 +927,40 @@ export async function enrichHunterPlaces(
       || (b.rating ?? 0) - (a.rating ?? 0)
       || a.name.localeCompare(b.name, "pt-BR"))
     .slice(0, maxLeads);
-  if (!candidates.length) {
-    return { leads, status: { name: "Web (enriquecimento)", status: "todos já tinham contato", found: 0 } };
-  }
   const pt = PT_COUNTRIES.has(opts.country);
   let skippedForDeadline = 0;
-  const settled = await mapPool(candidates, 8, async (lead) => {
+  let gainedPhoto = 0;
+  const itemsByLead = new Map<HunterPlace, WebItem[]>();
+
+  // Foto real da empresa para TODOS os leads sem foto (não só os 40
+  // do contato): quem aparece primeiro no card (abordável, avaliado)
+  // primeiro. Roda EM PARALELO com o enriquecimento de contato —
+  // antes a foto só começava depois de todas as consultas web e
+  // morria no prazo (card do Soz Café sem foto mesmo com Facebook).
+  const photoPass = async (extraByLead?: Map<HunterPlace, { url: string; kind: "photo" | "profile"; via: string }[]>) => {
+    const pool = leads
+      .filter((l) => !l.photoUrl && (l.website || l.instagram || l.sourceUrl || (extraByLead?.get(l)?.length ?? 0) > 0))
+      .sort((a, b) =>
+        contactabilityRank(b, opts.country) - contactabilityRank(a, opts.country)
+        || (b.reviews ?? 0) - (a.reviews ?? 0)
+        || (b.rating ?? 0) - (a.rating ?? 0)
+        || a.name.localeCompare(b.name, "pt-BR"))
+      .slice(0, 80);
+    await mapPool(pool, 8, async (lead) => {
+      if (lead.photoUrl) return;
+      const remaining = deadlineAt ? deadlineAt - Date.now() : 8000;
+      if (remaining < 900) return;
+      const photo = await findLeadPhoto(lead, Math.min(6000, remaining - 300), extraByLead?.get(lead) ?? []);
+      if (!photo || lead.photoUrl) return;
+      lead.photoUrl = photo.url;
+      lead.photoKind = photo.kind;
+      gainedPhoto++;
+      lead.sources = Array.from(new Set([...(lead.sources ?? [lead.source]), photo.via]));
+      lead.source = lead.sources.join(" + ");
+    });
+  };
+
+  const contactPass = async () => mapPool(candidates, 8, async (lead) => {
     if (deadlineAt && Date.now() > deadlineAt) {
       skippedForDeadline++;
       return { lead, items: [] as WebItem[], skipped: true };
@@ -898,23 +972,29 @@ export async function enrichHunterPlaces(
       `${lead.name} ${opts.city} instagram ${pt ? "telefone" : "phone"}`,
       `"${lead.name}" "${opts.city}" ${pt ? "contato" : "contact"}`,
       `site:instagram.com "${lead.name}" ${opts.city}`,
+      `${lead.name} ${opts.city} facebook instagram`,
+      `site:facebook.com "${lead.name}" ${opts.city}`,
     ];
-    // Sem telefone: Bing pág.1+2 da consulta de contato + Instagram
-    // + perfil social + DuckDuckGo, tudo em paralelo (latência é a
-    // do job mais lento, não a soma). Com telefone: só Instagram.
+    // Sem telefone: contato + Instagram + Facebook + DuckDuckGo em
+    // paralelo. Com telefone sem Instagram: Instagram + Facebook.
+    // Contato completo mas SEM foto: busca a página pública dela
+    // (Instagram/Facebook/site) pra foto — antes não buscava nada.
     const contactComplete = !noPhone && !!lead.instagram;
     const jobs: Promise<WebItem[]>[] = contactComplete
-      ? []
+      ? (lead.photoUrl ? [] : [fetchBingItems(queries[4], 1, timeout), fetchBingItems(queries[3], 1, timeout)])
       : noPhone
       ? [fetchBingItems(queries[0], 1, timeout), fetchBingItems(queries[0], 11, timeout),
          fetchBingItems(queries[1], 1, timeout), fetchBingItems(queries[3], 1, timeout),
-         fetchBingItems(queries[2], 11, timeout), fetchDuckDuckGoItems(queries[0], timeout)]
-      : [fetchBingItems(queries[1], 1, timeout)];
+         fetchBingItems(queries[5], 1, timeout), fetchDuckDuckGoItems(queries[0], timeout)]
+      : [fetchBingItems(queries[1], 1, timeout), fetchBingItems(queries[4], 1, timeout),
+         fetchBingItems(queries[5], 1, timeout)];
     const got = await Promise.allSettled(jobs);
     const items = got.flatMap((g) => g.status === "fulfilled" ? g.value : []);
     if (jobs.length && !items.length && got.every((g) => g.status === "rejected")) throw new Error("enrichment sources failed");
     return { lead, items, skipped: false };
   });
+
+  const [settled] = await Promise.all([contactPass(), photoPass()]);
   let answered = 0;
   let enriched = 0;
   let gainedPhone = 0;
@@ -922,6 +1002,7 @@ export async function enrichHunterPlaces(
     if (s.status !== "fulfilled" || s.value.skipped) continue;
     answered++;
     const { lead, items } = s.value;
+    itemsByLead.set(lead, items);
     const hadPhone = hasValidPhone(lead, opts.country);
     let gained = false;
     for (const item of items) {
@@ -940,22 +1021,15 @@ export async function enrichHunterPlaces(
     }
   }
   sanitizeHunterPhones(leads, opts.country);
-  // Foto real da empresa: og:image do site/página pública conhecida
-  // ou do Instagram público (perfil/logo). Só página já conhecida da
-  // empresa, imagem validada — sem foto genérica. Respeita o prazo.
-  let gainedPhoto = 0;
-  const photoCandidates = candidates.filter((l) => !l.photoUrl && (l.website || l.instagram || l.sourceUrl));
-  await mapPool(photoCandidates, 8, async (lead) => {
-    const remaining = deadlineAt ? deadlineAt - Date.now() : 6000;
-    if (remaining < 900) return;
-    const photo = await findLeadPhoto(lead, Math.min(4500, remaining - 400));
-    if (!photo) return;
-    lead.photoUrl = photo.url;
-    lead.photoKind = photo.kind;
-    gainedPhoto++;
-    lead.sources = Array.from(new Set([...(lead.sources ?? [lead.source]), photo.via]));
-    lead.source = lead.sources.join(" + ");
-  });
+  // Segunda passada de foto: Instagram/páginas descobertos na busca
+  // web casada forte (nome+cidade) entram como página da empresa.
+  const extraByLead = new Map<HunterPlace, { url: string; kind: "photo" | "profile"; via: string }[]>();
+  for (const [lead, items] of Array.from(itemsByLead.entries())) {
+    if (lead.photoUrl) continue;
+    const pages = items.flatMap((item: WebItem) => photoPagesFromWebItem(item, lead, { city: opts.city }));
+    if (pages.length) extraByLead.set(lead, pages.slice(0, 6));
+  }
+  if (leads.some((l) => !l.photoUrl)) await photoPass(extraByLead);
   return {
     leads,
     status: {

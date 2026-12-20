@@ -49,7 +49,10 @@ function safeUrl(raw: string | undefined | null): URL | null {
   }
 }
 
-async function fetchLimited(url: URL, timeoutMs: number, maxBytes: number): Promise<{ res: Response; text: string } | null> {
+const CRAWLER_UA = "facebookexternalhit/1.1 (+https://aurora-ai-app.vercel.app)";
+const BROWSER_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36";
+
+async function fetchLimited(url: URL, timeoutMs: number, maxBytes: number, ua = CRAWLER_UA): Promise<{ res: Response; text: string } | null> {
   let current = url;
   for (let hop = 0; hop <= 3; hop++) {
     const ctrl = new AbortController();
@@ -62,13 +65,13 @@ async function fetchLimited(url: URL, timeoutMs: number, maxBytes: number): Prom
         headers: {
           // UA de crawler social: é para ele que os sites servem o
           // og:image pensado para compartilhamento público.
-          "User-Agent": "facebookexternalhit/1.1 (+https://aurora-ai-app.vercel.app)",
+          "User-Agent": ua,
           Accept: "text/html,application/xhtml+xml",
         },
       });
       if (res.status >= 300 && res.status < 400) {
-        const loc = res.headers.get("location");
-        const next = loc ? safeUrl(new URL(loc, current).toString()) : null;
+        const loc: string | null = res.headers.get("location");
+        const next: URL | null = loc && current ? safeUrl(new URL(loc, current).toString()) : null;
         if (!next) return null;
         current = next;
         continue;
@@ -108,61 +111,126 @@ function decodeEntities(s: string): string {
     .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)));
 }
 
-/** og:image / twitter:image / image_src do HTML público. */
-export function extractOgImage(html: string, base: URL): string | null {
+/** og:image / twitter:image / JSON-LD / image_src do HTML público,
+ * em ordem de preferência (capa antes de ícone/logo). */
+export function extractOgImages(html: string, base: URL): string[] {
+  const out: string[] = [];
+  const push = (rawRaw: string) => {
+    const raw = decodeEntities(rawRaw).trim();
+    if (!raw || raw.startsWith("data:")) return;
+    try {
+      const u = new URL(raw, base);
+      if (!safeUrl(u.toString()) || isGenericImage(u)) return;
+      const v = u.toString();
+      if (!out.includes(v)) out.push(v);
+    } catch { /* próxima */ }
+  };
   const patterns = [
-    /<meta[^>]+(?:property|name)=["'](?:og:image(?::url)?|twitter:image(?::src)?)["'][^>]*>/gi,
+    /<meta[^>]+(?:property|name)=["'](?:og:image(?::(?:url|secure_url))?|twitter:image(?::src)?)["'][^>]*>/gi,
     /<link[^>]+rel=["']image_src["'][^>]*>/gi,
   ];
   for (const re of patterns) {
     for (const tag of html.match(re) ?? []) {
       const m = /(?:content|href)=["']([^"']+)["']/i.exec(tag);
-      if (!m) continue;
-      const raw = decodeEntities(m[1]).trim();
-      if (!raw || raw.startsWith("data:")) continue;
-      try {
-        const u = new URL(raw, base);
-        if (!safeUrl(u.toString())) continue;
-        if (isGenericImage(u)) continue;
-        return u.toString();
-      } catch { /* próxima */ }
+      if (m) push(m[1]);
     }
   }
-  return null;
+  // JSON-LD de negócio local costuma trazer "image"/"logo" da empresa.
+  for (const block of html.match(/<script[^>]+type=["']application\/ld\+json["'][^>]*>[\s\S]*?<\/script>/gi) ?? []) {
+    for (const m of Array.from(block.matchAll(/"(?:image|logo)"\s*:\s*(?:"([^"]+)"|\[\s*"([^"]+)"|\{[^}]*"url"\s*:\s*"([^"]+)")/gi))) {
+      push(m[1] ?? m[2] ?? m[3] ?? "");
+    }
+  }
+  // Último recurso: apple-touch-icon grande é o logo da empresa.
+  for (const tag of html.match(/<link[^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]*>/gi) ?? []) {
+    const m = /href=["']([^"']+)["']/i.exec(tag);
+    if (m) push(m[1]);
+  }
+  return out;
+}
+
+export function extractOgImage(html: string, base: URL): string | null {
+  return extractOgImages(html, base)[0] ?? null;
+}
+
+/** Username/id público de uma página do Facebook a partir da URL
+ * conhecida (perfil, /pages/Nome/id, /people/Nome/id, profile.php?id=).
+ * Grupo/evento/post não é página da empresa: fora. */
+export function facebookPageKey(raw: string | undefined | null): string | null {
+  const u = safeUrl(raw);
+  if (!u) return null;
+  const host = u.hostname.toLowerCase();
+  if (!/(^|\.)(facebook\.com|fb\.com)$/.test(host)) return null;
+  const parts = u.pathname.split("/").map((x) => decodeURIComponent(x)).filter(Boolean);
+  const reserved = new Set(["groups", "events", "watch", "marketplace", "gaming", "login", "recover", "help", "settings", "photo", "photos", "videos", "posts", "reel", "reels", "story.php", "share", "sharer", "dialog", "plugins", "tr", "ads", "business"]);
+  if (!parts.length) return null;
+  if (parts[0] === "profile.php") {
+    const id = u.searchParams.get("id") ?? "";
+    return /^\d{5,20}$/.test(id) ? id : null;
+  }
+  if ((parts[0] === "pages" || parts[0] === "people") && parts.length >= 3 && /^\d{5,20}$/.test(parts[parts.length - 1])) {
+    return parts[parts.length - 1];
+  }
+  const first = parts[0];
+  if (reserved.has(first.toLowerCase())) return null;
+  if (/^\d{5,20}$/.test(first)) return first;
+  return /^[A-Za-z0-9.]{3,80}$/.test(first) ? first : null;
 }
 
 /** Imagem padrão da plataforma não é foto da empresa. */
 function isGenericImage(u: URL): boolean {
   const s = u.toString().toLowerCase();
-  return /linktree-default|default[-_]?(avatar|profile|og|image|photo)|placeholder|no[-_]?image|sem[-_]?foto|static\/images\/.*(logo|icon)|facebook\.com\/images\/|google\.com\/images\/|maps\.google|gstatic\.com\/.*(logo|icon)/.test(s);
+  return /linktree-default|default[-_]?(avatar|profile|og|image|photo)|placeholder|no[-_]?image|sem[-_]?foto|static\/images\/.*(logo|icon)|facebook\.com\/images\/|google\.com\/images\/|maps\.google|gstatic\.com\/.*(logo|icon)|static\.cdninstagram\.com\/rsrc|static\.xx\.fbcdn\.net\/rsrc|silhouette|profile_pic.*default/.test(s);
 }
 
-/** Confirma que a URL é imagem de verdade (content-type), sem baixar tudo. */
+/** Confirma que a URL é imagem de verdade (content-type), sem baixar
+ * tudo e validando CADA redirect contra SSRF (host público). */
 async function validateImage(url: string, timeoutMs: number): Promise<boolean> {
-  const u = safeUrl(url);
-  if (!u || isGenericImage(u)) return false;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
-  try {
-    let res = await fetch(u.toString(), { method: "HEAD", redirect: "follow", cache: "no-store", signal: ctrl.signal });
-    if (!res.ok || !/^image\/(jpeg|png|webp|gif|avif)/i.test(res.headers.get("content-type") ?? "")) {
-      // Alguns CDNs recusam HEAD: GET e cancela após os cabeçalhos.
-      res = await fetch(u.toString(), {
-        redirect: "follow", cache: "no-store", signal: ctrl.signal,
-        headers: { Range: "bytes=0-1023" },
+  let current: URL | null = safeUrl(url);
+  if (!current || isGenericImage(current)) return false;
+  for (let hop = 0; hop <= 4; hop++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+    try {
+      let res: Response = await fetch(current.toString(), {
+        method: "HEAD", redirect: "manual", cache: "no-store", signal: ctrl.signal,
+        headers: { "User-Agent": BROWSER_UA },
       });
-      try { await res.body?.cancel(); } catch { /* ok */ }
+      if (res.status >= 300 && res.status < 400) {
+        const loc: string | null = res.headers.get("location");
+        const next: URL | null = loc && current ? safeUrl(new URL(loc, current).toString()) : null;
+        if (!next || isGenericImage(next)) return false;
+        current = next;
+        continue;
+      }
+      if (!res.ok || !/^image\/(jpeg|png|webp|gif|avif)/i.test(res.headers.get("content-type") ?? "")) {
+        // Alguns CDNs recusam HEAD: GET parcial e cancela após cabeçalhos.
+        res = await fetch(current.toString(), {
+          redirect: "manual", cache: "no-store", signal: ctrl.signal,
+          headers: { Range: "bytes=0-1023", "User-Agent": BROWSER_UA },
+        });
+        if (res.status >= 300 && res.status < 400) {
+          const loc: string | null = res.headers.get("location");
+          const next: URL | null = loc && current ? safeUrl(new URL(loc, current).toString()) : null;
+          try { await res.body?.cancel(); } catch { /* ok */ }
+          if (!next || isGenericImage(next)) return false;
+          current = next;
+          continue;
+        }
+        try { await res.body?.cancel(); } catch { /* ok */ }
+      }
+      if (!res.ok && res.status !== 206) return false;
+      if (!/^image\/(jpeg|png|webp|gif|avif)/i.test(res.headers.get("content-type") ?? "")) return false;
+      const len = Number(res.headers.get("content-length") ?? 0);
+      if (len > 0 && len < 1024) return false; // pixel/ícone minúsculo
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timer);
     }
-    if (!res.ok) return false;
-    if (!/^image\/(jpeg|png|webp|gif|avif)/i.test(res.headers.get("content-type") ?? "")) return false;
-    const len = Number(res.headers.get("content-length") ?? 0);
-    if (len > 0 && len < 2048) return false; // pixel/ícone minúsculo
-    return true;
-  } catch {
-    return false;
-  } finally {
-    clearTimeout(timer);
   }
+  return false;
 }
 
 async function ogPhoto(pageUrl: string, kind: LeadPhoto["kind"], via: string, timeoutMs: number): Promise<LeadPhoto | null> {
@@ -172,15 +240,40 @@ async function ogPhoto(pageUrl: string, kind: LeadPhoto["kind"], via: string, ti
   const hit = CACHE.get(key);
   if (hit && hit.exp > Date.now()) return hit.photo;
   let photo: LeadPhoto | null = null;
-  const got = await fetchLimited(page, timeoutMs, 300_000);
-  if (got) {
-    const img = extractOgImage(got.text, new URL(got.res.url || key));
-    if (img && await validateImage(img, Math.min(timeoutMs, 3500))) {
-      photo = { url: img, kind, via };
+  const started = Date.now();
+  const left = () => Math.max(0, timeoutMs - (Date.now() - started));
+  // Facebook: foto de perfil pública direta pelo username/id da página.
+  // É a MESMA foto que a página mostra publicamente, sem login; a URL
+  // do Graph redireciona pra CDN atual (não expira como link assinado).
+  const fbKey = facebookPageKey(key);
+  if (fbKey && left() > 700) {
+    const graph = `https://graph.facebook.com/${encodeURIComponent(fbKey)}/picture?type=large`;
+    if (await validateImage(graph, Math.min(left(), 3500))) {
+      photo = { url: graph, kind: "profile", via: "Foto do Facebook da empresa" };
+    }
+  }
+  // og:image da página: UA de crawler primeiro (é pra ele que servem
+  // o og), UA de navegador como reserva quando o crawler é barrado
+  // ou recebe página sem og (Facebook/Instagram variam por UA/IP).
+  for (const ua of [CRAWLER_UA, BROWSER_UA]) {
+    if (photo || left() < 700) break;
+    const got = await fetchLimited(page, left(), 400_000, ua);
+    if (!got) continue;
+    const base = safeUrl(got.res.url || key) ?? page;
+    // Se o redirect caiu numa tela de login, o og é da plataforma.
+    if (/\/(login|accounts\/login|checkpoint)/i.test(base.pathname)) continue;
+    for (const img of extractOgImages(got.text, base).slice(0, 4)) {
+      if (left() < 500) break;
+      if (await validateImage(img, Math.min(left(), 3000))) {
+        photo = { url: img, kind, via };
+        break;
+      }
     }
   }
   if (CACHE.size >= CACHE_MAX) CACHE.clear();
-  CACHE.set(key, { photo, exp: Date.now() + (photo ? 6 * 3600_000 : 3600_000) });
+  // Negativo curto (15 min): página que falhou por prazo/rede não fica
+  // 1h sem foto numa busca seguinte.
+  CACHE.set(key, { photo, exp: Date.now() + (photo ? 6 * 3600_000 : 15 * 60_000) });
   return photo;
 }
 
@@ -192,6 +285,7 @@ async function ogPhoto(pageUrl: string, kind: LeadPhoto["kind"], via: string, ti
 export async function findLeadPhoto(
   lead: { website?: string; instagram?: string; sourceUrl?: string },
   timeoutMs = 4500,
+  extraPages: { url: string; kind: LeadPhoto["kind"]; via: string }[] = [],
 ): Promise<LeadPhoto | null> {
   const candidates: { url: string; kind: LeadPhoto["kind"]; via: string }[] = [];
   const site = safeUrl(lead.website);
@@ -212,8 +306,17 @@ export async function findLeadPhoto(
       candidates.push({ url: src.toString(), kind: "photo", via: "Foto da página da empresa" });
     }
   }
-  for (const c of candidates) {
-    const photo = await ogPhoto(c.url, c.kind, c.via, timeoutMs);
+  for (const extra of extraPages) {
+    const u = safeUrl(extra.url);
+    if (u && !candidates.some((c) => c.url === u.toString())) {
+      candidates.push({ url: u.toString(), kind: extra.kind, via: extra.via });
+    }
+  }
+  const started = Date.now();
+  for (const c of candidates.slice(0, 6)) {
+    const remaining = timeoutMs - (Date.now() - started);
+    if (remaining < 700) break;
+    const photo = await ogPhoto(c.url, c.kind, c.via, remaining);
     if (photo) return photo;
   }
   return null;
