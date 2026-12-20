@@ -16,7 +16,7 @@
 // traz evidência da cidade/nicho no título, resumo ou link. Telefone,
 // avaliação, Instagram, endereço e site só entram quando aparecem no
 // resultado público; o link da fonte vai junto para conferência.
-import { hasValidPhone, isBrazilianMobile, isValidPhone, normalizeInstagram, validPhoneOf } from "./osm-search";
+import { hasValidPhone, isBrazilianMobile, isValidPhone, normalizeEmail, normalizeInstagram, normalizePhotoUrl, validPhoneOf } from "./osm-search";
 import type { OsmTagQuery } from "./osm-tags";
 import { normalizePlaceName } from "./foursquare";
 import type { Lead } from "./score";
@@ -225,6 +225,8 @@ export function parseNominatimPlaces(data: unknown, opts: PlaceSearchOpts): Hunt
       name, phone, whatsapp: isBrazilianMobile(phone) ? phone : undefined,
       instagram: normalizeInstagram(tags["contact:instagram"]),
       website, address,
+      email: normalizeEmail(tags.email || tags["contact:email"]),
+      photoUrl: normalizePhotoUrl(tags.image || tags["contact:image"]),
       sourceUrl: raw?.osm_type && raw?.osm_id ? `https://www.openstreetmap.org/${raw.osm_type}/${raw.osm_id}` : undefined,
     }, "OpenStreetMap"));
   }
@@ -767,6 +769,8 @@ export function mergeHunterPlaces(groups: HunterPlace[][], country?: string): Hu
     if (!existing.website || (!domainKey(existing.website) && domainKey(lead.website))) {
       existing.website = lead.website ?? existing.website;
     }
+    existing.email = existing.email ?? lead.email;
+    existing.photoUrl = existing.photoUrl ?? lead.photoUrl;
     existing.rating = existing.rating ?? lead.rating;
     existing.reviews = existing.reviews ?? lead.reviews;
     if (!existing.address || (lead.address && lead.address.length > existing.address.length + 12)) {

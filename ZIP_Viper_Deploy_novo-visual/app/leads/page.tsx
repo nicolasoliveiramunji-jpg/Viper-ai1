@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import PageHeader from "../../components/ui/PageHeader";
 import ScoreRing, { ScoreBadge, scoreColor } from "../../components/ui/ScoreRing";
+import LeadMedia from "../../components/ui/LeadMedia";
 import AnimatedNumber from "../../components/ui/AnimatedNumber";
 import Modal from "../../components/ui/Modal";
 import Toast from "../../components/Toast";
@@ -161,6 +162,15 @@ function nextAction(lead: LeadRec, publishedUrl?: string): string {
 
 
 /** Ícones minimalistas (traço fino, currentColor) — mesmo padrão do Hunter. */
+/** Email/foto reais salvos nas notas pelo Hunter (sem coluna nova no banco). */
+function noteField(notes: string | undefined, label: string): string | undefined {
+  const m = new RegExp(`^${label}:\\s*(\\S+)`, "m").exec(notes ?? "");
+  return m?.[1];
+}
+function visibleNotes(notes: string | undefined): string {
+  return (notes ?? "").split("\n").filter(l => !/^(Email|Foto):/.test(l.trim())).join("\n").trim();
+}
+
 function LeadIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
   const paths: Record<string, React.ReactNode> = {
     chat: <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.4A8.5 8.5 0 1 1 21 11.5Z" />,
@@ -172,6 +182,7 @@ function LeadIcon({ name, className = "h-4 w-4" }: { name: string; className?: s
     site: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01" /></>,
     copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>,
     eye: <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" /><circle cx="12" cy="12" r="3" /></>,
+    mail: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7 8.5 6 8.5-6" /></>,
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     target: <><circle cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="5" /><circle cx="12" cy="12" r="1" /></>,
     note: <><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z" /></>,
@@ -934,7 +945,7 @@ export default function Leads() {
               )}
             />
           ) : (
-            <section className={`grid items-start gap-4 sm:gap-5 ${density === "compact" ? "lg:grid-cols-3" : "xl:grid-cols-2"}`} aria-label="Lista de leads">
+            <section className={`grid items-stretch gap-4 sm:gap-5 ${density === "compact" ? "lg:grid-cols-3" : "lg:grid-cols-2"}`} aria-label="Lista de leads">
               {rows.map((lead, index) => {
                 const wa = leadWa(lead);
                 const ig = instagramUrl(lead.instagram);
@@ -949,6 +960,8 @@ export default function Leads() {
                 const row = "flex min-w-0 items-center gap-2.5 text-[13.5px] leading-snug";
                 const iconBox = "grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-white/[0.08] bg-white/[0.04] text-cyan-300";
                 const menuOpen = openMenu === lead.id;
+                const leadEmail = noteField(lead.notes, "Email");
+                const leadPhoto = noteField(lead.notes, "Foto");
 
                 return (
                   <article
@@ -956,7 +969,14 @@ export default function Leads() {
                     className={`card group relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${checked.has(lead.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
                     style={{ animationDelay: `${Math.min(index, 8) * 35}ms` }}
                   >
-                    <span className="absolute inset-y-0 left-0 w-[3px] opacity-90" style={{ background: `linear-gradient(180deg, ${color}, transparent 130%)` }} aria-hidden="true" />
+                    <span className="absolute inset-x-0 top-0 z-10 h-[3px] opacity-90" style={{ background: `linear-gradient(90deg, ${color}, transparent 130%)` }} aria-hidden="true" />
+                    <div className="-mx-4 -mt-4 mb-4 sm:-mx-5 sm:-mt-5">
+                      <LeadMedia name={lead.name} niche={lead.niche} photoUrl={leadPhoto} compact={density === "compact"}>
+                        {typeof lead.score === "number" && lead.score >= 80 && (
+                          <span className="badge border border-rose-400/40 bg-rose-500/25 font-bold text-rose-100 absolute left-3 top-3 backdrop-blur-sm">🔥 Lead quente</span>
+                        )}
+                      </LeadMedia>
+                    </div>
                     <div className="flex items-start gap-3.5 sm:gap-4">
                       {selectMode && (
                         <label className="grid min-h-[44px] min-w-[36px] cursor-pointer place-items-center" aria-label={`Selecionar ${lead.name}`}>
@@ -1064,10 +1084,10 @@ export default function Leads() {
                           )}
                         </div>
 
-                        {density === "cards" && lead.notes?.trim() && (
+                        {density === "cards" && visibleNotes(lead.notes) && (
                           <p className="mt-3 flex items-start gap-2 text-[13px] leading-relaxed text-zinc-400">
                             <span className={`${iconBox} mt-0.5`}><LeadIcon name="note" className="h-3.5 w-3.5" /></span>
-                            <span className="line-clamp-2 min-w-0">{lead.notes}</span>
+                            <span className="line-clamp-2 min-w-0">{visibleNotes(lead.notes)}</span>
                           </p>
                         )}
 
@@ -1110,6 +1130,23 @@ export default function Leads() {
                           <LeadIcon name="site" className="h-3.5 w-3.5" />Criar site
                         </Link>
                       </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        {contact
+                          ? <a className={`${primary} border border-cyan-400/40 bg-cyan-500/[0.07] text-[#a5f3fc]`} href={`tel:+${waDigits(contact)}`}><LeadIcon name="phone" />Ligar</a>
+                          : <button type="button" disabled title="Sem telefone cadastrado" className={`${primary} border border-white/12 bg-white/[0.04] text-zinc-200 disabled:opacity-45`}><LeadIcon name="phone" />Ligar</button>}
+                        {leadEmail
+                          ? <a className={`${primary} border border-amber-400/40 bg-amber-500/[0.08] text-amber-100`} href={`mailto:${leadEmail}?subject=${encodeURIComponent(`Prévia de site para ${lead.name}`)}`}><LeadIcon name="mail" />Email</a>
+                          : <button type="button" disabled title="A fonte não informou email" className={`${primary} border border-white/12 bg-white/[0.04] text-zinc-200 disabled:opacity-45`}><LeadIcon name="mail" />Email</button>}
+                        {ig
+                          ? <a className={`${primary} border border-pink-400/40 bg-pink-500/[0.08] text-pink-200`} href={ig} target="_blank" rel="noopener noreferrer"><LeadIcon name="camera" />Instagram</a>
+                          : <button type="button" disabled title="Sem Instagram cadastrado" className={`${primary} border border-white/12 bg-white/[0.04] text-zinc-200 disabled:opacity-45`}><LeadIcon name="camera" />Instagram</button>}
+                        {(publishedUrl || lead.website)
+                          ? <a className={`${primary} border border-white/12 bg-white/[0.04] text-zinc-200`} href={externalUrl(publishedUrl || lead.website!)} target="_blank" rel="noopener noreferrer"><LeadIcon name="globe" />Website</a>
+                          : <button type="button" disabled title="Sem site identificado" className={`${primary} border border-white/12 bg-white/[0.04] text-zinc-200 disabled:opacity-45`}><LeadIcon name="globe" />Website</button>}
+                      </div>
+                      <button type="button" className={`${primary} mt-2 w-full bg-gradient-to-br from-purple-500 to-violet-700 text-white shadow-[0_8px_22px_-10px_rgba(139,92,246,.9)]`} onClick={() => setSelectedId(lead.id)}>
+                        <LeadIcon name="eye" />Ver detalhes
+                      </button>
                       {contact && (
                         <button type="button" onClick={() => void copyPhone(lead)} aria-label={`Copiar ${wa ? "WhatsApp" : "telefone"} de ${lead.name}`}
                           className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-[14px] font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">

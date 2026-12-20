@@ -104,6 +104,18 @@ export function normalizeInstagram(raw: string | undefined | null): string | und
   return v ? `@${v}` : undefined;
 }
 
+/** E-mail só se tiver formato válido — lixo da fonte vira undefined. */
+export function normalizeEmail(raw: string | undefined | null): string | undefined {
+  const v = (raw ?? "").trim().split(";")[0]?.trim().toLowerCase();
+  return v && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v) ? v : undefined;
+}
+
+/** Foto só se for URL http(s) direta informada pela fonte. */
+export function normalizePhotoUrl(raw: string | undefined | null): string | undefined {
+  const v = (raw ?? "").trim().split(";")[0]?.trim();
+  return v && /^https?:\/\/[^\s]+$/i.test(v) ? v : undefined;
+}
+
 export type OsmElement = { type: string; id: number; tags?: Record<string, string> };
 function firstTag(tags: Record<string, string>, ...keys: string[]): string | undefined {
   for (const k of keys) { const v = (tags[k] ?? "").trim(); if (v) return v; }
@@ -139,6 +151,8 @@ export function elementToLead(el: OsmElement, niche: string, city: string, state
     whatsapp: whatsappTag ?? (isBrazilianMobile(phone) ? phone : undefined),
     instagram: normalizeInstagram(tags["contact:instagram"]),
     website: website ?? undefined,
+    email: normalizeEmail(firstTag(tags, "email", "contact:email")),
+    photoUrl: normalizePhotoUrl(firstTag(tags, "image", "contact:image")),
     address,
     source: "OpenStreetMap",
     sources: ["OpenStreetMap"],

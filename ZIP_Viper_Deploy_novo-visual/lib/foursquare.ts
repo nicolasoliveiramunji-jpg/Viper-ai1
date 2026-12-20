@@ -22,12 +22,12 @@
 //   qualquer falha do Foursquare é ignorada e os dados do mapa seguem.
 // - O Instagram NÃO vem do Foursquare (a API não devolve) — só da
 //   verificação do site do lead (POST /api/leads/verify).
-import { isBrazilianMobile } from "./osm-search";
+import { isBrazilianMobile, normalizeEmail, normalizePhotoUrl } from "./osm-search";
 import type { Lead } from "./score";
 
 export const FSQ_SEARCH_URL = "https://api.foursquare.com/v3/places/search";
 /** Campos pedidos à API — só o que o Aurora usa. */
-export const FSQ_FIELDS = "fsq_id,name,geocodes,location,tel,website,rating,stats";
+export const FSQ_FIELDS = "fsq_id,name,geocodes,location,tel,website,email,rating,stats,photos";
 const FSQ_TIMEOUT_MS = 8000;
 
 /** Chave do servidor (nunca vai para o cliente). undefined = sem chave. */
@@ -43,6 +43,8 @@ export type FoursquarePlace = {
   location?: { address?: string; locality?: string; region?: string; postcode?: string; country?: string };
   tel?: string;
   website?: string;
+  email?: string;
+  photos?: { prefix?: string; suffix?: string }[];
   /** Avaliação do Foursquare, escala 0–10 (não 0–5!). */
   rating?: number;
   stats?: { total_ratings?: number; total_tips?: number; total_photos?: number };
@@ -115,6 +117,8 @@ export function foursquarePlaceToLead(place: FoursquarePlace, niche: string, cit
     whatsapp: isBrazilianMobile(phone) ? phone : undefined,
     instagram: undefined,
     website,
+    email: normalizeEmail(place.email),
+    photoUrl: normalizePhotoUrl(place.photos?.[0]?.prefix && place.photos?.[0]?.suffix ? `${place.photos[0].prefix}800x450${place.photos[0].suffix}` : undefined),
     address: [place.location?.address, place.location?.locality, place.location?.region].filter(Boolean).join(", ") || undefined,
     source: "Foursquare",
     sources: ["Foursquare"],
@@ -171,6 +175,8 @@ export type FoursquareEnrichment = {
   reviews?: number;
   website?: string;
   phone?: string;
+  email?: string;
+  photoUrl?: string;
 };
 
 /**
@@ -209,5 +215,7 @@ export async function enrichLeadFromFoursquare(opts: {
   if (typeof lead.reviews === "number") out.reviews = lead.reviews;
   if (lead.website) out.website = lead.website;
   if (lead.phone) out.phone = lead.phone;
+  if (lead.email) out.email = lead.email;
+  if (lead.photoUrl) out.photoUrl = lead.photoUrl;
   return Object.keys(out).length > 0 ? out : null;
 }

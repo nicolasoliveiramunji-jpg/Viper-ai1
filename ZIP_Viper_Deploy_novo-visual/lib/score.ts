@@ -1,6 +1,10 @@
 export type Lead = {
   id: string; name: string; niche: string; city: string; state?: string;
   phone?: string; whatsapp?: string; instagram?: string; website?: string;
+  /** Só quando a fonte informa (OSM contact:email / Foursquare). Nunca inventado. */
+  email?: string;
+  /** Foto real da empresa vinda da fonte (OSM image / Foursquare photos). Sem foto = placeholder. */
+  photoUrl?: string;
   address?: string; source?: string; sources?: string[]; sourceUrl?: string;
   rating?: number | null; reviews?: number | null;
   hasSite: boolean; hasWhatsappButton?: boolean | null;

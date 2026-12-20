@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import ScoreRing, { ScoreBadge, scoreColor } from "./ui/ScoreRing";
+import LeadMedia from "./ui/LeadMedia";
 import PageHeader from "./ui/PageHeader";
 import EmptyState, { ErrorBox } from "./ui/EmptyState";
 import Toast from "./Toast";
@@ -100,6 +101,7 @@ function LeadIcon({ name, className = "h-4 w-4" }: { name: string; className?: s
     site: <><rect x="3" y="4" width="18" height="16" rx="2.5" /><path d="M3 9h18M6.5 6.5h.01M9.5 6.5h.01" /></>,
     copy: <><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h9" /></>,
     eye: <><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7Z" /><circle cx="12" cy="12" r="3" /></>,
+    mail: <><rect x="3" y="5" width="18" height="14" rx="2.5" /><path d="m3.5 7 8.5 6 8.5-6" /></>,
     check: <path d="m4.5 12.5 5 5L19.5 7" />,
     search: <><circle cx="11" cy="11" r="7" /><path d="m20 20-3.8-3.8" /></>,
   };
@@ -425,7 +427,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   async function save(r: Lead, s: { score: number; reasons: string[] }, quiet = false): Promise<"created" | "exists" | "error"> {
     setSaving(r.id);
     try {
-      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: phoneOf(r), whatsapp: validWhatsapp(r) ? phoneOf(r) : undefined, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons, notes: [r.address ? `Endereço: ${r.address}` : "", r.source ? `Fonte: ${r.source}` : "", r.sourceUrl ? `Conferir: ${r.sourceUrl}` : ""].filter(Boolean).join("\n") || undefined });
+      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: phoneOf(r), whatsapp: validWhatsapp(r) ? phoneOf(r) : undefined, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons, notes: [r.address ? `Endereço: ${r.address}` : "", r.email ? `Email: ${r.email}` : "", r.photoUrl ? `Foto: ${r.photoUrl}` : "", r.source ? `Fonte: ${r.source}` : "", r.sourceUrl ? `Conferir: ${r.sourceUrl}` : ""].filter(Boolean).join("\n") || undefined });
       setSaved(current => current.includes(r.id) ? current : [...current, r.id]);
       if (!quiet) t.show(res === "exists" ? `${r.name} já estava nos seus leads.` : `Lead salvo: ${r.name}`, res === "exists" ? "info" : "success");
       return res;
@@ -544,36 +546,52 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
 
   const locationOf = (r: Lead) => [r.niche, [r.city, r.state].filter(Boolean).join("/"), searchContext?.country && searchContext.country !== "Brasil" ? searchContext.country : ""].filter(Boolean).join(" · ");
 
-  /** Ações primárias do card (máx. 4) + menu de 3 pontos com as secundárias. */
+  /** Ações do card no layout em grade (foto de referência do Nicolas):
+   * Salvar/Abordar, Criar site largo, Ligar/WhatsApp, Instagram/Email,
+   * Website/Ver detalhes e Copiar WhatsApp grande. Botão sem dado real
+   * fica desabilitado — nunca inventa telefone/email/site. */
   function resultActions(r: HunterResult, s: { score: number; label: string; reasons: string[] }) {
     const wa = validWhatsapp(r);
     const ig = instagramUrl(r.instagram);
     const isSaved = saved.includes(r.id);
     const phone = phoneOf(r);
-    const primary = "inline-flex min-h-[46px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-[13px] font-bold leading-tight transition duration-150 hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:translate-y-0";
+    const email = r.email?.trim();
+    const primary = "inline-flex min-h-[46px] min-w-0 items-center justify-center gap-1.5 rounded-xl px-2 py-2 text-center text-[13px] font-bold leading-tight transition duration-150 hover:-translate-y-px hover:brightness-110 active:translate-y-0 active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 disabled:hover:translate-y-0";
+    const ghost = `${primary} border border-white/12 bg-white/[0.04] text-zinc-200`;
     const menuItem = "flex min-h-[44px] w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-sm font-semibold text-zinc-100 transition hover:bg-white/[0.06] active:scale-[.99]";
     const menuOpen = openMenu === r.id;
     return (
-      <div className="relative">
+      <div className="relative space-y-2">
         <div className="grid grid-cols-2 gap-2">
-          {wa
-            ? <a className={`${primary} bg-gradient-to-br from-[#2ee06f] to-[#0e9f6e] text-white shadow-[0_8px_22px_-10px_rgba(37,211,102,.85)]`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer"><LeadIcon name="chat" />WhatsApp</a>
-            : phone
-              ? <a className={`${primary} border border-cyan-400/40 bg-cyan-500/[0.07] text-[#a5f3fc]`} href={`tel:+${waDigits(phone)}`}><LeadIcon name="phone" />Ligar</a>
-              : ig
-                ? <a className={`${primary} border border-pink-400/40 bg-pink-500/[0.08] text-pink-200`} href={ig} target="_blank" rel="noopener noreferrer"><LeadIcon name="camera" />Instagram</a>
-                : <button type="button" className={`${primary} border border-white/12 bg-white/[0.04] text-zinc-200`} onClick={() => setDetail({ r, s })}><LeadIcon name="eye" />Detalhes</button>}
-          <button type="button" className={`btn ${primary}`} onClick={() => setApproachLead(r)}><LeadIcon name="spark" />Abordar com IA</button>
-          <button type="button" className={`${primary} ${isSaved ? "border border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : "bg-gradient-to-br from-cyan-400 to-blue-600 text-white shadow-[0_8px_22px_-10px_rgba(37,99,235,.9)]"}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>
+          <button type="button" className={`${primary} ${isSaved ? "border border-emerald-400/40 bg-emerald-500/10 text-emerald-200" : "border border-cyan-400/35 bg-cyan-500/[0.08] text-cyan-100"}`} disabled={isSaved || saving === r.id || bulkSaving} onClick={() => void save(r, s)}>
             <LeadIcon name={isSaved ? "check" : "save"} />{isSaved ? "Lead salvo" : saving === r.id ? "Salvando…" : "Salvar lead"}
           </button>
-          <button type="button" className={`${primary} border border-purple-400/40 bg-purple-500/[0.09] text-purple-200 hover:bg-purple-500/[0.16]`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>
-            <LeadIcon name="site" />{creatingSite === r.id ? "Abrindo Studio…" : "Criar site"}
-          </button>
+          <button type="button" className={`btn ${primary}`} onClick={() => setApproachLead(r)}><LeadIcon name="spark" />Abordar com IA</button>
+        </div>
+        <button type="button" className={`${primary} w-full border border-purple-400/45 bg-purple-500/[0.12] text-purple-100 hover:bg-purple-500/[0.2]`} disabled={creatingSite !== null || bulkSaving} onClick={() => void createSite(r, s)}>
+          <LeadIcon name="site" />{creatingSite === r.id ? "Abrindo Studio…" : "Criar site para esta empresa"}
+        </button>
+        <div className="grid grid-cols-2 gap-2">
+          {phone
+            ? <a className={`${primary} border border-cyan-400/40 bg-cyan-500/[0.07] text-[#a5f3fc]`} href={`tel:+${waDigits(phone)}`}><LeadIcon name="phone" />Ligar</a>
+            : <button type="button" disabled title="A fonte não informou telefone" className={ghost}><LeadIcon name="phone" />Ligar</button>}
+          {wa
+            ? <a className={`${primary} bg-gradient-to-br from-[#2ee06f] to-[#0e9f6e] text-white shadow-[0_8px_22px_-10px_rgba(37,211,102,.85)]`} href={`https://wa.me/${wa}?text=${encodeURIComponent(`Olá! Vi a ${r.name} e queria conversar sobre um site profissional para vocês.`)}`} target="_blank" rel="noopener noreferrer"><LeadIcon name="chat" />WhatsApp</a>
+            : <button type="button" disabled title="Sem WhatsApp válido na fonte" className={ghost}><LeadIcon name="chat" />WhatsApp</button>}
+          {ig
+            ? <a className={`${primary} border border-pink-400/40 bg-pink-500/[0.08] text-pink-200`} href={ig} target="_blank" rel="noopener noreferrer"><LeadIcon name="camera" />Instagram</a>
+            : <button type="button" disabled title="A fonte não informou Instagram" className={ghost}><LeadIcon name="camera" />Instagram</button>}
+          {email
+            ? <a className={`${primary} border border-amber-400/40 bg-amber-500/[0.08] text-amber-100`} href={`mailto:${email}?subject=${encodeURIComponent(`Prévia de site para ${r.name}`)}`}><LeadIcon name="mail" />Email</a>
+            : <button type="button" disabled title="A fonte não informou email" className={ghost}><LeadIcon name="mail" />Email</button>}
+          {r.website
+            ? <a className={ghost} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer"><LeadIcon name="globe" />Website</a>
+            : <button type="button" disabled title="Sem site identificado nas fontes" className={ghost}><LeadIcon name="globe" />Website</button>}
+          <button type="button" className={`${primary} bg-gradient-to-br from-purple-500 to-violet-700 text-white shadow-[0_8px_22px_-10px_rgba(139,92,246,.9)]`} onClick={() => setDetail({ r, s })}><LeadIcon name="eye" />Ver detalhes</button>
         </div>
         {phone && (
           <button type="button" onClick={() => void copyPhone(r)} aria-label={`Copiar ${wa ? "WhatsApp" : "telefone"} de ${r.name}`}
-            className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-[14px] font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">
+            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-[14px] font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">
             <LeadIcon name="copy" />{wa ? "📋 Copiar WhatsApp" : "📋 Copiar telefone"}<span className="tabular-nums font-bold opacity-90">{phone}</span>
           </button>
         )}
@@ -583,6 +601,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
             <div className="absolute bottom-full right-0 z-40 mb-2 w-60 max-w-[calc(100vw-3rem)] rounded-2xl border border-white/12 bg-[#07142e] p-1.5 shadow-[0_24px_50px_-16px_rgba(0,0,0,.9)] animate-rise" role="menu" aria-label={`Mais ações de ${r.name}`}>
               <button type="button" className={menuItem} onClick={() => { setOpenMenu(null); setDetail({ r, s }); }}><LeadIcon name="eye" />Ver detalhes</button>
               {phone && <a className={menuItem} href={`tel:+${waDigits(phone)}`} onClick={() => setOpenMenu(null)}><LeadIcon name="phone" />Ligar</a>}
+              {email && <a className={menuItem} href={`mailto:${email}`} onClick={() => setOpenMenu(null)}><LeadIcon name="mail" />Enviar email</a>}
               {ig && <a className={menuItem} href={ig} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="camera" />Abrir Instagram</a>}
               {r.website && <a className={menuItem} href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="globe" />Ver site atual</a>}
               {r.address && <a className={menuItem} href={mapsUrl(r)} target="_blank" rel="noopener noreferrer" onClick={() => setOpenMenu(null)}><LeadIcon name="pin" />Abrir localização</a>}
@@ -625,6 +644,12 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
                 : <span className="min-w-0 truncate font-semibold text-pink-100">{r.instagram}</span>}
             </p>
           )}
+          {r.email && (
+            <p className={row}>
+              <span className={`${iconBox} text-amber-300`}><LeadIcon name="mail" className="h-3.5 w-3.5" /></span>
+              <a className="min-w-0 truncate font-semibold text-amber-100 underline-offset-2 hover:underline" href={`mailto:${r.email}`}>{r.email}</a>
+            </p>
+          )}
           {r.website && (
             <p className={row}>
               <span className={iconBox}><LeadIcon name="globe" className="h-3.5 w-3.5" /></span>
@@ -643,12 +668,24 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
               <a className="min-w-0 break-words font-medium text-zinc-400 underline-offset-2 hover:text-cyan-200 hover:underline" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.address}</a>
             </p>
           )}
-          {!phone && !r.instagram && !r.website && !r.address && typeof r.rating !== "number" && (
+          {!phone && !r.instagram && !r.email && !r.website && !r.address && typeof r.rating !== "number" && (
             <p className="text-[13px] text-zinc-500">A fonte não informou contato desta empresa.</p>
           )}
         </div>
       </>
     );
+  }
+
+  /** Descrição curta do card — só fatos reais da fonte, sem inventar. */
+  function resultDescription(r: Lead) {
+    const parts: string[] = [];
+    parts.push(r.hasSite ? "Site identificado nas fontes" : "Não tem site próprio");
+    if (validWhatsapp(r)) parts.push("telefone com cara de WhatsApp");
+    else if (hasPhone(r)) parts.push("telefone na fonte");
+    if (typeof r.reviews === "number" && r.reviews > 0) parts.push(`${r.reviews} avaliações`);
+    if (typeof r.rating === "number") parts.push(`bem avaliado: nota ${r.rating.toFixed(1).replace(".", ",")}`);
+    if (hasInstagram(r)) parts.push("Instagram ativo");
+    return parts.join(", ") + ".";
   }
 
   /** Painel de detalhes: lateral no desktop, folha inferior no celular. */
@@ -686,6 +723,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
           <div className="mt-4 grid grid-cols-1 gap-2">
             {phone && fact("Telefone / WhatsApp", phone)}
             {r.instagram && fact("Instagram", ig ? <a className="underline-offset-2 hover:underline" href={ig} target="_blank" rel="noopener noreferrer">{r.instagram}</a> : r.instagram)}
+            {r.email && fact("Email", <a className="break-all underline-offset-2 hover:underline" href={`mailto:${r.email}`}>{r.email}</a>)}
             {r.website && fact("Site", <a className="break-all underline-offset-2 hover:underline" href={externalUrl(r.website)} target="_blank" rel="noopener noreferrer">{r.website}</a>)}
             {r.address && fact("Endereço", <a className="underline-offset-2 hover:underline" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.address}</a>)}
             {typeof r.rating === "number" && fact("Avaliação", `${r.rating.toFixed(1)}${typeof r.reviews === "number" && r.reviews > 0 ? ` · ${r.reviews} avaliações` : ""}`)}
@@ -804,15 +842,17 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
             <span className="h-2 w-2 rounded-full bg-cyan-400 animate-pulse" aria-hidden="true" />
             <span className="text-sm text-zinc-400">Buscando empresas em {place}…</span>
           </div>
-          {[0, 1, 2].map(i => (
-            <div key={i} className="card p-4 sm:p-5 space-y-3">
-              <div className="flex gap-4">
-                <div className="skeleton h-[66px] w-[66px] rounded-full shrink-0" />
-                <div className="flex-1 space-y-2 pt-1"><div className="skeleton h-5 w-2/3" /><div className="skeleton h-4 w-1/2" /><div className="skeleton h-4 w-1/3" /></div>
+          <div className="grid gap-4 sm:gap-5 lg:grid-cols-2">
+          {[0, 1, 2, 3].map(i => (
+            <div key={i} className="card overflow-hidden">
+              <div className="skeleton h-40 w-full !rounded-none sm:h-44" />
+              <div className="space-y-3 p-4 sm:p-5">
+                <div className="skeleton h-5 w-2/3" /><div className="skeleton h-4 w-1/2" />
+                <div className="skeleton h-11 w-full" /><div className="skeleton h-11 w-full" />
               </div>
-              <div className="skeleton h-9 w-full" />
             </div>
           ))}
+          </div>
         </div>
       )}
 
@@ -876,6 +916,18 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
                 {searchContext ? <> · {searchContext.niche} em {searchContext.city}{searchContext.state && searchContext.city !== searchContext.state ? `/${searchContext.state}` : ""}</> : null}
                 {phoneFilter === "yes" ? <> · só com telefone</> : phoneFilter === "no" ? <> · só sem telefone</> : null}
               </p>
+              <label className="flex min-h-[36px] cursor-pointer select-none items-center gap-2 text-[13px] font-semibold text-zinc-300">
+                <input type="checkbox" className="h-4.5 w-4.5 h-[18px] w-[18px] accent-cyan-400" checked={allVisibleSelected}
+                  onChange={() => setSelected(allVisibleSelected ? new Set() : new Set(visibleRows.map(({ r }) => r.id)))}
+                  aria-label="Selecionar todas as empresas visíveis" />
+                Selecionar todos · {selected.size} selecionado{selected.size === 1 ? "" : "s"}
+              </label>
+              {selected.size > 0 && (
+                <button type="button" disabled={bulkSaving} onClick={() => void saveSelected()}
+                  className="min-h-[36px] rounded-lg bg-gradient-to-br from-cyan-400 to-blue-600 px-3 text-[13px] font-bold text-white transition active:scale-95 disabled:opacity-60">
+                  {bulkSaving ? "Salvando…" : `Salvar selecionados (${selected.size})`}
+                </button>
+              )}
               {activeFilterCount > 0 && (
                 <button type="button" onClick={clearResultFilters} className="min-h-[36px] text-[13px] font-bold text-cyan-300 underline-offset-2 transition hover:underline active:scale-95">
                   Limpar filtros ({activeFilterCount})
@@ -885,43 +937,65 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
           </div>
         )}
 
-        <section className="grid items-start gap-4 sm:gap-5 xl:grid-cols-2" aria-label="Resultados da busca">
+        <section className="grid items-stretch gap-4 sm:gap-5 lg:grid-cols-2" aria-label="Resultados da busca">
           {visibleRows.map(({ r, s }, i) => (
             <article
               key={r.id}
-              className={`card group relative overflow-hidden p-4 animate-rise hover-lift sm:p-5 ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
+              className={`card group relative flex flex-col overflow-hidden animate-rise hover-lift ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
               style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
             >
-              <span className="absolute inset-y-0 left-0 w-[3px] opacity-90" style={{ background: `linear-gradient(180deg, ${scoreColor(s.score)}, transparent 130%)` }} aria-hidden="true" />
-              <div className="flex items-start gap-3.5 sm:gap-4">
-                <button type="button" onClick={() => setDetail({ r, s })} aria-label={`Ver detalhes de ${r.name}`} className="shrink-0 rounded-full transition hover:scale-[1.04] active:scale-95">
-                  <ScoreRing score={s.score} size={66} />
+              <LeadMedia name={r.name} niche={r.niche} photoUrl={r.photoUrl}>
+                <label className="absolute left-3 top-3 grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-white/25 bg-black/45 backdrop-blur-sm transition hover:bg-black/65" aria-label={`Selecionar ${r.name}`}>
+                  <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-cyan-400" />
+                </label>
+                {saved.includes(r.id) && (
+                  <span className="badge badge-green absolute left-16 top-4 shadow-lg">✓ Nos leads</span>
+                )}
+                <button
+                  type="button"
+                  aria-label={`Mais ações de ${r.name}`}
+                  aria-haspopup="menu"
+                  aria-expanded={openMenu === r.id}
+                  onClick={() => setOpenMenu(openMenu === r.id ? null : r.id)}
+                  className="absolute right-3 top-3 grid h-10 w-10 place-items-center rounded-xl border border-white/25 bg-black/45 text-lg leading-none text-white backdrop-blur-sm transition hover:bg-black/65 active:scale-95"
+                >
+                  <span aria-hidden="true" className="-mt-2 tracking-[2px]">…</span>
                 </button>
-                <div className="min-w-0 flex-1 pt-0.5">
-                  <div className="flex items-start gap-2">
-                    <button type="button" onClick={() => setDetail({ r, s })} className="min-w-0 flex-1 text-left">
-                      <h3 className="break-words text-[16.5px] font-extrabold leading-snug tracking-tight text-white transition group-hover:text-cyan-50">{r.name}</h3>
-                    </button>
-                    <button
-                      type="button"
-                      aria-label={`Mais ações de ${r.name}`}
-                      aria-haspopup="menu"
-                      aria-expanded={openMenu === r.id}
-                      onClick={() => setOpenMenu(openMenu === r.id ? null : r.id)}
-                      className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-lg leading-none text-zinc-300 transition hover:bg-white/[0.09] hover:text-white active:scale-95"
-                    >
-                      <span aria-hidden="true" className="-mt-2 tracking-[2px]">…</span>
-                    </button>
-                  </div>
-                  <p className="mt-0.5 break-words text-[13px] font-medium text-zinc-400">{locationOf(r)}</p>
-                  <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                    <ScoreBadge score={s.score} label={opportunityLabel(s.score)} />
-                    {saved.includes(r.id) && <span className="badge badge-green">✓ Nos leads</span>}
-                  </div>
-                  {resultFacts(r)}
+                <button type="button" onClick={() => setDetail({ r, s })} aria-label={`Ver detalhes de ${r.name} — score ${s.score}`}
+                  className="absolute bottom-3 right-3 rounded-full bg-black/55 p-1 backdrop-blur-sm transition hover:scale-[1.05] active:scale-95">
+                  <ScoreRing score={s.score} size={58} />
+                </button>
+              </LeadMedia>
+              <div className="flex flex-1 flex-col p-4 sm:p-5">
+                <button type="button" onClick={() => setDetail({ r, s })} className="text-left">
+                  <h3 className="break-words text-[17px] font-extrabold leading-snug tracking-tight text-white transition group-hover:text-cyan-50">{r.name}</h3>
+                </button>
+                <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                  {typeof r.rating === "number" && r.rating >= 4.5 && (
+                    <span className="badge border border-emerald-400/40 bg-emerald-500/15 font-bold text-emerald-200">★ Excelente, {r.rating.toFixed(1).replace(".", ",")}{typeof r.reviews === "number" && r.reviews > 0 ? ` (${r.reviews} avaliações)` : ""}</span>
+                  )}
+                  {s.score >= 80 && <span className="badge border border-rose-400/40 bg-rose-500/15 font-bold text-rose-200">🔥 Lead quente</span>}
+                  <ScoreBadge score={s.score} label={opportunityLabel(s.score)} />
+                  {online && onlineReason(r)
+                    ? <span className="badge border border-cyan-400/40 bg-gradient-to-r from-cyan-400/18 to-purple-500/18 font-bold text-cyan-100">🌐 {onlineReason(r)}</span>
+                    : <span className={`badge ${r.hasSite ? "badge-gray" : "badge-green"}`}>{r.hasSite ? "Site identificado" : "Sem site"}</span>}
                 </div>
+                <p className="mt-2.5 text-[13.5px] leading-relaxed text-zinc-400">{resultDescription(r)}</p>
+                <p className="mt-2 text-[13px] font-bold text-zinc-300">{r.niche}</p>
+                {r.address ? (
+                  <p className="mt-1 flex items-start gap-1.5 text-[13px] leading-snug text-zinc-400">
+                    <LeadIcon name="pin" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                    <a className="min-w-0 break-words underline-offset-2 hover:text-cyan-200 hover:underline" href={mapsUrl(r)} target="_blank" rel="noopener noreferrer">{r.address}</a>
+                  </p>
+                ) : (
+                  <p className="mt-1 flex items-start gap-1.5 text-[13px] leading-snug text-zinc-500">
+                    <LeadIcon name="pin" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-300/60" />
+                    <span>{locationOf(r)}</span>
+                  </p>
+                )}
+                <div className="mt-auto pt-4">{resultActions(r, s)}</div>
               </div>
-              <div className="mt-4 border-t border-white/[0.07] pt-3.5">{resultActions(r, s)}</div>
+              <span className="absolute inset-x-0 top-0 h-[3px] opacity-90" style={{ background: `linear-gradient(90deg, ${scoreColor(s.score)}, transparent 130%)` }} aria-hidden="true" />
             </article>
           ))}
         </section>
