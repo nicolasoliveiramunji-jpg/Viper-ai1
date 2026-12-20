@@ -68,15 +68,16 @@ export default function DashboardHome() {
         <p className="hint mt-2 capitalize">{today}{profile ? ` · Olá, ${profile.name ?? "bem-vindo(a)"}` : ""}{planLabel ? ` · Plano ${planLabel}` : ""}</p>
       </header>
 
-      <section className="grid grid-cols-2 xl:grid-cols-4 gap-4 md:gap-6 stagger" aria-label="Resumo">
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 stagger" aria-label="Resumo">
         <div className="[&>div]:h-full"><StatCard label="Faturamento total" value={t.total} format={n => brl(Math.round(n * 100) / 100)} detail={sales.length ? `Ticket médio ${brl(t.total / sales.length)}` : "Registre a primeira venda"} accent icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M15.5 9.5c0-1.5-1.5-2.5-3.5-2.5s-3.5 1-3.5 2.5 1.4 2.2 3.5 2.5 3.5 1 3.5 2.5-1.5 2.5-3.5 2.5-3.5-1-3.5-2.5"/></svg>} /></div>
         <div className="[&>div]:h-full"><StatCard label="Faturamento do mês" value={t.mes} format={n => brl(Math.round(n * 100) / 100)} detail={`${sales.length} venda${sales.length === 1 ? "" : "s"} registrada${sales.length === 1 ? "" : "s"}`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M3 3v18h18"/><path d="M7 14l4-4 3 3 5-6"/></svg>} /></div>
         <div className="[&>div]:h-full"><StatCard label="Leads salvos" value={leads.length} detail={`${found} empresas encontradas`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg>} /></div>
         <div className="[&>div]:h-full"><StatCard label="Sites publicados" value={sites} detail={closeRate === null ? "Nenhum lead finalizado ainda" : `Performance ${closeRate}% (${won}/${closed})`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>} /></div>
       </section>
 
-      <section>
-        <div className="card p-6 md:p-9 fade-up-2 min-w-0" aria-label="Faturamento dos últimos 14 dias">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-7 items-stretch">
+        <div className="flex flex-col gap-6 md:gap-7 min-w-0">
+  <div className="card p-6 md:p-9 fade-up-2 min-w-0" aria-label="Faturamento dos últimos 14 dias">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="section-title">Faturamento</h2>
             <span className="hint">últimos 14 dias · {brl(series.reduce((a, d) => a + d.value, 0))}</span>
@@ -89,9 +90,47 @@ export default function DashboardHome() {
           <div className="mt-1 flex justify-between text-[11px] text-zinc-500"><span>{series[0]?.label}</span><span>{series[6]?.label}</span><span>{series[13]?.label}</span></div>
           {sales.length === 0 && <p className="hint mt-3">Sem vendas registradas ainda — o gráfico enche com as suas vendas reais da Central.</p>}
         </div>
-      </section>
+          <section className="grid grid-cols-3 gap-3 md:gap-6 stagger" aria-label="Mais números da sua conta">
+            {([
+              ["Clientes conquistados", String(won)],
+              ["Leads em andamento", String(leads.length - closed)],
+              ["Follow-ups pendentes", String(followUps.length)],
+            ] as [string, string][]).map(([label, value]) => (
+              <div key={label} className="card p-4 md:p-6 min-w-0">
+                <div className="text-[11px] md:text-xs text-zinc-400 leading-snug">{label}</div>
+                <div className="font-display text-xl md:text-2xl font-bold text-cyan-300 mt-2 leading-none">{value}</div>
+              </div>
+            ))}
+          </section>
+        </div>
+        {/* Ações Rápidas: coluna da direita SÓ no desktop/modo
+            computador (referência do dono). No celular ele mandou
+            tirar a pilha de botões — lá fica o card fino da Central. */}
+        <aside className="card p-6 md:p-7 fade-up-2 hidden lg:flex lg:flex-col min-w-0" aria-label="Ações rápidas">
+          <h2 className="section-title">Ações Rápidas</h2>
+          <nav className="mt-5 flex flex-col gap-3">
+            {([
+              ["Iniciar prospecção", "Empresas sem site perto de você", "/hunter"],
+              ["Empresas online sem site", "Só Instagram, Facebook ou Linktree", "/online"],
+              ["Criar site com IA", "Prévia pronta pra mostrar", "/studio"],
+              ["Meus leads", "Quem você já salvou", "/leads"],
+              ["Central de Vendas", "Registrar venda e ver o faturado", "/central"],
+            ] as [string, string, string][]).map(([label, sub, href]) => (
+              <Link key={href} href={href} className="quick-action">
+                <span className="icon-chip shrink-0" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-semibold leading-snug">{label}</span>
+                  <span className="block text-xs text-zinc-500 mt-0.5 leading-snug">{sub}</span>
+                </span>
+              </Link>
+            ))}
+          </nav>
+        </aside>
+      </div>
 
-      <Link href="/central" className="card fade-up-2 flex min-h-[72px] items-center justify-between gap-4 px-6 md:px-8 py-5" aria-label="Central de Vendas — registrar venda">
+<Link href="/central" className="card fade-up-2 flex lg:hidden min-h-[72px] items-center justify-between gap-4 px-6 md:px-8 py-5" aria-label="Central de Vendas — registrar venda">
         <span className="min-w-0">
           <span className="block text-sm font-semibold leading-snug">Central de Vendas</span>
           <span className="block text-xs text-zinc-500 mt-0.5">Registrar venda e ver o faturado</span>

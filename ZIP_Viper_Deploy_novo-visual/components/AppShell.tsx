@@ -75,7 +75,9 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
       <Nav />
       <main className="flex-1 min-w-0 relative">
         <TopBar />
-        <div key={pathname} className="page-enter p-5 md:px-12 md:py-10 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-12 max-w-6xl mx-auto">
+        {/* Separação menu × conteúdo (referência do dono): rail fino,
+            depois um vão largo de respiro, só então os cards. */}
+        <div key={pathname} className="page-enter p-5 md:px-14 lg:px-16 md:py-10 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-14 max-w-[1280px] mx-auto">
           {children}
         </div>
         <MissionReminder />

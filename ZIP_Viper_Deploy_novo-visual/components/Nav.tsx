@@ -218,26 +218,32 @@ export default function Nav() {
   const menuGroups = visibleGroups(isOwner);
   return (
     <>
-      <aside className="aurora-sidebar aurora-solid stagger w-64 shrink-0 hidden md:flex flex-col gap-9 px-5 py-8 border-r border-cyan-400/10 min-h-screen sticky top-0 self-start h-screen overflow-y-auto">
-        <Link href="/" className="px-1"><Logo /></Link>
-        {menuGroups.map(g => (
-          <div key={g.title}>
-            <div className="text-[11px] font-black uppercase tracking-[.14em] text-zinc-500 mb-3.5 px-3.5">{g.title}</div><div className="space-y-2">
+      {/* Rail fino só de ícones (referência do dono, 2026-12-20 noite:
+          "desse jeito" / separação do menu e do Dashboard). Sem texto:
+          nome do módulo vai no aria-label, no title e no tooltip.
+          Menu completo com nomes continua no drawer do celular. */}
+      <aside className="aurora-sidebar aurora-rail aurora-solid stagger w-[76px] shrink-0 hidden md:flex flex-col items-center gap-7 px-3 py-7 border-r border-cyan-400/10 min-h-screen sticky top-0 self-start h-screen overflow-y-auto overflow-x-visible" aria-label="Menu principal">
+        <Link href="/" aria-label="AURORA AI — Central de comando" title="AURORA AI" className="rail-logo grid place-items-center w-11 h-11 rounded-2xl transition active:scale-95"><AuroraMark size={30} glow /></Link>
+        {menuGroups.map((g, gi) => (
+          <div key={g.title} className="flex flex-col items-center gap-2" role="group" aria-label={g.title}>
+            {gi > 0 && <span className="rail-sep" aria-hidden="true" />}
             {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
-              <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`nav-item flex items-center gap-3.5 px-3.5 py-3 rounded-2xl text-sm transition active:scale-[.98] ${on ? "bg-gradient-to-r from-cyan-400/15 to-purple-500/15 text-cyan-200 font-semibold shadow-[inset_0_0_0_1px_rgba(34,211,238,.25)]" : "text-zinc-400 hover:text-zinc-100 hover:bg-white/5"}`}><span className="icon-chip shrink-0" aria-hidden="true">{ICONS[href]}</span><span className="min-w-0 truncate">{label}</span></Link>); })}
-            </div>
+              <Link key={href} href={href} aria-current={on ? "page" : undefined} aria-label={label} title={label}
+                className={`nav-item rail-item group ${on ? "rail-item-on" : ""}`}>
+                <span aria-hidden="true" className="grid place-items-center">{ICONS[href]}</span>
+                <span className="rail-tip" role="tooltip">{label}</span>
+              </Link>); })}
           </div>
         ))}
-        <div className="mt-auto space-y-3 pt-4">
-          <hr className="divider !my-2" />
-          <div className="plan-card hover-lift">
-            <div className="text-[11px] font-black uppercase tracking-[.14em] text-cyan-200/80">Seu plano</div>
-            <div className="text-sm font-bold text-white mt-1 leading-snug">{planLabel}</div>
-            {planExpiry && <div className="text-xs text-zinc-400 mt-0.5">{planExpiry}</div>}
-            <Link href="/config?aba=assinatura" className="text-xs font-bold text-cyan-200 hover:text-[#a5f3fc] mt-2 inline-block">Ver assinatura →</Link>
-          </div>
-          <div className="text-xs text-zinc-500 leading-relaxed px-1">Login: Supabase Auth</div>
+        <div className="mt-auto flex flex-col items-center gap-2 pt-4">
+          <span className="rail-sep" aria-hidden="true" />
+          <Link href="/config?aba=assinatura" aria-label={`Seu plano: ${planLabel}${planExpiry ? `, ${planExpiry}` : ""}. Ver assinatura`} title={`Seu plano: ${planLabel}`}
+            className="nav-item rail-item group">
+            <span aria-hidden="true" className="grid place-items-center">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8l4.5 3L12 5l4.5 6L21 8l-1.6 10H4.6z"/><path d="M5 21h14"/></svg>
+            </span>
+            <span className="rail-tip" role="tooltip">Seu plano: {planLabel}{planExpiry ? ` · ${planExpiry}` : ""}</span>
+          </Link>
         </div>
       </aside>
       <MobileDrawer />
