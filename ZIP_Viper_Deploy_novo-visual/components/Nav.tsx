@@ -211,6 +211,32 @@ export function MobileDrawer() {
   );
 }
 
+/** Nome curto visível no menu lateral (o nome completo continua no
+ *  aria-label/title e no drawer do celular). */
+const SHORT_LABELS: Record<string, string> = {
+  "/": "Dashboard",
+  "/hunter": "Hunter",
+  "/online": "Online",
+  "/leads": "Leads",
+  "/crm": "CRM",
+  "/grupos": "Grupos",
+  "/studio": "Studio",
+  "/shop": "Shop",
+  "/digital": "Digital",
+  "/infoproduto": "LAB",
+  "/live": "Live",
+  "/orion": "ORION AI",
+  "/sales": "Sales",
+  "/ranking": "Ranking",
+  "/analytics": "Analytics",
+  "/central": "Central Vendas",
+  "/metas": "Metas",
+  "/como-vender": "Como vender",
+  "/members": "Members",
+  "/config": "Configurações",
+  "/admin": "Painel do Dono",
+};
+
 export default function Nav() {
   const path = usePathname();
   const { label: planLabel, expiry: planExpiry } = usePlanLabel();
@@ -218,31 +244,35 @@ export default function Nav() {
   const menuGroups = visibleGroups(isOwner);
   return (
     <>
-      {/* Rail fino só de ícones (referência do dono, 2026-12-20 noite:
-          "desse jeito" / separação do menu e do Dashboard). Sem texto:
-          nome do módulo vai no aria-label, no title e no tooltip.
-          Menu completo com nomes continua no drawer do celular. */}
-      <aside className="aurora-sidebar aurora-rail aurora-solid stagger w-[76px] shrink-0 hidden md:flex flex-col items-center gap-7 px-3 py-7 border-r border-cyan-400/10 min-h-screen sticky top-0 self-start h-screen overflow-y-auto overflow-x-visible" aria-label="Menu principal">
-        <Link href="/" aria-label="AURORA AI — Central de comando" title="AURORA AI" className="rail-logo grid place-items-center w-11 h-11 rounded-2xl transition active:scale-95"><AuroraMark size={30} glow /></Link>
-        {menuGroups.map((g, gi) => (
-          <div key={g.title} className="flex flex-col items-center gap-2" role="group" aria-label={g.title}>
-            {gi > 0 && <span className="rail-sep" aria-hidden="true" />}
+      {/* Menu lateral com NOME visível ao lado do ícone (pedido do
+          dono 2026-12-20 noite: no modo computador pelo celular não
+          aparece o nome e tooltip de hover não existe no toque —
+          ele precisa ler onde está tocando). Continua separado do
+          conteúdo pelo vão largo do AppShell, clean igual à
+          referência. Menu completo continua no drawer do celular. */}
+      <aside className="aurora-sidebar aurora-rail aurora-solid stagger w-[184px] shrink-0 hidden md:flex flex-col gap-6 px-3 py-7 border-r border-cyan-400/10 min-h-screen sticky top-0 self-start h-screen overflow-y-auto" aria-label="Menu principal">
+        <Link href="/" aria-label="AURORA AI — Central de comando" title="AURORA AI" className="rail-logo flex items-center gap-2.5 px-2 transition active:scale-95">
+          <AuroraMark size={30} glow />
+          <span className="font-display text-[15px] font-black tracking-tight">AURORA<span className="bg-gradient-to-r from-cyan-300 to-purple-400 bg-clip-text text-transparent">.ai</span></span>
+        </Link>
+        {menuGroups.map((g) => (
+          <div key={g.title} className="flex flex-col gap-1" role="group" aria-label={g.title}>
+            <div className="rail-group-title" aria-hidden="true">{g.title}</div>
             {g.items.map(([label, href]) => { const on = href === "/" ? path === "/" : path.startsWith(href); return (
               <Link key={href} href={href} aria-current={on ? "page" : undefined} aria-label={label} title={label}
-                className={`nav-item rail-item group ${on ? "rail-item-on" : ""}`}>
-                <span aria-hidden="true" className="grid place-items-center">{ICONS[href]}</span>
-                <span className="rail-tip" role="tooltip">{label}</span>
+                className={`nav-item rail-item ${on ? "rail-item-on" : ""}`}>
+                <span aria-hidden="true" className="grid place-items-center shrink-0">{ICONS[href]}</span>
+                <span className="rail-label">{SHORT_LABELS[href] ?? label}</span>
               </Link>); })}
           </div>
         ))}
-        <div className="mt-auto flex flex-col items-center gap-2 pt-4">
-          <span className="rail-sep" aria-hidden="true" />
+        <div className="mt-auto flex flex-col gap-1 pt-4">
           <Link href="/config?aba=assinatura" aria-label={`Seu plano: ${planLabel}${planExpiry ? `, ${planExpiry}` : ""}. Ver assinatura`} title={`Seu plano: ${planLabel}`}
-            className="nav-item rail-item group">
-            <span aria-hidden="true" className="grid place-items-center">
+            className="nav-item rail-item">
+            <span aria-hidden="true" className="grid place-items-center shrink-0">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 8l4.5 3L12 5l4.5 6L21 8l-1.6 10H4.6z"/><path d="M5 21h14"/></svg>
             </span>
-            <span className="rail-tip" role="tooltip">Seu plano: {planLabel}{planExpiry ? ` · ${planExpiry}` : ""}</span>
+            <span className="rail-label">Meu plano</span>
           </Link>
         </div>
       </aside>

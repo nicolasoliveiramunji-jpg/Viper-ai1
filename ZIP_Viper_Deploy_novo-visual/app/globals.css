@@ -2311,7 +2311,7 @@ h1 { letter-spacing: -0.01em; }
   .pref-row { gap: .75rem; padding-block: .9rem; }
 }
 /* Modo computador no celular: quem cuida do layout é a viewport
-   larga (width=1280, ver PrefsApplier) — aí os breakpoints md:/lg:
+   larga (width=1440, ver PrefsApplier) — aí os breakpoints md:/lg:
    valem de verdade e a sidebar aparece pelo md:flex dela.
    NUNCA forçar a sidebar visível na largura de celular: foi isso
    que espremeu o conteúdo numa coluna estreita com o título
@@ -2336,10 +2336,23 @@ html:not([data-theme="light"]) body {
 .aurora-rail { scrollbar-width: none; }
 .aurora-rail::-webkit-scrollbar { display: none; }
 .rail-item {
-  position: relative; width: 44px; height: 44px; border-radius: 14px;
-  display: grid; place-items: center; color: #8fa3bf;
+  position: relative; width: 100%; min-height: 44px; border-radius: 14px;
+  display: flex; align-items: center; gap: .65rem; padding: .55rem .7rem;
+  color: #8fa3bf; text-align: left;
   transition: background .18s ease, color .18s ease, transform .18s ease;
 }
+/* Nome do módulo SEMPRE visível no menu (toque não tem hover —
+   pedido do dono 2026-12-20 noite, modo computador no celular). */
+.rail-label {
+  font-size: .92rem; font-weight: 650; line-height: 1.15;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.rail-item-on .rail-label { font-weight: 800; }
+.rail-group-title {
+  font-size: .68rem; font-weight: 800; letter-spacing: .14em;
+  text-transform: uppercase; color: #5f7492; padding: 0 .7rem .35rem;
+}
+html[data-theme="light"] .rail-group-title { color: #64748b; }
 .rail-item:hover { background: rgba(255,255,255,.06); color: #e6eefc; transform: none; }
 .rail-item:active { transform: scale(.94); }
 .rail-item-on {

@@ -1,60 +1,73 @@
 "use client";
 import { useEffect } from "react";
+import { usePathname } from "next/navigation";
 import { applyTheme, resolvedTheme, storedTheme } from "../lib/theme";
 
-// initial-scale calculado (largura da tela / 1280): sem ele, o
-// Chrome do celular ignora a troca da meta depois da hidratação do
-// React e a página volta pra largura de celular com a sidebar
-// forçada — o bug do print. Com a escala, ele reaplica de verdade.
+// Modo computador: largura de desktop forçada no celular.
+// 1440 (antes 1280) = zoom um pouco menor, cabe mais conteúdo na
+// tela do celular (pedido do dono 2026-12-20 noite).
+export const DESKTOP_WIDTH = 1440;
+// initial-scale calculado (largura da tela / 1440): sem ele, o
+// Chrome do celular ignora a troca da meta depois da hidratação.
 function vpDesktop() {
   const w = (typeof window !== "undefined" && window.screen?.width) || 390;
-  const scale = Math.min(1, Math.max(0.2, w / 1280));
-  return `width=1280, initial-scale=${scale.toFixed(3)}, viewport-fit=cover`;
+  const scale = Math.min(1, Math.max(0.2, w / DESKTOP_WIDTH));
+  return `width=${DESKTOP_WIDTH}, initial-scale=${scale.toFixed(3)}, viewport-fit=cover`;
 }
 const VP_MOBILE = "width=device-width, initial-scale=1, viewport-fit=cover";
-/** Troca a meta viewport por um elemento NOVO. Só mudar o content
- *  não basta: depois da hidratação o Chrome ignora a troca e a
- *  página fica na largura de celular (bug do print). Remover e
- *  recriar força o navegador a reaplicar a largura de verdade. */
-function forceViewport(content: string, force = false) {
-  const old = document.querySelector('meta[name="viewport"]');
-  if (!force && old && old.getAttribute("content") === content && (old as HTMLElement).dataset.auroraForced === "1") return;
-  const m = document.createElement("meta");
-  m.name = "viewport";
-  m.content = content;
-  m.dataset.auroraForced = "1";
-  if (old) old.replaceWith(m); else document.head.appendChild(m);
+
+/** Ajusta o content de TODA meta viewport existente, NO LUGAR.
+ *  NUNCA remover/substituir a meta: ela é gerenciada pelo React/
+ *  Next e removê-la quebra a navegação com "Cannot read properties
+ *  of null (reading 'removeChild')" — era o bug real do dono
+ *  2026-12-20 noite ("clico em algo e volta pro modo celular"):
+ *  o clique derrubava o app (Application error) e ele recarregava
+ *  no layout de celular. Mutar só o atributo content não quebra
+ *  nada, e o vigia abaixo reaplica se o Next resetar na rota. */
+function forceViewport(content: string) {
+  const metas = Array.from(document.querySelectorAll('meta[name="viewport"]'));
+  if (metas.length === 0) {
+    const m = document.createElement("meta");
+    m.name = "viewport";
+    m.content = content;
+    document.head.appendChild(m);
+    return;
+  }
+  metas.forEach((m) => {
+    if (m.getAttribute("content") !== content) m.setAttribute("content", content);
+  });
 }
 
 /** Aplica as preferências de aparência salvas (reduzir animações / desligar brilhos) em todas as telas. */
-export function applyPrefs(force = false) {
+export function applyPrefs(_force = false) {
   try {
     applyTheme(resolvedTheme());
     const root = document.documentElement;
     root.classList.toggle("no-motion", localStorage.getItem("viper_pref_motion") === "reduce");
     root.classList.toggle("no-glow", localStorage.getItem("viper_pref_glow") === "off");
-    // Modo computador (pedido 2026-12-20): no celular, força a largura
-    // de desktop (1280) — sidebar, grades multi-coluna e layout de PC,
-    // igual "versão para computador" do navegador. Desligado volta ao
-    // layout de celular (device-width).
-    // BUG corrigido 2026-12-20 noite ("tudo bugado", título quebrando
-    // letra a letra): ao navegar (SPA), o Next reescrevia a meta
-    // viewport de volta pra device-width, mas a classe desktop-mode
-    // ficava — e o CSS forçava a sidebar visível na largura de
-    // celular, espremendo o conteúdo numa coluna estreita. Agora um
-    // MutationObserver reaplica a meta sempre que ela for resetada, e
-    // o CSS não força mais a sidebar fora da largura de desktop.
+    // Modo computador: ligado, força largura de desktop no celular
+    // em TODA página, até desligar em Configurações → Aparência.
+    // Desligado volta ao layout de celular (device-width).
     const desktop = localStorage.getItem("viper_pref_desktop") === "on";
     root.classList.toggle("desktop-mode", desktop);
-    const wanted = desktop ? vpDesktop() : VP_MOBILE;
-    forceViewport(wanted, force);
+    forceViewport(desktop ? vpDesktop() : VP_MOBILE);
   } catch { /* sem storage */ }
 }
+
 export default function PrefsApplier() {
+  const pathname = usePathname();
+
+  // Reaplica a CADA troca de rota: é na navegação que o Next
+  // reinsere a meta dele e o modo computador caía pro celular.
+  useEffect(() => {
+    applyPrefs(true);
+    const t1 = setTimeout(() => applyPrefs(true), 120);
+    const t2 = setTimeout(() => applyPrefs(true), 450);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [pathname]);
+
   useEffect(() => {
     applyPrefs();
-    // A hidratação do React pode desfazer a meta nos primeiros
-    // instantes; reaplica depois que ela assenta.
     const t1 = setTimeout(() => applyPrefs(true), 350);
     const t2 = setTimeout(() => applyPrefs(true), 1200);
     // Sem escolha salva, acompanha o tema do aparelho ao vivo.
@@ -63,24 +76,41 @@ export default function PrefsApplier() {
     mq?.addEventListener?.("change", onChange);
     const onPrefs = () => applyPrefs(true);
     window.addEventListener("viper-prefs-changed", onPrefs);
-    // O Next pode resetar a meta viewport ao trocar de rota; se o
-    // modo computador estiver ligado, reaplica width=1280 na hora.
+    window.addEventListener("pageshow", onPrefs);
+    // Vigia: se alguma meta viewport estranha aparecer (Next, rota,
+    // hidratação), volta pra nossa na hora — ligado OU desligado.
     let observer: MutationObserver | null = null;
     try {
       observer = new MutationObserver(() => {
         try {
-          if (localStorage.getItem("viper_pref_desktop") !== "on") return;
-          const vp = document.querySelector('meta[name="viewport"]');
-          const wanted = vpDesktop();
-          if (!vp || vp.getAttribute("content") !== wanted) forceViewport(wanted);
+          const desktop = localStorage.getItem("viper_pref_desktop") === "on";
+          const wanted = desktop ? vpDesktop() : VP_MOBILE;
+          const metas = Array.from(document.querySelectorAll('meta[name="viewport"]'));
+          if (metas.length === 0 || metas.some((m) => m.getAttribute("content") !== wanted)) {
+            forceViewport(wanted);
+          }
         } catch { /* sem storage */ }
       });
       observer.observe(document.head, { childList: true, subtree: true, attributes: true, attributeFilter: ["content"] });
     } catch { /* sem observer */ }
+    // Rede de segurança barata: confere a meta 1x por segundo.
+    const watchdog = setInterval(() => {
+      try {
+        const desktop = localStorage.getItem("viper_pref_desktop") === "on";
+        const wanted = desktop ? vpDesktop() : VP_MOBILE;
+        const metas = Array.from(document.querySelectorAll('meta[name="viewport"]'));
+        if (metas.length === 0 || metas.some((m) => m.getAttribute("content") !== wanted)) {
+          document.documentElement.classList.toggle("desktop-mode", desktop);
+          forceViewport(wanted);
+        }
+      } catch { /* sem storage */ }
+    }, 1000);
     return () => {
       clearTimeout(t1); clearTimeout(t2);
+      clearInterval(watchdog);
       mq?.removeEventListener?.("change", onChange);
       window.removeEventListener("viper-prefs-changed", onPrefs);
+      window.removeEventListener("pageshow", onPrefs);
       observer?.disconnect();
     };
   }, []);
