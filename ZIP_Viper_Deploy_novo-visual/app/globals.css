@@ -2310,8 +2310,15 @@ h1 { letter-spacing: -0.01em; }
   input, select, textarea { font-size: 16px; } /* sem zoom automático no iPhone */
   .pref-row { gap: .75rem; padding-block: .9rem; }
 }
-/* Modo computador no celular: viewport larga cuida do layout;
-   aqui só garante que a nav de baixo some e a sidebar aparece
-   mesmo se algum breakpoint escapar. */
-html.desktop-mode .aurora-mobile-nav { display: none !important; }
-html.desktop-mode .aurora-sidebar { display: flex !important; }
+/* Modo computador no celular: quem cuida do layout é a viewport
+   larga (width=1280, ver PrefsApplier) — aí os breakpoints md:/lg:
+   valem de verdade e a sidebar aparece pelo md:flex dela.
+   NUNCA forçar a sidebar visível na largura de celular: foi isso
+   que espremeu o conteúdo numa coluna estreita com o título
+   quebrando letra a letra (print do dono, 2026-12-20 noite).
+   Se a viewport larga não aplicar (PWA teimoso), cai no layout de
+   celular normal, sem quebrar. A nav de baixo só some quando a
+   largura de desktop está valendo de verdade. */
+@media (min-width: 768px) {
+  html.desktop-mode .aurora-mobile-nav { display: none !important; }
+}

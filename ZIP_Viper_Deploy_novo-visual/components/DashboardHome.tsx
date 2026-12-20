@@ -37,7 +37,7 @@ export default function DashboardHome() {
   }
   if (!data) return <><PageHeader eyebrow="Início · Visão geral" title="Central de comando" description="Veja o resumo da sua operação e o próximo passo para vender." /><ErrorBox message={error ?? "Erro ao carregar."} onRetry={reload} /></>;
 
-  const { sales, leads, searches, sites, source } = data;
+  const { sales, leads, searches, sites } = data;
   const t = totals(sales), found = totalFoundUnique(searches);
   // Performance real: taxa de fechamento = conquistados / finalizados.
   const won = leads.filter(l => l.stage === "Cliente conquistado").length;
@@ -75,7 +75,7 @@ export default function DashboardHome() {
         <div className="[&>div]:h-full"><StatCard label="Sites publicados" value={sites} detail={closeRate === null ? "Nenhum lead finalizado ainda" : `Performance ${closeRate}% (${won}/${closed})`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>} /></div>
       </section>
 
-      <section className="grid gap-3 lg:grid-cols-[1fr_300px] items-stretch">
+      <section>
         <div className="card p-5 md:p-6 fade-up-2 min-w-0" aria-label="Faturamento dos últimos 14 dias">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h2 className="section-title">Faturamento</h2>
@@ -89,17 +89,15 @@ export default function DashboardHome() {
           <div className="mt-1 flex justify-between text-[11px] text-zinc-500"><span>{series[0]?.label}</span><span>{series[6]?.label}</span><span>{series[13]?.label}</span></div>
           {sales.length === 0 && <p className="hint mt-3">Sem vendas registradas ainda — o gráfico enche com as suas vendas reais da Central.</p>}
         </div>
-        <div className="card p-5 md:p-6 fade-up-2" aria-label="Ações rápidas">
-          <h2 className="section-title">Ações rápidas</h2>
-          <div className="mt-4 grid gap-2.5">
-            <Link href="/hunter" className="btn inline-flex min-h-[50px] items-center justify-center px-5 text-center">Iniciar prospecção</Link>
-            <Link href="/online" className="btn-ghost inline-flex min-h-[50px] items-center justify-center px-5 text-center">Empresas online sem site</Link>
-            <Link href="/studio" className="btn-ghost inline-flex min-h-[50px] items-center justify-center px-5 text-center">Criar site com IA</Link>
-            <Link href="/leads" className="btn-ghost inline-flex min-h-[50px] items-center justify-center px-5 text-center">Meus leads</Link>
-            <Link href="/central" className="btn-ghost inline-flex min-h-[50px] items-center justify-center px-5 text-center">Central de Vendas</Link>
-          </div>
-        </div>
       </section>
+
+      <Link href="/central" className="card fade-up-2 flex min-h-[56px] items-center justify-between gap-3 px-5 py-3.5" aria-label="Central de Vendas — registrar venda">
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold leading-snug">Central de Vendas</span>
+          <span className="block text-xs text-zinc-500 mt-0.5">Registrar venda e ver o faturado</span>
+        </span>
+        <span className="btn inline-flex shrink-0 items-center px-4 !py-2 text-sm">Registrar venda</span>
+      </Link>
 
       {followUps.length > 0 && (
         <section className="card p-5 md:p-6 fade-up-2" aria-label="Follow-ups de hoje">
@@ -126,8 +124,6 @@ export default function DashboardHome() {
           </ul>
         </section>
       )}
-
-      <p className="hint">{source === "supabase" ? "Os números vêm da sua conta (banco de dados Supabase). Nada aqui é inventado." : "Modo demonstração: os números vêm do que você fez neste navegador. Entre com uma conta para salvar no banco."}</p>
     </div>
   );
 }
