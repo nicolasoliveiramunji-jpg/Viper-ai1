@@ -17,6 +17,7 @@ import Toast, { type ToastData } from "../../components/Toast";
 import { PLANS, type PlanId } from "../../lib/plans";
 import PageHeader from "../../components/ui/PageHeader";
 import EmptyState from "../../components/ui/EmptyState";
+import ActivityPanel from "../../components/admin/ActivityPanel";
 
 type UserStatus = "pending" | "active" | "blocked";
 type PlanStatus = "active" | "expired" | "none";
@@ -508,6 +509,10 @@ export default function Admin() {
           <span className="badge badge-green shrink-0 ml-auto">DONO</span>
         </p>
       )}
+
+      {/* Acessos + feed de atividades no TOPO (pedido do dono 2026-12-19:
+          saber se as pessoas estão acessando e o que fazem). */}
+      <ActivityPanel authedFetch={authedFetch} />
 
       {expiryMsg && <p className="text-sm text-cyan-200 card border-cyan-500/40 bg-cyan-500/10 p-3 fade-up" role="status">{expiryMsg}</p>}
       {error && <p className="text-sm text-red-300 card border-red-500/40 p-3 fade-up" role="alert">{error}</p>}
