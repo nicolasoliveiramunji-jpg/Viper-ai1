@@ -3,8 +3,10 @@ export type Lead = {
   phone?: string; whatsapp?: string; instagram?: string; website?: string;
   /** Só quando a fonte informa (OSM contact:email / Foursquare). Nunca inventado. */
   email?: string;
-  /** Foto real da empresa vinda da fonte (OSM image / Foursquare photos). Sem foto = placeholder. */
+  /** Foto real da empresa vinda da fonte (OSM image / Foursquare photos / og:image do site ou Instagram público). Sem foto = placeholder. */
   photoUrl?: string;
+  /** "profile" = foto de perfil/logo (Instagram/Facebook); "photo" = foto/capa. */
+  photoKind?: "photo" | "profile";
   address?: string; source?: string; sources?: string[]; sourceUrl?: string;
   rating?: number | null; reviews?: number | null;
   hasSite: boolean; hasWhatsappButton?: boolean | null;

@@ -168,7 +168,7 @@ function noteField(notes: string | undefined, label: string): string | undefined
   return m?.[1];
 }
 function visibleNotes(notes: string | undefined): string {
-  return (notes ?? "").split("\n").filter(l => !/^(Email|Foto):/.test(l.trim())).join("\n").trim();
+  return (notes ?? "").split("\n").filter(l => !/^(Email|Foto|FotoTipo):/.test(l.trim())).join("\n").trim();
 }
 
 function LeadIcon({ name, className = "h-4 w-4" }: { name: string; className?: string }) {
@@ -962,6 +962,7 @@ export default function Leads() {
                 const menuOpen = openMenu === lead.id;
                 const leadEmail = noteField(lead.notes, "Email");
                 const leadPhoto = noteField(lead.notes, "Foto");
+                const leadPhotoKind = noteField(lead.notes, "FotoTipo") === "profile" ? "profile" as const : "photo" as const;
 
                 return (
                   <article
@@ -971,7 +972,7 @@ export default function Leads() {
                   >
                     <span className="absolute inset-x-0 top-0 z-10 h-[3px] opacity-90" style={{ background: `linear-gradient(90deg, ${color}, transparent 130%)` }} aria-hidden="true" />
                     <div className="-mx-4 -mt-4 mb-4 sm:-mx-5 sm:-mt-5">
-                      <LeadMedia name={lead.name} niche={lead.niche} photoUrl={leadPhoto} compact={density === "compact"}>
+                      <LeadMedia name={lead.name} niche={lead.niche} photoUrl={leadPhoto} photoKind={leadPhotoKind} compact={density === "compact"}>
                         {typeof lead.score === "number" && lead.score >= 80 && (
                           <span className="badge border border-rose-400/40 bg-rose-500/25 font-bold text-rose-100 absolute left-3 top-3 backdrop-blur-sm">🔥 Lead quente</span>
                         )}

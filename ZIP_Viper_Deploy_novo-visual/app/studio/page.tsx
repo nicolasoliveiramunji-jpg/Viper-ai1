@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import PageHeader from "../../components/ui/PageHeader";
 import { ScoreBadge } from "../../components/ui/ScoreRing";
 import TrialBanner, { TrialPaywallModal } from "../../components/TrialBanner";
@@ -113,6 +113,7 @@ export default function Studio() {
   // /studio/editar = editar (fotos, textos, cores, agendamento/loja,
   // publicar/baixar). O rascunho na sessão leva o site de uma pra outra.
   const pathname = usePathname();
+  const router = useRouter();
   const editMode = (pathname ?? "").startsWith("/studio/editar");
   const [hydrated, setHydrated] = useState(false);
   // Tela única (sem fluxo travado): prévia visível desde o início,
@@ -181,6 +182,20 @@ export default function Studio() {
   const [products, setProducts] = useState<ProductDraft[]>([]);
   const [editOpen, setEditOpen] = useState(true);
   const [editInstruction, setEditInstruction] = useState("");
+  // Chat de personalização (tela cheia /studio/editar): a pessoa fala
+  // o que quer mudar, a IA ajusta pelo mesmo endpoint de geração com
+  // editInstruction e a prévia atualiza. Falhou = site atual mantido.
+  type ChatMsg = { role: "user" | "ai"; text: string };
+  const [chatMessages, setChatMessages] = useState<ChatMsg[]>([
+    { role: "ai", text: "Pronto! Esse é o seu site. Me fala o que você quer mudar — cor, título, foto de capa, deixar mais premium… eu aplico aqui na hora e você confere na prévia." },
+  ]);
+  const [chatInput, setChatInput] = useState("");
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const goPersonalizeRef = useRef(false);
+  useEffect(() => {
+    const el = chatScrollRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [chatMessages, aiGenerating]);
   const leadLoadedRef = useRef(false);
   useEffect(() => {
     if (leadLoadedRef.current) return;
@@ -226,6 +241,11 @@ export default function Studio() {
         if (typeof d.shopOn === "boolean") setShopOn(d.shopOn);
         if (Array.isArray(d.products)) setProducts(d.products.filter((x: any) => x && typeof x.name === "string").slice(0, MAX_SHOP_PRODUCTS));
         if (typeof d.publishedUrl === "string" && d.publishedUrl) setPublishedUrl(d.publishedUrl);
+        if (typeof d.aiNotice === "string" && d.aiNotice) setAiNotice(d.aiNotice);
+        if (Array.isArray(d.chatMessages)) {
+          const msgs = d.chatMessages.filter((m: any) => m && (m.role === "user" || m.role === "ai") && typeof m.text === "string").slice(-40);
+          if (msgs.length) setChatMessages(msgs);
+        }
       }
     } catch { /* rascunho ilegível: abre em branco */ }
     setHydrated(true);
@@ -258,6 +278,7 @@ export default function Studio() {
     setUserPrompt(""); setLanguage("pt"); setTemplateId(null); updatePhotos(() => []); setPhotoError(null); setPhotoNotice(null);
     setPhotoLink(""); setAskChecked(ASK_PHOTOS.map(() => true)); setAskCopied(false); setSlotPicker(null); pendingPlaceRef.current = null;
     setCustomBg(""); setCustomAc(""); setHoursText(""); setEditInstruction("");
+    setChatInput(""); setChatMessages([{ role: "ai", text: "Pronto! Esse é o seu site. Me fala o que você quer mudar — cor, título, foto de capa, deixar mais premium… eu aplico aqui na hora e você confere na prévia." }]);
     setBookingOn(false); setSlotMinutes(60); setAdvanceDays(15); setOpenHour(9); setCloseHour(18);
     setBookingDays([true, true, true, true, true, true, false]); setShopOn(false); setProducts([]);
     try { window.sessionStorage.removeItem("aurora-studio-draft"); } catch { /* ignora */ }
@@ -299,12 +320,12 @@ export default function Studio() {
         name, niche, city, uf, whats, headline, about, services, theme, userPrompt, hoursText,
         aiHtml, templateId, photos, language, customBg, customAc,
         bookingOn, slotMinutes, advanceDays, openHour, closeHour, bookingDays,
-        shopOn, products, publishedUrl,
+        shopOn, products, publishedUrl, aiNotice, chatMessages,
       }));
     } catch { /* segue sem guardar */ }
   }, [lead, name, niche, city, uf, whats, headline, about, services, theme, userPrompt, hoursText,
     aiHtml, templateId, photos, language, customBg, customAc,
-    bookingOn, slotMinutes, advanceDays, openHour, closeHour, bookingDays, shopOn, products, publishedUrl]);
+    bookingOn, slotMinutes, advanceDays, openHour, closeHour, bookingDays, shopOn, products, publishedUrl, aiNotice, chatMessages]);
   const list = useMemo(() => services.split("\n").map(s => s.trim()).filter(Boolean).slice(0, 6), [services]);
   const title = headline.trim() || `${niche} com atendimento profissional`;
   const desc = about.trim() || `Conheça a ${biz}${city.trim() ? `, em ${city.trim()}` : ""}. Qualidade, atenção e resultado em cada atendimento.`;
@@ -400,10 +421,10 @@ export default function Studio() {
   /** IA falhou: aplica já o modelo pronto recomendado do nicho
    *  (ou mantém o escolhido / o site de IA que já existia), com
    *  aviso honesto — a pessoa edita/publica sem ficar presa. */
-  function fallbackToTemplate(reason: string) {
+  function fallbackToTemplate(reason: string): "kept" | "fallback" {
     if (aiHtml) {
       setAiError(`${reason} Seu site criado com IA foi mantido.`);
-      return;
+      return "kept";
     }
     const rec = sortedTemplates[0];
     const applied = templateId ?? rec?.id ?? "dark-premium";
@@ -415,9 +436,10 @@ export default function Studio() {
       `${reason} Já montamos o site com o modelo pronto “${label}”, recomendado para ${niche || "o seu nicho"} (sem IA). ` +
       "Você pode editar e publicar normalmente — ou tocar em “Gerar site com IA” de novo daqui a pouco."
     );
+    return "fallback";
   }
-  async function generateWithAi(adjust?: string) {
-    if (!ready || aiGenerating) return;
+  async function generateWithAi(adjust?: string): Promise<"ai" | "fallback" | "kept" | "paywall" | "busy"> {
+    if (!ready || aiGenerating) return "busy";
     setAiGenerating(true); setAiError(null); setAiNotice(null); setAiRetrying(false);
     try {
       const token = await authToken();
@@ -448,28 +470,66 @@ export default function Studio() {
             }),
           });
         } catch {
-          fallbackToTemplate("Não consegui falar com o servidor agora.");
-          return;
+          return fallbackToTemplate("Não consegui falar com o servidor agora.");
         }
         let data: any = null;
         try { data = await res.json(); } catch { /* corpo vazio */ }
         if (!res.ok) {
           if (data?.code === TRIAL_EXHAUSTED_CODE) { setTrialPaywall(true); notifyTrialChanged(); }
           const msg = typeof data?.error === "string" && data.error ? data.error : "Não foi possível gerar o site com IA agora.";
-          fallbackToTemplate(msg);
-          return;
+          if (data?.code === TRIAL_EXHAUSTED_CODE) return "paywall";
+          return fallbackToTemplate(msg);
         }
         if (typeof data?.html !== "string" || !data.html) {
-          fallbackToTemplate("A IA não devolveu o site.");
-          return;
+          return fallbackToTemplate("A IA não devolveu o site.");
         }
         if (data?.trial) notifyTrialChanged();
         setAiHtml(data.html); setAiError(null); setAiNotice(null); setAiStale(false);
         if (adjust) setEditInstruction("");
-        return;
+        return "ai";
       }
     } finally { setAiGenerating(false); setAiRetrying(false); }
+    return "busy";
   }
+  /** Criou o site no /studio → vai direto pra tela cheia de
+   *  personalizar. O rascunho da sessão já foi salvo pelo efeito
+   *  acima quando este roda (ordem de declaração dos efeitos). */
+  async function createAndPersonalize() {
+    const status = await generateWithAi();
+    if (status === "ai" || status === "fallback") {
+      goPersonalizeRef.current = true;
+      // Espera um tick pro rascunho gravar o site novo antes de trocar.
+      setTimeout(() => router.push("/studio/editar"), 350);
+    }
+  }
+  /** Chat de personalização: manda o pedido pra IA ajustar o site. */
+  async function sendChat(raw?: string) {
+    const text = (raw ?? chatInput).trim().slice(0, 600);
+    if (!text || aiGenerating) return;
+    setChatInput("");
+    setChatMessages(prev => [...prev, { role: "user", text }]);
+    // Trocar foto de capa sem foto no site: orienta em vez de gastar IA.
+    if (/foto de capa|trocar a foto|mudar a foto/i.test(text) && photos.length === 0) {
+      setChatMessages(prev => [...prev, { role: "ai", text: "Ainda não tem foto no site. Role o painel até “Fotos do site” e envie a foto da empresa (ou busque uma ilustrativa) — ela entra como capa e você vê na prévia. Depois me pede o ajuste que eu aplico." }]);
+      document.getElementById("studio-fotos")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+    const status = await generateWithAi(text);
+    const reply =
+      status === "ai" ? "Pronto! Apliquei a mudança — confere na prévia. Quer ajustar mais alguma coisa?"
+      : status === "fallback" ? "A IA não respondeu agora, então montei com o modelo pronto recomendado pro nicho (sem IA). Você já pode personalizar, publicar ou baixar — ou me pede de novo daqui a pouco."
+      : status === "paywall" ? "Seu teste grátis acabou. Com um plano ativo você personaliza sem limite — toque em ver os planos."
+      : "Não consegui aplicar agora, mas seu site ficou do jeitinho que estava, nada foi apagado. Tenta me pedir de novo daqui a pouco.";
+    setChatMessages(prev => [...prev, { role: "ai", text: reply }]);
+  }
+  const CHAT_SUGGESTIONS = [
+    "Deixar mais premium",
+    "Mudar a cor principal",
+    "Título maior e mais chamativo",
+    "Trocar a foto de capa",
+    "Deixar mais escuro",
+    "Destacar o botão de WhatsApp",
+  ];
   /** Comprime a foto no aparelho (máx. 1280px, JPEG) antes de enviar. */
   async function compressPhoto(file: File): Promise<string> {
     const url = URL.createObjectURL(file);
@@ -724,11 +784,26 @@ export default function Studio() {
   const mobile = device === "mobile";
   const generated = Boolean(aiHtml || templateId);
   return (
-    <div className="space-y-5">
-      <PageHeader eyebrow="AURORA Studio" title={editMode ? "Editar o site" : "AURORA Studio"} description={editMode ? "Fotos, textos, cores, agendamento e loja. Quando estiver pronto, publique ou baixe o HTML." : "Preencha o básico, escolha um modelo ou gere com IA. Depois, toque em Editar site."} />
-      <TrialBanner />
+    <div className={editMode && generated ? "flex h-[100dvh] flex-col overflow-hidden bg-[#020617]" : editMode ? "mx-auto max-w-3xl space-y-5 p-4 md:p-8" : "space-y-5"}>
+      {!editMode && <>
+        <PageHeader eyebrow="AURORA Studio" title="AURORA Studio" description="Preencha o básico, escolha um modelo ou gere com IA. Depois você personaliza em tela cheia conversando com a IA." />
+        <TrialBanner />
+      </>}
+      {editMode && generated && (
+        <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-cyan-400/15 bg-[#04102a] px-3 py-2.5 sm:px-4">
+          <a href="/studio" className="btn-ghost !px-3 !py-2 text-sm shrink-0">← Voltar</a>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-extrabold text-white sm:text-base">✨ Personalizar · {biz}</p>
+            <p className="hidden truncate text-[11px] text-zinc-400 sm:block">Converse com a IA no painel e veja a mudança na prévia</p>
+          </div>
+          <span className="badge badge-green hidden shrink-0 md:inline-flex">{sourceLabel}</span>
+          {publishedUrl && !publishedStale && <a href={publishedUrl} target="_blank" rel="noreferrer" className="btn-ghost !px-3 !py-2 text-sm shrink-0">Ver online ↗</a>}
+          <button type="button" className="btn-ghost !px-3 !py-2 text-sm shrink-0" onClick={download} disabled={!ready}>↓ Baixar HTML</button>
+          <button type="button" className="btn btn-shine !px-4 !py-2 text-sm shrink-0" onClick={publish} disabled={!ready || publishing}>{publishing ? "Publicando…" : "↗ Publicar online"}</button>
+        </header>
+      )}
       {trialPaywall && <TrialPaywallModal kind="site" onClose={() => setTrialPaywall(false)} />}
-      {lead && (
+      {lead && !(editMode && generated) && (
         <div className="card-premium p-2.5 flex flex-wrap items-center gap-2.5 fade-up">
           <span className="grid place-items-center w-8 h-8 shrink-0 rounded-lg bg-cyan-400 text-black font-bold shadow-[0_0_20px_-4px_rgba(34,211,238,.7)]" aria-hidden="true">✦</span>
           <p className="min-w-0 flex-1 text-sm leading-snug flex flex-wrap items-center gap-2">
@@ -741,14 +816,7 @@ export default function Studio() {
       {generated && !editMode && <nav aria-label="Seções do Studio" className="flex flex-wrap gap-1.5 fade-up">
         <a className="chip" href="#studio-empresa">🏢 Empresa</a>
         <a className="chip" href="#studio-previa">👁 Prévia ao vivo</a>
-        <a className="chip" href="/studio/editar">✏️ Editar site</a>
-      </nav>}
-      {editMode && generated && <nav aria-label="Seções da edição" className="flex flex-wrap gap-1.5 fade-up">
-        <a className="chip" href="/studio">← Voltar pro Studio</a>
-        <a className="chip" href="#studio-fotos">📸 Fotos</a>
-        <a className="chip" href="#studio-editar">✏️ Textos e cores</a>
-        <a className="chip" href="#studio-agendar-loja">📅 Agendamento e loja</a>
-        <a className="chip" href="#studio-publicar">↗ Publicar e baixar</a>
+        <a className="chip" href="/studio/editar">✨ Personalizar em tela cheia</a>
       </nav>}
       {editMode && !hydrated && <p className="hint text-center py-8">Carregando o site…</p>}
       {editMode && hydrated && !generated && <section className="card p-6 text-center space-y-3 fade-up">
@@ -774,14 +842,14 @@ export default function Studio() {
             {ufWarning && <p className="hint text-amber-300">Estado do lead (“{ufWarning}”) não reconhecido — escolha na lista.</p>}
             <div><label>WhatsApp<input inputMode="tel" value={whats} onChange={e => setWhats(e.target.value)} placeholder="(85) 99999-9999" /></label>{whats.trim() && <button type="button" onClick={() => void copyWhats()} className="mt-2 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-sm font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">{whatsCopied ? "✓ WhatsApp copiado" : "📋 Copiar WhatsApp"}</button>}</div>
           </div>
-            <button type="button" className="btn btn-shine anim-glow w-full !py-4 text-base" onClick={() => generateWithAi()} disabled={aiGenerating || !ready}>
+            <button type="button" className="btn btn-shine anim-glow w-full !py-4 text-base" onClick={() => void createAndPersonalize()} disabled={aiGenerating || !ready}>
               {aiGenerating ? `✨ Gerando o site com IA… ${aiElapsed}s` : "✨ Gerar site com IA"}
             </button>
             {!ready && <p className="hint text-center">Preencha o nome da empresa acima para gerar o site com IA.</p>}
             {aiGenerating && <p className="hint text-center">{aiRetrying ? "A IA está ocupada — tentando de novo automaticamente…" : aiElapsed < 15 ? "A IA está criando o site com abas… geralmente leva menos de 30 segundos. Não feche esta tela." : aiElapsed < 40 ? "Quase lá — a IA está montando as abas e o visual…" : "A IA está ocupada — se não responder em instantes, monto um modelo pronto na hora (sem IA)."}</p>}
             {aiNotice && !aiGenerating && <div className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-100 leading-snug space-y-2" role="status">
               <p>⚠️ {aiNotice}</p>
-              <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => generateWithAi()} disabled={!ready}>✨ Tentar gerar com IA de novo</button>
+              <button type="button" className="btn-ghost !py-1.5 !px-3 text-xs" onClick={() => void createAndPersonalize()} disabled={!ready}>✨ Tentar gerar com IA de novo</button>
             </div>}
             {aiError && <div className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug space-y-2">
               <p>{aiError}</p>
@@ -792,9 +860,9 @@ export default function Studio() {
         </div>
       </section>}
 
-      {(!editMode || generated) && <div className={generated && editMode ? "grid gap-4 items-start lg:grid-cols-[minmax(0,26rem)_1fr]" : ""}>
+      {(!editMode || generated) && <div className={generated && editMode ? "flex min-h-0 flex-1 flex-col lg:grid lg:grid-cols-[400px_minmax(0,1fr)]" : ""}>
         {/* Coluna de ajustes (no celular fica depois da prévia) */}
-        <div className="space-y-4 min-w-0 order-last lg:order-first">
+        <div className={editMode && generated ? "order-last min-h-0 flex-1 space-y-4 overflow-y-auto p-3 sm:p-4 lg:order-first lg:h-full lg:flex-none" : "space-y-4 min-w-0 order-last lg:order-first"}>
           {!editMode && !generated && <section id="studio-modelos" className="card p-5 space-y-4 fade-up scroll-mt-4" aria-label="Modelos prontos e cores">
             <div>
               <h2 className="section-title">Modelos prontos para {niche || "o seu nicho"}</h2>
@@ -871,6 +939,45 @@ export default function Studio() {
               ))}
             </div>}
           </section>}
+
+          {editMode && generated && (
+          <section id="studio-chat" className="card-premium space-y-3 p-4 fade-up" aria-label="Personalizar conversando com a IA">
+            <div>
+              <h2 className="section-title">💬 Personalizar com a IA</h2>
+              <p className="hint mt-1">Fala o que você quer mudar no site. A IA aplica e a prévia atualiza na hora.</p>
+            </div>
+            {aiNotice && <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm leading-snug text-amber-100" role="status">⚠️ {aiNotice}</p>}
+            <div ref={chatScrollRef} className="h-56 space-y-2 overflow-y-auto pr-1 lg:h-64" aria-live="polite">
+              {chatMessages.map((m, i) => (
+                <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
+                  <p className={m.role === "user"
+                    ? "max-w-[88%] rounded-2xl rounded-br-md bg-gradient-to-br from-cyan-400 to-purple-500 px-3.5 py-2.5 text-sm font-semibold leading-snug text-white"
+                    : "max-w-[88%] rounded-2xl rounded-bl-md border border-white/10 bg-white/[.06] px-3.5 py-2.5 text-sm leading-snug text-zinc-100"}>{m.text}</p>
+                </div>
+              ))}
+              {aiGenerating && (
+                <div className="flex justify-start">
+                  <p className="max-w-[88%] rounded-2xl rounded-bl-md border border-cyan-400/30 bg-cyan-500/10 px-3.5 py-2.5 text-sm leading-snug text-[#a5f3fc]">✨ Aplicando no seu site… {aiElapsed}s</p>
+                </div>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Sugestões rápidas de personalização">
+              {CHAT_SUGGESTIONS.map(sug => (
+                <button key={sug} type="button" className="chip" disabled={aiGenerating} onClick={() => void sendChat(sug)}>{sug}</button>
+              ))}
+            </div>
+            <form className="flex items-end gap-2" onSubmit={e => { e.preventDefault(); void sendChat(); }}>
+              <textarea rows={2} maxLength={600} value={chatInput} onChange={e => setChatInput(e.target.value)}
+                onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void sendChat(); } }}
+                placeholder="Ex.: deixa o título maior, muda pra roxo e destaca o WhatsApp…"
+                aria-label="O que você quer mudar no site" className="min-w-0 flex-1" />
+              <button type="submit" className="btn btn-shine shrink-0 !px-4 !py-3" disabled={aiGenerating || !chatInput.trim()}>
+                {aiGenerating ? "…" : "Enviar"}
+              </button>
+            </form>
+            <p className="hint">Se a IA falhar, seu site fica como está — nada é apagado. Fotos, textos, cores, agendamento e loja continuam logo abaixo neste painel.</p>
+          </section>
+          )}
 
           {editMode && generated && <>
           <section id="studio-fotos" className="card p-5 space-y-4 fade-up scroll-mt-4" aria-label="Fotos do site">
@@ -1202,17 +1309,34 @@ export default function Studio() {
             {siteDone && lead && <p className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug">✓ Site gerado para <b>{lead.name}</b>{publishedUrl ? " e publicado online" : " e baixado"}. O lead agora mostra “Site criado” na lista de Leads.</p>}
             <p className="hint">Publicar gera um endereço público. Baixar salva o HTML — nada sai sem você confirmar.</p>
           </section>
+          {editMode && generated && <section className="card p-5 space-y-3 fade-up-2 proposal-print-area w-full">
+            <div className="flex items-start gap-3">
+              <span className="icon-chip" aria-hidden="true">✉</span>
+              <div className="min-w-0 flex-1">
+                <h2 className="section-title">Mensagem de proposta</h2>
+                <p className="hint mt-0.5">Copie e cole no WhatsApp, ou imprima em PDF.</p>
+              </div>
+              <span className="badge badge-green ml-auto shrink-0 hidden sm:inline-flex">Pronta para enviar</span>
+            </div>
+            <p className="text-sm rounded-xl bg-black/40 border border-white/5 border-l-2 p-3.5 leading-relaxed" style={{ borderLeftColor: "#22d3ee" }}>{proposal}</p>
+            {copyError && <p role="alert" className="text-sm text-red-300 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2">{copyError}</p>}
+            <div className="flex flex-wrap gap-2 no-print">
+              <button type="button" className="btn hover-lift w-full sm:w-auto" onClick={async () => { try { await navigator.clipboard.writeText(proposal); setCopied(true); setCopyError(""); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); setCopyError("Não consegui copiar automaticamente — selecione o texto da proposta e copie manualmente."); } }}>{copied ? "✓ Copiado" : "Copiar texto"}</button>
+              <button type="button" className="btn-ghost hover-lift w-full sm:w-auto" onClick={() => window.print()}>🖨 Imprimir proposta (PDF)</button>
+            </div>
+            <style>{`@media print { body * { visibility: hidden !important; } .proposal-print-area, .proposal-print-area * { visibility: visible !important; } .proposal-print-area { position: absolute !important; top: 0; left: 0; width: 100%; background: #fff !important; color: #111 !important; border-color: #ccc !important; box-shadow: none !important; } .proposal-print-area p { background: #fff !important; color: #111 !important; border-color: #ccc !important; } .no-print { display: none !important; } .space-y-5 > :not(.proposal-print-area) { display: none !important; } }`}</style>
+          </section>}
           </>}
         </div>
 
         {/* Prévia sempre visível (no celular logo depois do topo; botão só esconde se a pessoa quiser) */}
-        {generated && <div className="min-w-0 order-first lg:order-last lg:sticky lg:top-4 space-y-2">
-          <button type="button" className="btn-ghost w-full" aria-expanded={showPreview} onClick={() => setShowPreview(v => !v)}>
+        {generated && <div className={editMode ? "order-first flex h-[44dvh] min-w-0 shrink-0 flex-col space-y-2 p-3 pb-1 sm:p-4 sm:pb-1 lg:order-last lg:h-full lg:min-h-0 lg:p-4 lg:pl-0" : "min-w-0 order-first lg:order-last lg:sticky lg:top-4 space-y-2"}>
+          {!editMode && <button type="button" className="btn-ghost w-full" aria-expanded={showPreview} onClick={() => setShowPreview(v => !v)}>
             {showPreview ? "▾ Esconder prévia" : "👁 Ver prévia do site"}
-          </button>
-          {showPreview ? (
-        <section id="studio-previa" className="min-w-0 fade-up-1 scroll-mt-4" aria-label="Prévia do site">
-          <div className="flex items-center justify-between mb-3 gap-2 flex-wrap">
+          </button>}
+          {showPreview || editMode ? (
+        <section id="studio-previa" className={editMode ? "flex min-h-0 min-w-0 flex-1 flex-col fade-up-1" : "min-w-0 fade-up-1 scroll-mt-4"} aria-label="Prévia do site">
+          <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 flex-wrap">
               <h2 className="section-title">Prévia ao vivo</h2>
               <span className="badge badge-green"><span className="w-1.5 h-1.5 rounded-full bg-cyan-400 inline-block" aria-hidden="true" /> Ao vivo</span>
@@ -1221,16 +1345,16 @@ export default function Studio() {
             <div className="flex gap-1.5" role="group" aria-label="Tamanho da prévia"><button type="button" className="chip" aria-pressed={!mobile} onClick={() => setDevice("desktop")}>Computador</button><button type="button" className="chip" aria-pressed={mobile} onClick={() => setDevice("mobile")}>Celular</button></div>
             {aiHtml && <button type="button" className="chip" onClick={() => { setAiHtml(null); setAiStale(false); setAiError(null); }}>{templateId ? "Usar o modelo pronto" : "Usar o modelo padrão"}</button>}
           </div>
-          <div className="browser-frame mx-auto transition-all duration-300" style={{ maxWidth: mobile ? 340 : "100%" }}>
+          <div className={editMode ? "browser-frame mx-auto flex min-h-0 w-full flex-1 flex-col transition-all duration-300" : "browser-frame mx-auto transition-all duration-300"} style={{ maxWidth: mobile ? 340 : "100%" }}>
             <div className="browser-bar">
               <span className="browser-dot" /><span className="browser-dot" /><span className="browser-dot" />
               <span className="browser-url">{publishedUrl ?? "prévia do site"}</span>
               <span className="text-[11px] text-zinc-500 hidden sm:block shrink-0">{mobile ? "Celular" : "Computador"}</span>
             </div>
             {(aiHtml || templateHtml) ? (
-              <iframe srcDoc={currentHtml()} sandbox="" title="Prévia do site" style={{ width: "100%", height: 560, border: 0, display: "block", background: "#fff" }} />
+              <iframe srcDoc={currentHtml()} sandbox="" title="Prévia do site" style={{ width: "100%", height: editMode ? "100%" : 560, minHeight: editMode ? 0 : undefined, flex: editMode ? 1 : undefined, border: 0, display: "block", background: "#fff" }} />
             ) : (
-            <div style={{ background: customBg || th.bg, color: th.fg }}>
+            <div className={editMode ? "min-h-0 flex-1 overflow-y-auto" : undefined} style={{ background: customBg || th.bg, color: th.fg }}>
               <div className="flex justify-between items-center gap-3 px-5 py-3.5 text-sm border-b" style={{ borderColor: th.fg + "22" }}>
                 <b className="truncate">{biz}</b>
                 <span className="shrink-0 rounded-full px-2.5 py-1 text-xs font-bold" style={{ background: customAc || th.ac, color: th.bg }}>Contato</span>
@@ -1257,8 +1381,8 @@ export default function Studio() {
             </div>
             )}
           </div>
-          {aiStale && aiHtml && <p className="hint mt-2.5 text-center text-amber-300">Os dados mudaram — gere de novo com a IA para atualizar o site.</p>}
-          <p className="hint mt-2.5 text-center">Toque nas abas dentro da prévia pra navegar.</p>
+          {!editMode && aiStale && aiHtml && <p className="hint mt-2.5 text-center text-amber-300">Os dados mudaram — gere de novo com a IA para atualizar o site.</p>}
+          {!editMode && <p className="hint mt-2.5 text-center">Toque nas abas dentro da prévia pra navegar.</p>}
         </section>
           ) : (
             <p className="hint text-center rounded-xl border border-white/10 px-3 py-4">Prévia escondida — toque em “Ver prévia do site” para conferir o site ao vivo.</p>
@@ -1267,7 +1391,7 @@ export default function Studio() {
       </div>}
 
       {/* Ações principais sempre à mão depois de gerar */}
-      {generated && <section className="card-premium p-4 sm:p-5 space-y-3 fade-up" aria-label="Publicar, baixar ou editar o site">
+      {generated && !editMode && <section className="card-premium p-4 sm:p-5 space-y-3 fade-up" aria-label="Publicar, baixar ou personalizar o site">
         <div className="flex items-center gap-2 flex-wrap">
           <h2 className="section-title">Site pronto — o que você quer fazer?</h2>
           <span className="badge badge-green">{sourceLabel}</span>
@@ -1277,32 +1401,15 @@ export default function Studio() {
           <button type="button" className="btn btn-shine !py-4 text-base" onClick={download} disabled={!ready}>↓ Baixar HTML</button>
           {editMode
             ? <a href="/studio" className="btn-ghost !py-4 text-base text-center">← Voltar pro Studio</a>
-            : <a href="/studio/editar" className="btn-ghost !py-4 text-base text-center">✏️ Editar site</a>}
+            : <a href="/studio/editar" className="btn-ghost !py-4 text-base text-center">✨ Personalizar em tela cheia</a>}
         </div>
-        {!editMode && <p className="hint text-center">Em <b>Editar site</b> você troca fotos, textos, cores, horários e liga agendamento/loja.</p>}
+        {!editMode && <p className="hint text-center">Em <b>Personalizar</b> você conversa com a IA, troca fotos, textos, cores, horários e liga agendamento/loja — em tela cheia.</p>}
         {publishedUrl && <div className="rounded-xl border border-cyan-400/40 bg-cyan-500/10 px-3 py-2.5 text-sm text-[#a5f3fc] leading-snug space-y-1">
           <p>{publishedStale ? "Versão publicada (pode estar desatualizada — publique de novo após editar)" : "✓ Site publicado online!"}</p>
           <a href={publishedUrl} target="_blank" rel="noreferrer" className="block font-bold text-white underline underline-offset-2 break-all">Ver site online ↗</a>
         </div>}
         {publishError && <p className="rounded-xl border border-red-400/40 bg-red-500/10 px-3 py-2.5 text-sm text-red-200 leading-snug">{publishError}</p>}
         {markWarning && <p className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-200 leading-snug">⚠ {markWarning}</p>}
-      </section>}
-      {editMode && generated && <section className="card p-5 space-y-3 fade-up-2 proposal-print-area w-full">
-        <div className="flex items-start gap-3">
-          <span className="icon-chip" aria-hidden="true">✉</span>
-          <div className="min-w-0 flex-1">
-            <h2 className="section-title">Mensagem de proposta</h2>
-            <p className="hint mt-0.5">Copie e cole no WhatsApp, ou imprima em PDF.</p>
-          </div>
-          <span className="badge badge-green ml-auto shrink-0 hidden sm:inline-flex">Pronta para enviar</span>
-        </div>
-        <p className="text-sm rounded-xl bg-black/40 border border-white/5 border-l-2 p-3.5 leading-relaxed" style={{ borderLeftColor: "#22d3ee" }}>{proposal}</p>
-        {copyError && <p role="alert" className="text-sm text-red-300 rounded-lg bg-red-500/10 border border-red-500/30 px-3 py-2">{copyError}</p>}
-        <div className="flex flex-wrap gap-2 no-print">
-          <button type="button" className="btn hover-lift w-full sm:w-auto" onClick={async () => { try { await navigator.clipboard.writeText(proposal); setCopied(true); setCopyError(""); setTimeout(() => setCopied(false), 1800); } catch { setCopied(false); setCopyError("Não consegui copiar automaticamente — selecione o texto da proposta e copie manualmente."); } }}>{copied ? "✓ Copiado" : "Copiar texto"}</button>
-          <button type="button" className="btn-ghost hover-lift w-full sm:w-auto" onClick={() => window.print()}>🖨 Imprimir proposta (PDF)</button>
-        </div>
-        <style>{`@media print { body * { visibility: hidden !important; } .proposal-print-area, .proposal-print-area * { visibility: visible !important; } .proposal-print-area { position: absolute !important; top: 0; left: 0; width: 100%; background: #fff !important; color: #111 !important; border-color: #ccc !important; box-shadow: none !important; } .proposal-print-area p { background: #fff !important; color: #111 !important; border-color: #ccc !important; } .no-print { display: none !important; } .space-y-5 > :not(.proposal-print-area) { display: none !important; } }`}</style>
       </section>}
 
       {slotPicker && (

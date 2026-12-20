@@ -2,6 +2,7 @@
 // Supabase, para poderem ser testadas isoladamente.
 import type { OsmTagQuery } from "./osm-tags";
 import type { Lead } from "./score";
+import { commonsPhotoUrl } from "./lead-photo";
 
 export const OSM_USER_AGENT = "AuroraAI/1.0 (contact: nicolasoliveiramunji@gmail.com)";
 export const OVERPASS_INSTANCES = [
@@ -152,7 +153,8 @@ export function elementToLead(el: OsmElement, niche: string, city: string, state
     instagram: normalizeInstagram(tags["contact:instagram"]),
     website: website ?? undefined,
     email: normalizeEmail(firstTag(tags, "email", "contact:email")),
-    photoUrl: normalizePhotoUrl(firstTag(tags, "image", "contact:image")),
+    photoUrl: normalizePhotoUrl(firstTag(tags, "image", "contact:image"))
+      ?? commonsPhotoUrl(firstTag(tags, "image", "wikimedia_commons")),
     address,
     source: "OpenStreetMap",
     sources: ["OpenStreetMap"],

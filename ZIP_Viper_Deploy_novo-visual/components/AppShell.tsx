@@ -39,6 +39,17 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
   if (pathname === "/live-jubileu") {
     return <main className="min-h-screen">{children}</main>;
   }
+  // Personalizar do Studio: editor em tela cheia (preview grande +
+  // chat com IA), sem sidebar/menu da plataforma. O acesso continua
+  // decidido pelo OnboardingGate que envolve esta casca.
+  if (pathname === "/studio/editar") {
+    return (
+      <main className="min-h-screen">
+        {children}
+        <PresencePing />
+      </main>
+    );
+  }
   if (
     pathname === "/login" ||
     pathname === "/cadastro" ||

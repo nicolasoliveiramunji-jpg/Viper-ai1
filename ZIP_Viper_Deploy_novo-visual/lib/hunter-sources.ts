@@ -20,6 +20,7 @@ import { hasValidPhone, isBrazilianMobile, isValidPhone, normalizeEmail, normali
 import type { OsmTagQuery } from "./osm-tags";
 import { normalizePlaceName } from "./foursquare";
 import type { Lead } from "./score";
+import { commonsPhotoUrl, findLeadPhoto } from "./lead-photo";
 
 export type HunterSourceStatus = { name: string; status: string; found: number };
 export type HunterPlace = Lead & { source: string; sources: string[] };
@@ -226,7 +227,7 @@ export function parseNominatimPlaces(data: unknown, opts: PlaceSearchOpts): Hunt
       instagram: normalizeInstagram(tags["contact:instagram"]),
       website, address,
       email: normalizeEmail(tags.email || tags["contact:email"]),
-      photoUrl: normalizePhotoUrl(tags.image || tags["contact:image"]),
+      photoUrl: normalizePhotoUrl(tags.image || tags["contact:image"]) ?? commonsPhotoUrl(tags.image || tags["wikimedia_commons"]),
       sourceUrl: raw?.osm_type && raw?.osm_id ? `https://www.openstreetmap.org/${raw.osm_type}/${raw.osm_id}` : undefined,
     }, "OpenStreetMap"));
   }
@@ -770,7 +771,7 @@ export function mergeHunterPlaces(groups: HunterPlace[][], country?: string): Hu
       existing.website = lead.website ?? existing.website;
     }
     existing.email = existing.email ?? lead.email;
-    existing.photoUrl = existing.photoUrl ?? lead.photoUrl;
+    if (!existing.photoUrl && lead.photoUrl) { existing.photoUrl = lead.photoUrl; existing.photoKind = lead.photoKind; }
     existing.rating = existing.rating ?? lead.rating;
     existing.reviews = existing.reviews ?? lead.reviews;
     if (!existing.address || (lead.address && lead.address.length > existing.address.length + 12)) {
@@ -869,9 +870,11 @@ export async function enrichHunterPlaces(
 ): Promise<{ leads: HunterPlace[]; status: HunterSourceStatus }> {
   sanitizeHunterPhones(leads, opts.country);
   const candidates = leads
-    .filter((l) => !hasValidPhone(l, opts.country) || !l.instagram)
+    .filter((l) => !hasValidPhone(l, opts.country) || !l.instagram
+      || (!l.photoUrl && (!!l.website || !!l.instagram || !!l.sourceUrl)))
     .sort((a, b) =>
-      Number(hasValidPhone(a, opts.country)) - Number(hasValidPhone(b, opts.country))
+      Number(hasValidPhone(a, opts.country) && !!a.instagram) - Number(hasValidPhone(b, opts.country) && !!b.instagram)
+      || Number(hasValidPhone(a, opts.country)) - Number(hasValidPhone(b, opts.country))
       || Number(!!b.instagram) - Number(!!a.instagram)
       || Number(a.hasSite) - Number(b.hasSite)
       || (b.reviews ?? 0) - (a.reviews ?? 0)
@@ -899,14 +902,17 @@ export async function enrichHunterPlaces(
     // Sem telefone: Bing pág.1+2 da consulta de contato + Instagram
     // + perfil social + DuckDuckGo, tudo em paralelo (latência é a
     // do job mais lento, não a soma). Com telefone: só Instagram.
-    const jobs: Promise<WebItem[]>[] = noPhone
+    const contactComplete = !noPhone && !!lead.instagram;
+    const jobs: Promise<WebItem[]>[] = contactComplete
+      ? []
+      : noPhone
       ? [fetchBingItems(queries[0], 1, timeout), fetchBingItems(queries[0], 11, timeout),
          fetchBingItems(queries[1], 1, timeout), fetchBingItems(queries[3], 1, timeout),
          fetchBingItems(queries[2], 11, timeout), fetchDuckDuckGoItems(queries[0], timeout)]
       : [fetchBingItems(queries[1], 1, timeout)];
     const got = await Promise.allSettled(jobs);
     const items = got.flatMap((g) => g.status === "fulfilled" ? g.value : []);
-    if (!items.length && got.every((g) => g.status === "rejected")) throw new Error("enrichment sources failed");
+    if (jobs.length && !items.length && got.every((g) => g.status === "rejected")) throw new Error("enrichment sources failed");
     return { lead, items, skipped: false };
   });
   let answered = 0;
@@ -934,14 +940,30 @@ export async function enrichHunterPlaces(
     }
   }
   sanitizeHunterPhones(leads, opts.country);
+  // Foto real da empresa: og:image do site/página pública conhecida
+  // ou do Instagram público (perfil/logo). Só página já conhecida da
+  // empresa, imagem validada — sem foto genérica. Respeita o prazo.
+  let gainedPhoto = 0;
+  const photoCandidates = candidates.filter((l) => !l.photoUrl && (l.website || l.instagram || l.sourceUrl));
+  await mapPool(photoCandidates, 8, async (lead) => {
+    const remaining = deadlineAt ? deadlineAt - Date.now() : 6000;
+    if (remaining < 900) return;
+    const photo = await findLeadPhoto(lead, Math.min(4500, remaining - 400));
+    if (!photo) return;
+    lead.photoUrl = photo.url;
+    lead.photoKind = photo.kind;
+    gainedPhoto++;
+    lead.sources = Array.from(new Set([...(lead.sources ?? [lead.source]), photo.via]));
+    lead.source = lead.sources.join(" + ");
+  });
   return {
     leads,
     status: {
       name: "Web (enriquecimento)",
-      status: answered === 0
+      status: answered === 0 && gainedPhoto === 0
         ? (skippedForDeadline ? "sem tempo no prazo da busca" : "não respondeu")
-        : `${answered}/${candidates.length} empresas consultadas · ${gainedPhone} ganharam telefone${skippedForDeadline ? ` · ${skippedForDeadline} fora do prazo` : ""}`,
-      found: enriched,
+        : `${answered}/${candidates.length} empresas consultadas · ${gainedPhone} ganharam telefone · ${gainedPhoto} ganharam foto${skippedForDeadline ? ` · ${skippedForDeadline} fora do prazo` : ""}`,
+      found: enriched + gainedPhoto,
     },
   };
 }

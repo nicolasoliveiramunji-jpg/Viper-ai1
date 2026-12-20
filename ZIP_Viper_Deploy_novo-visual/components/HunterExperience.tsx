@@ -427,7 +427,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   async function save(r: Lead, s: { score: number; reasons: string[] }, quiet = false): Promise<"created" | "exists" | "error"> {
     setSaving(r.id);
     try {
-      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: phoneOf(r), whatsapp: validWhatsapp(r) ? phoneOf(r) : undefined, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons, notes: [r.address ? `Endereço: ${r.address}` : "", r.email ? `Email: ${r.email}` : "", r.photoUrl ? `Foto: ${r.photoUrl}` : "", r.source ? `Fonte: ${r.source}` : "", r.sourceUrl ? `Conferir: ${r.sourceUrl}` : ""].filter(Boolean).join("\n") || undefined });
+      const res = await saveLead({ name: r.name, niche: r.niche, city: r.city, state: r.state, country: searchContext?.country || country || undefined, phone: phoneOf(r), whatsapp: validWhatsapp(r) ? phoneOf(r) : undefined, instagram: r.instagram, website: r.website, rating: r.rating ?? undefined, reviews: r.reviews ?? undefined, hasSite: r.hasSite, score: s.score, scoreReasons: s.reasons, notes: [r.address ? `Endereço: ${r.address}` : "", r.email ? `Email: ${r.email}` : "", r.photoUrl ? `Foto: ${r.photoUrl}` : "", r.photoKind ? `FotoTipo: ${r.photoKind}` : "", r.source ? `Fonte: ${r.source}` : "", r.sourceUrl ? `Conferir: ${r.sourceUrl}` : ""].filter(Boolean).join("\n") || undefined });
       setSaved(current => current.includes(r.id) ? current : [...current, r.id]);
       if (!quiet) t.show(res === "exists" ? `${r.name} já estava nos seus leads.` : `Lead salvo: ${r.name}`, res === "exists" ? "info" : "success");
       return res;
@@ -944,7 +944,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
               className={`card group relative flex flex-col overflow-hidden animate-rise hover-lift ${selected.has(r.id) ? "border-cyan-400/60 shadow-[0_0_32px_-12px_rgba(34,211,238,.65)]" : ""}`}
               style={{ animationDelay: `${Math.min(i, 8) * 35}ms` }}
             >
-              <LeadMedia name={r.name} niche={r.niche} photoUrl={r.photoUrl}>
+              <LeadMedia name={r.name} niche={r.niche} photoUrl={r.photoUrl} photoKind={r.photoKind}>
                 <label className="absolute left-3 top-3 grid h-10 w-10 cursor-pointer place-items-center rounded-xl border border-white/25 bg-black/45 backdrop-blur-sm transition hover:bg-black/65" aria-label={`Selecionar ${r.name}`}>
                   <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleSelected(r.id)} className="h-5 w-5 accent-cyan-400" />
                 </label>
