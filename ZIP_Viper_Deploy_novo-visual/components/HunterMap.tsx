@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import type { Lead } from "../lib/score";
+import type * as Leaflet from "leaflet";
+import "leaflet/dist/leaflet.css";
 
 export type HunterMapMode = "mundi" | "radar";
 export type HunterMapPin = { r: Lead & { score?: number }; s: { score: number } };
@@ -29,28 +31,6 @@ export const nicheEmoji = (niche: string) => NICHE_EMOJI[niche] ?? "📍";
 
 const esc = (v: string) => v.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c] as string));
 function hash(s: string) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; }
-
-/** Leaflet via CDN (sem dependência nova no bundle), tiles escuros
- * CARTO + OpenStreetMap, grátis e sem chave. */
-let leafletPromise: Promise<any> | null = null;
-function loadLeaflet(): Promise<any> {
-  if ((window as any).L) return Promise.resolve((window as any).L);
-  if (leafletPromise) return leafletPromise;
-  leafletPromise = new Promise((resolve, reject) => {
-    if (!document.querySelector('link[data-aurora-leaflet]')) {
-      const css = document.createElement("link");
-      css.rel = "stylesheet"; css.dataset.auroraLeaflet = "1";
-      css.href = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.css";
-      document.head.appendChild(css);
-    }
-    const js = document.createElement("script");
-    js.src = "https://unpkg.com/leaflet@1.9.4/dist/leaflet.js";
-    js.onload = () => resolve((window as any).L);
-    js.onerror = () => { leafletPromise = null; reject(new Error("leaflet")); };
-    document.head.appendChild(js);
-  });
-  return leafletPromise;
-}
 
 /** Geocodifica a cidade escolhida (Nominatim) com cache no aparelho. */
 async function geocodeCity(query: string): Promise<{ lat: number; lon: number } | null> {
@@ -86,6 +66,7 @@ export default function HunterMap({
   const boxRef = useRef<HTMLDivElement>(null);
   const mapRef = useRef<any>(null);
   const layerRef = useRef<any>(null);
+  const leafletRef = useRef<typeof Leaflet | null>(null);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [status, setStatus] = useState("");
@@ -93,22 +74,42 @@ export default function HunterMap({
   const onSelectRef = useRef(onSelect); onSelectRef.current = onSelect;
 
   // Cria o mapa uma vez; mundi e radar reusam a mesma instância.
+  // Leaflet vem do bundle (npm), sem CDN: a CSP do app bloqueia script
+  // externo e o mapa não carregava no celular.
   useEffect(() => {
+    if (!boxRef.current || mapRef.current) return;
     let dead = false;
-    loadLeaflet().then(L => {
+    // Import dinâmico: Leaflet usa window e quebra o prerender (SSR).
+    import("leaflet").then(mod => {
+      const L = mod.default;
+      leafletRef.current = L;
       if (dead || !boxRef.current || mapRef.current) return;
+      try {
       const map = L.map(boxRef.current, {
         worldCopyJump: true, minZoom: 2, maxZoom: 18,
         zoomControl: true, attributionControl: true,
       }).setView([-14.2, -51.9], 3);
-      L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
+      // Tiles escuros CARTO; se falharem (rede/CSP), cai pro OSM padrão.
+      const dark = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
         attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
         subdomains: "abcd", maxZoom: 19,
-      }).addTo(map);
+      });
+      let tileErrors = 0;
+      dark.on("tileerror", () => {
+        if (++tileErrors === 6 && map.hasLayer(dark)) {
+          map.removeLayer(dark);
+          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19,
+          }).addTo(map);
+        }
+      });
+      dark.addTo(map);
       layerRef.current = L.layerGroup().addTo(map);
       mapRef.current = map;
       setReady(true);
       setTimeout(() => map.invalidateSize(), 60);
+      setTimeout(() => map.invalidateSize(), 400);
+      } catch { if (!dead) setFailed(true); }
     }).catch(() => { if (!dead) setFailed(true); });
     return () => { dead = true; };
   }, []);
@@ -134,7 +135,7 @@ export default function HunterMap({
   }
 
   function fitPins() {
-    const map = mapRef.current, L = (window as any).L;
+    const map = mapRef.current, L = leafletRef.current;
     if (!map || !L) return;
     const pts = pinsRef.current.map(p => pinLatLon(p, center ?? null)).filter(Boolean) as { lat: number; lon: number }[];
     if (pts.length === 1) map.flyTo([pts[0].lat, pts[0].lon], 13, { duration: 1.4 });
@@ -144,7 +145,7 @@ export default function HunterMap({
 
   // Pins a partir dos resultados reais (filtrados) da busca.
   useEffect(() => {
-    const map = mapRef.current, layer = layerRef.current, L = (window as any).L;
+    const map = mapRef.current, layer = layerRef.current, L = leafletRef.current;
     if (!map || !layer || !L || !ready) return;
     layer.clearLayers();
     let placed = 0, approx = 0;

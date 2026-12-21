@@ -2,11 +2,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { getSupabase, hardSignOut} from "../lib/supabase";
+import { getSupabase } from "../lib/supabase";
 import NotificationsBell from "./NotificationsBell";
-import InstallApp from "./InstallApp";
 import MusicToggle from "./MusicToggle";
-import ThemeToggle from "./ThemeToggle";
 import AccountMenu from "./AccountMenu";
 import { openMobileMenu, useIsOwner } from "./Nav";
 
@@ -81,12 +79,6 @@ export default function TopBar() {
     else if (e.key === "Escape") { setOpen(false); setQ(""); }
   }
 
-  async function logout() {
-    await hardSignOut();
-    setLoggedIn(false);
-    router.push("/");
-  }
-
   // MOBILE: fundo SÓLIDO (sem /85). No celular o blur é desligado por
   // performance (globals.css, pointer:coarse); com fundo translúcido e
   // sem blur, o título/cards apareciam nítidos ATRAVÉS da barra ao rolar
@@ -125,17 +117,14 @@ export default function TopBar() {
         )}
       </div>
       <div className="ml-auto flex items-center gap-1 sm:gap-2 min-w-0 shrink-0">
-        <InstallApp />
-        <ThemeToggle />
+        {/* Barra limpa (pedido do dono): só música/microfone,
+            notificações e perfil. Instalar app fica em Configurações,
+            tema e Sair dentro do menu do perfil, Registrar venda no
+            dashboard/Central de Vendas. */}
         <MusicToggle />
         <NotificationsBell />
         <AccountMenu />
-        <Link href="/central" className="btn btn-shine anim-glow !py-2 text-sm hidden sm:inline-flex shrink-0">+ Registrar venda</Link>
-        {loggedIn ? (
-          /* MOBILE ONLY: "Sair" some da TopBar abaixo de md (continua no menu
-             ☰ do celular) para a barra caber em 360px. Desktop intacto. */
-          <button type="button" onClick={logout} className="btn-ghost !py-2 text-sm shrink-0 hidden md:inline-flex">Sair</button>
-        ) : (
+        {!loggedIn && (
           <Link href="/login" className="btn-ghost !py-2 text-sm shrink-0 hidden md:inline-flex">Entrar</Link>
         )}
       </div>

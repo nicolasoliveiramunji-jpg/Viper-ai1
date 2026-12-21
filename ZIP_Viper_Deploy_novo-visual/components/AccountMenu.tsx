@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Avatar from "./Avatar";
+import ThemeToggle from "./ThemeToggle";
 import { useOwnProfile } from "../lib/profile";
 import { getSupabase, hardSignOut} from "../lib/supabase";
 
@@ -105,6 +106,10 @@ export default function AccountMenu() {
             </Link>
           ))}
           <div className="divider my-1.5" aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2 px-3 py-1">
+            <span className="text-sm font-semibold text-zinc-300">Tema</span>
+            <ThemeToggle />
+          </div>
           <button
             type="button"
             role="menuitem"
