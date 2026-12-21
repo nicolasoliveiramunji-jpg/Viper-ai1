@@ -2454,3 +2454,5 @@ html[data-theme="light"] .quick-action { background: rgba(8,145,178,.04); border
   background: conic-gradient(from 0deg, rgba(34,211,238,.20), transparent 14%); animation: aurora-radar-sweep 7s linear infinite; }
 @keyframes aurora-radar-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .aurora-radar span, .aurora-pin-radar { animation: none !important; } }
+.aurora-continent-wrap { background: none; border: 0; }
+.aurora-continent { display: block; transform: translate(-50%, -50%); white-space: nowrap; font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: rgba(165,243,252,.92); text-shadow: 0 1px 8px rgba(2,6,23,.95), 0 0 2px rgba(2,6,23,.95); pointer-events: none; }

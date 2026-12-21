@@ -97,6 +97,22 @@ export default function HunterMap({
         maxZoom: 19,
       }).addTo(map);
       layerRef.current = L.layerGroup().addTo(map);
+      // Nome dos continentes: visível no zoom afastado, some ao aproximar.
+      const continents: [string, number, number][] = [
+        ["América do Norte", 48, -102], ["América do Sul", -16, -59],
+        ["África", 6, 20], ["Europa", 50, 16], ["Ásia", 46, 88], ["Oceania", -25, 134],
+      ];
+      const continentLayer = L.layerGroup(continents.map(([name, lat, lon]) =>
+        L.marker([lat, lon], {
+          interactive: false, keyboard: false,
+          icon: L.divIcon({ className: "aurora-continent-wrap", html: `<span class="aurora-continent">${name}</span>`, iconSize: [0, 0] }),
+        })));
+      const syncContinents = () => {
+        if (map.getZoom() <= 4) { if (!map.hasLayer(continentLayer)) continentLayer.addTo(map); }
+        else if (map.hasLayer(continentLayer)) map.removeLayer(continentLayer);
+      };
+      map.on("zoomend", syncContinents);
+      syncContinents();
       mapRef.current = map;
       setReady(true);
       setTimeout(() => map.invalidateSize(), 60);
@@ -208,6 +224,10 @@ export default function HunterMap({
             {mode === "radar" ? "📡 Radar AURORA" : "🌍 Mapa Mundi"} · {nicheEmoji(niche)} {niche}
           </p>
           <p className="mt-0.5 max-w-[260px] text-[12px] leading-snug text-zinc-300">{status}</p>
+        </div>
+        <div className="pointer-events-none absolute bottom-3 left-3 z-[500] rounded-xl border border-cyan-400/30 bg-[#020617]/85 px-3 py-2 text-[11px] font-semibold leading-snug text-zinc-200 backdrop-blur">
+          🔍 Zoom: pinça / scroll / botões + −<br />
+          ✋ Arrasta pra mover · Toca no pin pra ver a empresa
         </div>
       </div>
     </div>
