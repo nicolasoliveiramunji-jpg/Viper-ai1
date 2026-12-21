@@ -444,6 +444,7 @@ export async function GET(req: Request) {
     source: sourceNames.length ? sourceNames.join(" + ") : "mixed",
     sources: statuses,
     searchRadiusKm: usedRadius,
+    center: { lat: coords.lat, lon: coords.lon },
     expanded: usedRadius > radius,
     // Contagem honesta para a tela: quantas têm telefone válido.
     phoneCount: results.filter((r) => hasValidPhone(r, country)).length,

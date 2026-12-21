@@ -118,7 +118,7 @@ export function normalizePhotoUrl(raw: string | undefined | null): string | unde
   return v && /^https?:\/\/[^\s]+$/i.test(v) ? v : undefined;
 }
 
-export type OsmElement = { type: string; id: number; tags?: Record<string, string> };
+export type OsmElement = { type: string; id: number; lat?: number; lon?: number; center?: { lat?: number; lon?: number }; tags?: Record<string, string> };
 function firstTag(tags: Record<string, string>, ...keys: string[]): string | undefined {
   for (const k of keys) { const v = (tags[k] ?? "").trim(); if (v) return v; }
   return undefined;
@@ -167,6 +167,8 @@ export function elementToLead(el: OsmElement, niche: string, city: string, state
     sourceUrl: `https://www.openstreetmap.org/${el.type}/${el.id}`,
     rating: undefined,
     reviews: undefined,
+    lat: Number.isFinite(el.lat ?? el.center?.lat) ? (el.lat ?? el.center?.lat) : undefined,
+    lon: Number.isFinite(el.lon ?? el.center?.lon) ? (el.lon ?? el.center?.lon) : undefined,
     hasSite: classifyPresenceUrl(website) === "own",
     hasWhatsappButton: undefined,
   };

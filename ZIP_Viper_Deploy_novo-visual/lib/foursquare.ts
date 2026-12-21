@@ -129,6 +129,8 @@ export function foursquarePlaceToLead(place: FoursquarePlace, niche: string, cit
     sources: ["Foursquare"],
     rating,
     reviews,
+    lat: Number.isFinite(place.geocodes?.main?.latitude) ? place.geocodes?.main?.latitude : undefined,
+    lon: Number.isFinite(place.geocodes?.main?.longitude) ? place.geocodes?.main?.longitude : undefined,
     hasSite: classifyPresenceUrl(website) === "own",
     hasWhatsappButton: undefined,
   };

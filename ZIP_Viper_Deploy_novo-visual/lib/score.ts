@@ -9,6 +9,8 @@ export type Lead = {
   photoKind?: "photo" | "profile";
   address?: string; source?: string; sources?: string[]; sourceUrl?: string;
   rating?: number | null; reviews?: number | null;
+  /** Coordenadas reais da fonte (OSM/Foursquare/Photon/Nominatim), quando informadas. */
+  lat?: number; lon?: number;
   hasSite: boolean; hasWhatsappButton?: boolean | null;
 };
 export function hashStr(s: string) { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; }

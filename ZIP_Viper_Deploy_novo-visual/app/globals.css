@@ -2420,3 +2420,36 @@ html[data-theme="light"] .quick-action { background: rgba(8,145,178,.04); border
 .card:hover { transform: translateY(-4px) scale(1.008); }
 .page-head h1 { background-image: linear-gradient(90deg, #22d3ee, #a855f7); background-repeat: no-repeat; background-position: 0 100%; background-size: 0% 3px; animation: aurora-underline 1s .2s cubic-bezier(.22,.8,.32,1) both; padding-bottom: .12em; }
 @media (prefers-reduced-motion: reduce) { .anim-reveal,.anim-stagger>*,.anim-wipe,.anim-marquee-track,.anim-parallax,.anim-underline,.anim-count,.page-head h1 { animation: none !important; } .anim-pulse::after { display: none; } }
+
+/* ===== Hunter: Mapa Mundi + Radar (Leaflet, tiles escuros CARTO) ===== */
+.aurora-map { background: #020617; font-family: inherit; z-index: 0; }
+.aurora-map .leaflet-tile { filter: saturate(1.25) hue-rotate(18deg) brightness(1.05); }
+.aurora-map .leaflet-control-zoom { border: 1px solid rgba(34,211,238,.35) !important; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px -12px rgba(0,0,0,.9); }
+.aurora-map .leaflet-control-zoom a { background: rgba(2,6,23,.92); color: #a5f3fc; border: 0; width: 38px; height: 38px; line-height: 38px; }
+.aurora-map .leaflet-control-zoom a:hover { background: rgba(8,47,73,.95); color: #fff; }
+.aurora-map .leaflet-control-attribution { background: rgba(2,6,23,.75); color: #64748b; font-size: 9px; }
+.aurora-map .leaflet-control-attribution a { color: #7dd3fc; }
+.aurora-pin-wrap { background: none; border: 0; }
+.aurora-pin { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 999px; font-size: 17px; line-height: 1;
+  background: radial-gradient(circle at 35% 30%, rgba(34,211,238,.45), rgba(30,27,75,.92) 70%);
+  border: 1.5px solid rgba(34,211,238,.85); box-shadow: 0 0 0 4px rgba(34,211,238,.16), 0 8px 20px -6px rgba(0,0,0,.9);
+  transition: transform .18s ease; cursor: pointer; }
+.aurora-pin:hover { transform: scale(1.22); }
+.aurora-pin-radar { animation: aurora-radar-pin 2.4s ease-out infinite; }
+@keyframes aurora-radar-pin { 0% { box-shadow: 0 0 0 0 rgba(34,211,238,.55), 0 8px 20px -6px rgba(0,0,0,.9); } 100% { box-shadow: 0 0 0 22px rgba(34,211,238,0), 0 8px 20px -6px rgba(0,0,0,.9); } }
+.aurora-map .leaflet-popup-content-wrapper { background: #07142e; color: #e2e8f0; border: 1px solid rgba(34,211,238,.35); border-radius: 16px; box-shadow: 0 24px 50px -16px rgba(0,0,0,.95); }
+.aurora-map .leaflet-popup-tip { background: #07142e; }
+.aurora-map .leaflet-popup-content { margin: 14px 16px; font-family: inherit; }
+.aurora-map .leaflet-popup-close-button { color: #a5f3fc !important; }
+.aurora-popup { display: grid; gap: 3px; min-width: 180px; }
+.aurora-popup b { font-size: 14px; color: #fff; }
+.aurora-popup span { font-size: 12px; color: #94a3b8; }
+.aurora-popup .aurora-popup-approx { color: #fbbf24; }
+.aurora-popup button { margin-top: 8px; min-height: 40px; border-radius: 10px; border: 0; cursor: pointer;
+  background: linear-gradient(135deg, #22d3ee, #a855f7); color: #fff; font-weight: 800; font-size: 13px; }
+.aurora-radar { position: absolute; inset: 0; z-index: 400; pointer-events: none; overflow: hidden;
+  background: radial-gradient(circle at 50% 50%, transparent 0 18%, rgba(34,211,238,.05) 18.2% 18.5%, transparent 18.7% 36%, rgba(34,211,238,.05) 36.2% 36.5%, transparent 36.7% 54%, rgba(168,85,247,.06) 54.2% 54.5%, transparent 54.7%); }
+.aurora-radar span { position: absolute; left: 50%; top: 50%; width: 140vmax; height: 140vmax; transform-origin: 0 0;
+  background: conic-gradient(from 0deg, rgba(34,211,238,.20), transparent 14%); animation: aurora-radar-sweep 7s linear infinite; }
+@keyframes aurora-radar-sweep { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .aurora-radar span, .aurora-pin-radar { animation: none !important; } }

@@ -16,6 +16,7 @@ import { hasValidPhone, isBrazilianMobile, isValidPhone, validPhoneOf } from "..
 import { authedFetch } from "../lib/authed-fetch";
 import TrialBanner, { TrialPaywallModal } from "./TrialBanner";
 import ApproachPanel from "./ApproachPanel";
+import HunterMap, { nicheEmoji, type HunterMapMode } from "./HunterMap";
 import { notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../lib/trial-shared";
 import { copyText } from "../lib/clipboard";
 import { hasOwnSite, onlineReason } from "../lib/online-presence";
@@ -158,6 +159,9 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   const [sourceStatuses, setSourceStatuses] = useState<HunterSourceStatus[]>([]);
   const [approachLead, setApproachLead] = useState<Lead | null>(null);
   const [query, setQuery] = useState("");
+  const [view, setView] = useState<"lista" | HunterMapMode>("lista");
+  const [mapCenter, setMapCenter] = useState<{ lat: number; lon: number } | null>(null);
+  const [teleportSignal, setTeleportSignal] = useState(0);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [detail, setDetail] = useState<{ r: HunterResult; s: { score: number; label: string; reasons: string[] } } | null>(null);
   const router = useRouter();
@@ -401,7 +405,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
       // A busca já foi registrada por recordSearch() (chave única
       // viper_searches em lib/data.ts) — relê a lista salva da mesma fonte.
       try { setSavedSearches(dedupSearches(await listSearches())); } catch {}
-      setResults(r); setSearched(true); if (typeof data?.note === "string" && data.note) t.show(data.note, r.length ? "info" : "error"); setSearchContext({ niche: n, city: c, state: st, country: co, radius: data?.searchRadiusKm ? `${data.searchRadiusKm} km` : radius }); clearResultFilters(); setSaved([]); setSelected(new Set()); setSelectMode(false); setSearching(false);
+      setResults(r); setSearched(true); if (data?.center && Number.isFinite(data.center.lat) && Number.isFinite(data.center.lon)) setMapCenter(data.center); if (typeof data?.note === "string" && data.note) t.show(data.note, r.length ? "info" : "error"); setSearchContext({ niche: n, city: c, state: st, country: co, radius: data?.searchRadiusKm ? `${data.searchRadiusKm} km` : radius }); clearResultFilters(); setSaved([]); setSelected(new Set()); setSelectMode(false); setSearching(false);
     } catch {
       setSearchError("Não consegui buscar empresas agora. Verifique sua conexão e tente de novo.");
       setResults([]); setSearched(true); setSearching(false);
@@ -828,6 +832,40 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
           </div>
         </section>
 
+
+      <div className="card fade-up p-3 sm:p-4" aria-label="Como ver as empresas">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-1 basis-full gap-1.5 rounded-2xl border border-white/[0.08] bg-black/30 p-1.5 sm:basis-auto" role="tablist" aria-label="Lista, Mapa Mundi ou Radar">
+            {([["lista", "☰ Lista"], ["mundi", "🌍 Mapa Mundi"], ["radar", "📡 Radar"]] as const).map(([v, label]) => (
+              <button key={v} type="button" role="tab" aria-selected={view === v} onClick={() => setView(v)}
+                className={`min-h-[46px] flex-1 whitespace-nowrap rounded-xl px-3 text-sm font-extrabold transition active:scale-[.97] ${view === v ? "bg-gradient-to-br from-cyan-400 to-purple-600 text-white shadow-[0_10px_26px_-10px_rgba(34,211,238,.9)]" : "text-zinc-300 hover:bg-white/[0.06]"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <button type="button" disabled={!city.trim() && !state}
+            onClick={() => { if (view === "lista") setView("mundi"); setTeleportSignal(s => s + 1); }}
+            className="min-h-[52px] flex-1 basis-full whitespace-nowrap rounded-2xl border border-purple-400/50 bg-purple-500/[0.14] px-4 text-sm font-extrabold text-purple-100 transition hover:bg-purple-500/[0.22] active:scale-[.97] disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none sm:basis-auto">
+            🚀 Teleportar pra {city.trim() || state || "cidade escolhida"}
+          </button>
+        </div>
+        <p className="hint mt-2.5">
+          {view === "mundi" && <>Mapa Mundi: dê zoom no mundo e veja cada empresa como um ponto {nicheEmoji(searchContext?.niche ?? niche)} do nicho. Toque num pin pra ver a empresa.</>}
+          {view === "radar" && <>Radar: o mundo inteiro de uma vez, com os pins pulsando. Nicho, cidade, estado e país continuam nos filtros acima.</>}
+          {view === "lista" && <>Lista de sempre — ou abra o <b className="text-[#a5f3fc]">Mapa Mundi</b> / <b className="text-[#a5f3fc]">Radar</b> pra ver as empresas no mapa e teleportar pra cidade.</>}
+        </p>
+      </div>
+      {view !== "lista" && (
+        <HunterMap
+          mode={view}
+          pins={rows}
+          niche={searchContext?.niche ?? niche}
+          placeQuery={[city.trim(), isBrazil ? UF_NAMES[state] ?? state : state, country].filter(Boolean).join(", ")}
+          center={mapCenter}
+          teleportSignal={teleportSignal}
+          onSelect={({ r, s }) => setDetail({ r: r as HunterResult, s: { score: s.score, label: scoreLabel(s.score), reasons: (r as HunterResult).reasons ?? [] } })}
+        />
+      )}
 
       {searching && (
         <div className="space-y-3 fade-up" role="status" aria-label="Buscando empresas">

@@ -231,7 +231,7 @@ export function parseNominatimPlaces(data: unknown, opts: PlaceSearchOpts): Hunt
       id: `nominatim-${raw?.osm_type ?? "x"}-${raw?.osm_id ?? hash(name + lat + lon)}`,
       name, phone, whatsapp: isBrazilianMobile(phone) ? phone : undefined,
       instagram: normalizeInstagram(tags["contact:instagram"]),
-      website, address,
+      website, address, lat, lon,
       email: normalizeEmail(tags.email || tags["contact:email"]),
       photoUrl: normalizePhotoUrl(tags.image || tags["contact:image"]) ?? commonsPhotoUrl(tags.image || tags["wikimedia_commons"]),
       sourceUrl: raw?.osm_type && raw?.osm_id ? `https://www.openstreetmap.org/${raw.osm_type}/${raw.osm_id}` : undefined,
@@ -303,7 +303,7 @@ export function parsePhotonPlaces(data: unknown, opts: PlaceSearchOpts): HunterP
       name,
       city: typeof p.city === "string" && p.city ? p.city : opts.city,
       state: typeof p.state === "string" && p.state && opts.country !== "Brasil" ? p.state : opts.state,
-      address,
+      address, lat, lon,
       sourceUrl: p.osm_type && p.osm_id ? `https://www.openstreetmap.org/${String(p.osm_type).toLowerCase()}/${p.osm_id}` : undefined,
     }, "OpenStreetMap"));
   }
@@ -783,6 +783,8 @@ export function mergeHunterPlaces(groups: HunterPlace[][], country?: string): Hu
     }
     existing.email = existing.email ?? lead.email;
     if (!existing.photoUrl && lead.photoUrl) { existing.photoUrl = lead.photoUrl; existing.photoKind = lead.photoKind; }
+    existing.lat = existing.lat ?? lead.lat;
+    existing.lon = existing.lon ?? lead.lon;
     existing.rating = existing.rating ?? lead.rating;
     existing.reviews = existing.reviews ?? lead.reviews;
     if (!existing.address || (lead.address && lead.address.length > existing.address.length + 12)) {
