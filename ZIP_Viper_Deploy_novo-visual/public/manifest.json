@@ -47,11 +47,6 @@
       "purpose": "maskable"
     }
   ],
-  "display_override": [
-    "window-controls-overlay",
-    "standalone",
-    "minimal-ui"
-  ],
   "screenshots": [
     {
       "src": "/aurora-capa.jpg",
