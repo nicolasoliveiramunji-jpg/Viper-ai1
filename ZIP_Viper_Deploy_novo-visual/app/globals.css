@@ -2384,3 +2384,39 @@ html[data-theme="light"] .rail-item:hover { background: rgba(8,145,178,.08); col
 html[data-theme="light"] .rail-item-on { color: #0e7490; }
 html[data-theme="light"] .rail-tip { background: #ffffff; color: #0f172a; border-color: rgba(8,145,178,.3); }
 html[data-theme="light"] .quick-action { background: rgba(8,145,178,.04); border-color: rgba(8,145,178,.18); }
+
+/* ===== Biblioteca de animações AURORA (reveal/stagger/hover/marquee/spotlight/parallax/wipe/count/underline/pulse) ===== */
+@keyframes aurora-reveal { from { opacity: 0; transform: translateY(26px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes aurora-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes aurora-marquee { to { transform: translateX(-50%); } }
+@keyframes aurora-parallax { from { transform: translateY(-14px); } to { transform: translateY(14px); } }
+@keyframes aurora-pulse-ring { to { transform: scale(1.5); opacity: 0; } }
+@keyframes aurora-underline { from { background-size: 0% 3px; } to { background-size: 100% 3px; } }
+@property --aurora-num { syntax: "<integer>"; initial-value: 0; inherits: false; }
+@keyframes aurora-count { from { --aurora-num: 0; } to { --aurora-num: var(--count-to, 100); } }
+.anim-reveal { animation: aurora-reveal .7s cubic-bezier(.22,.8,.32,1) both; }
+.anim-stagger > * { animation: aurora-reveal .65s cubic-bezier(.22,.8,.32,1) both; animation-delay: calc(var(--i, 0) * .09s); }
+.anim-stagger > *:nth-child(1){--i:0}.anim-stagger > *:nth-child(2){--i:1}.anim-stagger > *:nth-child(3){--i:2}.anim-stagger > *:nth-child(4){--i:3}.anim-stagger > *:nth-child(5){--i:4}.anim-stagger > *:nth-child(6){--i:5}.anim-stagger > *:nth-child(7){--i:6}.anim-stagger > *:nth-child(8){--i:7}
+.anim-wipe { animation: aurora-wipe .9s cubic-bezier(.22,.8,.32,1) both; }
+.anim-marquee { overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); -webkit-mask-image: linear-gradient(90deg, transparent, #000 6%, #000 94%, transparent); }
+.anim-marquee-track { display: flex; gap: 2rem; width: max-content; animation: aurora-marquee 36s linear infinite; }
+.anim-marquee-track.rev { animation-direction: reverse; }
+.anim-marquee:hover .anim-marquee-track { animation-play-state: paused; }
+.anim-parallax { animation: aurora-parallax 7s ease-in-out infinite alternate; }
+.anim-hover { transition: transform .35s cubic-bezier(.22,.8,.32,1), box-shadow .35s ease, border-color .25s ease; }
+.anim-hover:hover { transform: translateY(-5px) scale(1.012); }
+.anim-spotlight { position: relative; }
+.anim-spotlight::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s ease; background: radial-gradient(420px circle at 50% 0%, rgba(34,211,238,.20), transparent 65%); }
+.anim-spotlight:hover::before { opacity: 1; }
+.anim-underline { background-image: linear-gradient(90deg, #22d3ee, #a855f7); background-repeat: no-repeat; background-position: 0 100%; background-size: 0% 3px; animation: aurora-underline 1s .25s cubic-bezier(.22,.8,.32,1) both; }
+.anim-pulse { position: relative; }
+.anim-pulse::after { content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgba(34,211,238,.65); animation: aurora-pulse-ring 2.2s ease-out infinite; pointer-events: none; }
+.anim-count { counter-reset: aurora-num var(--aurora-num); animation: aurora-count 1.6s cubic-bezier(.22,.8,.32,1) both; }
+.anim-count::after { content: counter(aurora-num); }
+/* Aplicação nos componentes existentes, sem mudar layout */
+.card { position: relative; }
+.card::before { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; opacity: 0; transition: opacity .35s ease; background: radial-gradient(420px circle at 50% 0%, rgba(34,211,238,.16), transparent 65%); }
+.card:hover::before { opacity: 1; }
+.card:hover { transform: translateY(-4px) scale(1.008); }
+.page-head h1 { background-image: linear-gradient(90deg, #22d3ee, #a855f7); background-repeat: no-repeat; background-position: 0 100%; background-size: 0% 3px; animation: aurora-underline 1s .2s cubic-bezier(.22,.8,.32,1) both; padding-bottom: .12em; }
+@media (prefers-reduced-motion: reduce) { .anim-reveal,.anim-stagger>*,.anim-wipe,.anim-marquee-track,.anim-parallax,.anim-underline,.anim-count,.page-head h1 { animation: none !important; } .anim-pulse::after { display: none; } }
