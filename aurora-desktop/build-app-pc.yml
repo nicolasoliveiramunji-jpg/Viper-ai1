@@ -1,0 +1,42 @@
+name: Build app PC (Windows)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'aurora-desktop/**'
+      - '.github/workflows/build-app-pc.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Preparar ícone e instalar dependências
+        working-directory: aurora-desktop
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force build | Out-Null
+          Copy-Item ../ZIP_Viper_Deploy_novo-visual/public/icons/aurora-icon-512.png build/icon.png -Force
+          npm install --no-audit --no-fund
+      - name: Gerar .exe portátil
+        working-directory: aurora-desktop
+        run: npx electron-builder --win portable
+      - name: Publicar na release app-pc-v1
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $exe = "aurora-desktop/dist/AURORA-AI-portatil-1.0.0.exe"
+          gh release view app-pc-v1 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create app-pc-v1 $exe --title "AURORA AI — App pra PC" --notes "App desktop Windows portátil. Baixa uma vez só, atualiza sozinho ao fechar e abrir."
+          } else {
+            gh release upload app-pc-v1 $exe --clobber
+          }

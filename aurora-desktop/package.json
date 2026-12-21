@@ -1,0 +1,49 @@
+{
+  "author": "AURORA AI",
+  "build": {
+    "appId": "com.auroraai.desktop",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "build/icon.png",
+      "package.json"
+    ],
+    "nsis": {
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "oneClick": false,
+      "shortcutName": "AURORA AI"
+    },
+    "portable": {
+      "artifactName": "AURORA-AI-portatil-${version}.exe"
+    },
+    "productName": "AURORA AI",
+    "win": {
+      "artifactName": "AURORA-AI-${version}-${arch}.${ext}",
+      "icon": "build/icon.png",
+      "target": [
+        "portable"
+      ],
+      "signAndEditExecutable": true
+    }
+  },
+  "description": "AURORA AI — app desktop pra PC (janela própria, sem navegador)",
+  "devDependencies": {
+    "electron": "^33.2.1",
+    "electron-builder": "^25.1.8"
+  },
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "name": "aurora-ai-desktop",
+  "private": true,
+  "scripts": {
+    "build:win": "electron-builder --win portable nsis",
+    "build:win:portable": "electron-builder --win portable",
+    "start": "electron ."
+  },
+  "version": "1.0.0"
+}

@@ -245,6 +245,12 @@ export default function Config() {
         {tab === "Perfil" && <div className="space-y-6">
           <Section title="Instalar app no PC ou no celular" description="Instale a AURORA AI como aplicativo: ícone na área de trabalho ou na tela inicial, abrindo em janela própria sem a barra do navegador.">
             <InstallApp variant="section" />
+            <div className="mt-4 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] px-4 py-4">
+              <p className="font-bold leading-snug">App pra PC (Windows)</p>
+              <p className="text-xs text-zinc-400 mt-1 mb-3">Janela própria, sem nada de navegador. Baixa uma vez só — fechou e abriu, já tá atualizado.</p>
+              <a className="btn btn-shine inline-flex" href="https://github.com/nicolasoliveiramunji-jpg/viperai/releases/download/app-pc-v1/AURORA-AI-portatil-1.0.0.exe" download>⬇ Baixar app pra PC (Windows)</a>
+              <p className="text-xs text-zinc-500 mt-2">Se o Windows avisar, clica em “Mais informações” → “Executar assim mesmo”.</p>
+            </div>
           </Section>
           <div className="divider" aria-hidden="true" />
           <PerfilPanel name={name} setName={setName} save={saveName} busy={nameBusy} msg={nameMsg} />
