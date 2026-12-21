@@ -7,7 +7,7 @@
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait",
+  "orientation": "any",
   "background_color": "#020617",
   "theme_color": "#020617",
   "categories": [
@@ -45,6 +45,55 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
+    }
+  ],
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
+  "screenshots": [
+    {
+      "src": "/aurora-capa.jpg",
+      "sizes": "1600x900",
+      "type": "image/jpeg",
+      "form_factor": "wide",
+      "label": "AURORA AI no PC"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Hunter — buscar empresas",
+      "short_name": "Hunter",
+      "url": "/hunter",
+      "icons": [
+        {
+          "src": "/icons/aurora-icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Studio — criar site",
+      "short_name": "Studio",
+      "url": "/studio",
+      "icons": [
+        {
+          "src": "/icons/aurora-icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Leads",
+      "short_name": "Leads",
+      "url": "/leads",
+      "icons": [
+        {
+          "src": "/icons/aurora-icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

@@ -4,7 +4,7 @@ import PlanCheckout from "../../components/PlanCheckout";
 import AuroraMark from "../../components/AuroraMark";
 import MissionsCard from "../../components/MissionsCard";
 import PageHeader from "../../components/ui/PageHeader";
-import InstallApp, { useIsMobileTouch } from "../../components/InstallApp";
+import InstallApp from "../../components/InstallApp";
 import { PerfilPanel, AparenciaPanel, NotificacoesPanel, SegurancaPanel, SuportePanel, PreferenciasPanel, Section } from "../../components/settings/Panels";
 import { PLANS, formatPlanPrice, type PlanId, getPlanPaymentStatus, getPendingPayment, getPlanMpId, setPlanPaymentStatus, activatePlan, syncPlanToServer, type PendingPayment, type PlanPaymentStatus, getPendingGateway, getPendingOrderId, type PaymentGateway } from "../../lib/plans";
 import { ensureOwnProfile, loadOwnProfile, type OwnProfile } from "../../lib/profile";
@@ -28,7 +28,6 @@ const ABA_SLUGS: Record<string, string> = {
   preferencias: "Preferências",
 };
 export default function Config() {
-  const isMobileTouch = useIsMobileTouch();
   const [tab, setTab] = useState("Perfil"); const [name, setName] = useState("");
   const [nameMsg, setNameMsg] = useState("");
   const [nameBusy, setNameBusy] = useState(false);
@@ -244,14 +243,10 @@ export default function Config() {
         </div>
         <div className="card p-5 md:p-6 min-w-0 fade-up-1">
         {tab === "Perfil" && <div className="space-y-6">
-          {isMobileTouch && (
-            <>
-              <Section title="Instalar app no celular" description="Instale a AURORA AI como aplicativo: ícone na tela inicial e abertura em tela cheia, sem a barra do navegador.">
-                <InstallApp variant="section" />
-              </Section>
-              <div className="divider" aria-hidden="true" />
-            </>
-          )}
+          <Section title="Instalar app no PC ou no celular" description="Instale a AURORA AI como aplicativo: ícone na área de trabalho ou na tela inicial, abrindo em janela própria sem a barra do navegador.">
+            <InstallApp variant="section" />
+          </Section>
+          <div className="divider" aria-hidden="true" />
           <PerfilPanel name={name} setName={setName} save={saveName} busy={nameBusy} msg={nameMsg} />
         </div>}
         {tab === "Aparência" && <AparenciaPanel />}

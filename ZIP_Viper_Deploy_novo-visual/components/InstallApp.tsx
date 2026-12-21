@@ -13,11 +13,10 @@ interface BeforeInstallPromptEvent extends Event {
 }
 
 /**
- * Só celular/tablet (pedido do dono 2026-12-13: "tira a opção de
- * instalar a IA pra PC, deixa só no celular" — app de PC fica pra
- * depois). Desktop (tela larga + ponteiro fino/mouse) não vê botão
- * nem seção. Manifest/service worker intactos: instalação no
- * celular continua funcionando.
+ * Celular, tablet E PC (pedido do dono 2026-12-21: app pra PC também).
+ * No desktop o Chrome/Brave/Edge oferece instalar pela barra de
+ * endereço ou pelo menu; o botão aqui chama o prompt real quando
+ * disponível e senão mostra as instruções do PC e do celular.
  */
 export function useIsMobileTouch(): boolean {
   const [mobile, setMobile] = useState(false);
@@ -84,7 +83,6 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [busy, setBusy] = useState(false);
-  const isMobileTouch = useIsMobileTouch();
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -112,9 +110,6 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
       window.removeEventListener("appinstalled", onInstalled);
     };
   }, []);
-
-  // PC/desktop: sem opção de instalar (só celular/tablet).
-  if (!isMobileTouch) return null;
 
   // Na TopBar o botão some quando o app já está instalado. Na seção das
   // Configurações ele vira um selo "já instalado", para o usuário ver o
@@ -156,17 +151,17 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
         type="button"
         onClick={install}
         disabled={busy}
-        aria-label="Instalar a AURORA AI no celular"
+        aria-label="Instalar a AURORA AI neste aparelho"
         className={
           variant === "section"
             ? "btn btn-shine w-full justify-center py-3 text-base inline-flex items-center gap-2"
             : "btn-ghost py-2 text-sm inline-flex items-center gap-1.5 shrink-0 max-sm:w-10 max-sm:min-h-[40px] max-sm:!px-0 max-sm:justify-center"
         }
-        title="Instalar a AURORA AI no celular"
+        title="Instalar a AURORA AI neste aparelho"
       >
         <span aria-hidden="true">↓</span>
         {variant === "section" ? (
-          <span>{busy ? "Abrindo…" : "Instalar app no celular"}</span>
+          <span>{busy ? "Abrindo…" : "Instalar app neste aparelho"}</span>
         ) : (
           /* MOBILE ONLY: abaixo de sm o botão vira só o ícone ↓ (sem o texto
              "Instalar") para a TopBar caber em 360px. Desktop intacto. */
@@ -176,7 +171,8 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
 
       {variant === "section" && (
         <p className="text-sm text-zinc-400 mt-2">
-          Sem instalação automática? <b className="text-zinc-200">Android (Chrome):</b> menu ⋮ → “Instalar app” (não use “Adicionar à tela inicial”, isso cria atalho duplicado).{" "}
+          Sem instalação automática? <b className="text-zinc-200">PC (Chrome/Brave/Edge):</b> ícone de instalar na barra de endereço, ou menu ⋮ → “Salvar e compartilhar” → “Instalar página como app”.{" "}
+          <b className="text-zinc-200">Android (Chrome):</b> menu ⋮ → “Instalar app”.{" "}
           <b className="text-zinc-200">iPhone (Safari):</b> Compartilhar → “Adicionar à Tela de Início”.
         </p>
       )}
@@ -187,12 +183,15 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
           <div className="card card-premium hero-band relative w-full max-w-md p-5 max-h-[calc(100dvh-2rem)] overflow-y-auto" style={{ animation: "modal-in .28s cubic-bezier(.22,1,.36,1) both" }}>
             <div className="flex items-start justify-between gap-3">
               <div>
-                <p className="eyebrow">AURORA AI no celular</p>
+                <p className="eyebrow">AURORA AI no PC e no celular</p>
                 <h2 className="text-lg font-bold text-white mt-1">Instalar o app</h2>
               </div>
               <button type="button" onClick={() => setHelpOpen(false)} aria-label="Fechar" className="grid min-h-[44px] min-w-[44px] shrink-0 place-items-center rounded-xl text-zinc-500 transition hover:bg-white/5 hover:text-white text-xl leading-none">✕</button>
             </div>
             <div className="mt-3 space-y-3 text-sm text-zinc-300">
+              <p>
+                <b className="text-white">PC (Chrome, Brave ou Edge):</b> clique no ícone de instalar na barra de endereço. Se ele não aparecer, abra o menu <b className="text-white">⋮</b> → <b className="text-white">“Salvar e compartilhar”</b> → <b className="text-white">“Instalar página como app”</b> (no Edge: menu <b className="text-white">…</b> → “Aplicativos” → “Instalar este site como um aplicativo”). O app ganha ícone na área de trabalho e abre em janela própria, sem o navegador.
+              </p>
               <p>
                 <b className="text-white">Android (Chrome):</b> toque no menu <b className="text-white">⋮</b> do navegador e depois em{" "}
                 <b className="text-white">“Instalar app”</b>. Não use “Adicionar à tela inicial”: isso cria um atalho duplicado. Se “Instalar app” não aparecer, o app já está instalado — abra pelo ícone dele.
@@ -202,7 +201,7 @@ export default function InstallApp({ variant = "topbar" }: { variant?: "topbar" 
                 <b className="text-white">“Adicionar à Tela de Início”</b>.
               </p>
               <p className="text-xs text-zinc-500">
-                Depois de instalado, a AURORA AI abre em tela cheia, sem a barra do navegador, como um app normal.
+                Depois de instalado, a AURORA AI abre em janela própria no PC (ou tela cheia no celular), sem a barra do navegador, como um app normal.
               </p>
             </div>
             <button type="button" onClick={() => setHelpOpen(false)} className="btn w-full mt-4">Entendi</button>
