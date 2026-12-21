@@ -32,6 +32,37 @@ CTA (a cada 10 minutos)
 FECHAMENTO
 "Valeu, pessoal! Quem comentou EU QUERO eu chamo no PV. Amanhã tem mais."`;
 
+const TITULOS = [
+  "Empresa sem site na tua cidade? Olha isso 👀 #MarketingDigital",
+  "Como vender site sem aparecer e sem programar 🔥 #RendaExtra",
+  "A IA acha a empresa, monta o site e tu só aborda #Vendas",
+  "Procurando cliente pra vender site ao vivo 🚀 #Empreendedorismo",
+];
+
+const RESPOSTAS: [string, string][] = [
+  ["Quanto custa?", "A partir de R$97/mês, mas tem teste grátis: 1 busca + 1 site, sem cadastro. Comenta EU QUERO que eu te mando no PV 🔥"],
+  ["Funciona mesmo?", "Tô mostrando ao vivo aqui: acha a empresa sem site, monta a prévia e aborda no WhatsApp. Testa grátis e vê com teus olhos 👀"],
+  ["Precisa aparecer?", "Não! O JUBILEU apresenta, tu só aborda a empresa no WhatsApp com a prévia pronta. Sem aparecer e sem ligar."],
+  ["Precisa saber programar?", "Não precisa. A IA monta o site, tu só escolhe o nicho e a cidade e manda a prévia pra empresa."],
+  ["Como começo?", "Comenta EU QUERO que eu te mando o teste grátis no PV: 1 busca + 1 site, sem cadastro 🚀"],
+  ["É golpe?", "Entendo a dúvida! Por isso tem teste grátis sem cadastro: tu testa primeiro e só paga se fizer sentido pra ti."],
+];
+
+const DURANTE = [
+  "Fixar comentário: teste grátis, comenta EU QUERO",
+  "Repetir o CTA a cada 10 minutos",
+  "Responder preço sempre com o teste grátis junto",
+  "Anotar quem comentou EU QUERO pra chamar no PV",
+  "Se travar, volta uma etapa e segue — live parada perde gente",
+];
+
+const DEPOIS = [
+  "Chamar no PV todo mundo que comentou EU QUERO",
+  "Mandar o teste grátis (nunca link de curso grátis em grupo)",
+  "Anotar as dúvidas que mais apareceram pra próxima live",
+  "Postar um corte da live no perfil",
+];
+
 const CHECKLIST = [
   "Não perturbe ligado",
   "Microfone mutado — só o JUBILEU fala",
@@ -170,6 +201,50 @@ export default function LivePage() {
           ))}
         </div>
         {done.every(Boolean) && <p className="mt-4 text-sm font-bold text-emerald-300">Tudo pronto. Bora iniciar a live 🔥</p>}
+      </section>
+
+      <Fold title="Títulos prontos pra live">
+        <div className="space-y-2">
+          {TITULOS.map(t => (
+            <div key={t} className="flex items-center gap-2 rounded-2xl border border-white/6 bg-black/20 px-4 py-3">
+              <p className="min-w-0 flex-1 text-sm font-bold leading-snug text-zinc-100">{t}</p>
+              <CopyBtn text={t} label="Copiar" className="shrink-0" />
+            </div>
+          ))}
+        </div>
+      </Fold>
+
+      <Fold title="Respostas prontas pros comentários">
+        <p className="text-sm leading-relaxed text-zinc-400">Comentário fixado e respostas rápidas. Toca em copiar e cola no chat.</p>
+        <div className="mt-3 rounded-2xl border border-cyan-400/25 bg-cyan-400/10 px-4 py-3">
+          <p className="text-xs font-black uppercase tracking-[.14em] text-cyan-300">Fixar esse</p>
+          <p className="mt-1 text-sm font-bold text-white">Teste grátis da AURORA: comenta EU QUERO que eu mando no PV 🔥</p>
+          <CopyBtn text="Teste grátis da AURORA: comenta EU QUERO que eu mando no PV 🔥" label="📋 Copiar" className="mt-2" />
+        </div>
+        <div className="mt-3 space-y-2">
+          {RESPOSTAS.map(([q, a]) => (
+            <div key={q} className="rounded-2xl border border-white/6 bg-black/20 px-4 py-3">
+              <p className="text-sm font-black text-cyan-200">“{q}”</p>
+              <p className="mt-1 text-sm leading-relaxed text-zinc-300">{a}</p>
+              <CopyBtn text={a} label="📋 Copiar resposta" className="mt-2" />
+            </div>
+          ))}
+        </div>
+      </Fold>
+
+      <section className="grid gap-5 sm:grid-cols-2">
+        {[["Durante a live", DURANTE], ["Depois da live", DEPOIS]].map(([title, items]) => (
+          <section key={title as string} className="card p-5">
+            <h2 className="font-display text-base font-black text-white">{title as string}</h2>
+            <ul className="mt-3 space-y-2.5">
+              {(items as string[]).map(item => (
+                <li key={item} className="flex gap-2.5 text-sm leading-relaxed text-zinc-300">
+                  <span className="mt-0.5 text-cyan-300">▸</span><span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </section>
 
       <Fold title="Roteiro pronto (se tu for aparecer)">
