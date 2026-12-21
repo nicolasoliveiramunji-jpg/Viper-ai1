@@ -75,7 +75,7 @@ export default function DashboardHome() {
         <div className="[&>div]:h-full"><StatCard label="Sites publicados" value={sites} detail={closeRate === null ? "Nenhum lead finalizado ainda" : `Performance ${closeRate}% (${won}/${closed})`} icon={<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/></svg>} /></div>
       </section>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px] lg:gap-7 items-stretch">
+      <div className="grid gap-6 items-stretch">
         <div className="flex flex-col gap-6 md:gap-7 min-w-0">
   <div className="card p-6 md:p-9 fade-up-2 min-w-0" aria-label="Faturamento dos últimos 14 dias">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -103,34 +103,9 @@ export default function DashboardHome() {
             ))}
           </section>
         </div>
-        {/* Ações Rápidas: coluna da direita SÓ no desktop/modo
-            computador (referência do dono). No celular ele mandou
-            tirar a pilha de botões — lá fica o card fino da Central. */}
-        <aside className="card p-6 md:p-7 fade-up-2 hidden lg:flex lg:flex-col min-w-0" aria-label="Ações rápidas">
-          <h2 className="section-title">Ações Rápidas</h2>
-          <nav className="mt-5 flex flex-col gap-3">
-            {([
-              ["Iniciar prospecção", "Empresas sem site perto de você", "/hunter"],
-              ["Empresas online sem site", "Só Instagram, Facebook ou Linktree", "/online"],
-              ["Criar site com IA", "Prévia pronta pra mostrar", "/studio"],
-              ["Meus leads", "Quem você já salvou", "/leads"],
-              ["Central de Vendas", "Registrar venda e ver o faturado", "/central"],
-            ] as [string, string, string][]).map(([label, sub, href]) => (
-              <Link key={href} href={href} className="quick-action">
-                <span className="icon-chip shrink-0" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold leading-snug">{label}</span>
-                  <span className="block text-xs text-zinc-500 mt-0.5 leading-snug">{sub}</span>
-                </span>
-              </Link>
-            ))}
-          </nav>
-        </aside>
       </div>
 
-<Link href="/central" className="card fade-up-2 flex lg:hidden min-h-[72px] items-center justify-between gap-4 px-6 md:px-8 py-5" aria-label="Central de Vendas — registrar venda">
+<Link href="/central" className="card fade-up-2 flex min-h-[72px] items-center justify-between gap-4 px-6 md:px-8 py-5" aria-label="Central de Vendas — registrar venda">
         <span className="min-w-0">
           <span className="block text-sm font-semibold leading-snug">Central de Vendas</span>
           <span className="block text-xs text-zinc-500 mt-0.5">Registrar venda e ver o faturado</span>
