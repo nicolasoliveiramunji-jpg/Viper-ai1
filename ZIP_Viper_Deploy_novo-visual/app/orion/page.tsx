@@ -17,12 +17,23 @@ const STORAGE_KEY = "viper_orion_conversations";
 const MAX_CONVERSATIONS = 10;
 
 const SUGGESTIONS: { label: string; prompt: string }[] = [
-  { label: "Como vender um site?", prompt: "Como eu vendo um site para uma empresa local que ainda não tem site? Me dá o passo a passo prático, da abordagem ao fechamento." },
-  { label: "Cliente achou caro", prompt: "O cliente respondeu que achou caro o site. Escreve 3 respostas prontas para eu copiar e mandar no WhatsApp, sem baixar o preço de cara." },
-  { label: "Ideia de vídeo TikTok", prompt: "Me dá uma ideia de vídeo curto pro TikTok divulgando a AURORA AI, com gancho dos 3 primeiros segundos, roteiro e legenda pronta." },
-  { label: "Roteiro de abordagem", prompt: "Escreve uma mensagem de abordagem no WhatsApp para uma barbearia sem site, oferecendo uma prévia gratuita do site dela. Curta e natural, pronta para copiar." },
-  { label: "Quanto cobrar?", prompt: "Quanto eu cobro por um site básico para empresa local e por um cardápio digital com QR Code? Como eu apresento o preço sem assustar o cliente?" },
-  { label: "Legenda Instagram", prompt: "Escreve uma legenda de Instagram para divulgar que eu faço sites e cardápios digitais para empresas da minha cidade, com chamada para o WhatsApp." },
+  { label: "💰 Como vender um site?", prompt: "Como eu vendo um site para uma empresa local que ainda não tem site? Me dá o passo a passo prático, da abordagem ao fechamento." },
+  { label: "💬 Abordagem pronta", prompt: "Escreve uma mensagem de abordagem no WhatsApp para uma empresa sem site, oferecendo uma prévia sem compromisso. Curta, humana e pronta para copiar." },
+  { label: "🍕 Abordagem pra comida", prompt: "Escreve uma abordagem no WhatsApp para uma pizzaria/lanchonete sem site, falando de cardápio digital com botão de pedido. Curta e pronta para copiar." },
+  { label: "🛡️ Cliente achou caro", prompt: "O cliente respondeu que achou caro o site. Escreve 3 respostas prontas para eu copiar e mandar no WhatsApp, sem baixar o preço de cara." },
+  { label: "🤔 \"Vou pensar\"", prompt: "O cliente respondeu \"vou pensar\" depois de ver a prévia. Escreve 3 respostas prontas pra copiar que mantêm a conversa viva sem pressionar." },
+  { label: "🏷️ Quanto cobrar?", prompt: "Quanto eu cobro por um site para empresa local nos níveis básico, profissional e completo? Como apresento o preço sem assustar o cliente?" },
+  { label: "🎯 Achar empresa boa", prompt: "Como eu uso o Hunter/Mapa Mundi pra achar as melhores empresas sem site pra abordar hoje? Quais nichos e sinais eu priorizo?" },
+  { label: "🎬 Vídeo sem aparecer", prompt: "Me dá uma ideia de vídeo curto pro TikTok divulgando a AURORA AI sem eu aparecer, com gancho dos 3 primeiros segundos, roteiro cena a cena e legenda pronta." },
+  { label: "📣 Chamar afiliado", prompt: "Escreve um texto curto pra eu postar chamando afiliados pra AURORA AI, falando da comissão e do teste grátis, sem prometer ganho garantido." },
+  { label: "❓ Planos e teste grátis", prompt: "Me explica os planos da AURORA AI e como funciona o teste grátis, do jeito que eu explicaria pra um interessado no WhatsApp." },
+];
+
+const FOLLOWUPS: { label: string; prompt: string }[] = [
+  { label: "Mais curto", prompt: "Reescreve isso bem mais curto, direto ao ponto." },
+  { label: "Outra versão", prompt: "Me dá outra versão disso, com palavras diferentes." },
+  { label: "Pronto pra copiar", prompt: "Deixa isso pronto pra copiar e colar, sem explicação em volta." },
+  { label: "E se ele não responder?", prompt: "E se a empresa não responder? Escreve um follow-up curto e educado pra mandar depois." },
 ];
 
 async function authToken(): Promise<string | null> {
@@ -210,9 +221,12 @@ export default function Orion() {
               </svg>
             </div>
             <div>
-              <span className="eyebrow">ORION AI</span>
-              <h2 className="section-title text-xl mt-1.5">E aí, o que você quer resolver hoje?</h2>
-              <p className="hint mt-1">Toque numa sugestão ou escreva sua pergunta.</p>
+              <span className="eyebrow inline-flex items-center gap-2">
+                <span className="w-2 h-2 rounded-full bg-emerald-400 anim-glow" aria-hidden="true" />
+                ORION AI · online
+              </span>
+              <h2 className="section-title text-2xl mt-1.5">E aí, o que você quer resolver hoje?</h2>
+              <p className="hint mt-1">Abordagem, objeção, preço, vídeo, afiliado — toque numa sugestão ou escreva sua pergunta. Resposta direta, com texto pronto pra copiar.</p>
             </div>
             <div className="flex flex-wrap justify-center gap-2 max-w-2xl mx-auto">
               {SUGGESTIONS.map((s) => (
@@ -273,9 +287,9 @@ export default function Orion() {
           </div>
         )}
 
-        {messages.length > 0 && (
-          <div className="flex flex-wrap gap-2 mt-5">
-            {SUGGESTIONS.slice(0, 4).map((s) => (
+        {messages.length > 0 && !sending && (
+          <div className="flex flex-wrap gap-2 mt-5" aria-label="Continuar a conversa">
+            {FOLLOWUPS.map((s) => (
               <button key={s.label} type="button" className="chip" onClick={() => send(s.prompt)} disabled={sending}>
                 {s.label}
               </button>
