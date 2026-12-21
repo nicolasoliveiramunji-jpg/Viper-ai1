@@ -3,7 +3,7 @@
 // Usada no menu, drawer, splash, login e pagamento.
 export default function AuroraMark({ size = 30, className = "", glow = false }: { size?: number; className?: string; glow?: boolean }) {
   return (
-    <img src="/aurora-logo.png" alt="AURORA AI" width={size} height={size} draggable={false} aria-hidden="true" decoding="async" className={`aurora-mark${glow ? " aurora-mark-glow" : ""} ${className}`}
+    <img src="/aurora-logo-natal.svg" alt="AURORA AI" width={size} height={size} draggable={false} aria-hidden="true" decoding="async" className={`aurora-mark${glow ? " aurora-mark-glow" : ""} ${className}`}
       style={{
         objectFit: "contain",
         flexShrink: 0,
