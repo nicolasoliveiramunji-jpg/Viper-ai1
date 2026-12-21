@@ -62,10 +62,15 @@ export default function DashboardHome() {
           <button type="button" className="btn-ghost shrink-0 px-4 text-sm" onClick={reload}>Tentar de novo</button>
         </div>
       )}
-      <header className="fade-up">
+      <header className="aurora-hero fade-up anim-wipe">
         <p className="eyebrow">Início · Visão geral</p>
-        <h1 className="mt-2.5">Dashboard</h1>
-        <p className="hint mt-2 capitalize">{today}{profile ? ` · Olá, ${profile.name ?? "bem-vindo(a)"}` : ""}{planLabel ? ` · Plano ${planLabel}` : ""}</p>
+        <h1 className="mt-2.5">Encontre. Crie. <span className="grad-text">Venda.</span></h1>
+        <p className="hint mt-2 capitalize" style={{ color: "#c7d2fe" }}>{today}{profile ? ` · Olá, ${profile.name ?? "bem-vindo(a)"}` : ""}{planLabel ? ` · Plano ${planLabel}` : ""}</p>
+        <nav className="flow-steps mt-6 anim-stagger" aria-label="Fluxo de venda">
+          <Link href="/hunter" className="flow-step"><span className="flow-num">1</span><span><b>Encontra</b><span>Empresas sem site no Hunter, com telefone e score.</span></span></Link>
+          <Link href="/studio" className="flow-step"><span className="flow-num">2</span><span><b>Cria</b><span>Site pronto com IA no Studio, em minutos.</span></span></Link>
+          <Link href="/central" className="flow-step"><span className="flow-num">3</span><span><b>Vende</b><span>Aborda no WhatsApp e registra a venda na Central.</span></span></Link>
+        </nav>
       </header>
 
       <section className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6 stagger" aria-label="Resumo">

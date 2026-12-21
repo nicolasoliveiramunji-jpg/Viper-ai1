@@ -2456,3 +2456,35 @@ html[data-theme="light"] .quick-action { background: rgba(8,145,178,.04); border
 @media (prefers-reduced-motion: reduce) { .aurora-radar span, .aurora-pin-radar { animation: none !important; } }
 .aurora-continent-wrap { background: none; border: 0; }
 .aurora-continent { display: block; transform: translate(-50%, -50%); white-space: nowrap; font-size: 13px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: rgba(165,243,252,.92); text-shadow: 0 1px 8px rgba(2,6,23,.95), 0 0 2px rgba(2,6,23,.95); pointer-events: none; }
+
+/* ===== AURORA premium (referência de mercado, identidade própria) ===== */
+body { background: radial-gradient(1100px 520px at 85% -10%, rgba(34,211,238,.10), transparent 60%), radial-gradient(900px 480px at -10% 30%, rgba(168,85,247,.09), transparent 60%), #020617; }
+html[data-theme="light"] body { background: radial-gradient(1100px 520px at 85% -10%, rgba(34,211,238,.14), transparent 60%), #eef4fb; }
+h1 { font-size: clamp(1.9rem, 4.5vw, 2.9rem); letter-spacing: -.03em; line-height: 1.05; }
+.card { border-radius: 22px; backdrop-filter: blur(14px); transition: transform .35s cubic-bezier(.22,.8,.32,1), box-shadow .35s ease, border-color .25s ease; }
+.card:hover { border-color: rgba(34,211,238,.38); box-shadow: 0 30px 60px -28px rgba(0,0,0,.9), 0 0 44px -14px rgba(34,211,238,.38); }
+.stat-card .font-display { font-size: clamp(1.35rem, 3vw, 1.9rem); letter-spacing: -.02em; }
+.btn { box-shadow: 0 14px 34px -12px rgba(34,211,238,.55); transition: transform .25s cubic-bezier(.22,.8,.32,1), box-shadow .25s ease, filter .25s ease; }
+.btn:hover { transform: translateY(-2px); filter: brightness(1.08); box-shadow: 0 20px 42px -12px rgba(168,85,247,.6); }
+.btn:active { transform: translateY(0) scale(.98); }
+.aurora-hero { position: relative; overflow: hidden; border-radius: 28px; padding: clamp(1.4rem, 4vw, 2.6rem);
+  background: linear-gradient(135deg, rgba(8,47,73,.88), rgba(30,27,75,.88) 55%, rgba(59,7,100,.82));
+  border: 1px solid rgba(34,211,238,.32); box-shadow: 0 40px 80px -36px rgba(0,0,0,.95), inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter: blur(16px); }
+.aurora-hero::before { content: ""; position: absolute; inset: -40% -10% auto auto; width: 520px; height: 520px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(34,211,238,.34), transparent 65%); animation: aurora-parallax 8s ease-in-out infinite alternate; pointer-events: none; }
+.aurora-hero::after { content: ""; position: absolute; inset: auto auto -55% -8%; width: 460px; height: 460px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(168,85,247,.30), transparent 65%); pointer-events: none; }
+.aurora-hero > * { position: relative; z-index: 1; }
+.aurora-hero h1 { color: #fff; }
+.aurora-hero .grad-text { background: linear-gradient(90deg, #22d3ee, #a78bfa, #e879f9); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.flow-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
+@media (max-width: 640px) { .flow-steps { grid-template-columns: 1fr; } }
+.flow-step { display: flex; gap: .8rem; align-items: flex-start; padding: 1rem; border-radius: 18px; text-decoration: none;
+  background: rgba(2,6,23,.45); border: 1px solid rgba(165,243,252,.18); backdrop-filter: blur(10px);
+  transition: transform .3s cubic-bezier(.22,.8,.32,1), border-color .25s ease, background .25s ease; }
+.flow-step:hover { transform: translateY(-4px); border-color: rgba(34,211,238,.55); background: rgba(8,47,73,.55); }
+.flow-num { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-weight: 900; color: #fff;
+  background: linear-gradient(135deg, #22d3ee, #a855f7); box-shadow: 0 10px 24px -8px rgba(34,211,238,.8); }
+.flow-step b { color: #fff; font-size: .98rem; display: block; }
+.flow-step span { color: #a5b4fc; font-size: .8rem; line-height: 1.45; display: block; margin-top: 2px; }
+@media (prefers-reduced-motion: reduce) { .aurora-hero::before { animation: none !important; } .card:hover, .flow-step:hover, .btn:hover { transform: none; } }
