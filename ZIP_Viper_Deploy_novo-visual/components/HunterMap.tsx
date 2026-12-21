@@ -89,21 +89,13 @@ export default function HunterMap({
         worldCopyJump: true, minZoom: 2, maxZoom: 18,
         zoomControl: true, attributionControl: true,
       }).setView([-14.2, -51.9], 3);
-      // Tiles escuros CARTO; se falharem (rede/CSP), cai pro OSM padrão.
-      const dark = L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>',
-        subdomains: "abcd", maxZoom: 19,
-      });
-      let tileErrors = 0;
-      dark.on("tileerror", () => {
-        if (++tileErrors === 6 && map.hasLayer(dark)) {
-          map.removeLayer(dark);
-          L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>', maxZoom: 19,
-          }).addTo(map);
-        }
-      });
-      dark.addTo(map);
+      // Tiles OpenStreetMap padrão (grátis, sem chave — CARTO passou a
+      // exigir API key e mostrava "API KEY REQUIRED" no mapa). O visual
+      // escuro azulado vem do filtro CSS em .aurora-map .leaflet-tile.
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
+      }).addTo(map);
       layerRef.current = L.layerGroup().addTo(map);
       mapRef.current = map;
       setReady(true);

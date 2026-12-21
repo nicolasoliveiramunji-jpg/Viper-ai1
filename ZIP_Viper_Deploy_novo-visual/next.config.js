@@ -12,7 +12,7 @@
 //    (components/MusicToggle.tsx);
 //  - img/media: Supabase Storage (fotos/avatar/vídeos do Shop),
 //    thumbnails do YouTube, data:/blob: (QR Code, prévias locais);
-//  - Hunter mapa: tiles CARTO/OSM em img-src e geocode Nominatim em
+//  - Hunter/Online mapa: tiles OSM em img-src e geocode Nominatim em
 //    connect-src (Leaflet é bundled via npm, sem CDN — CSP bloqueava);
 //  - form-action 'self': nenhum formulário do app posta para fora
 //    (checkout é redirect de navegação, não form).
@@ -23,7 +23,7 @@ const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} https://www.youtube.com https://s.ytimg.com`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https://*.supabase.co https://i.ytimg.com https://*.ytimg.com https://*.basemaps.cartocdn.com https://tile.openstreetmap.org",
+  "img-src 'self' data: blob: https://*.supabase.co https://i.ytimg.com https://*.ytimg.com https://tile.openstreetmap.org",
   "font-src 'self' data:",
   "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://www.youtube.com https://nominatim.openstreetmap.org",
   "frame-src https://www.youtube.com https://www.youtube-nocookie.com",

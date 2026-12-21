@@ -2421,9 +2421,10 @@ html[data-theme="light"] .quick-action { background: rgba(8,145,178,.04); border
 .page-head h1 { background-image: linear-gradient(90deg, #22d3ee, #a855f7); background-repeat: no-repeat; background-position: 0 100%; background-size: 0% 3px; animation: aurora-underline 1s .2s cubic-bezier(.22,.8,.32,1) both; padding-bottom: .12em; }
 @media (prefers-reduced-motion: reduce) { .anim-reveal,.anim-stagger>*,.anim-wipe,.anim-marquee-track,.anim-parallax,.anim-underline,.anim-count,.page-head h1 { animation: none !important; } .anim-pulse::after { display: none; } }
 
-/* ===== Hunter: Mapa Mundi + Radar (Leaflet, tiles escuros CARTO) ===== */
+/* ===== Hunter/Online: Mapa Mundi + Radar (Leaflet, tiles OSM) ===== */
 .aurora-map { background: #020617; font-family: inherit; z-index: 0; }
-.aurora-map .leaflet-tile { filter: saturate(1.25) hue-rotate(18deg) brightness(1.05); }
+/* OSM é claro; inverte pra escuro azulado no visual AURORA (sem chave). */
+.aurora-map .leaflet-tile { filter: invert(92%) hue-rotate(185deg) brightness(.92) contrast(.92) saturate(.75); }
 .aurora-map .leaflet-control-zoom { border: 1px solid rgba(34,211,238,.35) !important; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 30px -12px rgba(0,0,0,.9); }
 .aurora-map .leaflet-control-zoom a { background: rgba(2,6,23,.92); color: #a5f3fc; border: 0; width: 38px; height: 38px; line-height: 38px; }
 .aurora-map .leaflet-control-zoom a:hover { background: rgba(8,47,73,.95); color: #fff; }
