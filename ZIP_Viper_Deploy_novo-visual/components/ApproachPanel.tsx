@@ -128,7 +128,7 @@ export default function ApproachPanel({ lead, onClose, notify }: {
   }
 
   return (
-    <Modal title={`💬 Abordar ${lead.name}`} onClose={onClose} wide>
+    <Modal title={`Abordar ${lead.name}`} onClose={onClose} wide>
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-1.5">
           {place && <span className="badge badge-gray max-w-full whitespace-normal text-left">{place}</span>}
@@ -215,11 +215,11 @@ export default function ApproachPanel({ lead, onClose, notify }: {
               rel="noopener noreferrer"
               aria-label={`Mandar abordagem para o WhatsApp de ${lead.name}`}
             >
-              💬 Mandar para o WhatsApp
+              Mandar para o WhatsApp
             </a>
           ) : (
             <button type="button" disabled title="Sem WhatsApp válido na fonte" className="flex min-h-[56px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/[0.04] px-5 text-[15px] font-extrabold text-zinc-400 opacity-60">
-              💬 Mandar para o WhatsApp
+              Mandar para o WhatsApp
             </button>
           )}
           <p className="hint text-center">Só abre o WhatsApp com a mensagem pronta — quem clica em enviar é tu.</p>
@@ -230,7 +230,7 @@ export default function ApproachPanel({ lead, onClose, notify }: {
               onClick={() => void copy()}
               disabled={!message.trim()}
             >
-              {copied ? "✓ Copiado!" : "📋 Copiar mensagem"}
+              {copied ? "✓ Copiado!" : "Copiar mensagem"}
             </button>
             <button
               type="button"
