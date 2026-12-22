@@ -196,6 +196,20 @@ export function MobileDrawer() {
           </div>
         </div>
 
+        {/* AURORA Live em destaque no topo do menu do celular (pedido
+            do dono 2026-12-22: ele abriu o menu e não achou a Live —
+            ela ficava funda na lista, depois de LAB). Botão grande
+            logo abaixo do perfil, sem precisar rolar; o item continua
+            também no grupo Criação. */}
+        <div className="px-3 pt-4">
+          <Link href="/live" onClick={() => setOpen(false)} aria-current={path.startsWith("/live") ? "page" : undefined}
+            className="flex items-center gap-3 px-4 py-3.5 rounded-2xl bg-gradient-to-r from-red-500/20 via-purple-500/20 to-cyan-400/20 border border-red-400/40 text-white font-bold text-[15px] shadow-[0_0_24px_-8px_rgba(248,113,113,.7)] transition active:scale-[.98]">
+            <span className="icon-chip !w-8 !h-8 shrink-0 !text-red-300" aria-hidden="true">{ICONS["/live"]}</span>
+            <span className="min-w-0 flex-1 truncate">AURORA Live</span>
+            <span className="shrink-0 inline-flex items-center gap-1.5 text-[10px] font-black tracking-widest text-red-300"><span className="w-2 h-2 rounded-full bg-red-500 animate-pulse" aria-hidden="true" />AO VIVO</span>
+          </Link>
+        </div>
+
         <nav className="flex-1 px-3 py-4 space-y-5 stagger">
           {menuGroups.map(g => (
             <div key={g.title}>

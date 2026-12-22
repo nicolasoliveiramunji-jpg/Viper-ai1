@@ -13,7 +13,9 @@
 //    apagados. A nova versão assume imediatamente (skipWaiting + claim) e
 //    o app recarrega UMA vez sozinho para ela (PwaRegister.tsx, com trava
 //    contra loop). NÃO há botão nem aviso manual de atualização.
-const VERSION = "aurora-pwa-v5";
+// v6 (2026-12-22): menu do celular ganhou AURORA Live em destaque;
+// bump força o PWA instalado a baixar a versão nova e limpar cache velho.
+const VERSION = "aurora-pwa-v6";
 const STATIC_CACHE = `aurora-static-${VERSION}`;
 const PAGE_CACHE = `aurora-pages-${VERSION}`;
 
