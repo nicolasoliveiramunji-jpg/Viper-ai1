@@ -331,3 +331,56 @@ export function commonsPhotoUrl(raw: string | undefined | null): string | undefi
   if (/\.(svg|pdf|tif|tiff)$/i.test(file)) return undefined;
   return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(file.replace(/ /g, "_"))}?width=800`;
 }
+
+/** Baixa a foto real já encontrada para servir pela própria AURORA.
+ * A CSP do app não libera img-src de qualquer domínio (segurança),
+ * então foto externa direta era bloqueada e o card ficava sem foto.
+ * Mesmas travas anti-SSRF: host público, redirect validado salto a
+ * salto, só imagem, teto de tamanho e timeout curto. */
+export async function fetchLeadPhotoImage(raw: string): Promise<{ body: ArrayBuffer; contentType: string } | null> {
+  let current: URL | null = safeUrl(raw);
+  if (!current || isGenericImage(current)) return null;
+  for (let hop = 0; hop <= 4; hop++) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 6000);
+    try {
+      const res: Response = await fetch(current.toString(), {
+        redirect: "manual", cache: "no-store", signal: ctrl.signal,
+        headers: { "User-Agent": BROWSER_UA, Accept: "image/avif,image/webp,image/png,image/jpeg,image/gif" },
+      });
+      if (res.status >= 300 && res.status < 400) {
+        const loc: string | null = res.headers.get("location");
+        const next: URL | null = loc && current ? safeUrl(new URL(loc, current).toString()) : null;
+        try { await res.body?.cancel(); } catch { /* ok */ }
+        if (!next || isGenericImage(next)) return null;
+        current = next;
+        continue;
+      }
+      const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+      if (!res.ok || !/^image\/(jpeg|png|webp|gif|avif)$/.test(contentType) || !res.body) return null;
+      const declared = Number(res.headers.get("content-length") ?? 0);
+      if (declared > 6_000_000) { try { await res.body.cancel(); } catch { /* ok */ } return null; }
+      const reader = res.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let total = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (!value) continue;
+        total += value.length;
+        if (total > 6_000_000) { try { await reader.cancel(); } catch { /* ok */ } return null; }
+        chunks.push(value);
+      }
+      if (total < 1024) return null;
+      const buf = new Uint8Array(total);
+      let off = 0;
+      for (const c of chunks) { buf.set(c, off); off += c.length; }
+      return { body: buf.buffer as ArrayBuffer, contentType };
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
