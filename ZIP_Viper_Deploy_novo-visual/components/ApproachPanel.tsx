@@ -11,7 +11,6 @@ import { waDigits, type Lead } from "../lib/score";
 import { isBrazilianMobile } from "../lib/osm-search";
 import {
   APPROACH_GOALS,
-  APPROACH_TONES,
   fallbackApproach,
   type ApproachGoal,
   type ApproachTone,
@@ -24,10 +23,10 @@ export default function ApproachPanel({ lead, onClose, notify }: {
   onClose: () => void;
   notify: (msg: string, kind?: "success" | "error" | "info") => void;
 }) {
-  const [tone, setTone] = useState<ApproachTone>("direto");
+  const [tone, setTone] = useState<ApproachTone>("profissional");
   const [goal, setGoal] = useState<ApproachGoal>("primeira");
   const [sellerName, setSellerName] = useState("");
-  const [message, setMessage] = useState(() => fallbackApproach(lead, "direto", "primeira"));
+  const [message, setMessage] = useState(() => fallbackApproach(lead, "profissional", "primeira"));
   const [source, setSource] = useState<"ia" | "modelo">("modelo");
   const [note, setNote] = useState("");
   const [generating, setGenerating] = useState(false);
@@ -96,14 +95,10 @@ export default function ApproachPanel({ lead, onClose, notify }: {
     let saved = "";
     try { saved = window.localStorage.getItem(SELLER_KEY) ?? ""; } catch { /* sem storage */ }
     if (saved) setSellerName(saved);
-    void generate("direto", "primeira", saved, false);
+    void generate("profissional", "primeira", saved, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function pickTone(next: ApproachTone) {
-    setTone(next);
-    void generate(next, goal, sellerName, false);
-  }
   function pickGoal(next: ApproachGoal) {
     setGoal(next);
     void generate(tone, next, sellerName, false);
@@ -124,7 +119,7 @@ export default function ApproachPanel({ lead, onClose, notify }: {
     }
     setCopied(true);
     window.setTimeout(() => setCopied(false), 2000);
-    notify("Abordagem copiada — cola lá no WhatsApp. 💬");
+    notify("Abordagem copiada — cola lá no WhatsApp.");
   }
 
   return (
@@ -136,24 +131,6 @@ export default function ApproachPanel({ lead, onClose, notify }: {
           {wa
             ? <span className="badge badge-green">WhatsApp válido</span>
             : <span className="badge badge-amber">Sem WhatsApp válido — copia e cola onde tiver o número</span>}
-        </div>
-
-        <div>
-          <p className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Tom da mensagem</p>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Tom da mensagem">
-            {APPROACH_TONES.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                className="chip min-h-[44px] px-3.5 font-bold"
-                aria-pressed={tone === t.id}
-                title={t.hint}
-                onClick={() => pickTone(t.id)}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
         </div>
 
         <div>
@@ -190,7 +167,7 @@ export default function ApproachPanel({ lead, onClose, notify }: {
           <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
             <p className="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Mensagem pronta</p>
             <span className={`badge ${source === "ia" ? "badge-green" : "badge-gray"}`}>
-              {generating ? "✨ IA escrevendo…" : source === "ia" ? "✨ Escrita pela IA" : "Modelo pronto"}
+              {generating ? "IA escrevendo…" : source === "ia" ? "Escrita pela IA" : "Modelo universal"}
             </span>
           </div>
           <textarea
