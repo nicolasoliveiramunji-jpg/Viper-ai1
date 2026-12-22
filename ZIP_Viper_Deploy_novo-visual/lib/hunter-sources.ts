@@ -1096,3 +1096,24 @@ export async function enrichHunterPlaces(
     },
   };
 }
+
+/** Foto sob demanda de UMA empresa já exibida (cards sem foto depois
+ * da busca): prazo próprio, fora do prazo da busca que comia a
+ * passada de foto. Só página casada forte nome+cidade. */
+export async function resolvePhotoForLead(
+  lead: { name: string; niche: string; city?: string; instagram?: string; website?: string; sourceUrl?: string; phone?: string; whatsapp?: string },
+): Promise<{ url: string; kind: "photo" | "profile"; via: string } | null> {
+  const direct = await findLeadPhoto(lead, 6000);
+  if (direct) return direct;
+  const city = lead.city ?? "";
+  const queries = [
+    `${lead.name} ${city} facebook instagram`,
+    `site:instagram.com "${lead.name}" ${city}`,
+    `site:facebook.com "${lead.name}" ${city}`,
+  ];
+  const got = await Promise.allSettled(queries.map((q, i) => fetchBingItems(q, i === 0 ? 1 : i + 2, 6500)));
+  const items = got.flatMap((g) => g.status === "fulfilled" ? g.value : []);
+  const pages = items.flatMap((item) => photoPagesFromWebItem(item, lead as HunterPlace, { city }));
+  if (!pages.length) return null;
+  return findLeadPhoto(lead, 7000, pages.slice(0, 6));
+}

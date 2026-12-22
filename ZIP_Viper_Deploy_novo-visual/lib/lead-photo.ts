@@ -356,8 +356,10 @@ export async function fetchLeadPhotoImage(raw: string): Promise<{ body: ArrayBuf
         current = next;
         continue;
       }
-      const contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
-      if (!res.ok || !/^image\/(jpeg|png|webp|gif|avif)$/.test(contentType) || !res.body) return null;
+      let contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
+      if (!res.ok || !res.body) return null;
+      if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(contentType) &&
+          !/^(application\/octet-stream|binary\/octet-stream|)$/.test(contentType)) return null;
       const declared = Number(res.headers.get("content-length") ?? 0);
       if (declared > 6_000_000) { try { await res.body.cancel(); } catch { /* ok */ } return null; }
       const reader = res.body.getReader();
@@ -372,6 +374,15 @@ export async function fetchLeadPhotoImage(raw: string): Promise<{ body: ArrayBuf
         chunks.push(value);
       }
       if (total < 1024) return null;
+      if (!contentType.startsWith("image/")) {
+        // CDN que serve foto como octet-stream: decide pelos bytes.
+        const b = chunks[0];
+        if (b[0] === 0xff && b[1] === 0xd8) contentType = "image/jpeg";
+        else if (b[0] === 0x89 && b[1] === 0x50) contentType = "image/png";
+        else if (b[0] === 0x47 && b[1] === 0x49) contentType = "image/gif";
+        else if (b[0] === 0x52 && b[1] === 0x49 && b[8] === 0x57) contentType = "image/webp";
+        else return null;
+      }
       const buf = new Uint8Array(total);
       let off = 0;
       for (const c of chunks) { buf.set(c, off); off += c.length; }

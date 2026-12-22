@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import ScoreRing, { ScoreBadge, scoreColor } from "./ui/ScoreRing";
 import LeadMedia from "./ui/LeadMedia";
@@ -332,7 +332,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   // recarregar) não perde a busca — crucial no teste (1 busca só).
   useEffect(() => {
     try {
-      const raw = window.sessionStorage.getItem(online ? "aurora-online-results" : "aurora-hunter-results");
+      const raw = window.sessionStorage.getItem(online ? "aurora-online-results-v2" : "aurora-hunter-results-v2");
       if (!raw) return;
       const d = JSON.parse(raw);
       if (!d || !Array.isArray(d.results)) return;
@@ -363,7 +363,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   useEffect(() => {
     if (!searched) return;
     try {
-      window.sessionStorage.setItem(online ? "aurora-online-results" : "aurora-hunter-results", JSON.stringify({
+      window.sessionStorage.setItem(online ? "aurora-online-results-v2" : "aurora-hunter-results-v2", JSON.stringify({
         results, searchContext, source, sourceStatuses, saved,
         filters: { siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort },
       }));
@@ -377,6 +377,34 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
       catch { setSavedSearches([]); }
     })();
   }, []);
+
+  // Foto sob demanda: card sem foto pede a foto real com prazo
+  // próprio (a passada dentro da busca morria no prazo da rota e
+  // o card ficava só no placeholder). 4 por vez, uma vez por empresa.
+  const photoTried = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!searched || searching) return;
+    const pending = results.filter((r) => !r.photoUrl && !photoTried.current.has(r.id)).slice(0, 30);
+    if (!pending.length) return;
+    pending.forEach((r) => photoTried.current.add(r.id));
+    let cancelled = false;
+    (async () => {
+      for (let i = 0; i < pending.length && !cancelled; i += 4) {
+        await Promise.all(pending.slice(i, i + 4).map(async (r) => {
+          try {
+            const q = new URLSearchParams({ name: r.name, niche: r.niche ?? "", city: r.city ?? searchContext?.city ?? "", instagram: r.instagram ?? "", website: r.website ?? "", sourceUrl: r.sourceUrl ?? "" });
+            const res = await authedFetch(`/api/hunter/photo?${q.toString()}`);
+            const d = await res.json().catch(() => ({}));
+            if (!cancelled && d?.photo?.url) {
+              setResults((cur) => cur.map((x) => x.id === r.id && !x.photoUrl ? { ...x, photoUrl: d.photo.url, photoKind: d.photo.kind } : x));
+            }
+          } catch { /* placeholder segue */ }
+        }));
+      }
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [results, searched, searching]);
 
   async function search(override?: { niche: string; city: string; state: string; country?: string }) {
     const n = override?.niche ?? niche;
