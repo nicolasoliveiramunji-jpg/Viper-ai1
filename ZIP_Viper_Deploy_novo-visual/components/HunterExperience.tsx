@@ -378,34 +378,6 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
     })();
   }, []);
 
-  // Foto sob demanda: card sem foto pede a foto real com prazo
-  // próprio (a passada dentro da busca morria no prazo da rota e
-  // o card ficava só no placeholder). 4 por vez, uma vez por empresa.
-  const photoTried = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    if (!searched || searching) return;
-    const pending = results.filter((r) => !r.photoUrl && !photoTried.current.has(r.id)).slice(0, 30);
-    if (!pending.length) return;
-    pending.forEach((r) => photoTried.current.add(r.id));
-    let cancelled = false;
-    (async () => {
-      for (let i = 0; i < pending.length && !cancelled; i += 4) {
-        await Promise.all(pending.slice(i, i + 4).map(async (r) => {
-          try {
-            const q = new URLSearchParams({ name: r.name, niche: r.niche ?? "", city: r.city ?? searchContext?.city ?? "", instagram: r.instagram ?? "", website: r.website ?? "", sourceUrl: r.sourceUrl ?? "" });
-            const res = await authedFetch(`/api/hunter/photo?${q.toString()}`);
-            const d = await res.json().catch(() => ({}));
-            if (!cancelled && d?.photo?.url) {
-              setResults((cur) => cur.map((x) => x.id === r.id && !x.photoUrl ? { ...x, photoUrl: d.photo.url, photoKind: d.photo.kind } : x));
-            }
-          } catch { /* placeholder segue */ }
-        }));
-      }
-    })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [results, searched, searching]);
-
   async function search(override?: { niche: string; city: string; state: string; country?: string }) {
     const n = override?.niche ?? niche;
     const co = override ? (override.country ?? "Brasil") : country;
@@ -553,6 +525,62 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   ), [scored, query, siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort, phoneCountry]);
   const visibleRows = rows.slice(0, visibleCount);
+  // Foto sob demanda: card sem foto pede a foto real com prazo
+  // próprio (a passada dentro da busca morria no prazo da rota e
+  // o card ficava só no placeholder).
+  //
+  // Causa raiz corrigida em 2026-12-22: a versão anterior marcava
+  // os 30 cards como "tentados" de uma vez e o cleanup do efeito
+  // cancelava a fila na primeira foto que chegava (setResults
+  // mudava `results`, efeito remontava) — os outros 26 nunca eram
+  // pedidos. Agora é fila de verdade: só marca ao iniciar cada
+  // empresa, prioriza os cards VISÍVEIS (filtro/ordenação atuais),
+  // 3 por vez, e atualizar um card não cancela os demais.
+  const photoTried = useRef<Set<string>>(new Set());
+  const photoQueue = useRef<{ r: HunterResult; city: string }[]>([]);
+  const photoActive = useRef(0);
+  const photoMounted = useRef(true);
+  useEffect(() => {
+    photoMounted.current = true;
+    return () => { photoMounted.current = false; };
+  }, []);
+  const pumpPhotoQueue = () => {
+    while (photoActive.current < 3 && photoQueue.current.length) {
+      const { r, city: queueCity } = photoQueue.current.shift()!;
+      photoActive.current++;
+      void (async () => {
+        try {
+          const q = new URLSearchParams({ name: r.name, niche: r.niche ?? "", city: r.city ?? queueCity, instagram: r.instagram ?? "", website: r.website ?? "", sourceUrl: r.sourceUrl ?? "" });
+          const res = await authedFetch(`/api/hunter/photo?${q.toString()}`);
+          const d = await res.json().catch(() => ({}));
+          if (photoMounted.current && d?.photo?.url) {
+            setResults((cur) => cur.map((x) => x.id === r.id && !x.photoUrl ? { ...x, photoUrl: d.photo.url, photoKind: d.photo.kind } : x));
+          }
+        } catch { /* placeholder segue */ }
+        finally {
+          photoActive.current--;
+          pumpPhotoQueue();
+        }
+      })();
+    }
+  };
+  // Chave estável dos visíveis sem foto: efeito só roda quando o
+  // conjunto muda de verdade (nova busca, filtro, "ver mais").
+  const visiblePhotoKey = visibleRows
+    .filter(({ r }) => !r.photoUrl)
+    .map(({ r }) => r.id)
+    .join(",");
+  useEffect(() => {
+    if (!searched || searching || !visiblePhotoKey) return;
+    for (const { r } of visibleRows) {
+      if (r.photoUrl || photoTried.current.has(r.id)) continue;
+      photoTried.current.add(r.id);
+      photoQueue.current.push({ r, city: searchContext?.city ?? "" });
+    }
+    pumpPhotoQueue();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visiblePhotoKey, searched, searching]);
+
   const activeFilterCount = [siteFilter !== (online ? "no" : "all"), phoneFilter !== "yes", ratingFilter !== "all", whatsappOnly, contactFilter !== "all", minScore > 0, Boolean(query.trim())].filter(Boolean).length;
   const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(({ r }) => selected.has(r.id));
 

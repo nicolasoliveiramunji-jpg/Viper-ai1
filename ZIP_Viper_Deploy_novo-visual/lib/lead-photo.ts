@@ -180,7 +180,7 @@ export function facebookPageKey(raw: string | undefined | null): string | null {
 /** Imagem padrão da plataforma não é foto da empresa. */
 function isGenericImage(u: URL): boolean {
   const s = u.toString().toLowerCase();
-  return /linktree-default|default[-_]?(avatar|profile|og|image|photo)|placeholder|no[-_]?image|sem[-_]?foto|static\/images\/.*(logo|icon)|facebook\.com\/images\/|google\.com\/images\/|maps\.google|gstatic\.com\/.*(logo|icon)|static\.cdninstagram\.com\/rsrc|static\.xx\.fbcdn\.net\/rsrc|silhouette|profile_pic.*default/.test(s);
+  return /linktree-default|default[-_]?(avatar|profile|og|image|photo)|placeholder|no[-_]?image|sem[-_]?foto|static\/images\/.*(logo|icon)|facebook\.com\/images\/|google\.com\/images\/|maps\.google|gstatic\.com\/.*(logo|icon)|static\.cdninstagram\.com\/rsrc|static\.xx\.fbcdn\.net\/rsrc|silhouette|profile_pic.*default|84628273_176159830277856|143086968_2856368904622192|t1\.30497-1/.test(s);
 }
 
 /** Confirma que a URL é imagem de verdade (content-type), sem baixar
@@ -220,6 +220,9 @@ async function validateImage(url: string, timeoutMs: number): Promise<boolean> {
         try { await res.body?.cancel(); } catch { /* ok */ }
       }
       if (!res.ok && res.status !== 206) return false;
+      // Redirect do Graph cai na silhueta padrão quando a página não
+      // tem foto: URL final genérica não é foto da empresa.
+      if (isGenericImage(current)) return false;
       if (!/^image\/(jpeg|png|webp|gif|avif)/i.test(res.headers.get("content-type") ?? "")) return false;
       const len = Number(res.headers.get("content-length") ?? 0);
       if (len > 0 && len < 1024) return false; // pixel/ícone minúsculo
@@ -294,7 +297,9 @@ export async function findLeadPhoto(
     const social = host.includes("instagram.com") || host.includes("facebook.com") || host.includes("fb.com");
     candidates.push({ url: site.toString(), kind: social ? "profile" : "photo", via: social ? "Foto do perfil público" : "Foto do site da empresa" });
   }
-  const handle = (lead.instagram ?? "").replace(/^@/, "").trim();
+  const handle = (lead.instagram ?? "").trim()
+    .replace(/^https?:\/\/(www\.)?instagram\.com\//i, "")
+    .replace(/^@/, "").split(/[/?#\s]/)[0];
   if (/^[A-Za-z0-9._]{2,30}$/.test(handle)) {
     candidates.push({ url: `https://www.instagram.com/${handle}/`, kind: "profile", via: "Foto do Instagram da empresa" });
   }
@@ -356,6 +361,7 @@ export async function fetchLeadPhotoImage(raw: string): Promise<{ body: ArrayBuf
         current = next;
         continue;
       }
+      if (isGenericImage(current)) return null;
       let contentType = (res.headers.get("content-type") ?? "").split(";")[0].trim().toLowerCase();
       if (!res.ok || !res.body) return null;
       if (!/^image\/(jpeg|png|webp|gif|avif)$/.test(contentType) &&

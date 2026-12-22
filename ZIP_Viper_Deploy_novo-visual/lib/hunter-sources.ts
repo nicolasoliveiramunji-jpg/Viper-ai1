@@ -338,9 +338,9 @@ export async function searchPhotonPlaces(opts: PlaceSearchOpts): Promise<HunterP
   return ok.flatMap((s) => s.value);
 }
 
-/* ---------------- Web pública (Bing RSS + DuckDuckGo) ---------------- */
+/* ---------------- Web pública (Brave + Bing RSS + DuckDuckGo) ---------------- */
 
-export type WebItem = { title: string; link: string; description: string; engine: "Bing" | "DuckDuckGo" };
+export type WebItem = { title: string; link: string; description: string; engine: "Bing" | "DuckDuckGo" | "Brave" };
 
 const DIRECTORY_DOMAINS = [
   "google.com", "maps.google", "bing.com", "duckduckgo.com", "tripadvisor.", "yelp.", "foursquare.com",
@@ -561,6 +561,69 @@ async function fetchBingItems(query: string, first: number, timeoutMs: number): 
   const res = await fetchWithTimeout(url.toString(), timeoutMs, { headers: { "User-Agent": UA } });
   if (!res.ok) throw new Error(`Bing ${res.status}`);
   return parseBingRss(await res.text());
+}
+
+
+/** Brave Search público: o Bing RSS passou a devolver resultados sem
+ * relação com a consulta (testado 2026-12-22: busca por empresa+cidade
+ * retornava páginas de ajuda do Google/Chegg) e o DuckDuckGo responde
+ * 202 anti-robô. O Brave devolve a página pública certa (Instagram/
+ * Facebook/site) no HTML; o link real é reconstruído do <cite>
+ * (domínio › caminho), nunca do redirect opaco /go/v1. Sem captcha
+ * resolvido nem login: se bloquear, falha honesta e cai no Bing. */
+export function parseBraveItems(html: string): WebItem[] {
+  const items: WebItem[] = [];
+  const chunks = html.split(/data-pos="\d+" data-type="web"/).slice(1);
+  for (const chunk of chunks.slice(0, 20)) {
+    const cite = /<cite[^>]*class="snippet-url[^"]*"[^>]*>([\s\S]*?)<\/cite>/.exec(chunk);
+    const titleM = /class="title search-snippet-title[^"]*" title="([^"]*)"/.exec(chunk);
+    if (!cite || !titleM) continue;
+    const citeText = cleanText(cite[1]).replace(/^https?:\/\//i, "");
+    const parts = citeText.split(/\s*›\s*/).map((x) => x.trim()).filter(Boolean);
+    if (!parts.length || !/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(parts[0])) continue;
+    const path = parts.slice(1).map((x) => encodeURIComponent(x.replace(/\s+/g, "-"))).join("/");
+    const link = `https://${parts[0].toLowerCase()}${path ? `/${path}` : ""}`;
+    const descM = /class="generic-snippet[^"]*"[^>]*>([\s\S]*?)<\/div>\s*<!--\]-->/.exec(chunk)
+      ?? /class="content[^"]*"[^>]*>([\s\S]*?)<\/div>/.exec(chunk);
+    items.push({
+      title: cleanText(titleM[1]),
+      link,
+      description: descM ? cleanText(descM[1]).slice(0, 500) : "",
+      engine: "Brave",
+    });
+  }
+  return items;
+}
+
+// Brave limita rajada (429 testado com UA de navegador em sequência):
+// fila serial com respiro entre consultas, UA honesto da AURORA.
+let braveChain: Promise<unknown> = Promise.resolve();
+let braveLastAt = 0;
+async function fetchBraveItems(query: string, timeoutMs: number): Promise<WebItem[]> {
+  const run = async (): Promise<WebItem[]> => {
+    const wait = Math.max(0, 1200 - (Date.now() - braveLastAt));
+    if (wait) await new Promise((r) => setTimeout(r, wait));
+    braveLastAt = Date.now();
+    return fetchBraveItemsNow(query, timeoutMs);
+  };
+  const result = braveChain.then(run, run);
+  braveChain = result.catch(() => undefined);
+  return result;
+}
+
+async function fetchBraveItemsNow(query: string, timeoutMs: number): Promise<WebItem[]> {
+  const url = new URL("https://search.brave.com/search");
+  url.searchParams.set("q", query);
+  url.searchParams.set("source", "web");
+  const res = await fetchWithTimeout(url.toString(), timeoutMs, {
+    headers: { "User-Agent": "AuroraAI/1.0 (+https://aurora-ai-app.vercel.app)", "Accept-Language": "pt-BR,pt;q=0.9" },
+  });
+  if (!res.ok) throw new Error(`Brave ${res.status}`);
+  const html = await res.text();
+  if (/captcha|verify you are human|unusual traffic/i.test(html) && !html.includes("data-pos=")) {
+    throw new Error("Brave captcha");
+  }
+  return parseBraveItems(html);
 }
 
 async function fetchDuckDuckGoItems(query: string, timeoutMs: number): Promise<WebItem[]> {
@@ -1099,21 +1162,62 @@ export async function enrichHunterPlaces(
 
 /** Foto sob demanda de UMA empresa já exibida (cards sem foto depois
  * da busca): prazo próprio, fora do prazo da busca que comia a
- * passada de foto. Só página casada forte nome+cidade. */
+ * passada de foto. Só página casada forte nome+cidade.
+ *
+ * Causa raiz corrigida em 2026-12-22: esta função só consultava o
+ * Bing RSS, que passou a devolver resultado sem relação com a
+ * empresa (ajuda do Google, Chegg) — casamento forte nunca batia e
+ * TODA empresa sem Instagram/site conhecido voltava sem foto, mesmo
+ * tendo Instagram/Facebook público. Agora a primeira fonte é o
+ * Brave (devolve a página certa), Bing fica de reserva, e há cache
+ * + dedupe em voo: 30 cards não viram 30 buscas repetidas. */
+const PHOTO_RESOLVE_CACHE = new Map<string, { photo: { url: string; kind: "photo" | "profile"; via: string } | null; exp: number }>();
+const PHOTO_RESOLVE_INFLIGHT = new Map<string, Promise<{ url: string; kind: "photo" | "profile"; via: string } | null>>();
+
 export async function resolvePhotoForLead(
   lead: { name: string; niche: string; city?: string; instagram?: string; website?: string; sourceUrl?: string; phone?: string; whatsapp?: string },
 ): Promise<{ url: string; kind: "photo" | "profile"; via: string } | null> {
-  const direct = await findLeadPhoto(lead, 6000);
-  if (direct) return direct;
-  const city = lead.city ?? "";
-  const queries = [
-    `${lead.name} ${city} facebook instagram`,
-    `site:instagram.com "${lead.name}" ${city}`,
-    `site:facebook.com "${lead.name}" ${city}`,
-  ];
-  const got = await Promise.allSettled(queries.map((q, i) => fetchBingItems(q, i === 0 ? 1 : i + 2, 6500)));
-  const items = got.flatMap((g) => g.status === "fulfilled" ? g.value : []);
-  const pages = items.flatMap((item) => photoPagesFromWebItem(item, lead as HunterPlace, { city }));
-  if (!pages.length) return null;
-  return findLeadPhoto(lead, 7000, pages.slice(0, 6));
+  const key = [lead.name, lead.city ?? "", lead.instagram ?? "", lead.website ?? ""]
+    .join("|").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const hit = PHOTO_RESOLVE_CACHE.get(key);
+  if (hit && hit.exp > Date.now()) return hit.photo;
+  const flying = PHOTO_RESOLVE_INFLIGHT.get(key);
+  if (flying) return flying;
+  const work = (async () => {
+    const direct = await findLeadPhoto(lead, 6000);
+    if (direct) return direct;
+    const city = lead.city ?? "";
+    // Uma consulta Brave bem montada acha Instagram+Facebook+site da
+    // empresa de uma vez; Bing só entra se o Brave não der página
+    // casada (bloqueio/queda), pra não martelar buscador à toa.
+    const braveItems = await fetchBraveItems(
+      `"${lead.name}" ${city} instagram facebook`, 8000,
+    ).catch(() => [] as WebItem[]);
+    let pages = braveItems.flatMap((item) => photoPagesFromWebItem(item, lead as HunterPlace, { city }));
+    if (!pages.length) {
+      const queries = [
+        `${lead.name} ${city} facebook instagram`,
+        `site:instagram.com "${lead.name}" ${city}`,
+        `site:facebook.com "${lead.name}" ${city}`,
+      ];
+      const got = await Promise.allSettled(queries.map((q, i) => fetchBingItems(q, i === 0 ? 1 : i + 2, 6500)));
+      const items = got.flatMap((g) => g.status === "fulfilled" ? g.value : []);
+      pages = items.flatMap((item) => photoPagesFromWebItem(item, lead as HunterPlace, { city }));
+    }
+    if (!pages.length) return null;
+    // Instagram primeiro (foto de perfil real), Facebook depois
+    // (pode ser silhueta padrão, rejeitada em lead-photo), site por último.
+    const rank = (u: string) => u.includes("instagram.com") ? 0 : u.includes("facebook.com") || u.includes("fb.com") ? 1 : 2;
+    pages.sort((a, b) => rank(a.url) - rank(b.url));
+    return findLeadPhoto(lead, 9000, pages.slice(0, 6));
+  })();
+  PHOTO_RESOLVE_INFLIGHT.set(key, work);
+  try {
+    const photo = await work;
+    if (PHOTO_RESOLVE_CACHE.size >= 500) PHOTO_RESOLVE_CACHE.clear();
+    PHOTO_RESOLVE_CACHE.set(key, { photo, exp: Date.now() + (photo ? 6 * 3600_000 : 15 * 60_000) });
+    return photo;
+  } finally {
+    PHOTO_RESOLVE_INFLIGHT.delete(key);
+  }
 }
