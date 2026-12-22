@@ -206,33 +206,41 @@ export default function ApproachPanel({ lead, onClose, notify }: {
           </p>
         </div>
 
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <button
-            type="button"
-            className="btn min-h-[52px] flex-1 px-5"
-            onClick={() => void copy()}
-            disabled={!message.trim()}
-          >
-            {copied ? "✓ Copiado!" : "📋 Copiar mensagem"}
-          </button>
-          {wa && (
+        <div className="space-y-2">
+          {wa ? (
             <a
-              className="contact-btn contact-wpp min-h-[52px] flex-1 justify-center px-5 text-base"
+              className="flex min-h-[56px] w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-br from-[#2ee06f] to-[#0e9f6e] px-5 text-[16px] font-extrabold text-white shadow-[0_14px_30px_-12px_rgba(37,211,102,.9)] transition hover:brightness-110 active:scale-[.98]"
               href={`https://wa.me/${wa}?text=${encodeURIComponent(message.trim())}`}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={`Mandar abordagem para o WhatsApp de ${lead.name}`}
             >
-              Abrir no WhatsApp
+              💬 Mandar para o WhatsApp
             </a>
+          ) : (
+            <button type="button" disabled title="Sem WhatsApp válido na fonte" className="flex min-h-[56px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-2xl border border-white/12 bg-white/[0.04] px-5 text-[15px] font-extrabold text-zinc-400 opacity-60">
+              💬 Mandar para o WhatsApp
+            </button>
           )}
-          <button
-            type="button"
-            className="btn-ghost min-h-[52px] px-5"
-            onClick={() => void generate(tone, goal, sellerName, true)}
-            disabled={generating}
-          >
-            {generating ? "Gerando…" : "↻ Outra versão"}
-          </button>
+          <p className="hint text-center">Só abre o WhatsApp com a mensagem pronta — quem clica em enviar é tu.</p>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              className="btn min-h-[52px] flex-1 px-5"
+              onClick={() => void copy()}
+              disabled={!message.trim()}
+            >
+              {copied ? "✓ Copiado!" : "📋 Copiar mensagem"}
+            </button>
+            <button
+              type="button"
+              className="btn-ghost min-h-[52px] px-5"
+              onClick={() => void generate(tone, goal, sellerName, true)}
+              disabled={generating}
+            >
+              {generating ? "Gerando…" : "↻ Outra versão"}
+            </button>
+          </div>
         </div>
       </div>
     </Modal>

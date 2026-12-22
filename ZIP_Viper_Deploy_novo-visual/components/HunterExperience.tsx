@@ -18,7 +18,6 @@ import TrialBanner, { TrialPaywallModal } from "./TrialBanner";
 import ApproachPanel from "./ApproachPanel";
 import HunterMap, { nicheEmoji, type HunterMapMode } from "./HunterMap";
 import { notifyTrialChanged, TRIAL_EXHAUSTED_CODE } from "../lib/trial-shared";
-import { copyText } from "../lib/clipboard";
 import { hasOwnSite, onlineReason } from "../lib/online-presence";
 
 /** Resultado da busca real: Lead + score e motivos calculados no servidor. */
@@ -446,14 +445,6 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
     }
   }
 
-  async function copyPhone(r: Lead) {
-    const number = phoneOf(r);
-    if (!number) return;
-    const label = validWhatsapp(r) ? "WhatsApp" : "Telefone";
-    const ok = await copyText(number);
-    t.show(ok ? `${label} de ${r.name} copiado: ${number}` : `Não consegui copiar — o número é ${number}`, ok ? "success" : "error");
-  }
-
   function toggleSelected(id: string) {
     setSelected(current => {
       const next = new Set(current);
@@ -543,7 +534,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
 
   /** Ações do card no layout em grade (foto de referência do Nicolas):
    * Salvar/Abordar, Criar site largo, Ligar/WhatsApp, Instagram/Email,
-   * Website/Ver detalhes e Copiar WhatsApp grande. Botão sem dado real
+   * Website/Ver detalhes. Sem botão de copiar telefone: o contato é direto pelo WhatsApp. Botão sem dado real
    * fica desabilitado — nunca inventa telefone/email/site. */
   function resultActions(r: HunterResult, s: { score: number; label: string; reasons: string[] }) {
     const wa = validWhatsapp(r);
@@ -584,12 +575,6 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
             : <button type="button" disabled title="Sem site identificado nas fontes" className={ghost}><LeadIcon name="globe" />Website</button>}
           <button type="button" className={`${primary} bg-gradient-to-br from-purple-500 to-violet-700 text-white shadow-[0_8px_22px_-10px_rgba(139,92,246,.9)]`} onClick={() => setDetail({ r, s })}><LeadIcon name="eye" />Ver detalhes</button>
         </div>
-        {phone && (
-          <button type="button" onClick={() => void copyPhone(r)} aria-label={`Copiar ${wa ? "WhatsApp" : "telefone"} de ${r.name}`}
-            className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-emerald-500/[0.12] px-3 py-2 text-[14px] font-extrabold text-emerald-100 transition hover:bg-emerald-500/[0.2] active:scale-[.98]">
-            <LeadIcon name="copy" />{wa ? "📋 Copiar WhatsApp" : "📋 Copiar telefone"}<span className="tabular-nums font-bold opacity-90">{phone}</span>
-          </button>
-        )}
         {menuOpen && (
           <>
             <button type="button" aria-label="Fechar menu de ações" className="fixed inset-0 z-30 cursor-default" onClick={() => setOpenMenu(null)} />
