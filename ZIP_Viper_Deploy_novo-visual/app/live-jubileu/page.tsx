@@ -424,6 +424,38 @@ const CSS = `
 .lj-rs-plans span{font-size:12px;font-weight:800;border:1px solid rgba(103,232,249,.4);padding:8px 11px;border-radius:99px;background:rgba(8,47,73,.55)}
 
 .lj-votes{margin-top:18px;border:1px solid rgba(103,232,249,.55);color:#a5f3fc;font-weight:800;letter-spacing:.16em;font-size:15px;padding:9px 20px;border-radius:99px;background:rgba(8,47,73,.55)}.lj-votes b{color:#fff;font-size:19px}.lj-votechip{margin-top:9px;border:1px solid rgba(103,232,249,.5);color:#a5f3fc;font-weight:800;letter-spacing:.1em;font-size:12.5px;padding:5px 13px;border-radius:99px}.lj-vinheta p{color:#22d3ee;font-weight:700;letter-spacing:.22em;font-size:12px;margin-top:14px}
+
+/* Palco simples (22/12): menos sobreposição, legenda legível, Enaljack sem cobrir a tela */
+.lj-stage{max-width:520px;padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+.lj-head{margin-top:12px}
+.lj-step{font-size:10.5px}
+.lj-title{font-size:clamp(19px,5.4vw,24px);line-height:1.15}
+.lj-track{margin-top:9px}
+.lj-main{height:47dvh;margin-top:11px}
+.lj-chrome{padding:0}
+.lj-tabrow{display:none}
+.lj-addrrow{margin:0;padding:7px 10px}
+.lj-nav{display:none}
+.lj-action,.lj-scrollbar,.lj-cursor,.lj-ripple,.lj-real{display:none!important}
+.lj-rs{padding:13px}
+.lj-rs-head{margin-bottom:10px}
+.lj-rs-head b{font-size:17px}
+.lj-rs-chips span{font-size:10.5px;padding:5px 9px}
+.lj-rs-lead{padding:10px;margin-top:9px}
+.lj-rs-lead>span{width:34px;height:34px;border-radius:10px}
+.lj-presenter{flex:none;height:136px;margin-top:11px;gap:11px;align-items:stretch}
+.lj-presenter .lj-side{width:94px;max-width:94px;justify-content:center}
+.lj-presenter .lj-jwrap{width:100%}
+.lj-name{margin-top:5px;font-size:11px;letter-spacing:.14em}
+.lj-eq{display:none}
+.lj-votechip{margin-top:6px;font-size:11px;padding:4px 10px}
+.lj-cap{font-size:clamp(16px,4.7vw,19px);line-height:1.38;padding:13px 15px;border-radius:16px;overflow:hidden;align-content:center}
+.lj-w{color:rgba(226,232,240,.55)}
+.lj-w.now{padding:0 3px;border-radius:6px}
+.lj-comment{font-size:14px;padding:9px 13px;margin-top:11px}
+.lj-cta{font-size:15.5px;padding:12px 10px;margin-top:11px;border-radius:12px}
+.lj-testhint{font-size:11.5px;margin-top:8px}
+.lj-vinheta .lj-jwrap{width:min(46vw,190px)}
 `;
 
 // Tela REAL atual da AURORA, renderizada ao vivo (não é foto velha nem IA fake):
@@ -531,7 +563,7 @@ function Jubi({ talking, slot, mouthRefs, tongueRefs }: {
   return (
     <div className={`lj-jwrap${talking ? " talking" : ""}`}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/live-jubileu/jubileu.png" alt="JUBILEU, apresentador da live" />
+      <img src="/live-jubileu/jubileu.png" alt="ENALJACK, apresentador da live" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="lj-arm lj-arm-l" src="/live-jubileu/jubileu.png" alt="" aria-hidden />
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -551,7 +583,7 @@ export default function LiveJubileuPage() {
   const [sceneKey, setSceneKey] = useState(0);
   const [pan, setPan] = useState(0);
   const [capP, setCapP] = useState(0);
-  const [cap, setCap] = useState("Eu sou o JUBILEU. Ensino a AURORA na tela e respondo os comentários sozinho.");
+  const [cap, setCap] = useState("Eu sou o ENALJACK. Mostro a AURORA na tela e respondo os comentários.");
   const [comment, setComment] = useState<{ user: string; text: string } | null>(null);
   const [talking, setTalking] = useState(false);
   const [cta, setCta] = useState(CTAS[0]);
@@ -595,7 +627,7 @@ export default function LiveJubileuPage() {
   function chunks(t: string) {
     const w = t.split(" ");
     const out: string[] = [];
-    for (let i = 0; i < w.length; i += 8) out.push(w.slice(i, i + 8).join(" "));
+    for (let i = 0; i < w.length; i += 6) out.push(w.slice(i, i + 6).join(" "));
     return out;
   }
 
@@ -969,12 +1001,6 @@ export default function LiveJubileuPage() {
             <div className="lj-load"><i style={{ width: `${Math.max(6, progress * 100)}%` }} /></div>
             <div className="lj-viewport">
 <RealScreen img={sceneNow.img} progress={progress} />
-              <span className="lj-action"><i />AGORA: {actionNow}</span>
-              <div className="lj-scrollbar"><i style={{ top: `${(pan % 2 ? 1 - progress : progress) * 72}%` }} /></div>
-              <div key={tapKey} className="lj-cursor tap" style={{ left: `${cursorPos[0]}%`, top: `${cursorPos[1]}%` }} />
-              {ripples.map((r) => (
-                <div key={r.id} className="lj-ripple" style={{ left: `${r.x}%`, top: `${r.y}%` }} />
-              ))}
             </div>
           </div>
         </div>
@@ -982,7 +1008,7 @@ export default function LiveJubileuPage() {
         <div className="lj-presenter">
           <div className="lj-side">
             <Jubi talking={talking} slot={0} mouthRefs={mouthRefs} tongueRefs={tongueRefs} />
-            <div className="lj-name">JUBILEU<b>.</b></div>
+            <div className="lj-name">ENALJACK<b>.</b></div>
             <div className={`lj-eq${talking ? " on" : ""}`}><i /><i /><i /><i /><i /><i /><i /></div>
             {votes > 0 && <div className="lj-votechip">pode {Math.min(votes, 3)}/3</div>}
           </div>
@@ -1000,7 +1026,7 @@ export default function LiveJubileuPage() {
           <Jubi talking={talking} slot={1} mouthRefs={mouthRefs} tongueRefs={tongueRefs} />
           <h2>{vinheta}</h2>
           <div className="lj-votes">PODE <b>{Math.min(votes, 3)}/3</b></div>
-          <p>JUBILEU · AURORA AI</p>
+          <p>ENALJACK · AURORA AI</p>
         </div>
       )}
       <audio
