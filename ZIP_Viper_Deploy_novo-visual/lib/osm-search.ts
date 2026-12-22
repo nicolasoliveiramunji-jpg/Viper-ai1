@@ -95,6 +95,29 @@ export function hasValidPhone(
   return validPhoneOf(lead, country) !== undefined;
 }
 
+/**
+ * WhatsApp válido/discável de verdade — regra única do Hunter/Online
+ * (pedido do Nicolas: só empresa com telefone E WhatsApp; ninguém quer
+ * empresa sem WhatsApp). Brasil: só celular DDD+9 (fixo/0800 NÃO é
+ * WhatsApp). Fora do Brasil: campo whatsapp explícito e válido da
+ * fonte. Espelha o botão "Mandar para o WhatsApp" da tela: quem passa
+ * aqui sempre tem o botão habilitado.
+ */
+export function hasValidWhatsapp(
+  lead: { phone?: string; whatsapp?: string },
+  country?: string,
+): boolean {
+  if (!hasValidPhone(lead, country)) return false;
+  if (isValidPhone(lead.whatsapp, country) && isBrazilianMobile(lead.whatsapp)) return true;
+  if (isValidPhone(lead.phone, country) && isBrazilianMobile(lead.phone)) return true;
+  if (isValidPhone(lead.whatsapp, country)) {
+    const raw = lead.whatsapp!.trim();
+    const digits = raw.replace(/\D/g, "");
+    if (digits.length >= 10 && (raw.startsWith("+") ? !digits.startsWith("55") : country !== undefined && country !== "Brasil")) return true;
+  }
+  return false;
+}
+
 /** "@loja" ou URL do Instagram → "@loja". */
 export function normalizeInstagram(raw: string | undefined | null): string | undefined {
   if (!raw) return undefined;

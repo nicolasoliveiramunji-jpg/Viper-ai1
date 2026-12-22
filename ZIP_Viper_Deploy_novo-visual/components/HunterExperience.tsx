@@ -143,7 +143,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   const [siteFilter, setSiteFilter] = useState<SiteFilter>(online ? "no" : "all");
   const [phoneFilter, setPhoneFilter] = useState<PhoneFilter>("yes");
   const [ratingFilter, setRatingFilter] = useState<RatingFilter>("all");
-  const [whatsappOnly, setWhatsappOnly] = useState(false);
+  const [whatsappOnly, setWhatsappOnly] = useState(true);
   const [contactFilter, setContactFilter] = useState<ContactFilter>("all");
   const [minScore, setMinScore] = useState(0);
   const [sort, setSort] = useState<SortKey>("score");
@@ -336,7 +336,10 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
       if (!raw) return;
       const d = JSON.parse(raw);
       if (!d || !Array.isArray(d.results)) return;
-      setResults(d.results);
+      // Cache antigo pode ter empresa sem WhatsApp (ex.: só fixo):
+      // não ressuscita — só entra quem tem WhatsApp válido.
+      const restoreCountry = d.searchContext?.country ?? "Brasil";
+      setResults(d.results.filter((r: Lead) => Boolean(whatsappDigitsOf(r, restoreCountry))));
       setSearched(true);
       if (d.searchContext) setSearchContext(d.searchContext);
       if (typeof d.source === "string") setSource(d.source);
@@ -352,7 +355,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
         if (online) setSiteFilter("no"); else if (["all","yes","no"].includes(d.filters.siteFilter)) setSiteFilter(d.filters.siteFilter);
         setPhoneFilter("yes");
         if (["all","yes","no"].includes(d.filters.ratingFilter)) setRatingFilter(d.filters.ratingFilter);
-        setWhatsappOnly(!!d.filters.whatsappOnly);
+        setWhatsappOnly(true);
         if (["all","phone","instagram","none"].includes(d.filters.contactFilter)) setContactFilter(d.filters.contactFilter);
         setMinScore(Number(d.filters.minScore) || 0);
         if (["score","name","phone"].includes(d.filters.sort)) setSort(d.filters.sort);
@@ -412,7 +415,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
   }
   function clearResultFilters() {
     setSiteFilter(online ? "no" : "all"); setPhoneFilter("yes"); setRatingFilter("all");
-    setWhatsappOnly(false); setContactFilter("all"); setMinScore(0); setSort("score"); setVisibleCount(PAGE_SIZE);
+    setWhatsappOnly(true); setContactFilter("all"); setMinScore(0); setSort("score"); setVisibleCount(PAGE_SIZE);
     setQuery(""); setOpenMenu(null);
   }
 
@@ -512,7 +515,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
     (siteFilter === "all" || (siteFilter === "no" ? !hasOwnSite(r) : hasOwnSite(r))) &&
     (phoneFilter === "all" || (phoneFilter === "yes" ? hasPhone(r) : !hasPhone(r))) &&
     (ratingFilter === "all" || (ratingFilter === "yes" ? hasRating(r) : !hasRating(r))) &&
-    (!whatsappOnly || Boolean(validWhatsapp(r))) &&
+    (Boolean(validWhatsapp(r)) && hasPhone(r)) &&
     (contactFilter === "all" || (contactFilter === "phone" ? hasPhone(r) : contactFilter === "instagram" ? hasInstagram(r) : !hasPhone(r) && !hasInstagram(r))) &&
     s.score >= minScore);
   }).sort((a, b) => sort === "name"
@@ -581,7 +584,7 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visiblePhotoKey, searched, searching]);
 
-  const activeFilterCount = [siteFilter !== (online ? "no" : "all"), phoneFilter !== "yes", ratingFilter !== "all", whatsappOnly, contactFilter !== "all", minScore > 0, Boolean(query.trim())].filter(Boolean).length;
+  const activeFilterCount = [siteFilter !== (online ? "no" : "all"), phoneFilter !== "yes", ratingFilter !== "all", contactFilter !== "all", minScore > 0, Boolean(query.trim())].filter(Boolean).length;
   const allVisibleSelected = visibleRows.length > 0 && visibleRows.every(({ r }) => selected.has(r.id));
 
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, [siteFilter, phoneFilter, ratingFilter, whatsappOnly, contactFilter, minScore, sort]);
@@ -840,9 +843,8 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
           </div>
           <fieldset className="mt-4 rounded-2xl border border-white/[0.08] bg-black/25 px-3 py-2.5 sm:px-3.5 sm:py-3">
             <legend className="px-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400">Filtrar empresas</legend>
-            <div className={`grid ${online ? "grid-cols-2" : "grid-cols-3"} gap-1.5 sm:gap-3`}>
+            <div className={`grid ${online ? "grid-cols-1" : "grid-cols-2"} gap-1.5 sm:gap-3`}>
               {([
-                { label: "Telefone", value: phoneFilter, set: setPhoneFilter, yes: "Com telefone", no: "Sem telefone" },
                 { label: "Avaliação", value: ratingFilter, set: setRatingFilter, yes: "Com avaliação", no: "Sem avaliação" },
                 ...(online ? [] : [{ label: "Site", value: siteFilter, set: setSiteFilter, yes: "Com site", no: "Sem site" }]),
               ] as const).map(group => (
@@ -865,8 +867,8 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
               ))}
             </div>
             <p className="hint mt-2">{online
-              ? <>Empresa <b className="text-[#a5f3fc]">sem site próprio</b>, online confirmada primeiro, com telefone por padrão. Desmarque o telefone para ver também quem só tem Instagram.</>
-              : <>Por padrão só aparecem empresas <b className="text-[#a5f3fc]">com telefone</b>. Desmarque para ver todas.</>}</p>
+              ? <>Empresa <b className="text-[#a5f3fc]">sem site próprio</b> e só com <b className="text-emerald-300">telefone e WhatsApp válido</b>. Sem WhatsApp não aparece.</>
+              : <>Só aparecem empresas com <b className="text-emerald-300">telefone e WhatsApp válido</b>. Sem WhatsApp não aparece.</>}</p>
           </fieldset>
           <div className="mt-5">
             <button className="btn btn-shine anim-glow w-full whitespace-nowrap px-7 max-sm:min-h-[52px] max-sm:text-base sm:w-auto" onClick={() => search()} disabled={searching}>{searching ? "Buscando…" : "Buscar empresas"}</button>
@@ -941,9 +943,9 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
         {rows.length === 0 && results.length === 0 && <EmptyState title="Nenhuma empresa encontrada" description={`Nenhuma empresa de ${searchContext?.niche ?? niche} foi encontrada num raio de ${searchContext?.radius ?? radius} de ${place}. Tente um raio maior, outra cidade ou outro nicho.`} action={<button type="button" className="btn-ghost min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />}
         {rows.length === 0 && results.length > 0 && online && counts.noSite === 0
           ? <EmptyState title="Todas já têm site próprio nessa busca" description="As empresas encontradas já têm site próprio nas fontes. Tente outro nicho, raio maior ou outra cidade." action={<button type="button" className="btn min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />
-          : rows.length === 0 && results.length > 0 && (phoneFilter === "yes" && counts.withPhone === 0
-          ? <EmptyState title="Nenhuma com telefone nessa busca" description={`Foram ${counts.total} ${counts.total === 1 ? "empresa encontrada" : "empresas encontradas"}, mas nenhuma com telefone válido nas fontes. Tente um raio maior ou outra cidade — ou desmarque "Com telefone" para ver todas mesmo assim.`} action={<button type="button" className="btn min-h-[44px]" onClick={() => setPhoneFilter("all")}>Ver todas mesmo assim</button>} />
-          : <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros para ver a busca inteira." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />)}
+          : rows.length === 0 && results.length > 0 && counts.withWhatsapp === 0
+          ? <EmptyState title="Nenhuma com WhatsApp nessa busca" description="Só aparecem empresas com telefone e WhatsApp válido. Tente um raio maior, outra cidade ou outro nicho." action={<button type="button" className="btn min-h-[44px]" onClick={() => search()}>Buscar de novo</button>} />
+          : <EmptyState title="Nenhuma empresa com esses filtros" description="Troque uma opção acima ou limpe os filtros. Empresa sem WhatsApp nunca aparece." action={<button type="button" className="btn min-h-[44px]" onClick={clearResultFilters}>Limpar filtros</button>} />}
 
         {results.length > 0 && (
           <div className="card fade-up p-3 sm:p-4" aria-label="Pesquisar e ordenar resultados">
@@ -972,21 +974,22 @@ export function HunterExperience({ mode = "hunter" }: { mode?: HunterMode }) {
               </select>
               <button
                 type="button"
-                aria-pressed={whatsappOnly}
-                onClick={() => setWhatsappOnly(v => !v)}
+                aria-pressed={true}
+                disabled
+                title="Regra fixa: só empresa com telefone e WhatsApp válido"
                 className={`min-h-[46px] min-w-0 flex-1 basis-28 whitespace-nowrap rounded-xl border px-3 text-sm font-bold transition active:scale-[.97] sm:flex-none sm:basis-auto ${whatsappOnly ? "border-emerald-400/60 bg-emerald-500/15 text-emerald-200" : "border-white/12 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]"}`}
               >
-                Só WhatsApp
+                Só com WhatsApp
               </button>
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 px-0.5">
               <p className="text-[13px] text-zinc-400">
                 {online
                   ? <><b className="text-emerald-300">{counts.onlineConfirmed} online confirmada{counts.onlineConfirmed === 1 ? "" : "s"} sem site</b> · {counts.noSite} sem site próprio de {counts.total} {counts.total === 1 ? "encontrada" : "encontradas"}</>
-                  : <><b className="text-emerald-300">{counts.withPhone} com telefone</b> de {counts.total} {counts.total === 1 ? "encontrada" : "encontradas"}</>}
+                  : <><b className="text-emerald-300">{counts.withWhatsapp} com WhatsApp</b> de {counts.total} {counts.total === 1 ? "encontrada" : "encontradas"}</>}
                 <> · mostrando <b className="text-white">{rows.length}</b></>
                 {searchContext ? <> · {searchContext.niche} em {searchContext.city}{searchContext.state && searchContext.city !== searchContext.state ? `/${searchContext.state}` : ""}</> : null}
-                {phoneFilter === "yes" ? <> · só com telefone</> : phoneFilter === "no" ? <> · só sem telefone</> : null}
+                <> · só com telefone e WhatsApp</>
               </p>
               <label className="flex min-h-[36px] cursor-pointer select-none items-center gap-2 text-[13px] font-semibold text-zinc-300">
                 <input type="checkbox" className="h-4.5 w-4.5 h-[18px] w-[18px] accent-cyan-400" checked={allVisibleSelected}

@@ -18,7 +18,7 @@ import { getServiceSupabase } from "../../../../lib/supabase-server";
 import { NICHE_OSM } from "../../../../lib/osm-tags";
 import {
   OSM_USER_AGENT, OVERPASS_INSTANCES, UF_NAMES,
-  buildOverpassQL, elementToLead, hasValidPhone, parseNominatim, type OsmElement,
+  buildOverpassQL, elementToLead, hasValidPhone, hasValidWhatsapp, parseNominatim, type OsmElement,
 } from "../../../../lib/osm-search";
 import {
   foursquareApiKey, foursquarePlaceToLead, searchFoursquarePlaces,
@@ -340,11 +340,11 @@ export async function GET(req: Request) {
   // antigo era o total (<=5) — cidade com 30 empresas sem telefone
   // e 1 com telefone não ampliava nada e o filtro padrão mostrava
   // quase nada (ou, desmarcado, uma lista de empresas sem contato).
-  const withPhoneCount = () => merged.filter((l) => hasValidPhone(l, country)).length;
+  const withPhoneCount = () => merged.filter((l) => hasValidWhatsapp(l, country)).length;
   // Online: o que conta é presença confirmada sem site próprio (com
   // telefone primeiro). 26 empresas sem evidência nenhuma NÃO é
   // resultado do Online — amplia igual cidade pequena sem telefone.
-  const onlineReadyCount = () => merged.filter((l) => onlineReason(l) !== null && hasValidPhone(l, country)).length;
+  const onlineReadyCount = () => merged.filter((l) => onlineReason(l) !== null && hasValidWhatsapp(l, country)).length;
   const expansionNeeded = () => onlineMode
     // Com dezenas de candidatas sem evidência, ampliar o mapa não
     // cria presença online e só come o prazo do enriquecimento.
@@ -409,7 +409,11 @@ export async function GET(req: Request) {
     return NextResponse.json({ results: [], sources: statuses, error: "As fontes de empresas não responderam agora. Tente de novo em instantes." }, { status: 502 });
   }
 
+  // Regra do Nicolas (2026-12-22): Hunter/Online SÓ empresa com
+  // telefone e WhatsApp válido. Fixo/0800/sem número nem sai do
+  // servidor — a tela não tem como mostrar empresa sem WhatsApp.
   const results: ScoredLead[] = merged
+    .filter((lead) => hasValidWhatsapp(lead, country))
     .map((lead) => {
       const sc = leadScore(lead);
       return { ...lead, score: sc.score, reasons: sc.reasons };
@@ -435,7 +439,7 @@ export async function GET(req: Request) {
     : results.length === 0
     ? `Nenhuma empresa de ${niche} foi encontrada nas fontes públicas num raio de ${usedRadius} km de ${fallbackCity}. Isso não prova que não existe empresa na cidade — confira o nicho/cidade ou tente um raio maior.`
     : usedRadius > radius
-      ? `Achei poucas empresas com telefone na região escolhida e ampliei o mapa para ${usedRadius} km — pode incluir cidades vizinhas. Confira a cidade de cada resultado antes de abordar.`
+      ? `Achei poucas empresas com WhatsApp na região escolhida e ampliei o mapa para ${usedRadius} km — pode incluir cidades vizinhas. Confira a cidade de cada resultado antes de abordar.`
       : sourceNames.some((x) => x.startsWith("Web"))
         ? "Resultados mesclados de mapa e listagens públicas da web. Confira telefone/site no link da fonte antes de abordar."
         : undefined;

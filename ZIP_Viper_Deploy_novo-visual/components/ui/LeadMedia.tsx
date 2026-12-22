@@ -61,27 +61,17 @@ export default function LeadMedia({
           ) : null}
         </span>
       </div>
-      {src && photoKind === "profile" ? (
-        <>
-          {/* Foto de perfil/logo: fundo borrado da mesma imagem + logo
-              inteira no centro (sem esticar/cortar a marca). */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} referrerPolicy="no-referrer" alt="" aria-hidden="true" loading="lazy"
-            className="absolute inset-0 h-full w-full scale-125 object-cover opacity-50 blur-xl"
-            onError={(e) => { e.currentTarget.style.display = "none"; }} />
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src={src} referrerPolicy="no-referrer" alt={`Foto de ${name}`} loading="lazy"
-            className="absolute left-1/2 top-1/2 h-[78%] aspect-square -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white/40 object-cover shadow-[0_16px_40px_-12px_rgba(0,0,0,.85)]"
-            onError={(e) => { e.currentTarget.style.display = "none"; }} />
-        </>
-      ) : src ? (
+      {src ? (
+        // Foto da empresa como BANNER: cobre o espaço inteiro do topo
+        // do card (object-cover, sem bola/círculo) — pedido do Nicolas.
+        // Vale pra foto de perfil/logo também.
         // eslint-disable-next-line @next/next/no-img-element
         <img
           src={src}
           referrerPolicy="no-referrer"
           alt={`Foto de ${name}`}
           loading="lazy"
-          className="absolute inset-0 h-full w-full object-cover transition duration-500 group-hover:scale-[1.04]"
+          className="absolute inset-0 h-full w-full object-cover object-center transition duration-500 group-hover:scale-[1.04]"
           onError={(e) => {
             e.currentTarget.style.display = "none";
           }}
