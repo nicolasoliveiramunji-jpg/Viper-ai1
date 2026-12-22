@@ -67,9 +67,27 @@ export default function DashboardHome() {
         <h1 className="mt-2.5">Encontre. Crie. <span className="grad-text">Venda.</span></h1>
         <p className="hint mt-2 capitalize" style={{ color: "#c7d2fe" }}>{today}{profile ? ` · Olá, ${profile.name ?? "bem-vindo(a)"}` : ""}{planLabel ? ` · Plano ${planLabel}` : ""}</p>
         <nav className="flow-steps mt-6 anim-stagger" aria-label="Fluxo de venda">
-          <Link href="/hunter" className="flow-step"><span className="flow-num">1</span><span><b>Encontra</b><span>Empresas sem site no Hunter, com telefone e score.</span></span></Link>
-          <Link href="/studio" className="flow-step"><span className="flow-num">2</span><span><b>Cria</b><span>Site pronto com IA no Studio, em minutos.</span></span></Link>
-          <Link href="/central" className="flow-step"><span className="flow-num">3</span><span><b>Vende</b><span>Aborda no WhatsApp e registra a venda na Central.</span></span></Link>
+          <Link href="/hunter" className="flow-step">
+            <span className="flow-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2"/></svg>
+              <span className="flow-num">1</span>
+            </span>
+            <span className="flow-copy"><b>Encontra</b><span>Empresas sem site no Hunter, com telefone e score.</span></span>
+          </Link>
+          <Link href="/studio" className="flow-step">
+            <span className="flow-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><path d="M3.5 9h17"/><circle cx="6.6" cy="6.7" r=".9" fill="currentColor" stroke="none"/><circle cx="9.6" cy="6.7" r=".9" fill="currentColor" stroke="none"/><path d="m14.8 12.2.7 1.8 1.8.7-1.8.7-.7 1.8-.7-1.8-1.8-.7 1.8-.7.7-1.8Z"/></svg>
+              <span className="flow-num">2</span>
+            </span>
+            <span className="flow-copy"><b>Cria</b><span>Site pronto com IA no Studio, em minutos.</span></span>
+          </Link>
+          <Link href="/central" className="flow-step">
+            <span className="flow-icon" aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5Z"/><path d="m8.8 12.3 2.1 2.1 4.3-4.6"/></svg>
+              <span className="flow-num">3</span>
+            </span>
+            <span className="flow-copy"><b>Vende</b><span>Aborda no WhatsApp e registra a venda na Central.</span></span>
+          </Link>
         </nav>
       </header>
 
