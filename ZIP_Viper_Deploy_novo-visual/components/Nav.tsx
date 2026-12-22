@@ -17,6 +17,7 @@ export function openMobileMenu() {
 const ICONS: Record<string, React.ReactNode> = {
   "/": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/></svg>,
   "/hunter": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>,
+  "/app": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path d="M11 18.5h2"/><path d="M12 6.5l2.2 2.2-2.2 2.2-2.2-2.2z"/></svg>,
   "/online": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/><circle cx="18.5" cy="5.5" r="2.6" fill="currentColor" stroke="none"/></svg>,
   "/leads": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>,
   "/crm": <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="7" height="18" rx="1.5"/><rect x="14" y="3" width="7" height="10" rx="1.5"/></svg>,
@@ -39,7 +40,7 @@ const ICONS: Record<string, React.ReactNode> = {
 };
 
 const groups: { title: string; items: [string, string][] }[] = [
-  { title: "Prospecção", items: [["Central de comando", "/"], ["AURORA Hunter", "/hunter"], ["AURORA Online", "/online"], ["AURORA Leads", "/leads"], ["AURORA CRM", "/crm"], ["Grupos", "/grupos"]] },
+  { title: "Prospecção", items: [["Central de comando", "/"], ["AURORA Hunter", "/hunter"], ["AURORA Online", "/online"], ["AURORA APP", "/app"], ["AURORA Leads", "/leads"], ["AURORA CRM", "/crm"], ["Grupos", "/grupos"]] },
   { title: "Criação", items: [["AURORA Studio", "/studio"], ["AURORA Shop", "/shop"], ["AURORA Digital", "/digital"], ["AURORA LAB", "/infoproduto"], ["AURORA Live", "/live"], ["ORION AI", "/orion"]] },
   { title: "Receita", items: [["AURORA Sales", "/sales"], ["AURORA Ranking", "/ranking"], ["AURORA Analytics", "/analytics"], ["Central de Vendas", "/central"], ["Metas", "/metas"], ["Como vender", "/como-vender"]] },
   { title: "Conta", items: [["AURORA Members", "/members"], ["Configurações", "/config"], ["Painel do Dono", "/admin"]] },
@@ -217,6 +218,7 @@ const SHORT_LABELS: Record<string, string> = {
   "/": "Dashboard",
   "/hunter": "Hunter",
   "/online": "Online",
+  "/app": "APP",
   "/leads": "Leads",
   "/crm": "CRM",
   "/grupos": "Grupos",

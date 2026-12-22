@@ -14,6 +14,7 @@ import { getPayment, getPreapproval, isMercadoPagoConfigured, verifyWebhookSigna
 import { getServiceSupabase, recordMpPayment } from "../../../../lib/supabase-server";
 import { PLANS } from "../../../../lib/plans";
 import { activatePlanForPayer } from "../../../../lib/admin-server";
+import { syncPixPayment } from "../../../../lib/pix-server";
 import type { PlanId } from "../../../../lib/plans";
 
 export const dynamic = "force-dynamic";
@@ -127,6 +128,17 @@ export async function POST(req: Request) {
     if (type === "payment" || type === "merchant_order") {
       const { ok, data } = await getPayment(dataId);
       if (!ok) return NextResponse.json({ received: true, verified: false, error: "pagamento não encontrado na API do Mercado Pago" });
+      // Pix da AURORA APP: confirmação/ativação idempotente amarrada ao
+      // user_id do metadata (gravado pelo servidor na criação).
+      if (String(data?.payment_method_id) === "pix" && data?.metadata?.product === "aurora-app") {
+        const synced = await syncPixPayment(data);
+        console.log("[mercadopago webhook] pix aurora-app", { id: dataId, status: synced.status, activated: synced.activated, duplicate: synced.duplicate, error: synced.error ?? null });
+        if (synced.error && synced.status === "approved") {
+          // 500 = Mercado Pago re-entrega e tenta ativar de novo.
+          return NextResponse.json({ received: true, verified: true, signatureOk, kind: "pix", status: synced.status, error: synced.error }, { status: 500 });
+        }
+        return NextResponse.json({ received: true, verified: true, signatureOk, kind: "pix", status: synced.status, planActivated: synced.activated || synced.duplicate });
+      }
       const plan = resolvePlan(data?.external_reference, data?.transaction_amount, "payment", data);
       if (String(data?.status) === "approved") {
         const dup = await alreadyRecorded("mp_payment_id", String(data?.id ?? dataId));

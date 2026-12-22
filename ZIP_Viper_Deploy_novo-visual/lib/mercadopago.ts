@@ -143,6 +143,36 @@ export async function createPreapproval(opts: { planId: RecurringPlanId; email: 
   return mpFetch("/preapproval", { method: "POST", body: JSON.stringify(body) });
 }
 
+/**
+ * Pix direto dentro da AURORA APP (pagamento único do período do plano;
+ * sem renovação automática — renovar é gerar um novo Pix).
+ * Criado SÓ no servidor: o valor vem de PLANS (nunca do navegador), o
+ * pagador é o e-mail da conta logada e o metadata amarra user_id+plano
+ * (gravado pelo nosso servidor, volta conferido na API no webhook).
+ * Devolve point_of_interaction.transaction_data com qr_code (copia e
+ * cola) e qr_code_base64 para a tela mostrar.
+ */
+export async function createPixPayment(opts: {
+  planId: PlanId; email: string; userId: string; baseUrl: string; externalReference: string;
+}) {
+  const plan = PLANS.find((p) => p.id === opts.planId)!;
+  const expires = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+  return mpFetch("/v1/payments", {
+    method: "POST",
+    headers: { "X-Idempotency-Key": opts.externalReference },
+    body: JSON.stringify({
+      transaction_amount: plan.price,
+      description: `AURORA AI — Plano ${plan.name} (Pix)`,
+      payment_method_id: "pix",
+      payer: { email: opts.email },
+      external_reference: opts.externalReference,
+      notification_url: `${opts.baseUrl}/api/mercadopago/webhook`,
+      date_of_expiration: expires,
+      metadata: { plan: plan.id, product: "aurora-app", user_id: opts.userId },
+    }),
+  });
+}
+
 export async function getPayment(paymentId: string) {
   return mpFetch(`/v1/payments/${encodeURIComponent(paymentId)}`);
 }
