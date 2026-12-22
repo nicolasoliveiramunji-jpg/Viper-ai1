@@ -12,7 +12,7 @@ const MODULES: { label: string; hint: string; href: string; keys: string }[] = [
   { label: "Central de comando", hint: "Início · resumo e faturamento", href: "/", keys: "inicio home dashboard resumo comando" },
   { label: "AURORA Hunter", hint: "Buscar empresas sem site", href: "/hunter", keys: "hunter buscar empresas prospeccao prospecção nicho cidade" },
   { label: "AURORA Online", hint: "Empresas online sem site próprio", href: "/online", keys: "online instagram linktree sem site presenca presença hunter" },
-  { label: "AURORA APP", hint: "Pagar plano com Pix dentro da AURORA", href: "/app", keys: "app pix pagar plano pagamento qr code assinatura" },
+  { label: "AURORA APP", hint: "App da empresa: cardápio, WhatsApp e Pix dela", href: "/app", keys: "app empresa cardapio pix whatsapp pedidos site tecnologico qr code" },
   { label: "AURORA Leads", hint: "Leads salvos e Lead Score", href: "/leads", keys: "leads salvos score contato" },
   { label: "AURORA CRM", hint: "Funil de 7 etapas", href: "/crm", keys: "crm funil kanban etapas negocio negociação" },
   { label: "AURORA Studio", hint: "Criar sites com IA", href: "/studio", keys: "studio site criar publicar modelo" },
