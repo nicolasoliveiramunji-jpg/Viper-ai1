@@ -456,6 +456,42 @@ const CSS = `
 .lj-cta{font-size:15.5px;padding:12px 10px;margin-top:11px;border-radius:12px}
 .lj-testhint{font-size:11.5px;margin-top:8px}
 .lj-vinheta .lj-jwrap{width:min(46vw,190px)}
+
+/* Palco premium limpo (22/12): legenda com espacos de verdade e CTA sem cortar */
+.lj-bg{background:radial-gradient(90% 38% at 50% -8%,rgba(37,99,235,.42),transparent 68%),radial-gradient(70% 30% at 100% 72%,rgba(124,58,237,.22),transparent 65%),radial-gradient(70% 30% at 0% 88%,rgba(34,211,238,.14),transparent 65%),linear-gradient(180deg,#050b1c,#020617)}
+.lj-stage{max-width:500px;padding:14px 14px calc(12px + env(safe-area-inset-bottom))}
+.lj-top{gap:10px}
+.lj-live{background:linear-gradient(90deg,#ef4444,#dc2626);border-radius:99px;padding:6px 12px;box-shadow:0 8px 24px rgba(220,38,38,.35)}
+.lj-brand{font-size:13px}
+.lj-class{font-size:10px;color:#a5f3fc;border:1px solid rgba(103,232,249,.28);background:rgba(8,47,73,.42);padding:6px 9px;border-radius:99px}
+.lj-head{margin-top:13px}
+.lj-step{font-size:10px;letter-spacing:.16em}
+.lj-title{margin-top:4px;font-size:clamp(20px,5.6vw,25px);line-height:1.12}
+.lj-track{height:4px;margin-top:10px;background:rgba(148,163,184,.18)}
+.lj-track i{background:linear-gradient(90deg,#22d3ee,#818cf8,#a855f7)}
+.lj-main{height:43.5dvh;margin-top:11px}
+.lj-browser{border-radius:22px;border-color:rgba(103,232,249,.32);background:#050b1c;box-shadow:0 24px 54px rgba(0,0,0,.62),0 0 38px rgba(34,211,238,.1)}
+.lj-chrome{background:rgba(15,23,42,.92);border-bottom:1px solid rgba(148,163,184,.16)}
+.lj-addrrow{padding:8px 11px}
+.lj-addr{background:rgba(2,6,23,.72);color:#cbd5e1;border:1px solid rgba(148,163,184,.18);padding:7px 11px;font-size:11px}
+.lj-lock{color:#34d399}
+.lj-load{height:2px}
+.lj-rs{padding:14px}
+.lj-rs-landing{padding-top:24px}
+.lj-rs-logo{width:52px;height:52px;border-radius:16px;font-size:29px;margin-bottom:12px}
+.lj-rs-landing h3{font-size:31px;margin:10px 0}
+.lj-rs-landing p{font-size:14px;line-height:1.45;margin:0 4px 16px}
+.lj-presenter{height:148px;margin-top:11px;gap:12px;padding:12px;border-radius:22px;background:linear-gradient(145deg,rgba(15,35,72,.88),rgba(5,12,30,.92));border:1px solid rgba(103,232,249,.28);box-shadow:0 20px 44px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.07)}
+.lj-presenter .lj-side{width:86px;max-width:86px}
+.lj-name{margin-top:4px;font-size:10px;letter-spacing:.16em}
+.lj-cap{display:flex;flex-wrap:wrap;align-content:center;align-items:center;column-gap:.34em;row-gap:.16em;min-width:0;overflow:hidden;background:transparent;border:0;box-shadow:none;border-radius:0;padding:2px 2px;font-size:clamp(18px,5vw,21px);font-weight:800;line-height:1.34;letter-spacing:0;word-spacing:.08em}
+.lj-w{display:inline-block;color:rgba(226,232,240,.58);white-space:normal}
+.lj-w.done{color:#f8fafc}
+.lj-w.now{color:#03121f;background:linear-gradient(90deg,#22d3ee,#38bdf8);border-radius:7px;padding:.02em .3em;box-shadow:0 6px 18px rgba(34,211,238,.28)}
+.lj-comment{margin-top:10px;border-radius:14px}
+.lj-cta{margin-top:10px;padding:13px 10px;border-radius:15px;font-size:15.5px}
+.lj-testhint{margin-top:7px;font-size:11px;color:#a5f3fc}
+@media(max-height:720px){.lj-main{height:40dvh}.lj-presenter{height:132px}.lj-cap{font-size:17px}.lj-title{font-size:19px}.lj-rs-landing{padding-top:14px}.lj-rs-landing h3{font-size:27px}}
 `;
 
 // Tela REAL atual da AURORA, renderizada ao vivo (não é foto velha nem IA fake):
@@ -627,7 +663,7 @@ export default function LiveJubileuPage() {
   function chunks(t: string) {
     const w = t.split(" ");
     const out: string[] = [];
-    for (let i = 0; i < w.length; i += 6) out.push(w.slice(i, i + 6).join(" "));
+    for (let i = 0; i < w.length; i += 5) out.push(w.slice(i, i + 5).join(" "));
     return out;
   }
 
@@ -1014,7 +1050,7 @@ export default function LiveJubileuPage() {
           </div>
           <div className="lj-cap" aria-live="polite">
             {capWords.map((w, i) => (
-              <span key={i} className={i < activeWord ? "lj-w done" : i === activeWord ? "lj-w now" : "lj-w"}>{w} </span>
+              <span key={i} className={i < activeWord ? "lj-w done" : i === activeWord ? "lj-w now" : "lj-w"}>{w}</span>
             ))}
           </div>
         </div>
