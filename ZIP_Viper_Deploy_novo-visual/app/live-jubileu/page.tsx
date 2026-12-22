@@ -158,6 +158,16 @@ const TICKER = [
   "Missões diárias e ranking do mês",
 ];
 
+// O que o apresentador está FAZENDO na tela, em 3 tempos da fala.
+const ACTIONS: Record<string, string[]> = {
+  landing: ["Mostrando a AURORA", "Mostrando o teste grátis", "Chamando pro EU QUERO"],
+  hunter: ["Abrindo o Hunter", "Procurando empresa sem site", "Olhando score e WhatsApp"],
+  lead: ["Abrindo os Leads", "Organizando quem abordar", "Montando a abordagem"],
+  studio: ["Abrindo o Studio", "Criando a prévia do site", "Conferindo antes de mandar"],
+  central: ["Abrindo a Central de Vendas", "Registrando a venda", "Mostrando o faturado"],
+  lab: ["Abrindo o AURORA LAB", "Criando o ebook em PDF", "Mostrando como divulgar"],
+};
+
 const BROWSER: Record<string, { tab: string; url: string; scroll: number; scale?: number }> = {
   landing: { tab: "AURORA AI", url: "aurora-ai-app.vercel.app", scroll: 0.14 },
   hunter: { tab: "Hunter · AURORA", url: "aurora-ai-app.vercel.app/hunter", scroll: 0.17 },
@@ -339,8 +349,179 @@ const CSS = `
 .lj-vinheta{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px;background:radial-gradient(90% 55% at 50% 40%,#0d2242,#04070f 78%);animation:lj-in .4s ease both}
 
 .lj-vinheta h2{font-size:clamp(25px,7vw,36px);font-weight:800;line-height:1.18;margin:20px 0 0}
+.lj-action{position:absolute;top:10px;left:10px;z-index:7;display:inline-flex;align-items:center;gap:7px;background:rgba(2,6,23,.9);border:1px solid rgba(103,232,249,.5);color:#a5f3fc;font-weight:800;font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;padding:7px 12px;border-radius:99px;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.lj-action i{width:8px;height:8px;border-radius:50%;background:#22d3ee;animation:lj-pulse 1s infinite}
+.lj-main{flex:none;height:44dvh}
+.lj-presenter{flex:1;min-height:0;display:flex;align-items:center;gap:14px;margin-top:14px}
+.lj-presenter .lj-side{flex:none;width:38%;max-width:190px}
+.lj-presenter .lj-jwrap{width:118%}
+.lj-cap{flex:1;min-width:0;text-align:left;font-size:clamp(21px,5.8vw,27px);font-weight:800;line-height:1.32;letter-spacing:-.01em;background:linear-gradient(160deg,rgba(14,32,64,.92),rgba(6,12,28,.94));border:1px solid rgba(103,232,249,.35);border-radius:20px;padding:16px 18px;box-shadow:0 20px 44px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+.lj-w{color:rgba(226,232,240,.42);transition:color .18s ease}
+.lj-w.done{color:#f8fafc}
+.lj-w.now{color:#03121f;background:linear-gradient(90deg,#22d3ee,#38bdf8);border-radius:7px;padding:0 5px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.lj-bg{background:radial-gradient(120% 42% at 50% -6%,#16356b 0%,#081631 46%,#04070f 78%),radial-gradient(70% 34% at 85% 78%,rgba(168,85,247,.2),transparent 65%),radial-gradient(70% 34% at 8% 88%,rgba(34,211,238,.16),transparent 65%)}
+.lj-browser{border-color:rgba(103,232,249,.45);box-shadow:0 26px 60px rgba(0,0,0,.7),0 0 0 1px rgba(34,211,238,.12),0 0 44px rgba(34,211,238,.14)}
+.lj-cta{background:linear-gradient(90deg,#0891b2,#2563eb,#7c3aed);box-shadow:0 14px 34px rgba(37,99,235,.45)}
+.lj-vinheta .lj-jwrap{width:min(64vw,270px)}
+
+.lj-rs{position:absolute;inset:0;overflow:hidden;padding:14px;background:radial-gradient(90% 50% at 85% 0%,rgba(124,58,237,.28),transparent 60%),radial-gradient(90% 50% at 0% 0%,rgba(34,211,238,.2),transparent 55%),linear-gradient(180deg,#071633,#030b1f);color:#f8fafc}
+.lj-rs-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.lj-rs-head b{font-size:20px;letter-spacing:-.01em}
+.lj-rs-head span{font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:#67e8f9;border:1px solid rgba(103,232,249,.45);padding:5px 9px;border-radius:99px;background:rgba(8,47,73,.55)}
+.lj-rs-search{display:grid;gap:9px;background:rgba(255,255,255,.055);border:1px solid rgba(148,163,184,.25);border-radius:16px;padding:12px;backdrop-filter:blur(8px)}
+.lj-rs-field label{display:block;font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#94a3b8;margin-bottom:4px}
+.lj-rs-field strong{display:block;min-height:38px;background:rgba(2,6,23,.65);border:1px solid rgba(103,232,249,.35);border-radius:11px;padding:9px 12px;font-size:15px}
+.lj-caret{display:inline-block;width:2px;height:16px;background:#22d3ee;margin-left:2px;vertical-align:-3px;animation:lj-pulse .8s infinite}
+.lj-rs-btn{text-align:center;font-weight:800;font-size:15px;padding:12px;border-radius:12px;background:linear-gradient(90deg,#0891b2,#2563eb,#7c3aed);box-shadow:0 10px 26px rgba(37,99,235,.4)}
+.lj-rs-btn.done{background:linear-gradient(90deg,#059669,#16a34a)}
+.lj-rs-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+.lj-rs-chips span{font-size:11px;font-weight:700;color:#cbd5e1;border:1px solid rgba(148,163,184,.35);padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.05)}
+.lj-rs-chips span.on{color:#03121f;background:#22d3ee;border-color:#22d3ee}
+.lj-rs-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.lj-rs-card{overflow:hidden;border-radius:15px;border:1px solid rgba(103,232,249,.3);background:rgba(255,255,255,.06);animation:lj-in .5s ease both}
+.lj-rs-banner{position:relative;height:64px;display:grid;place-items:center}
+.lj-rs-banner span{font-size:30px;font-weight:900;color:rgba(255,255,255,.92);text-shadow:0 4px 18px rgba(0,0,0,.5)}
+.lj-rs-banner em{position:absolute;top:7px;right:7px;font-style:normal;font-size:9px;font-weight:900;letter-spacing:.1em;background:#f59e0b;color:#1c1005;padding:3px 7px;border-radius:99px}
+.lj-rs-body{padding:10px}
+.lj-rs-body strong{display:block;font-size:13.5px;line-height:1.2}
+.lj-rs-body small{color:#94a3b8;font-size:11px}
+.lj-rs-row{display:flex;justify-content:space-between;align-items:center;margin-top:9px}
+.lj-rs-score{font-size:11px;font-weight:800;color:#67e8f9}
+.lj-rs-wa{font-size:11px;font-weight:800;color:#fff;background:#16a34a;padding:6px 9px;border-radius:99px}
+.lj-rs-approach{margin-top:12px;background:#fff;color:#0f172a;border-radius:16px;padding:13px;animation:lj-in .45s ease both;box-shadow:0 18px 38px rgba(0,0,0,.45)}
+.lj-rs-approach b{font-size:13px;color:#0891b2}
+.lj-rs-approach p{margin:6px 0 10px;font-size:13.5px;line-height:1.4}
+.lj-rs-approach span{display:block;text-align:center;background:#16a34a;color:#fff;font-weight:800;padding:11px;border-radius:11px;font-size:14px}
+.lj-rs-gen{height:7px;border-radius:99px;background:rgba(255,255,255,.14);overflow:hidden}
+.lj-rs-gen i{display:block;height:100%;background:linear-gradient(90deg,#22d3ee,#a855f7);transition:width .4s linear}
+.lj-rs-preview{margin-top:12px;overflow:hidden;border-radius:16px;border:1px solid rgba(103,232,249,.35);animation:lj-in .5s ease both}
+.lj-rs-hero{padding:22px 16px;background:radial-gradient(90% 120% at 80% 0%,rgba(217,119,6,.55),transparent 60%),linear-gradient(140deg,#1c1005,#292524)}
+.lj-rs-hero small{letter-spacing:.22em;font-size:10px;color:#fbbf24;font-weight:800}
+.lj-rs-hero strong{display:block;font-size:28px;margin:5px 0 12px}
+.lj-rs-hero span{background:#16a34a;color:#fff;font-weight:800;font-size:13px;padding:9px 14px;border-radius:99px}
+.lj-rs-serv{display:flex;gap:8px;padding:12px;background:#0b1424}
+.lj-rs-serv span{flex:1;text-align:center;font-size:12px;font-weight:700;border:1px solid rgba(148,163,184,.3);padding:9px 4px;border-radius:10px}
+.lj-rs-publish{margin:12px;text-align:center;background:linear-gradient(90deg,#0891b2,#7c3aed);font-weight:800;padding:12px;border-radius:12px}
+.lj-rs-lead{display:flex;align-items:center;gap:11px;margin-top:10px;background:rgba(255,255,255,.06);border:1px solid rgba(148,163,184,.25);border-radius:15px;padding:12px;animation:lj-in .45s ease both}
+.lj-rs-lead>span{width:40px;height:40px;flex:none;display:grid;place-items:center;border-radius:12px;background:linear-gradient(135deg,#0891b2,#7c3aed);font-weight:900}
+.lj-rs-lead div{flex:1;min-width:0}.lj-rs-lead strong{display:block;font-size:14px}.lj-rs-lead small{color:#94a3b8}
+.lj-rs-lead em{font-style:normal;font-size:11px;font-weight:800;background:#16a34a;padding:6px 9px;border-radius:99px}
+.lj-rs-total{background:linear-gradient(140deg,rgba(8,145,178,.35),rgba(124,58,237,.3));border:1px solid rgba(103,232,249,.35);border-radius:16px;padding:15px;margin-bottom:12px}
+.lj-rs-total small{color:#a5f3fc;font-weight:700}.lj-rs-total strong{display:block;font-size:30px;margin-top:3px}
+.lj-rs-book{border-radius:16px;padding:24px 18px;background:linear-gradient(150deg,#312e81,#7c3aed 60%,#db2777);box-shadow:0 20px 42px rgba(124,58,237,.4)}
+.lj-rs-book small{letter-spacing:.2em;font-weight:800;font-size:10px}
+.lj-rs-book strong{display:block;font-size:25px;line-height:1.15;margin:9px 0;min-height:58px}
+.lj-rs-book span{font-size:13px;opacity:.9}
+.lj-rs-chapters{display:grid;gap:8px;margin-top:12px}
+.lj-rs-chapters span{background:rgba(255,255,255,.06);border:1px solid rgba(148,163,184,.25);border-radius:11px;padding:11px 13px;font-size:13.5px;font-weight:700;animation:lj-in .45s ease both}
+.lj-rs-landing{text-align:center;padding-top:34px}
+.lj-rs-logo{width:58px;height:58px;margin:0 auto 14px;display:grid;place-items:center;font-size:32px;font-weight:900;border-radius:17px;background:linear-gradient(140deg,#06b6d4,#2563eb,#7c3aed);box-shadow:0 18px 40px rgba(37,99,235,.5)}
+.lj-rs-landing>small{letter-spacing:.26em;color:#67e8f9;font-weight:800;font-size:11px}
+.lj-rs-landing h3{font-size:34px;line-height:1.08;margin:12px 0}
+.lj-rs-landing h3 em{font-style:normal;color:#22d3ee}
+.lj-rs-landing p{color:#cbd5e1;line-height:1.5;margin:0 8px 18px}
+.lj-rs-plans{display:flex;flex-wrap:wrap;justify-content:center;gap:7px;margin-top:14px}
+.lj-rs-plans span{font-size:12px;font-weight:800;border:1px solid rgba(103,232,249,.4);padding:8px 11px;border-radius:99px;background:rgba(8,47,73,.55)}
+
 .lj-votes{margin-top:18px;border:1px solid rgba(103,232,249,.55);color:#a5f3fc;font-weight:800;letter-spacing:.16em;font-size:15px;padding:9px 20px;border-radius:99px;background:rgba(8,47,73,.55)}.lj-votes b{color:#fff;font-size:19px}.lj-votechip{margin-top:9px;border:1px solid rgba(103,232,249,.5);color:#a5f3fc;font-weight:800;letter-spacing:.1em;font-size:12.5px;padding:5px 13px;border-radius:99px}.lj-vinheta p{color:#22d3ee;font-weight:700;letter-spacing:.22em;font-size:12px;margin-top:14px}
 `;
+
+// Tela REAL atual da AURORA, renderizada ao vivo (não é foto velha nem IA fake):
+// Hunter com busca digitando, foto banner, só com WhatsApp e abordagem;
+// Studio, Leads, Central, LAB e página inicial no visual de hoje.
+function RealScreen({ img, progress }: { img: string; progress: number }) {
+  const phase = progress < 0.34 ? 0 : progress < 0.7 ? 1 : 2;
+  const typed = (word: string, from: number, to: number) =>
+    word.slice(0, Math.max(0, Math.min(word.length, Math.floor(((progress - from) / (to - from)) * word.length))));
+  if (img === "hunter") return (
+    <div className="lj-rs">
+      <div className="lj-rs-head"><b>Hunter</b><span>Só com WhatsApp</span></div>
+      <div className="lj-rs-search">
+        <div className="lj-rs-field"><label>Nicho</label><strong>{typed("Barbearia", 0.02, 0.2) || " "}<i className="lj-caret" /></strong></div>
+        <div className="lj-rs-field"><label>Cidade</label><strong>{typed("Mirassol/SP", 0.18, 0.34) || " "}</strong></div>
+        <div className={`lj-rs-btn${phase >= 1 ? " done" : ""}`}>{phase === 0 ? "Buscar empresas" : "Buscando…"}</div>
+      </div>
+      <div className="lj-rs-chips"><span className="on">Só com WhatsApp</span><span className="on">Sem site</span><span>Lista</span><span>Mapa Mundi</span><span>Radar</span></div>
+      {phase >= 1 && (
+        <div className="lj-rs-cards">
+          {[["Barbearia Do Baiano", "Mirassol/SP", "92", "linear-gradient(120deg,#164e63,#0e7490,#7c3aed)"], ["Ótica Stylo", "Mirassol/SP", "88", "linear-gradient(120deg,#312e81,#2563eb,#06b6d4)"]].map(([n, c, sc, bg], i) => (
+            <article key={n} className="lj-rs-card" style={{ animationDelay: `${i * 0.18}s` }}>
+              <div className="lj-rs-banner" style={{ background: bg }}><span>{n[0]}</span><em>SEM SITE</em></div>
+              <div className="lj-rs-body"><strong>{n}</strong><small>{c} · avaliação boa</small>
+                <div className="lj-rs-row"><span className="lj-rs-score">Score {sc}</span><span className="lj-rs-wa">WhatsApp</span></div>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+      {phase >= 2 && (
+        <div className="lj-rs-approach">
+          <b>Abordagem pronta</b>
+          <p>Olá, tudo bem? Vi que vocês ainda não têm uma página de apresentação ou um site. Posso montar uma prévia sem compromisso?</p>
+          <span>Mandar para o WhatsApp</span>
+        </div>
+      )}
+    </div>
+  );
+  if (img === "studio") return (
+    <div className="lj-rs">
+      <div className="lj-rs-head"><b>Studio</b><span>Site com IA</span></div>
+      <div className="lj-rs-search">
+        <div className="lj-rs-field"><label>Empresa</label><strong>{typed("Barbearia Do Baiano", 0.02, 0.3) || " "}<i className="lj-caret" /></strong></div>
+        <div className={`lj-rs-btn${phase >= 1 ? " done" : ""}`}>{phase === 0 ? "Gerar site com IA" : phase === 1 ? "Criando a prévia…" : "Prévia pronta"}</div>
+        {phase === 1 && <div className="lj-rs-gen"><i style={{ width: `${Math.min(100, progress * 150)}%` }} /></div>}
+      </div>
+      {phase >= 1 && (
+        <div className="lj-rs-preview">
+          <div className="lj-rs-hero"><small>BARBEARIA</small><strong>Do Baiano</strong><span>Agendar no WhatsApp</span></div>
+          <div className="lj-rs-serv"><span>Corte</span><span>Barba</span><span>Combo</span></div>
+          {phase >= 2 && <div className="lj-rs-publish">Publicar e mandar a prévia</div>}
+        </div>
+      )}
+    </div>
+  );
+  if (img === "lead") return (
+    <div className="lj-rs">
+      <div className="lj-rs-head"><b>Leads</b><span>Organizados</span></div>
+      <div className="lj-rs-chips"><span className="on">Novo</span><span>Abordado</span><span>Respondeu</span><span>Fechado</span></div>
+      {[["Barbearia Do Baiano", "Novo · abordar hoje"], ["Ótica Stylo", "Respondeu · mandar prévia"], ["Mimo Jeans", "Abordado · retorno"]].slice(0, phase + 1).map(([n, st]) => (
+        <div key={n} className="lj-rs-lead"><span>{n[0]}</span><div><strong>{n}</strong><small>{st}</small></div><em>WhatsApp</em></div>
+      ))}
+      {phase >= 2 && <div className="lj-rs-approach"><b>Abordar com IA</b><p>Mensagem curta e pronta pra mandar no WhatsApp da empresa.</p><span>Mandar para o WhatsApp</span></div>}
+    </div>
+  );
+  if (img === "central") return (
+    <div className="lj-rs">
+      <div className="lj-rs-head"><b>Central de Vendas</b><span>Registrar</span></div>
+      <div className="lj-rs-total"><small>Faturado no mês</small><strong>{phase === 0 ? "R$ 0" : phase === 1 ? "R$ 100" : "R$ 247"}</strong></div>
+      <div className="lj-rs-search">
+        <div className="lj-rs-field"><label>Cliente</label><strong>{typed("Barbearia Do Baiano", 0.05, 0.35) || " "}</strong></div>
+        <div className="lj-rs-field"><label>Valor</label><strong>{phase >= 1 ? "R$ 147" : " "}</strong></div>
+        <div className={`lj-rs-btn${phase >= 2 ? " done" : ""}`}>{phase >= 2 ? "Venda registrada" : "Registrar venda"}</div>
+      </div>
+      {phase >= 2 && <div className="lj-rs-chips"><span className="on">Ranking do mês</span><span>Missões diárias</span></div>}
+    </div>
+  );
+  if (img === "lab") return (
+    <div className="lj-rs">
+      <div className="lj-rs-head"><b>AURORA LAB</b><span>Ebook em PDF</span></div>
+      <div className="lj-rs-book"><small>AURORA LAB</small><strong>{typed("Vender site sem aparecer", 0.05, 0.45) || " "}</strong><span>Guia prático</span></div>
+      {phase >= 1 && <div className="lj-rs-chapters"><span>1 · Achar a empresa</span><span>2 · Montar a prévia</span><span>3 · Abordar no WhatsApp</span></div>}
+      {phase >= 2 && <div className="lj-rs-publish">Baixar PDF + capa</div>}
+    </div>
+  );
+  return (
+    <div className="lj-rs lj-rs-landing">
+      <div className="lj-rs-logo">A</div>
+      <small>AURORA AI</small>
+      <h3>Encontre. <em>Crie.</em> Venda.</h3>
+      <p>A IA acha a empresa sem site, monta a prévia e tu aborda no WhatsApp.</p>
+      <div className="lj-rs-btn done">Teste grátis sem cadastro</div>
+      {phase >= 1 && <div className="lj-rs-plans"><span>Mensal R$97</span><span>Trimestral R$147</span><span>Vitalício R$297</span></div>}
+      {phase >= 2 && <div className="lj-rs-chips"><span className="on">Afiliado ganha 30%</span><span>Curso bônus</span></div>}
+    </div>
+  );
+}
 
 function Jubi({ talking, slot, mouthRefs, tongueRefs }: {
   talking: boolean; slot: number;
@@ -369,6 +550,7 @@ export default function LiveJubileuPage() {
   const [sceneNow, setSceneNow] = useState<Scene>(LESSON[0]);
   const [sceneKey, setSceneKey] = useState(0);
   const [pan, setPan] = useState(0);
+  const [capP, setCapP] = useState(0);
   const [cap, setCap] = useState("Eu sou o JUBILEU. Ensino a AURORA na tela e respondo os comentários sozinho.");
   const [comment, setComment] = useState<{ user: string; text: string } | null>(null);
   const [talking, setTalking] = useState(false);
@@ -427,8 +609,9 @@ export default function LiveJubileuPage() {
     const capTimer = setInterval(() => {
       if (gen !== speakGenRef.current) { clearInterval(capTimer); return; }
       const p = Math.min(1, (Date.now() - started) / estMs);
-      const c = capsRef.current[Math.min(capsRef.current.length - 1, Math.floor(p * capsRef.current.length))];
-      if (c) setCap(c);
+      const ci = Math.min(capsRef.current.length - 1, Math.floor(p * capsRef.current.length));
+      const c = capsRef.current[ci];
+      if (c) { setCap(c); setCapP(Math.min(1, p * capsRef.current.length - ci)); }
       if (barRef.current) barRef.current.style.width = `${p * 100}%`;
       setProgress(p);
     }, 400);
@@ -749,6 +932,11 @@ export default function LiveJubileuPage() {
     window.speechSynthesis?.cancel();
   }, []);
 
+  const capWords = cap.split(" ");
+  const activeWord = Math.min(capWords.length - 1, Math.floor(capP * capWords.length));
+  const actions = ACTIONS[sceneNow.img] ?? ACTIONS.landing;
+  const actionNow = vinheta ? "Perguntando pro chat" : actions[Math.min(2, Math.floor(progress * 3))];
+
   return (
     <div className={`lj-root${testMode ? " lj-test" : ""}`} onPointerDown={testMode ? () => skipRef.current() : undefined}>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
@@ -780,14 +968,8 @@ export default function LiveJubileuPage() {
             </div>
             <div className="lj-load"><i style={{ width: `${Math.max(6, progress * 100)}%` }} /></div>
             <div className="lj-viewport">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                className="lj-screen"
-                src={`/live-jubileu/assets/${sceneNow.img}.jpg`}
-                alt="Tela real da AURORA aberta no navegador"
-                style={{ transform: `translateY(${-(pan % 2 ? 1 - progress : progress) * (BROWSER[sceneNow.img]?.scroll ?? 0.35) * 100}%) ` }}
-              />
-              <span className="lj-real">TELA REAL DA AURORA</span>
+<RealScreen img={sceneNow.img} progress={progress} />
+              <span className="lj-action"><i />AGORA: {actionNow}</span>
               <div className="lj-scrollbar"><i style={{ top: `${(pan % 2 ? 1 - progress : progress) * 72}%` }} /></div>
               <div key={tapKey} className="lj-cursor tap" style={{ left: `${cursorPos[0]}%`, top: `${cursorPos[1]}%` }} />
               {ripples.map((r) => (
@@ -795,15 +977,21 @@ export default function LiveJubileuPage() {
               ))}
             </div>
           </div>
+        </div>
+        {comment && <div className="lj-comment"><b>{comment.user}</b> {comment.text}</div>}
+        <div className="lj-presenter">
           <div className="lj-side">
             <Jubi talking={talking} slot={0} mouthRefs={mouthRefs} tongueRefs={tongueRefs} />
             <div className="lj-name">JUBILEU<b>.</b></div>
             <div className={`lj-eq${talking ? " on" : ""}`}><i /><i /><i /><i /><i /><i /><i /></div>
             {votes > 0 && <div className="lj-votechip">pode {Math.min(votes, 3)}/3</div>}
           </div>
+          <div className="lj-cap" aria-live="polite">
+            {capWords.map((w, i) => (
+              <span key={i} className={i < activeWord ? "lj-w done" : i === activeWord ? "lj-w now" : "lj-w"}>{w} </span>
+            ))}
+          </div>
         </div>
-        {comment && <div className="lj-comment"><b>{comment.user}</b> {comment.text}</div>}
-        <div className="lj-cap">{cap}</div>
         <div className="lj-cta">{cta}</div>
         {testMode && <div className="lj-testhint">Toca na tela ou aperta → / espaço pra pular</div>}
       </div>
@@ -824,8 +1012,9 @@ export default function LiveJubileuPage() {
           const p = audio.currentTime / audio.duration;
           if (barRef.current) barRef.current.style.width = `${p * 100}%`;
           setProgress(p);
-          const c = capsRef.current[Math.min(capsRef.current.length - 1, Math.floor(p * capsRef.current.length))];
-          if (c) setCap(c);
+          const ci = Math.min(capsRef.current.length - 1, Math.floor(p * capsRef.current.length));
+          const c = capsRef.current[ci];
+          if (c) { setCap(c); setCapP(Math.min(1, p * capsRef.current.length - ci)); }
         }}
         onEnded={() => {
           setTalking(false);

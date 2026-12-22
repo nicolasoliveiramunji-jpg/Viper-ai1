@@ -107,7 +107,7 @@ export default function LivePage() {
   }, []);
 
   const clean = user.trim().replace(/^@/, "") || "dvmacedo3661";
-  const palco = `https://viperai-tau.vercel.app/live-jubileu?user=${encodeURIComponent(clean)}`;
+  const palco = `https://aurora-ai-app.vercel.app/live-jubileu?user=${encodeURIComponent(clean)}`;
 
   return (
     <div className="mx-auto max-w-3xl space-y-5">
@@ -123,7 +123,7 @@ export default function LivePage() {
               <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-purple-400 bg-clip-text text-transparent">Tu não precisa aparecer.</span>
             </h1>
             <p className="mt-3 max-w-md text-sm leading-relaxed text-zinc-300">
-              Ele apresenta a AURORA etapa por etapa, lê os comentários do chat e responde as dúvidas trocando pra tela certa. Quando o chat comenta <b className="text-cyan-200">“pode”</b>, ele avança sozinho.
+              Ele aparece grande falando, a legenda acompanha palavra por palavra, a tela mostra o que ele tá fazendo, e ele lê os comentários do chat respondendo na tela certa. Quando o chat comenta <b className="text-cyan-200">“pode”</b>, ele avança sozinho.
             </p>
           </div>
           <img src="/live-jubileu/jubileu.png" alt="JUBILEU, apresentador da live"
